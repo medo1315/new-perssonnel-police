@@ -1,0 +1,254 @@
+import { useRef, useState, useEffect, useCallback } from 'react';
+import { CustomDataTable } from '@/components/ui/data-table';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Plus } from 'lucide-react';
+import { toArabicNumerals } from '@/lib/utils';
+import { Input } from '@/components/ui/input';
+import { router } from '@inertiajs/react';
+import { usePermissions } from '@/hooks/usePermissions';
+import { LedgerRegisterDialog } from '../../ledgers/components/LedgerRegisterDialog';
+import type { LedgerDefinition, LedgerEntry } from '@/types';
+import axios from 'axios';
+import { toast } from 'sonner';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+
+interface PenaltiesManagementProps {
+    type: 'minor' | 'major';
+}
+
+export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
+    const { can } = usePermissions();
+    const canAdd = can('add-ledger-entries');
+    const canEdit = can('edit-ledger-entries');
+    const canDelete = can('delete-ledger-entries');
+
+    const tableRef = useRef<any>(null);
+    const [ledger, setLedger] = useState<LedgerDefinition | null>(null);
+    const [ledgerRegisterOpen, setLedgerRegisterOpen] = useState(false);
+    const [editingEntry, setEditingEntry] = useState<LedgerEntry | null>(null);
+    const [editingIndex, setEditingIndex] = useState<number | null>(null);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+
+    const ledgerId = type === 'minor' ? 'minor-penalties-ledger' : 'major-penalties-ledger';
+    const ledgerName = type === 'minor' ? 'دفتر الجزاءات الصغرى' : 'دفتر الجزاءات الكبرى';
+
+    // Fetch ledger definition once to get fields for the dialog
+    useEffect(() => {
+        fetch(`/api/ledgers/${ledgerId}/export/fields`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    setLedger({
+                        id: data.ledger_id,
+                        name: data.ledger_name,
+                        fields: data.fields
+                    });
+                }
+            })
+            .catch(err => console.error('Failed to fetch ledger:', err));
+    }, [ledgerId]);
+
+    const handleDelete = useCallback(() => {
+        if (!selectedEntryId || !ledgerId) return;
+
+        axios.delete(`/api/ledgers/${ledgerId}/entries/${selectedEntryId}`)
+            .then((response) => {
+                if (response.data?.success) {
+                    tableRef.current?.getApi?.().ajax.reload(null, false);
+                    toast.success(response.data?.message || 'تم حذف السجل بنجاح');
+                } else {
+                    toast.error(response.data?.message || 'فشل حذف السجل');
+                }
+                setDeleteDialogOpen(false);
+                setSelectedEntryId(null);
+            })
+            .catch((error) => {
+                toast.error(error.response?.data?.message || 'حدث خطأ أثناء حذف السجل');
+                setDeleteDialogOpen(false);
+                setSelectedEntryId(null);
+            });
+    }, [selectedEntryId, ledgerId]);
+
+    const handleCloseDialog = useCallback(() => {
+        setLedgerRegisterOpen(false);
+        setEditingEntry(null);
+        setEditingIndex(null);
+        tableRef.current?.getApi?.().ajax.reload(null, false);
+    }, []);
+
+    return (
+        <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <Card className="border-0 shadow-lg bg-white dark:bg-slate-800">
+                <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">
+                    <CardTitle className="flex items-center justify-between flex-row-reverse gap-3 text-slate-800 dark:text-slate-100">
+                        {canAdd && (
+                            <Button
+                                onClick={() => {
+                                    setEditingEntry(null);
+                                    setEditingIndex(null);
+                                    setLedgerRegisterOpen(true);
+                                }}
+                                size="sm"
+                                className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 shadow-lg shadow-green-500/30 flex-row-reverse gap-2 px-4 h-9"
+                            >
+                                <Plus className="w-4 h-4" />
+                                إضافة قيد جديد
+                            </Button>
+                        )}
+                        <span className="text-right font-mono font-semibold">
+                            {ledgerName}
+                        </span>
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4 sm:space-y-5 pt-4 sm:pt-6">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
+                        <div className="relative flex-1 group">
+                            <Input
+                                type="text"
+                                placeholder="ابحث في المسجلين بالدفتر (بالاسم، رقم الشرطة، أو نوع الجزاء)..."
+                                onChange={(e) => {
+                                    tableRef.current?.getApi?.().search(e.target.value).draw();
+                                }}
+                                className="h-11 sm:h-11 md:h-12 text-sm sm:text-base"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                        <CustomDataTable
+                            ref={tableRef}
+                            ajax={`/api/ledgers/${ledgerId}/entries`}
+                            options={{
+                                processing: true,
+                                serverSide: false,
+                                scrollX: true,
+                                buttons: ['excel', 'pdf', 'print'],
+                                drawCallback: function () {
+                                    // Connect Name View links
+                                    document.querySelectorAll('[data-action="view-name"]').forEach((span: any) => {
+                                        span.onclick = () => {
+                                            const personId = span.getAttribute('data-person-id');
+                                            if (personId) {
+                                                router.visit(`/personnel/view/${personId}`);
+                                            }
+                                        };
+                                    });
+
+                                    // Connect Edit buttons
+                                    document.querySelectorAll('.ledger-entry-edit').forEach((btn: any) => {
+                                        btn.onclick = () => {
+                                            const entryId = btn.getAttribute('data-entry-id');
+                                            if (entryId) {
+                                                axios.get(`/api/ledgers/${ledgerId}/entries/${entryId}`)
+                                                    .then(res => {
+                                                        if (res.data) {
+                                                            setEditingEntry(res.data);
+                                                            setEditingIndex(parseInt(entryId));
+                                                            setLedgerRegisterOpen(true);
+                                                        }
+                                                    })
+                                                    .catch(() => toast.error('فشل تحميل البيانات'));
+                                            }
+                                        };
+                                    });
+
+                                    // Connect Delete buttons
+                                    document.querySelectorAll('.ledger-entry-delete').forEach((btn: any) => {
+                                        btn.onclick = () => {
+                                            const entryId = btn.getAttribute('data-entry-id');
+                                            if (entryId) {
+                                                setSelectedEntryId(entryId);
+                                                setDeleteDialogOpen(true);
+                                            }
+                                        };
+                                    });
+                                }
+                            } as any}
+                            columns={[
+                                { title: 'م', data: 'serialNumber', className: 'text-center font-bold w-12', render: (d: any) => toArabicNumerals(d) },
+                                { title: 'الدرجة', data: 'person_rank_title', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d || '-'}</span>` },
+                                {
+                                    title: 'الاسم',
+                                    data: 'fullName',
+                                    className: 'min-w-[200px] text-right',
+                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
+                                },
+                                { title: 'رقم الشرطة', data: 'person_police_number', className: 'text-center font-semibold', render: (d: any, _type: any, row: any) => toArabicNumerals(d || row.policeNumber || '-') },
+                                { title: 'نوع الجزاء', data: null, className: 'text-center font-bold', defaultContent: type === 'minor' ? 'جزاء صغرى' : 'جزاء كبرى', render: () => `<span class="${type === 'minor' ? 'text-amber-700 dark:text-amber-300' : 'text-red-700 dark:text-red-300'}">${type === 'minor' ? 'جزاء صغرى' : 'جزاء كبرى'}</span>` },
+
+                                { title: 'ملاحظات', data: 'notes', className: 'text-center' },
+                                {
+                                    title: 'الإجراءات',
+                                    data: null,
+                                    orderable: false,
+                                    searchable: false,
+                                    className: 'text-center whitespace-nowrap min-w-[150px]',
+                                    render: (_data: unknown, _type: unknown, _row: LedgerEntry) => `
+                                        <div class="flex items-center justify-center gap-2">
+                                            ${canEdit ? `
+                                            <button class="ledger-entry-edit inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm text-xs font-bold" data-entry-id="${_row.id}">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                                                تعديل
+                                            </button>` : ''}
+                                            ${canDelete ? `
+                                            <button class="ledger-entry-delete inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm text-xs font-bold" data-entry-id="${_row.id}">
+                                                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                                                حذف
+                                            </button>` : ''}
+                                        </div>
+                                    `,
+                                },
+                            ]}
+                        />
+                    </div>
+                </CardContent>
+            </Card>
+
+            {ledger && (
+                <LedgerRegisterDialog
+                    open={ledgerRegisterOpen}
+                    ledger={ledger}
+                    entry={editingEntry}
+                    entryIndex={editingIndex}
+                    onClose={handleCloseDialog}
+                    onRefresh={() => (tableRef.current as any)?.getApi().ajax.reload()}
+                />
+            )}
+
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">
+                    <AlertDialogHeader className="text-right">
+                        <AlertDialogTitle className="text-2xl font-black text-slate-800 dark:text-slate-100">
+                            تأكيد حذف القيد؟
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-lg leading-relaxed">
+                            سيتم حذف هذا القيد نهائياً من الدفتر. هل أنت متأكد من رغبتك في المتابعة؟
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-row-reverse gap-4 pt-6">
+                        <AlertDialogAction
+                            onClick={handleDelete}
+                            className="bg-red-600 hover:bg-red-700 text-white font-bold h-12 px-8 rounded-2xl shadow-lg shadow-red-500/20 active:scale-95 transition-all text-base"
+                        >
+                            نعم، أحذف القيد
+                        </AlertDialogAction>
+                        <AlertDialogCancel className="font-bold h-12 px-8 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all text-base">
+                            تراجع
+                        </AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    );
+}

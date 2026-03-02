@@ -1,0 +1,926 @@
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CustomDataTable } from '@/components/ui/data-table';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { toast } from 'sonner';
+import { FileDown, Users, Search, PlusCircle, ShieldAlert, TrendingUp, ArrowRight } from 'lucide-react';
+import axios from 'axios';
+import type { LedgerDefinition, LedgerEntry } from '@/types';
+import { LedgerRegisterDialog } from '../ledgers/components/LedgerRegisterDialog';
+import { DashboardLayout } from '@/layouts/dashboard-layout';
+import { router, usePage, Head } from '@inertiajs/react';
+import { generateTableColumns, generateCsvString, exportCsvFile } from '@/utils/ledgerFieldRenderers';
+import { toArabicNumerals, formatDateForInput } from '@/lib/utils';
+import { route } from 'ziggy-js';
+import { usePermissions } from '@/hooks/usePermissions';
+import { PageGradientHeader } from '@/components/PageGradientHeader';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
+import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
+import { Label } from '@/components/ui/label';
+import { Calendar } from 'lucide-react';
+import { ReminderSection } from '@/components/ReminderSection';
+
+export default function PromotionsPage() {
+    const { can } = usePermissions();
+    const canAdd = can('add-ledger-entries');
+    const canEdit = can('edit-ledger-entries');
+    const canDelete = can('delete-ledger-entries');
+
+    const { props } = usePage();
+    const ledger = (props as any).ledger as LedgerDefinition;
+
+    const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
+    const [editingEntry, setEditingEntry] = useState<LedgerEntry | null>(null);
+    const [editingIndex, setEditingIndex] = useState<number | null>(null);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
+    const tableRef = useRef<any>(null);
+    const eligibleTableRef = useRef<any>(null);
+    const searchRef = useRef('');
+
+    const [eligibleLoading, setEligibleLoading] = useState(false);
+    const [eligiblePersonnel, setEligiblePersonnel] = useState<any[]>([]);
+    const [promotionConfirmOpen, setPromotionConfirmOpen] = useState(false);
+    const [selectedForPromotion, setSelectedForPromotion] = useState<any>(null);
+    const [selectedPromotionDate, setSelectedPromotionDate] = useState<string>('');
+    const [decisionNumber, setDecisionNumber] = useState<string>('');
+    const [activeTab, setActiveTab] = useState('eligible');
+
+    const [enableReminder, setEnableReminder] = useState(false);
+    const [remindAt, setRemindAt] = useState('');
+    const [remindTime, setRemindTime] = useState('');
+    const [frequency, setFrequency] = useState('once');
+    // Calculate nearest cutoff month (June 2 or December 2) — same logic as backend
+    const promotionMonth = useMemo(() => {
+        const now = new Date();
+        const year = now.getFullYear();
+        const candidates = [
+            new Date(year, 5, 2),     // June 2 this year
+            new Date(year, 11, 2),    // Dec 2 this year
+            new Date(year + 1, 5, 2), // June 2 next year
+            new Date(year + 1, 11, 2) // Dec 2 next year
+        ];
+        let nearest = candidates.find(c => c >= now);
+        if (!nearest) nearest = candidates[2];
+        return nearest.getMonth() === 5 ? 6 : 12;
+    }, []);
+
+    const fetchEligible = useCallback(() => {
+        setEligibleLoading(true);
+        axios.get(route('api.promotions.eligible'))
+            .then(res => {
+                setEligiblePersonnel(res.data);
+                setEligibleLoading(false);
+            })
+            .catch(() => {
+                toast.error('فشل تحميل قائمة المستحقين');
+                setEligibleLoading(false);
+            });
+    }, []);
+
+    useEffect(() => {
+        fetchEligible();
+    }, [fetchEligible]);
+
+    useEffect(() => {
+        searchRef.current = searchQuery;
+    }, [searchQuery]);
+
+    useEffect(() => {
+        const timeoutId = window.setTimeout(() => {
+            const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
+            if (api) {
+                api.ajax.reload(null, false);
+            }
+            const eApi = eligibleTableRef.current?.getApi?.() || eligibleTableRef.current?.dt?.() || eligibleTableRef.current?.api?.();
+            if (eApi) {
+                eApi.ajax.reload(null, false);
+            }
+        }, 400);
+
+        return () => window.clearTimeout(timeoutId);
+    }, [searchQuery]);
+
+
+    const reloadTable = useCallback(() => {
+        try {
+            const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
+            if (api && api.ajax?.reload) {
+                api.ajax.reload(null, false);
+            }
+        } catch (error) {
+            console.error('Error reloading table:', error);
+        }
+    }, []);
+
+    const ajaxOptions = useMemo(() => {
+        if (!ledger) return {};
+        return {
+            url: `/api/ledgers/${ledger.id}/entries`,
+            type: 'GET',
+            data: (d: any) => {
+                d.q = searchRef.current;
+                return d;
+            }
+        };
+    }, [ledger]);
+
+    const tableColumns = useMemo(() => {
+        if (!ledger || !ledger.fields) return [];
+
+        const baseColumns = generateTableColumns(ledger);
+
+        if (!canEdit && !canDelete) return baseColumns;
+
+        return [
+            ...baseColumns,
+            {
+                title: 'الإجراءات',
+                data: null,
+                orderable: false,
+                searchable: false,
+                className: 'text-center whitespace-nowrap min-w-[150px]',
+                render: (_data: unknown, _type: unknown, _row: LedgerEntry, meta: { row: number }) => `
+          <div class="flex items-center justify-center gap-2" data-entry-index="${meta.row}">
+            ${canEdit ? `
+            <button
+              class="ledger-entry-edit inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm text-xs font-bold"
+              data-entry-id="${_row.id}"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+              تعديل
+            </button>` : ''}
+            ${canDelete ? `
+            <button
+              class="ledger-entry-delete inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm text-xs font-bold"
+              data-entry-id="${_row.id}"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+              حذف
+            </button>` : ''}
+          </div>
+        `,
+            },
+        ];
+    }, [ledger, canEdit, canDelete]);
+
+    const eligibleColumns = useMemo(() => [
+        {
+            title: 'م',
+            data: 'DT_RowIndex',
+            orderable: false,
+            searchable: false,
+            className: 'text-center font-bold',
+            render: (data: string) => toArabicNumerals(data)
+        },
+        {
+            title: 'الرتبة الحالية',
+            data: 'current_rank.title',
+            className: 'text-center',
+            searchable: false,
+            orderable: true,
+            render: (data: string, type: any, row: any) => {
+                const rankTitle = data || (row.current_rank && row.current_rank.title) || (row.rank && row.rank.title) || '-';
+                return `
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border border-blue-200 text-blue-700 bg-blue-50">
+                    ${rankTitle}
+                </span>
+            `;
+            }
+        },
+        {
+            title: 'الاسم',
+            data: 'name',
+            searchable: false,
+            orderable: true,
+            render: (data: string, type: any, row: any) => {
+                const name = data || row.name || '-';
+                const policeNumber = row.police_number || (row.personnel && row.personnel.police_number) || '-';
+                const personId = row.id || (row.personnel && row.personnel.id);
+                const viewUrl = personId ? `/personnel/view/${personId}` : '#';
+
+                return `
+                <div>
+                    <a href="${viewUrl}" class="font-bold text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 hover:underline transition-colors cursor-pointer">${name}</a>
+                    <div class="text-[10px] text-slate-400">رقم الشرطة: ${toArabicNumerals(policeNumber)}</div>
+                </div>
+            `;
+            }
+        },
+        {
+            title: 'المدة الفعلية (منذ آخر ترقية)',
+            data: 'actual_years',
+            className: 'text-right min-w-[180px]',
+            searchable: false,
+            orderable: true,
+            render: (data: string, type: any, row: any) => {
+                const parts = [];
+                if (row.actual_years > 0) parts.push(`${toArabicNumerals(row.actual_years)} سنة`);
+                if (row.actual_months > 0) parts.push(`${toArabicNumerals(row.actual_months)} شهر`);
+                if (row.actual_days > 0) parts.push(`${toArabicNumerals(row.actual_days)} يوم`);
+
+                return parts.length > 0
+                    ? `<span class="font-semibold text-slate-700 dark:text-slate-200">${parts.join(' و ')}</span>`
+                    : '<span class="text-slate-400">-</span>';
+            }
+        },
+        {
+            title: `مدة الخدمة حتى شهر ${toArabicNumerals(String(promotionMonth))}`,
+            data: 'years_service',
+            className: 'text-right min-w-[180px]',
+            searchable: false,
+            orderable: true,
+            render: (data: string, type: any, row: any) => {
+                const parts = [];
+                if (row.years_service > 0) parts.push(`${toArabicNumerals(row.years_service)} سنة`);
+                if (row.months_service > 0) parts.push(`${toArabicNumerals(row.months_service)} شهر`);
+                if (row.days_service > 0) parts.push(`${toArabicNumerals(row.days_service)} يوم`);
+
+                const durationText = parts.length > 0
+                    ? `<span class="font-semibold text-slate-700 dark:text-slate-200">${parts.join(' و ')}</span>`
+                    : '<span class="text-slate-400">أقل من يوم</span>';
+
+                return `
+                    <div>
+                        ${durationText}
+                    </div>
+                `;
+            }
+        },
+        {
+            title: 'تاريخ الاستحقاق',
+            data: 'due_date',
+            className: 'text-center font-bold',
+            searchable: false,
+            orderable: true,
+            render: (data: string) => {
+                if (!data) return '-';
+                if (/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+                    const [y, m, d] = data.split('-');
+                    return toArabicNumerals(`${d}-${m}-${y}`);
+                }
+                return toArabicNumerals(data);
+            }
+        },
+        {
+            title: 'تاريخ التعيين',
+            data: 'hire_date_formatted',
+            className: 'text-center',
+            searchable: false,
+            orderable: true,
+            render: (data: string) => {
+                if (!data || data === '-') return '<span class="text-slate-400">-</span>';
+                if (/^\d{4}-\d{2}-\d{2}$/.test(data)) {
+                    const [y, m, d] = data.split('-');
+                    return toArabicNumerals(`${d}-${m}-${y}`);
+                }
+                return toArabicNumerals(data);
+            }
+        },
+        {
+            title: 'الرتبة القادمة',
+            data: 'next_rank.title',
+            className: 'text-center',
+            searchable: false,
+            orderable: true,
+            render: (data: string, type: any, row: any) => {
+                const nextTitle = data || (row.next_rank && row.next_rank.title) || '-';
+                return `
+                <span class="inline-flex items-center px-3 py-1 rounded-md text-xs font-black bg-green-600 text-white shadow-sm">
+                    ${nextTitle}
+                </span>
+            `;
+            }
+        },
+        {
+            title: 'الإجراء',
+            data: null,
+            orderable: false,
+            searchable: false,
+            className: 'text-center',
+            render: (data: any, type: any, row: any) => {
+                const nextRankId = row.next_rank?.id || '';
+                const nextRankTitle = row.next_rank?.title || '';
+                const currentRankTitle = row.current_rank?.title || row.rank?.title || '';
+                const personnelName = row.name || '';
+
+                return `
+                <button
+                    class="promote-now-btn inline-flex items-center justify-center h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-all shadow-md shadow-blue-500/10 text-xs"
+                    data-personnel-id="${row.id}"
+                    data-next-rank-id="${nextRankId}"
+                    data-personnel-name="${personnelName}"
+                    data-current-rank-title="${currentRankTitle}"
+                    data-next-rank-title="${nextRankTitle}"
+                    data-due-date="${row.due_date || ''}"
+                >
+                    ترقية الآن
+                </button>
+            `;
+            }
+        }
+    ], [promotionMonth]);
+
+    const eligibleAjaxOptions = useMemo(() => ({
+        url: route('api.promotions.eligible'),
+        type: 'GET',
+        data: (d: any) => {
+            d.q = searchRef.current;
+            return d;
+        }
+    }), []);
+
+    const reloadEligibleTable = useCallback(() => {
+        try {
+            const api = eligibleTableRef.current?.getApi?.() || eligibleTableRef.current?.dt?.() || eligibleTableRef.current?.api?.();
+            if (api && api.ajax?.reload) {
+                api.ajax.reload(null, false);
+            }
+        } catch (error) {
+            console.error('Error reloading eligible table:', error);
+        }
+    }, []);
+
+    const handleOpenNewEntry = useCallback(() => {
+        setEditingEntry(null);
+        setEditingIndex(null);
+        setRegisterDialogOpen(true);
+    }, []);
+
+    const handleExportCsv = useCallback(() => {
+        const ref = activeTab === 'eligible' ? eligibleTableRef : tableRef;
+        const api = ref.current?.getApi?.();
+        if (api) {
+            api.button('.buttons-excel').trigger();
+        }
+    }, [activeTab]);
+
+    const handleCloseDialog = useCallback(() => {
+        setRegisterDialogOpen(false);
+        setEditingEntry(null);
+        setEditingIndex(null);
+        reloadTable();
+    }, [reloadTable]);
+
+    const handlePromote = useCallback(() => {
+        if (!selectedForPromotion) return;
+
+        axios.post(route('api.promotions.promote'), {
+            personnel_id: selectedForPromotion.personnel.id,
+            next_rank_id: selectedForPromotion.next_rank.id,
+            promotion_date: selectedPromotionDate,
+            decision_number: decisionNumber,
+            enableReminder,
+            remindAt: enableReminder ? `${remindAt}T${remindTime}:00` : null,
+            frequency: enableReminder ? frequency : null,
+        })
+            .then(res => {
+                if (res.data.success) {
+                    toast.success(res.data.message);
+                    fetchEligible();
+                    reloadTable();
+                    reloadEligibleTable();
+                    setPromotionConfirmOpen(false);
+                    setSelectedForPromotion(null);
+                    setDecisionNumber('');
+                    setEnableReminder(false);
+                    setRemindAt('');
+                    setRemindTime('');
+                    setFrequency('once');
+                }
+            })
+            .catch(err => {
+                toast.error(err.response?.data?.message || 'فشل تنفيذ الترقية');
+            });
+    }, [selectedForPromotion, fetchEligible, reloadTable, reloadEligibleTable]);
+
+    const handleDelete = useCallback(() => {
+        if (!selectedEntryId || !ledger) return;
+
+        axios.delete(`/api/ledgers/${ledger.id}/entries/${selectedEntryId}`)
+            .then((response) => {
+                if (response.data?.success) {
+                    reloadTable();
+                    toast.success(response.data?.message || 'تم حذف السجل بنجاح');
+                } else {
+                    toast.error(response.data?.message || 'فشل حذف السجل');
+                }
+                setDeleteDialogOpen(false);
+                setSelectedEntryId(null);
+            })
+            .catch((error) => {
+                toast.error(error.response?.data?.message || 'حدث خطأ أثناء حذف السجل');
+                setDeleteDialogOpen(false);
+                setSelectedEntryId(null);
+            });
+    }, [selectedEntryId, ledger, reloadTable]);
+
+    useEffect(() => {
+        const handleActionClick = (event: MouseEvent) => {
+            const target = event.target as HTMLElement;
+
+            // Promote Now button
+            const promoteBtn = target.closest<HTMLButtonElement>('.promote-now-btn');
+            if (promoteBtn) {
+                const pid = promoteBtn.getAttribute('data-personnel-id');
+                const nextId = promoteBtn.getAttribute('data-next-rank-id');
+                const pName = promoteBtn.getAttribute('data-personnel-name');
+                const cRank = promoteBtn.getAttribute('data-current-rank-title');
+                const nRank = promoteBtn.getAttribute('data-next-rank-title');
+
+                if (pid && nextId) {
+                    setSelectedForPromotion({
+                        personnel: { id: pid, name: pName },
+                        current_rank: { title: cRank },
+                        next_rank: { id: nextId, title: nRank },
+                        due_date: promoteBtn.getAttribute('data-due-date')
+                    });
+
+                    const dueDate = promoteBtn.getAttribute('data-due-date');
+                    if (dueDate) {
+                        // If it's d-m-Y, convert to YYYY-MM-DD for the date picker
+                        if (/^\d{2}-\d{2}-\d{4}$/.test(dueDate)) {
+                            const [d, m, y] = dueDate.split('-');
+                            setSelectedPromotionDate(`${y}-${m}-${d}`);
+                        } else {
+                            setSelectedPromotionDate(dueDate);
+                        }
+                    } else {
+                        setSelectedPromotionDate(formatDateForInput(new Date()));
+                    }
+
+                    setDecisionNumber('');
+                    setPromotionConfirmOpen(true);
+                } else {
+                    console.error('Promote button missing data:', { pid, nextId, pName, cRank, nRank });
+                    toast.error('بيانات الترقية غير مكتملة لهذا الفرد');
+                }
+                return;
+            }
+
+            if (!ledger) return;
+
+            const editButton = target.closest<HTMLButtonElement>('.ledger-entry-edit');
+            if (editButton) {
+                const entryId = editButton.getAttribute('data-entry-id');
+                if (entryId) {
+                    axios.get(`/api/ledgers/${ledger.id}/entries/${entryId}`)
+                        .then(res => {
+                            if (res.data) {
+                                setEditingEntry(res.data);
+                                setEditingIndex(parseInt(entryId));
+                                setRegisterDialogOpen(true);
+                            }
+                        })
+                        .catch(() => toast.error('فشل تحميل البيانات'));
+                }
+                return;
+            }
+
+            const deleteButton = target.closest<HTMLButtonElement>('.ledger-entry-delete');
+            if (deleteButton) {
+                const entryId = deleteButton.getAttribute('data-entry-id');
+                if (entryId) {
+                    setSelectedEntryId(entryId);
+                    setDeleteDialogOpen(true);
+                }
+                return;
+            }
+        };
+        document.addEventListener('click', handleActionClick);
+        return () => document.removeEventListener('click', handleActionClick);
+    }, [ledger]);
+
+    if (!can('view-ledgers')) {
+        return (
+            <DashboardLayout>
+                <div className="flex h-[50vh] items-center justify-center bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-800" dir="rtl">
+                    <div className="text-center space-y-4">
+                        <div className="bg-red-50 dark:bg-red-900/20 p-6 rounded-full inline-block">
+                            <ShieldAlert className="w-12 h-12 text-red-600" />
+                        </div>
+                        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">عفواً، ليس لديك صلاحية لعرض الترقيات</h2>
+                        <p className="text-slate-600 dark:text-slate-400">الرجاء التواصل مع مسؤول النظام لطلب الصلاحيات اللازمة.</p>
+                    </div>
+                </div>
+            </DashboardLayout>
+        );
+    }
+
+    return (
+        <DashboardLayout>
+            <Head title="الترقيات" />
+            <div className="space-y-6" dir="rtl">
+                <PageGradientHeader
+                    title="سجل الترقيات"
+                    description="نظام متابعة ترقيات الأفراد وتحديث درجاتهم العسكرية تلقائياً"
+                >
+                    <div className="flex w-full items-center justify-between gap-6">
+                        <div className="flex-1 text-right space-y-2">
+                            <h1 className="text-3xl text-white font-bold">سجل الترقيات</h1>
+                            <p className="text-blue-100 dark:text-blue-200">
+                                نظام متابعة ترقيات الأفراد وتحديث درجاتهم العسكرية تلقائياً
+                            </p>
+                        </div>
+                        <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/15 backdrop-blur-sm">
+                            <TrendingUp className="w-10 h-10 text-white" />
+                        </div>
+                    </div>
+                </PageGradientHeader>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
+                    <div className="flex gap-4 w-full">
+                        <div className="relative flex-1">
+                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            <Input
+                                type="text"
+                                placeholder="ابحث في سجلات الترقيات..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="h-11 sm:h-11 md:h-12 pr-10 text-sm sm:text-base border-slate-200"
+                            />
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        {canAdd && (
+                            <Button
+                                onClick={handleOpenNewEntry}
+                                className="bg-blue-600 hover:bg-blue-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base px-6 rounded-md font-bold whitespace-nowrap"
+                            >
+                                <PlusCircle className="w-4 h-4" />
+                                إضافة ترقية
+                            </Button>
+                        )}
+                        <Button
+                            className="bg-green-600 hover:bg-green-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base px-6 rounded-md font-bold whitespace-nowrap"
+                            onClick={handleExportCsv}
+                        >
+                            <span>إستخراج Excel</span>
+                            <FileDown className="w-4 h-4" />
+                        </Button>
+
+                    </div>
+                </div>
+
+                <Tabs defaultValue="eligible" className="w-full" onValueChange={setActiveTab}>
+                    <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl mb-6">
+                        <TabsTrigger value="eligible" className="rounded-xl px-8 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-600 shadow-sm">
+                            المستحقون للترقية
+                            {eligiblePersonnel.length > 0 && (
+                                <Badge className="mr-2 bg-red-500 text-white border-0">
+                                    {toArabicNumerals(eligiblePersonnel.length)}
+                                </Badge>
+                            )}
+                        </TabsTrigger>
+                        <TabsTrigger value="history" className="rounded-xl px-8 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-600 shadow-sm">
+                            سجل الترقيات (رصد يدوي)
+                        </TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="eligible">
+                        <Card className="border-0 shadow-lg bg-white dark:bg-slate-800 rounded-3xl overflow-hidden">
+                            <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-blue-50/50 to-white dark:from-slate-800 dark:to-slate-800">
+                                <CardTitle className="flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <Users className="w-5 h-5 text-blue-600" />
+                                        <span className="font-bold">كشف بأسماء الأفراد المستحقين للترقية حالياً</span>
+                                    </div>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                            fetchEligible();
+                                            reloadEligibleTable();
+                                        }}
+                                        disabled={eligibleLoading}
+                                        className="rounded-xl"
+                                    >
+                                        تحديث البيانات
+                                    </Button>
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="p-4 md:p-6">
+                                <div className="w-full rounded-2xl overflow-hidden border border-slate-50 dark:border-slate-900 bg-white">
+                                    <CustomDataTable
+                                        ref={eligibleTableRef}
+                                        columns={eligibleColumns}
+                                        ajax={eligibleAjaxOptions}
+                                        options={{
+                                            processing: true,
+                                            serverSide: true,
+                                            scrollX: true,
+                                            searching: false,
+                                            ordering: true,
+                                            layout: {
+                                                topStart: 'buttons',
+                                            },
+                                            buttons: [
+                                                'copy',
+                                                'csv',
+                                                'excel',
+                                                'pdf',
+                                                'print',
+                                                'colvis',
+                                            ],
+                                            language: {
+                                                emptyTable: `<div class="text-center py-10 text-slate-500 font-bold">لا يوجد أفراد مستحقين للترقية حالياً</div>`,
+                                                zeroRecords: "لم يتم العثور على نتائج تطابق هذا البحث",
+                                                info: "عرض _START_ إلى _END_ من أصل _TOTAL_ فرد",
+                                                infoEmpty: "عرض 0 إلى 0 من أصل 0 فرد",
+                                                infoFiltered: "(تمت التصفية من إجمالي _MAX_ فرد)",
+                                                lengthMenu: "عرض _MENU_",
+                                                search: "بحث:",
+                                                loadingRecords: "جاري التحميل...",
+                                                processing: "جاري المعالجة...",
+                                                paginate: {
+                                                    first: "الأول",
+                                                    last: "الأخير",
+                                                    next: "التالي",
+                                                    previous: "السابق"
+                                                }
+                                            },
+                                            drawCallback: function () {
+                                                const searchTerm = searchRef.current;
+                                                if (!searchTerm || searchTerm.trim().length === 0) return;
+
+                                                let tbody: HTMLElement | null = null;
+                                                try {
+                                                    tbody = (this as any).api().table().body() as HTMLElement;
+                                                } catch (e) {
+                                                    try {
+                                                        tbody = eligibleTableRef.current?.getApi?.()?.table?.()?.body?.() as HTMLElement;
+                                                    } catch (e2) { }
+                                                }
+                                                if (!tbody) return;
+
+                                                const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                                                const regex = new RegExp(`(${escaped})`, 'gi');
+
+                                                tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
+                                                    if (td.querySelector('.promote-now-btn')) return;
+
+                                                    const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
+                                                    const textNodes: Text[] = [];
+                                                    while (walker.nextNode()) {
+                                                        textNodes.push(walker.currentNode as Text);
+                                                    }
+
+                                                    textNodes.forEach((node) => {
+                                                        const text = node.textContent || '';
+                                                        if (!regex.test(text)) return;
+                                                        regex.lastIndex = 0;
+
+                                                        const span = document.createElement('span');
+                                                        span.innerHTML = text.replace(
+                                                            regex,
+                                                            '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
+                                                        );
+                                                        node.parentNode?.replaceChild(span, node);
+                                                    });
+                                                });
+                                            },
+                                        } as any}
+                                        className="ledger-table eligible-table"
+                                        search={searchQuery}
+                                    />
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </TabsContent>
+
+                    <TabsContent value="history">
+                        <Card className="border-0 shadow-lg bg-white dark:bg-slate-800 rounded-3xl overflow-hidden">
+                            <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">
+                                <CardTitle className="flex items-center gap-3 text-slate-800 dark:text-slate-100">
+                                    <div className="flex items-center gap-2 flex-row-reverse">
+                                        <TrendingUp className="w-5 h-5 text-blue-600" />
+                                        <span className="text-right font-bold">كشف ببيانات الترقيات الحالية</span>
+                                    </div>
+                                </CardTitle>
+                            </CardHeader>
+                            <div className="p-4 md:p-6">
+                                <div className="w-full rounded-2xl overflow-hidden border border-slate-50 dark:border-slate-900 bg-white">
+                                    <CustomDataTable
+                                        ref={tableRef}
+                                        columns={tableColumns}
+                                        ajax={ajaxOptions}
+                                        options={{
+                                            processing: true,
+                                            serverSide: true,
+                                            scrollX: true,
+                                            searching: false,
+                                            ordering: true,
+                                            layout: {
+                                                topStart: 'buttons',
+                                            },
+                                            buttons: [
+                                                'copy',
+                                                'csv',
+                                                'excel',
+                                                'pdf',
+                                                'print',
+                                                'colvis',
+                                            ],
+                                            language: {
+                                                emptyTable: `<div class="text-center py-10 text-slate-500 font-bold">لا توجد سجلات ترقيات حالياً</div>`,
+                                                zeroRecords: "لم يتم العثور على نتائج تطابق هذا البحث",
+                                                info: "عرض _START_ إلى _END_ من أصل _TOTAL_ ترقية",
+                                                infoEmpty: "عرض 0 إلى 0 من أصل 0 سجل",
+                                                infoFiltered: "(تمت التصفية من إجمالي _MAX_ ترقية)",
+                                                lengthMenu: "عرض _MENU_",
+                                                search: "بحث:",
+                                                loadingRecords: "جاري التحميل...",
+                                                processing: "جاري المعالجة...",
+                                                paginate: {
+                                                    first: "الأول",
+                                                    last: "الأخير",
+                                                    next: "التالي",
+                                                    previous: "السابق"
+                                                }
+                                            },
+                                            drawCallback: function () {
+                                                const searchTerm = searchRef.current;
+                                                if (!searchTerm || searchTerm.trim().length === 0) return;
+
+                                                let tbody: HTMLElement | null = null;
+                                                try {
+                                                    tbody = (this as any).api().table().body() as HTMLElement;
+                                                } catch (e) {
+                                                    try {
+                                                        tbody = tableRef.current?.getApi?.()?.table?.()?.body?.() as HTMLElement;
+                                                    } catch (e2) { }
+                                                }
+                                                if (!tbody) return;
+
+                                                const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                                                const regex = new RegExp(`(${escaped})`, 'gi');
+
+                                                tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
+                                                    if (td.querySelector('.ledger-entry-edit, .ledger-entry-delete')) return;
+
+                                                    const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
+                                                    const textNodes: Text[] = [];
+                                                    while (walker.nextNode()) {
+                                                        textNodes.push(walker.currentNode as Text);
+                                                    }
+
+                                                    textNodes.forEach((node) => {
+                                                        const text = node.textContent || '';
+                                                        if (!regex.test(text)) return;
+                                                        regex.lastIndex = 0;
+
+                                                        const span = document.createElement('span');
+                                                        span.innerHTML = text.replace(
+                                                            regex,
+                                                            '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
+                                                        );
+                                                        node.parentNode?.replaceChild(span, node);
+                                                    });
+                                                });
+                                            },
+                                        } as any}
+                                        className="ledger-table promotions-table"
+                                        search={searchQuery}
+                                    />
+                                </div>
+                            </div>
+                        </Card>
+                    </TabsContent>
+                </Tabs>
+            </div>
+
+            <LedgerRegisterDialog
+                open={registerDialogOpen}
+                ledger={registerDialogOpen ? ledger : null}
+                entry={editingEntry}
+                entryIndex={editingIndex}
+                onClose={handleCloseDialog}
+                onRefresh={reloadTable}
+            />
+
+            <AlertDialog open={promotionConfirmOpen} onOpenChange={setPromotionConfirmOpen}>
+                <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">
+                    <AlertDialogHeader className="text-right">
+                        <AlertDialogTitle className="text-2xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-3">
+                            <TrendingUp className="w-8 h-8 text-green-600" />
+                            تأكيد تنفيذ الترقية
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-lg leading-relaxed pt-2">
+                            هل أنت متأكد من ترقية الفرد <strong className="text-blue-600">{selectedForPromotion?.personnel?.name}</strong>؟
+
+                            <div className="max-h-[60vh] overflow-y-auto px-1 mt-4">
+                                <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-2">
+                                    <div className="flex justify-between items-center">
+                                        <span className="text-sm">الرتبة الحالية:</span>
+                                        <Badge variant="outline">{selectedForPromotion?.current_rank?.title}</Badge>
+                                    </div>
+                                    <div className="flex justify-between items-center">
+                                        <span className="text-sm">تاريخ الترقية (الاستحقاق):</span>
+                                        <span className="font-bold text-blue-600">{toArabicNumerals(selectedForPromotion?.due_date || '')}</span>
+                                    </div>
+                                    <div className="flex justify-center py-1">
+                                        <ArrowRight className="w-4 h-4 text-slate-400 rotate-180" />
+                                    </div>
+                                    <div className="flex justify-between items-center text-green-600 font-bold">
+                                        <span className="text-sm">الرتبة الجديدة:</span>
+                                        <Badge className="bg-green-600">{selectedForPromotion?.next_rank?.title}</Badge>
+                                    </div>
+
+                                    <div className="pt-4 space-y-2 border-t border-slate-200 dark:border-slate-700 mt-2">
+                                        <Label className="text-xs font-bold text-slate-500 flex items-center gap-1.5 flex-row-reverse">
+                                            تاريخ تنفيذ الترقية
+                                            <Calendar className="w-3 h-3" />
+                                        </Label>
+                                        <MyDatePicker
+                                            value={selectedPromotionDate}
+                                            onChange={(date) => setSelectedPromotionDate(date || '')}
+                                            placeholder="اختر تاريخ الترقية"
+                                        />
+                                        <p className="text-[10px] text-slate-400 text-right">
+                                            * سيتم استخدام هذا التاريخ لتحديث بيانات الفرد وسجل الترقيات.
+                                        </p>
+                                    </div>
+
+                                    <div className="space-y-2 mt-4">
+                                        <Label className="text-xs font-bold text-slate-500 flex items-center gap-1.5 flex-row-reverse">
+                                            رقم القرار الوزاري
+                                            <ShieldAlert className="w-3 h-3 text-blue-500" />
+                                        </Label>
+                                        <Input
+                                            value={decisionNumber}
+                                            onChange={(e) => setDecisionNumber(e.target.value)}
+                                            placeholder="أدخل رقم القرار الصادر بالترقية"
+                                            className="h-11 rounded-xl bg-white border-slate-200 focus:border-blue-500 focus:ring-blue-500/20 text-right font-bold"
+                                        />
+                                    </div>
+
+                                    <div className="pt-4 border-t border-slate-200 dark:border-slate-700 mt-4">
+                                        <ReminderSection
+                                            enableReminder={enableReminder}
+                                            onEnableChange={setEnableReminder}
+                                            remindAt={remindAt}
+                                            onDateChange={setRemindAt}
+                                            remindTime={remindTime}
+                                            onTimeChange={setRemindTime}
+                                            frequency={frequency}
+                                            onFrequencyChange={setFrequency}
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-row-reverse gap-4 pt-6">
+                        <AlertDialogAction
+                            onClick={handlePromote}
+                            className="bg-green-600 hover:bg-green-700 text-white font-bold h-12 px-8 rounded-2xl shadow-lg shadow-green-500/20 active:scale-95 transition-all text-base flex-1"
+                        >
+                            تنفيذ الترقية
+                        </AlertDialogAction>
+                        <AlertDialogCancel className="font-bold h-12 px-8 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all text-base flex-1">
+                            تراجع
+                        </AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">
+                    <AlertDialogHeader className="text-right">
+                        <AlertDialogTitle className="text-2xl font-black text-slate-800 dark:text-slate-100">
+                            تأكيد حذف الترقية؟
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-lg leading-relaxed">
+                            سيتم حذف هذا السجل نهائياً. هل أنت متأكد من رغبتك في المتابعة؟
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-row-reverse gap-4 pt-6">
+                        <AlertDialogAction
+                            onClick={handleDelete}
+                            className="bg-red-600 hover:bg-red-700 text-white font-bold h-12 px-8 rounded-2xl shadow-lg shadow-red-500/20 active:scale-95 transition-all text-base"
+                        >
+                            نعم، أحذف السجل
+                        </AlertDialogAction>
+                        <AlertDialogCancel className="font-bold h-12 px-8 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all text-base">
+                            تراجع
+                        </AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </DashboardLayout>
+    );
+}

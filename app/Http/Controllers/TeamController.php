@@ -1,0 +1,629 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Team;
+use App\Models\Personnel;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Yajra\DataTables\Facades\DataTables;
+use App\Models\LedgerEntry;
+use App\Models\LedgerEntryValue;
+use App\Models\LedgerDefinition;
+use App\Services\NotificationService;
+use App\Events\LedgerEntryCreated;
+use App\Helpers\ArabicHelper;
+
+class TeamController extends Controller
+{
+    protected $notificationService;
+
+    public function __construct(NotificationService $notificationService)
+    {
+        $this->notificationService = $notificationService;
+    }
+    public function index()
+    {
+        // Auto-archive teams that have passed their end_date
+        Team::where('status', 'active')
+            ->whereDate('end_date', '<', now())
+            ->update(['status' => 'archived']);
+
+        return Inertia::render('dashboard/teams/index');
+    }
+
+    public function data(Request $request)
+    {
+        $status = $request->get('status', 'active');
+        $type = $request->get('type');
+        
+        $query = Team::withCount('personnel');
+
+        if ($status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        if ($type) {
+            $query->where('type', $type);
+        }
+
+        return DataTables::of($query)
+            ->addIndexColumn()
+            ->make(true);
+    }
+
+    public function statistics()
+    {
+        // Get unique personnel counts per team type
+        $stats = \Illuminate\Support\Facades\DB::table('teams')
+            ->join('team_personnel', 'teams.id', '=', 'team_personnel.team_id')
+            ->select('teams.type', \Illuminate\Support\Facades\DB::raw('count(distinct team_personnel.personnel_id) as total'))
+            ->groupBy('teams.type')
+            ->get();
+
+        return response()->json($stats);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'nullable|string|max:255',
+            'type' => 'required|string|max:255',
+            'location' => 'nullable|string|max:255',
+            'description' => 'nullable|string',
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date',
+            'member_ids' => 'nullable|array',
+            'member_ids.*' => 'exists:personnel,id',
+        ]);
+
+        if (empty($validated['name'])) {
+            $validated['name'] = $validated['type'];
+        }
+
+        $team = Team::create($validated);
+
+        if (!empty($validated['member_ids'])) {
+            $team->personnel()->sync($validated['member_ids']);
+            
+            // Auto-register members in the ledger
+            $this->registerTeamMembersInLedger($team);
+        }
+
+        $this->notificationService->notifyTeamCreated($team);
+
+        return redirect()->back()->with('success', 'تم إنشاء الفرقة وتسجيل الأفراد في الدفتر بنجاح');
+    }
+
+    public function update(Request $request, Team $team)
+    {
+        $validated = $request->validate([
+            'name' => 'nullable|string|max:255',
+            'type' => 'required|string|max:255',
+            'location' => 'nullable|string|max:255',
+            'description' => 'nullable|string',
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date',
+            'status' => 'nullable|in:active,completed,archived',
+            'member_ids' => 'nullable|array',
+            'member_ids.*' => 'exists:personnel,id',
+        ]);
+
+        if (empty($validated['name'])) {
+            $validated['name'] = $validated['type'];
+        }
+
+        $team->update($validated);
+        $this->syncTeamChangesInLedger($team);
+
+        if (isset($validated['member_ids'])) {
+            // Get old member IDs before sync
+            $oldMemberIds = $team->personnel()->pluck('personnel.id')->toArray();
+            
+            $team->personnel()->sync($validated['member_ids']);
+            
+            // Find new members (members that weren't in the team before)
+            $newMemberIds = array_diff($validated['member_ids'], $oldMemberIds);
+            
+            // Register only new members in the ledger
+            if (!empty($newMemberIds)) {
+                $this->registerTeamMembersInLedger($team, $newMemberIds);
+            }
+        }
+
+        return redirect()->back()->with('success', 'تم تحديث الفرقة بنجاح');
+    }
+
+    public function destroy(Team $team)
+    {
+        $team->delete();
+        return redirect()->back()->with('success', 'تم حذف الفرقة بنجاح');
+    }
+
+    public function archive(Team $team)
+    {
+        $team->update(['status' => 'archived']);
+        return redirect()->back()->with('success', 'تم نقل الفرقة للأرشيف');
+    }
+
+    public function complete(Team $team)
+    {
+        $team->update(['status' => 'archived']);
+        $this->notificationService->notifyTeamCompleted($team);
+        return redirect()->back()->with('success', 'تم نقل الفرقة للأرشيف');
+    }
+
+
+
+    public function saveResults(Request $request, Team $team)
+    {
+        $validated = $request->validate([
+            'results' => 'required|array',
+            'results.*' => 'nullable|string|max:255',
+        ]);
+
+        foreach ($validated['results'] as $personnelId => $result) {
+            $team->personnel()->updateExistingPivot($personnelId, ['result' => $result]);
+        }
+
+        // Sync with Ledger immediately for these members
+        // We need to update results in the appropriate ledger for each member
+        $isPromotionTraining = stripos($team->type, 'التأهيل للترقي') !== false || 
+                               stripos($team->name, 'التأهيل للترقي') !== false;
+
+        foreach ($validated['results'] as $personnelId => $result) {
+            if (empty($result)) continue;
+
+            // Find the member to determine their ledger
+            $member = Personnel::with(['rank', 'rank.rankCategory'])->find($personnelId);
+            if (!$member) continue;
+
+            $ledgerId = $this->getLedgerIdForMember($member, $team);
+
+            if (!$ledgerId) continue;
+
+            $ledgerDef = LedgerDefinition::find($ledgerId);
+            if (!$ledgerDef) continue;
+
+            $resultField = $ledgerDef->fields->where('key', 'result')->first();
+            $decisionField = $ledgerDef->fields->where('key', 'ministerialDecisionNumber')->first(); // for mission ledger
+            $fieldToUpdate = ($ledgerId === 'peacekeeping-mission-ledger') ? $decisionField : $resultField;
+
+            if ($fieldToUpdate) {
+                $entry = LedgerEntry::where('ledger_id', $ledgerId)
+                    ->where('person_id', $personnelId)
+                    ->where('team_id', $team->id)
+                    ->first();
+
+                if ($entry) {
+                    LedgerEntryValue::updateOrCreate(
+                        [
+                            'entry_id' => $entry->id,
+                            'field_id' => $fieldToUpdate->id,
+                        ],
+                        [
+                            'value_string' => (string)$result,
+                        ]
+                    );
+                }
+            }
+        }
+
+        // Check if all members have a result to archive the team
+        $team->load(['personnel.rank']); 
+        
+        $isComplete = $team->personnel->isNotEmpty() && $team->personnel->every(function ($member) {
+            return !empty($member->pivot->result);
+        });
+
+        if ($isComplete) {
+            $team->update(['status' => 'archived']);
+            $this->notificationService->notifyTeamCompleted($team);
+            return redirect()->back()->with('success', 'تم حفظ النتائج وأرشفة الفريق وتحديث بيانات الدفتر');
+        }
+
+        return redirect()->back()->with('success', 'تم حفظ النتائج وتحديث الدفتر');
+    }
+
+
+    public function teamsReport()
+    {
+        return Inertia::render('dashboard/teams/TeamsReport', [
+            'allTeams' => \App\Models\CourseType::all(),
+        ]);
+    }
+
+    public function teamsReportData(Request $request)
+    {
+        $courseTypeIds = $request->get('team_ids', []);
+        $courseTypes = \App\Models\CourseType::whereIn('id', $courseTypeIds)->get();
+        $typeNames = $courseTypes->pluck('name')->toArray();
+
+        $personnel = Personnel::whereHas('teams', function($q) use ($typeNames) {
+                $q->whereIn('teams.type', $typeNames);
+            })
+            ->with(['rank', 'department', 'subDepartment', 'teams' => function($q) use ($typeNames) {
+                $q->whereIn('teams.type', $typeNames)->withPivot('result');
+            }])
+            ->get();
+
+        $completedPersonnel = [];
+        $notCompletedPersonnel = [];
+
+        foreach ($personnel as $person) {
+            $allCompleted = $person->teams->isNotEmpty() && $person->teams->every(function ($team) {
+                return !empty($team->pivot->result);
+            });
+
+            if ($allCompleted) {
+                $completedPersonnel[] = $person;
+            } else {
+                $notCompletedPersonnel[] = $person;
+            }
+        }
+
+        return response()->json([
+            'teams' => $courseTypes,
+            'completedPersonnel' => $completedPersonnel,
+            'notCompletedPersonnel' => $notCompletedPersonnel,
+            'absentPersonnel' => Personnel::whereDoesntHave('teams', function($q) use ($typeNames) {
+                $q->whereIn('teams.type', $typeNames);
+            })->with(['rank', 'subDepartment'])->get(),
+        ]);
+    }
+
+    public function personnelByType($type)
+    {
+        $personnel = Personnel::whereHas('teams', function($q) use ($type) {
+                $q->where('type', $type);
+            })
+            ->with(['rank', 'department', 'subDepartment', 'governorate', 'teams' => function($q) use ($type) {
+                $q->where('type', $type)->withPivot('result');
+            }])
+            ->get();
+
+        return Inertia::render('dashboard/teams/PersonnelByType', [
+            'type' => $type,
+            'personnel' => $personnel,
+        ]);
+    }
+
+    public function restore(Request $request, Team $team)
+    {
+        $data = ['status' => 'active'];
+        if ($request->has('end_date')) {
+            $data['end_date'] = $request->end_date;
+        }
+        $team->update($data);
+        return redirect()->back()->with('success', 'تم استعادة الفرقة بنجاح');
+    }
+
+    public function searchPersonnel(Request $request)
+    {
+        $search = $request->get('q');
+        $query = Personnel::query();
+        
+        \App\Helpers\ArabicHelper::wrapSearchQuery($query, 'name', $search);
+        $query->orWhere('police_number', 'like', "%{$search}%");
+        
+        $personnel = $query->with('rank')
+            ->limit(10)
+            ->get()
+            ->map(function ($p) {
+                return [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'police_number' => $p->police_number,
+                    'rank' => $p->rank ? $p->rank->title : '',
+                ];
+            });
+
+        return response()->json($personnel);
+    }
+    
+    public function members(Team $team)
+    {
+        return response()->json($team->personnel()->with('rank')->get()->map(function($p) {
+            return [
+                'id' => $p->id,
+                'name' => $p->name,
+                'police_number' => $p->police_number,
+                'rank' => $p->rank,
+                'result' => $p->pivot->result,
+            ];
+        }));
+    }
+
+    /**
+     * Register team members in the appropriate ledger based on team type and member rank
+     */
+    protected function registerTeamMembersInLedger(Team $team, array $memberIds = null)
+    {
+        // Get team members to register
+        $members = $memberIds 
+            ? $team->personnel()->with(['rank', 'rank.rankCategory'])->whereIn('personnel.id', $memberIds)->get()
+            : $team->personnel()->with(['rank', 'rank.rankCategory'])->get();
+
+        if ($members->isEmpty()) {
+            return;
+        }
+
+        // Check if this is a promotion training team (التأهيل للترقي)
+        $isPromotionTraining = stripos($team->type, 'التأهيل للترقي') !== false || 
+                               stripos($team->name, 'التأهيل للترقي') !== false;
+
+        // Group members by their appropriate ledger
+        $membersByLedger = [];
+
+        foreach ($members as $member) {
+            $ledgerId = $this->getLedgerIdForMember($member, $team);
+
+            if (!isset($membersByLedger[$ledgerId])) {
+                $membersByLedger[$ledgerId] = [];
+            }
+            $membersByLedger[$ledgerId][] = $member;
+        }
+
+        // Register members in their respective ledgers
+        foreach ($membersByLedger as $ledgerId => $ledgerMembers) {
+            $this->registerMembersInSpecificLedger($team, $ledgerMembers, $ledgerId);
+        }
+    }
+
+    /**
+     * Register members in a specific ledger
+     */
+    protected function registerMembersInSpecificLedger(Team $team, array $members, string $ledgerId)
+    {
+        $ledgerDef = LedgerDefinition::find($ledgerId);
+        if (!$ledgerDef) {
+            \Log::warning("Ledger not found: {$ledgerId}");
+            return;
+        }
+
+        // Pre-fetch fields map
+        $fieldsMap = $ledgerDef->fields->keyBy('key');
+
+        // Get the current max serial number for this ledger
+        $maxSerial = LedgerEntry::where('ledger_id', $ledgerId)->max('serial_number') ?? 0;
+
+        foreach ($members as $member) {
+            // Check if member already has an entry in this ledger for this team
+            $existingEntry = LedgerEntry::where('ledger_id', $ledgerId)
+                ->where('person_id', $member->id)
+                ->where('team_id', $team->id)
+                ->first();
+
+            if ($existingEntry) {
+                continue; // Skip if already registered
+            }
+
+            // Create Entry
+            $entry = LedgerEntry::create([
+                'ledger_id' => $ledgerId,
+                'person_id' => $member->id,
+                'serial_number' => ++$maxSerial,
+                'team_id' => $team->id,
+            ]);
+
+            // Map Values based on Ledger Type
+            $values = [];
+            if ($ledgerId === 'peacekeeping-mission-ledger') {
+                $values = [
+                    'serialNumber' => $maxSerial,
+                    'fullName' => $member->name,
+                    'policeNumber' => $member->police_number,
+                    'rank' => $member->rank ? $member->rank->title : '',
+                    'country' => $team->location,
+                    'destinationEntity' => $team->name,
+                    'travelDate' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
+                    'returnDate' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                ];
+            } elseif ($ledgerId === 'promotion-training-groups-ledger') {
+                // Promotion training ledger
+                $values = [
+                    'serialNumber' => $maxSerial,
+                    'policeNumber' => $member->police_number,
+                    'rank' => $member->rank ? $member->rank->title : '',
+                    'fullName' => $member->name,
+                    'groupType' => $team->type,
+                    'startDate' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
+                    'endDate' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                    'notes' => $team->description ?? '',
+                ];
+            } else {
+                // Educational teams ledgers (assistants/officers/soldiers)
+                $values = [
+                    'serialNumber' => $maxSerial,
+                    'rank' => $member->rank ? $member->rank->title : '',
+                    'fullName' => $member->name,
+                    'teamUnit' => $member->department ? $member->department->name : '',
+                    'teamType' => $team->type,
+                    'location' => $team->location ?? '',
+                    'durationFrom' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
+                    'durationTo' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                    'notes' => $team->description ?? '',
+                ];
+            }
+
+            foreach ($values as $key => $value) {
+                if ($value === null || $value === '') continue;
+
+                $field = $fieldsMap->get($key);
+                if (!$field) continue;
+
+                $data = [
+                    'entry_id' => $entry->id,
+                    'field_id' => $field->id,
+                    'value_string' => null,
+                    'value_number' => null,
+                    'value_date' => null,
+                    'value_boolean' => null,
+                ];
+
+                switch ($field->type) {
+                    case 'number':
+                        $data['value_number'] = $value;
+                        break;
+                    case 'date':
+                        $data['value_date'] = $value;
+                        break;
+                    case 'boolean':
+                        $data['value_boolean'] = (bool)$value;
+                        break;
+                    default: // text, textarea, select, etc.
+                        $data['value_string'] = (string)$value;
+                        break;
+                }
+
+                LedgerEntryValue::create($data);
+            }
+
+            // Fire the event for notifications
+            event(new LedgerEntryCreated($entry->load(['person', 'values']), $ledgerDef, auth()->user()));
+        }
+    }
+
+    /**
+     * Sync team attribute changes (dates, location, etc) to existing ledger entries
+     */
+    protected function syncTeamChangesInLedger(Team $team)
+    {
+        $entries = LedgerEntry::where('team_id', $team->id)->get();
+        
+        foreach ($entries as $entry) {
+            $ledgerDef = LedgerDefinition::find($entry->ledger_id);
+            if (!$ledgerDef) continue;
+            
+            $fieldsMap = $ledgerDef->fields->keyBy('key');
+            $values = [];
+            
+            if ($entry->ledger_id === 'peacekeeping-mission-ledger') {
+                $values = [
+                    'country' => $team->location,
+                    'destinationEntity' => $team->name,
+                    'travelDate' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
+                    'returnDate' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                ];
+            } elseif ($entry->ledger_id === 'promotion-training-groups-ledger') {
+                $values = [
+                    'groupType' => $team->type,
+                    'startDate' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
+                    'endDate' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                    'notes' => $team->description ?? '',
+                ];
+            } else {
+                // Educational teams ledgers
+                $values = [
+                    'teamType' => $team->type,
+                    'location' => $team->location ?? '',
+                    'durationFrom' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
+                    'durationTo' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                    'notes' => $team->description ?? '',
+                ];
+            }
+            
+            foreach ($values as $key => $value) {
+                // We update or create fields to ensure data consistency even if fields were missing
+                $field = $fieldsMap->get($key);
+                if (!$field) continue;
+                
+                $data = [
+                    'entry_id' => $entry->id,
+                    'field_id' => $field->id,
+                    'value_string' => null,
+                    'value_number' => null,
+                    'value_date' => null,
+                    'value_boolean' => null,
+                ];
+
+                switch ($field->type) {
+                    case 'number':
+                        $data['value_number'] = $value;
+                        break;
+                    case 'date':
+                        $data['value_date'] = $value;
+                        break;
+                    case 'boolean':
+                        $data['value_boolean'] = (bool)$value;
+                        break;
+                    default:
+                        $data['value_string'] = (string)$value;
+                        break;
+                }
+
+                LedgerEntryValue::updateOrCreate(
+                    [
+                        'entry_id' => $entry->id,
+                        'field_id' => $field->id,
+                    ],
+                    $data
+                );
+            }
+        }
+    }
+
+    /**
+     * Determine the appropriate ledger ID for a member in a team.
+     */
+    protected function getLedgerIdForMember(Personnel $member, Team $team): ?string
+    {
+        // 1. Check for specific team types first
+        if ($team->type === 'un_mission') {
+            return 'peacekeeping-mission-ledger';
+        }
+
+        $isPromotionTraining = mb_stripos($team->type, 'التأهيل للترقي') !== false || 
+                               mb_stripos($team->name, 'التأهيل للترقي') !== false;
+                               
+        if ($isPromotionTraining) {
+            return 'promotion-training-groups-ledger';
+        }
+
+        // 2. Educational teams - route based on rank
+        $rankTitle = ArabicHelper::normalize($member->rank ? $member->rank->title : '');
+        $rankCategoryName = ArabicHelper::normalize($member->rank && $member->rank->rankCategory 
+            ? $member->rank->rankCategory->name 
+            : '');
+
+        // Match keywords (normalized)
+        $assistantKeywords = [
+            ArabicHelper::normalize('أمين'),
+            ArabicHelper::normalize('مساعد'),
+            ArabicHelper::normalize('ملازم'),
+            ArabicHelper::normalize('نقيب'),
+            ArabicHelper::normalize('رائد'),
+            ArabicHelper::normalize('مقدم'),
+            ArabicHelper::normalize('عقيد'),
+            ArabicHelper::normalize('عميد'),
+            ArabicHelper::normalize('لواء'),
+            ArabicHelper::normalize('مراقب'), // Added for "مراقب شرطة" which was missing
+            ArabicHelper::normalize('معاون'), // Added for "معاون امن" which was missing
+            ArabicHelper::normalize('مندوب'), // Added for "مندوب شرطة" which was missing
+        ];
+
+        $officerKeywords = [
+            ArabicHelper::normalize('رقيب'),
+            ArabicHelper::normalize('مساعد أول'), // Note: this might overlap with 'مساعد' but Assistant-1 is usually NCO
+            ArabicHelper::normalize('صف'),
+            ArabicHelper::normalize('عريف'),
+        ];
+
+        // Check for Assistants/Officers (Educational Teams Assistants Ledger)
+        foreach ($assistantKeywords as $keyword) {
+            if (mb_stripos($rankTitle, $keyword) !== false) {
+                return 'educational-teams-assistants-ledger';
+            }
+        }
+
+        // Check for NCOs (Educational Teams Officers Ledger)
+        foreach ($officerKeywords as $keyword) {
+            if (mb_stripos($rankTitle, $keyword) !== false || mb_stripos($rankCategoryName, $keyword) !== false) {
+                return 'educational-teams-officers-ledger';
+            }
+        }
+
+        // Default to Soldiers Ledger
+        return 'educational-teams-soldiers-ledger';
+    }
+}

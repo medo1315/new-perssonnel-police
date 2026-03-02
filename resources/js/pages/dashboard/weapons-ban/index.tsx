@@ -1,0 +1,122 @@
+import { Head, useRemember } from '@inertiajs/react';
+import { DashboardLayout } from '@/layouts/dashboard-layout';
+import { ShieldAlert, Stethoscope, Scale, ShieldX } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { toArabicNumerals } from '@/lib/utils';
+import { usePermissions } from '@/hooks/usePermissions';
+import { Badge } from '@/components/ui/badge';
+import { useState, useEffect, useCallback } from 'react';
+import axios from 'axios';
+import { PageGradientHeader } from '@/components/PageGradientHeader';
+import { WeaponsBanManagement } from './components/WeaponsBanManagement';
+
+export default function WeaponsBan() {
+    const { can } = usePermissions();
+    const [counts, setCounts] = useState({ medical: 0, criminal: 0, political: 0 });
+    const [activeTab, setActiveTab] = useRemember('medical', 'weapons-ban-active-tab');
+
+    const fetchCounts = useCallback(() => {
+        // Fetch counts for all three ledgers using the specialized counts endpoint
+        Promise.all([
+            axios.get('/api/ledgers/weapons-ban-medical-ledger/weapons-ban-counts'),
+            axios.get('/api/ledgers/weapons-ban-criminal-ledger/weapons-ban-counts'),
+            axios.get('/api/ledgers/weapons-ban-political-ledger/weapons-ban-counts')
+        ]).then(([medicalRes, criminalRes, politicalRes]) => {
+            setCounts({
+                medical: medicalRes.data.active || 0,
+                criminal: criminalRes.data.active || 0,
+                political: politicalRes.data.active || 0
+            });
+        }).catch(err => console.error('Failed to fetch weapons ban counts', err));
+    }, []);
+
+    useEffect(() => {
+        fetchCounts();
+    }, [fetchCounts]);
+
+    if (!can('view-dashboard')) {
+        return (
+            <DashboardLayout>
+                <div className="flex h-[60vh] items-center justify-center">
+                    <div className="text-center space-y-4">
+                        <div className="bg-orange-50 dark:bg-orange-900/20 p-6 rounded-full inline-block">
+                            <ShieldAlert className="w-12 h-12 text-orange-600" />
+                        </div>
+                        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200">عفواً، ليس لديك صلاحية لعرض ممنوعين من حمل السلاح</h2>
+                        <p className="text-slate-600 dark:text-slate-400">الرجاء التواصل مع مسؤول النظام لطلب الصلاحيات اللازمة.</p>
+                    </div>
+                </div>
+            </DashboardLayout>
+        );
+    }
+
+    return (
+        <DashboardLayout>
+            <Head title="ممنوعين من حمل السلاح" />
+            <div className="space-y-6" dir="rtl">
+                <PageGradientHeader
+                    title="ممنوعين من حمل السلاح"
+                    description="متابعة الأفراد الممنوعين من حمل السلاح لأسباب طبية أو جنائية أو احترازية"
+                >
+                    <div className="flex w-full items-center justify-between gap-6 text-right">
+                        <div className="flex-1 text-right space-y-3">
+                            <div>
+                                <h1 className="text-3xl text-white">ممنوعين من حمل السلاح</h1>
+                                <p className="text-lg text-blue-100 dark:text-blue-200 mt-2">متابعة الأفراد الممنوعين من حمل السلاح لأسباب طبية أو جنائية أو احترازية</p>
+                            </div>
+                        </div>
+                        <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/15 backdrop-blur-sm">
+                            <ShieldAlert className="w-10 h-10 text-white" />
+                        </div>
+                    </div>
+                </PageGradientHeader>
+
+                {/* التبويبات */}
+                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" dir="rtl">
+                    <TabsList className="w-full grid grid-cols-3 h-16 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200 dark:border-slate-800 rounded-2xl p-2 mb-8 shadow-sm">
+                        <TabsTrigger
+                            value="medical"
+                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center gap-2 flex-row-reverse text-base h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold"
+                        >
+                            <Badge variant="secondary" className="px-1.5 h-5 min-w-[20px] justify-center bg-pink-100 text-pink-700 dark:bg-pink-900/30 dark:text-pink-300">
+                                {toArabicNumerals(counts.medical)}
+                            </Badge>
+                            <Stethoscope className="w-4 h-4" />
+                            طبي
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="criminal"
+                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center gap-2 flex-row-reverse text-base h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold"
+                        >
+                            <Badge variant="secondary" className="px-1.5 h-5 min-w-[20px] justify-center bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300">
+                                {toArabicNumerals(counts.criminal)}
+                            </Badge>
+                            <Scale className="w-4 h-4" />
+                            جنائي
+                        </TabsTrigger>
+                        <TabsTrigger
+                            value="political"
+                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center gap-2 flex-row-reverse text-base h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold"
+                        >
+                            <Badge variant="secondary" className="px-1.5 h-5 min-w-[20px] justify-center bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300">
+                                {toArabicNumerals(counts.political)}
+                            </Badge>
+                            <ShieldX className="w-4 h-4" />
+                            احترازي
+                        </TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="medical" className="mt-0 space-y-4">
+                        <WeaponsBanManagement type="medical" onRefreshCounts={fetchCounts} />
+                    </TabsContent>
+                    <TabsContent value="criminal" className="mt-0 space-y-4">
+                        <WeaponsBanManagement type="criminal" onRefreshCounts={fetchCounts} />
+                    </TabsContent>
+                    <TabsContent value="political" className="mt-0 space-y-4">
+                        <WeaponsBanManagement type="political" onRefreshCounts={fetchCounts} />
+                    </TabsContent>
+                </Tabs>
+            </div>
+        </DashboardLayout>
+    );
+}

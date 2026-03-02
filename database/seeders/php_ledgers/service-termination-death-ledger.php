@@ -1,0 +1,20 @@
+<?php
+
+return [
+    'id'          => 'service-termination-death-ledger',
+    'name'        => 'دفتر قيد إنهاء الخدمة للوفاة - الوفاة الاصابية - استشهاد',
+    'description' => 'تسجيل ومتابعة إنهاء الخدمة للوفاة والوفاة اصابة والاستشهاد.',
+    'category'    => 'دفاتر إنهاء الخدمة',
+
+    'fields' => [
+        ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
+        ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
+        ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+        ['id' => 'fullName', 'label' => 'اســــــــــــم رباعيـــــا', 'type' => 'text'],
+        ['id' => 'birthDate', 'label' => 'تاريخ الميلاد', 'type' => 'date'],
+        ['id' => 'serviceTerminationDate', 'label' => 'تاريخ إنهاء الخدمة', 'type' => 'date'],
+        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
+        ['id' => 'decisionNumberAndDate', 'label' => 'رقم القرار وتاريخة', 'type' => 'text'],
+        ['id' => 'terminationReason', 'label' => 'سبب الإنهـــــاء', 'type' => 'text'],
+],
+];
