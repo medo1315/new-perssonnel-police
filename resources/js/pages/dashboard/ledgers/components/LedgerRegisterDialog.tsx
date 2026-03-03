@@ -443,7 +443,26 @@ export function LedgerRegisterDialog({
       }
     }
   }, [ledger?.id, formValues.banDate, formValues.duration, formValues.liftDate]);
+// Auto-calculate renewalDate for medical-decisions-ledger
+  useEffect(() => {
+    if (ledger?.id === 'medical-decisions-ledger' && formValues.lastDecisionDate && formValues.decisionDuration) {
+      const startDate = new Date(formValues.lastDecisionDate);
+      if (!isNaN(startDate.getTime())) {
+        const durationMonths = parseInt(formValues.decisionDuration.value || formValues.decisionDuration);
+        if (!isNaN(durationMonths)) {
+          const renewalDate = new Date(startDate);
+          renewalDate.setMonth(renewalDate.getMonth() + durationMonths);
 
+          // Format to yyyy-mm-dd
+          const formattedRenewalDate = formatDateForInput(renewalDate);
+
+          if (formValues.renewalDate !== formattedRenewalDate) {
+            setFormValues(prev => ({ ...prev, renewalDate: formattedRenewalDate }));
+          }
+        }
+      }
+    }
+  }, [ledger?.id, formValues.lastDecisionDate, formValues.decisionDuration, formValues.renewalDate]);
   // Auto-select person when initialPersonId is provided (for new entries)
   useEffect(() => {
     if (open && ledger && !entry && initialPersonId) {
@@ -854,12 +873,12 @@ export function LedgerRegisterDialog({
       }}
     >
       <DialogContent
-        className="sm:max-w-[900px] max-h-[90vh]"
+        className="sm:max-w-[900px] max-h-[90vh] flex flex-col overflow-hidden"
         dir="rtl"
         onPointerDownOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => e.preventDefault()}
       >
-        <DialogHeader className="text-right">
+        <DialogHeader className="text-right shrink-0">
           <DialogTitle className="text-xl font-semibold text-slate-800">
             تسجيل قيد جديد في {ledger.name}
           </DialogTitle>
@@ -867,9 +886,9 @@ export function LedgerRegisterDialog({
             أدخل بيانات القيد كما هي موجودة في الدفتر الورقي لضمان اكتمال السجل الإلكتروني.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-0">
-          <div className="max-h-[calc(90vh-140px)] overflow-y-auto px-1">
-            <div className="space-y-6 py-4 px-1 pb-40">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-0 flex-1 min-h-0">
+          <div className="overflow-y-auto px-1 flex-1">
+            <div className="space-y-6 py-4 px-1 pb-6">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                 {ledger?.fields?.map((field: LedgerField) => renderField(field))}
                 {!ledger?.fields?.some((f: LedgerField) => f.key === 'notes') && (
@@ -932,17 +951,17 @@ export function LedgerRegisterDialog({
               </div>
             )}
           </div>
-        <DialogFooter className="flex-row-reverse gap-3 border-t pt-4">
-          <Button type="submit" className="bg-green-600 hover:bg-green-700 text-white gap-2 px-6">
-            <Save className="w-4 h-4" />
-            حفظ القيد
-          </Button>
-          <Button type="button" variant="outline" onClick={onClose} className="px-6">
-            إلغاء
-          </Button>
-        </DialogFooter>
-      </form>
-    </DialogContent>
+          <DialogFooter className="flex-row-reverse gap-3 border-t pt-4 mt-4 shrink-0">
+            <Button type="submit" className="bg-green-600 hover:bg-green-700 text-white gap-2 px-6">
+              <Save className="w-4 h-4" />
+              حفظ القيد
+            </Button>
+            <Button type="button" variant="outline" onClick={onClose} className="px-6">
+              إلغاء
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
     </Dialog >
   );
 }

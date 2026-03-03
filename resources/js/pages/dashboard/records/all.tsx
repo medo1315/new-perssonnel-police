@@ -520,7 +520,7 @@ export default function AllRecordsPage({ }: AllRecordsPageProps) {
                   options={{
                     processing: true,
                     serverSide: true,
-                    pageLength: 10,
+                    pageLength: 25,
                     scrollX: true,
                     autoWidth: false,
                     searching: true,

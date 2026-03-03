@@ -408,7 +408,7 @@ export default function Evaluation() {
                 options={{
                   processing: false,
                   serverSide: true,
-                  pageLength: 10,
+                  pageLength: 25,
                   scrollX: true,
                   searching: false,
                   ordering: true,

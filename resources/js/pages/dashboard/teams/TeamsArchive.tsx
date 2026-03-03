@@ -22,6 +22,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { ViewMembersDialog } from './ViewMembersDialog';
 
 export function TeamsArchive() {
     const { can } = usePermissions();
@@ -40,6 +41,11 @@ export function TeamsArchive() {
     // Permanent Delete State
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [teamToDeleteId, setTeamToDeleteId] = useState<number | null>(null);
+
+    // View Members State
+    const [isViewMembersModalOpen, setIsViewMembersModalOpen] = useState(false);
+    const [viewTeamContent, setViewTeamContent] = useState<any>(null);
+    const [viewTeamMembers, setViewTeamMembers] = useState<any[]>([]);
 
     const handleRestoreClick = (team: any) => {
         setSelectedTeam(team);
@@ -105,82 +111,16 @@ export function TeamsArchive() {
         });
     };
 
-    const formatMembersList = (members: any[]) => {
-        if (!members || members.length === 0) {
-            return '<div class="p-4 text-center text-slate-500">لا يوجد أفراد مسجلين في هذه الفرقة</div>';
-        }
-
-        return `
-            <div class="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl m-2 border border-slate-200/60 dark:border-slate-700">
-                <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-200/50 dark:border-slate-700/50">
-                    <span class="text-xs font-bold text-slate-600 dark:text-slate-300">أفراد الفرقة (أرشيف)</span>
-                    <span class="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold">${toArabicNumerals(members.length)} فرد</span>
-                </div>
-                <div class="max-h-[350px]" style="scrollbar-width: thin;">
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; padding-right: 4px;">
-                        ${members.map((member, index) => `
-                            <div class="flex items-center gap-2.5 py-2.5 px-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow transition-all group">
-                                <span class="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-xs font-bold flex items-center justify-center flex-shrink-0 leading-none pt-[6px] pr-[-1px]">${toArabicNumerals(index + 1)}</span>
-                                <a href="${route('personnel.view', member.id)}" class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate flex-1 min-w-0 group-hover:text-blue-600 transition-colors">${member.rank?.title || ''} / ${member.name}</a>
-                                <span class="text-[11px] font-medium text-slate-500 flex-shrink-0 font-mono">${toArabicNumerals(member.police_number)}</span>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold flex-shrink-0 ${member.result ? 'bg-blue-50 text-blue-600 border border-blue-100' : 'bg-amber-50 text-amber-500 border border-amber-100'}">${member.result || 'لم ترصد'}</span>
-                                <button class="edit-member-result-btn p-1 rounded text-blue-500 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-all flex-shrink-0 ml-1" 
-                                        data-member-id="${member.id}" 
-                                        data-member-name="${member.name}" 
-                                        data-member-rank="${member.rank?.title || ''}"
-                                        data-current-result="${member.result || ''}">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                                </button>
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-            </div>
-        `;
-    };
-
-    const handleToggleMembers = async (btn: HTMLElement, rowData: any) => {
-        const api = tableRef.current.getApi();
-        const tr = btn.closest('tr');
-        if (!tr) return;
-        const row = api.row(tr);
-
-        if (row.child.isShown()) {
-            row.child.hide();
-            tr.classList.remove('shown');
-            btn.classList.remove('bg-blue-600', 'text-white');
-            btn.classList.add('bg-blue-50', 'text-blue-600');
-        } else {
-            row.child('<div class="p-4 text-center text-blue-600 animate-pulse font-bold">جاري تحميل الأفراد...</div>').show();
-            tr.classList.add('shown');
-            btn.classList.remove('bg-blue-50', 'text-blue-600');
-            btn.classList.add('bg-blue-600', 'text-white');
-
-            try {
-                const response = await fetch(route('teams.members', rowData.id));
-                const members = await response.json();
-                const childContent = formatMembersList(members);
-                row.child(childContent).show();
-
-                // Add listeners to edit buttons in the child row
-                setTimeout(() => {
-                    const childRow = tr.nextElementSibling;
-                    if (childRow) {
-                        childRow.querySelectorAll('.edit-member-result-btn').forEach((btn: any) => {
-                            btn.onclick = () => {
-                                handleEditResultClick({
-                                    id: btn.getAttribute('data-member-id'),
-                                    name: btn.getAttribute('data-member-name'),
-                                    rank: { title: btn.getAttribute('data-member-rank') },
-                                    result: btn.getAttribute('data-current-result')
-                                }, rowData.id);
-                            };
-                        });
-                    }
-                }, 0);
-            } catch (error) {
-                row.child('<div class="p-4 text-center text-red-600 font-bold">حدث خطأ أثناء تحميل الأفراد</div>').show();
-            }
+    const handleViewMembers = async (rowData: any) => {
+        setViewTeamContent(rowData);
+        setViewTeamMembers([]);
+        setIsViewMembersModalOpen(true);
+        try {
+            const response = await fetch(route('teams.members', rowData.id));
+            const members = await response.json();
+            setViewTeamMembers(members);
+        } catch (error) {
+            toast.error('حدث خطأ أثناء تحميل الأفراد');
         }
     };
 
@@ -227,7 +167,7 @@ export function TeamsArchive() {
                             buttons: ['pdf', 'print'],
                             searching: true,
                             ordering: true,
-                            pageLength: 10,
+                            pageLength: 25,
                         } as any}
                         columns={[
                             {
@@ -313,7 +253,7 @@ export function TeamsArchive() {
                                 btn.onclick = (e: any) => {
                                     e.preventDefault();
                                     const row = tableRef.current.getApi().row(btn.closest('tr')).data();
-                                    handleToggleMembers(btn as HTMLElement, row);
+                                    handleViewMembers(row);
                                 };
                             });
                         }}
@@ -440,6 +380,25 @@ export function TeamsArchive() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            <ViewMembersDialog
+                isOpen={isViewMembersModalOpen}
+                onClose={() => setIsViewMembersModalOpen(false)}
+                team={viewTeamContent}
+                members={viewTeamMembers}
+                theme="slate"
+                subtitle="عرض وتعديل نتائج قائمة الأفراد المنضمين لهذه الفرقة (أرشيف)"
+                renderAction={(member) => (
+                    <button
+                        onClick={() => handleEditResultClick(member, viewTeamContent?.id)}
+                        className="p-1 px-2 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-600 hover:text-white dark:bg-blue-900/30 dark:hover:bg-blue-800 transition-all ml-1 w-full text-center flex justify-center items-center gap-1 shadow-sm"
+                        title="تعديل النتيجة"
+                    >
+                        <Edit2 className="w-3.5 h-3.5" />
+                        <span className="text-[10px] font-bold">تعديل</span>
+                    </button>
+                )}
+            />
         </div>
     );
 }

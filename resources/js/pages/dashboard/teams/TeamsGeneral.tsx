@@ -22,6 +22,7 @@ import { highlightOptionLabel } from '@/lib/highlightMatch';
 import { COURSE_TYPE_NAMES } from '@/types/course-types';
 import { usePermissions } from '@/hooks/usePermissions';
 import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
+import { ViewMembersDialog } from './ViewMembersDialog';
 
 export function TeamsGeneral() {
     const { can } = usePermissions();
@@ -33,6 +34,11 @@ export function TeamsGeneral() {
     const [isAddCourseTypeOpen, setIsAddCourseTypeOpen] = useState(false);
     const [newCourseTypeName, setNewCourseTypeName] = useState('');
     const [isSavingCourseType, setIsSavingCourseType] = useState(false);
+
+    // View Members State
+    const [isViewMembersModalOpen, setIsViewMembersModalOpen] = useState(false);
+    const [viewTeamContent, setViewTeamContent] = useState<any>(null);
+    const [viewTeamMembers, setViewTeamMembers] = useState<any[]>([]);
 
     const courseTypeOptions = useMemo(() => courseTypes.map((type: any) => ({
         value: type.code || type.name,
@@ -143,59 +149,18 @@ export function TeamsGeneral() {
         }
     };
 
-    const formatMembersList = (members: any[]) => {
-        if (!members || members.length === 0) {
-            return '<div class="p-4 text-center text-slate-500">لا يوجد أفراد في هذه الفرقة حالياً</div>';
-        }
-        console.log(members);
-        return `
-            <div class="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl m-2 border border-slate-200/60 dark:border-slate-700">
-                <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-200/50 dark:border-slate-700/50">
-                    <span class="text-xs font-bold text-slate-600 dark:text-slate-300">أفراد الفرقة</span>
-                    <span class="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-[11px] font-bold">${toArabicNumerals(members.length)} فرد</span>
-                </div>
-                <div class="max-h-[350px]" style="scrollbar-width: thin;">
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; padding-right: 4px;">
-                        ${members.map((member, index) => `
-                            <a href="${route('personnel.view', member.id)}" class="flex items-center gap-2.5 py-2.5 px-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/10 hover:border-blue-200 transition-all shadow-sm hover:shadow">
-                                <span class="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center justify-center flex-shrink-0 leading-none pt-[6px] pr-[-1px]">${toArabicNumerals(index + 1)}</span>
-                                <span class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate flex-1 min-w-0">${member.rank?.title || ''} / ${member.name}</span>
-                                ${member.sub_department?.name ? `<span class="text-[10px] text-slate-500 truncate max-w-[80px] flex-shrink-0 bg-slate-50 dark:bg-slate-800/50 px-1.5 py-0.5 rounded">${member.sub_department.name}</span>` : ''}
-                                <span class="text-[11px] font-medium text-slate-500 flex-shrink-0 font-mono">${toArabicNumerals(member.police_number)}</span>
-                            </a>
-                        `).join('')}
-                    </div>
-                </div>
-            </div>
-        `;
-    };
-
-    const handleToggleMembers = async (btn: HTMLElement, rowData: any) => {
-        const api = tableRef.current.getApi();
-        const tr = btn.closest('tr');
-        if (!tr) return;
-        const row = api.row(tr);
-
-        if (row.child.isShown()) {
-            row.child.hide();
-            tr.classList.remove('shown');
-            btn.classList.remove('bg-green-600', 'text-white');
-            btn.classList.add('bg-green-50', 'text-green-600');
-        } else {
-            row.child('<div class="p-4 text-center text-green-600 animate-pulse font-bold">جاري تحميل الأفراد...</div>').show();
-            tr.classList.add('shown');
-            btn.classList.remove('bg-green-50', 'text-green-600');
-            btn.classList.add('bg-green-600', 'text-white');
-
-            try {
-                const response = await fetch(route('teams.members', rowData.id), {
-                    credentials: 'include'
-                });
-                const members = await response.json();
-                row.child(formatMembersList(members)).show();
-            } catch (error) {
-                row.child('<div class="p-4 text-center text-red-600 font-bold">حدث خطأ أثناء تحميل الأفراد</div>').show();
-            }
+    const handleViewMembers = async (rowData: any) => {
+        setViewTeamContent(rowData);
+        setViewTeamMembers([]);
+        setIsViewMembersModalOpen(true);
+        try {
+            const response = await fetch(route('teams.members', rowData.id), {
+                credentials: 'include'
+            });
+            const members = await response.json();
+            setViewTeamMembers(members);
+        } catch (error) {
+            toast.error('حدث خطأ أثناء تحميل الأفراد');
         }
     };
 
@@ -273,7 +238,7 @@ export function TeamsGeneral() {
                             buttons: ['pdf', 'print'],
                             searching: true,
                             ordering: true,
-                            pageLength: 10,
+                            pageLength: 25,
                         } as any}
                         columns={[
                             {
@@ -375,7 +340,7 @@ export function TeamsGeneral() {
                                 btn.onclick = (e: any) => {
                                     e.preventDefault();
                                     const row = tableRef.current.getApi().row(btn.closest('tr')).data();
-                                    handleToggleMembers(btn as HTMLElement, row);
+                                    handleViewMembers(row);
                                 };
                             });
                         }}
@@ -627,6 +592,13 @@ export function TeamsGeneral() {
                     </div>
                 </DialogContent>
             </Dialog>
+
+            <ViewMembersDialog
+                isOpen={isViewMembersModalOpen}
+                onClose={() => setIsViewMembersModalOpen(false)}
+                team={viewTeamContent}
+                members={viewTeamMembers}
+            />
         </div>
     );
 }

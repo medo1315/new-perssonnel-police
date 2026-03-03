@@ -155,6 +155,8 @@
         }
     },
     "dependencies": {
-        "install": "^0.13.0"
+        "install": "^0.13.0",
+        "react-tailwindcss-datepicker": "^2.0.0",
+        "xlsx": "^0.18.5"
     }
 }

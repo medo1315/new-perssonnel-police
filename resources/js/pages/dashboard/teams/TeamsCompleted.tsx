@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { usePermissions } from '@/hooks/usePermissions';
+import { ViewMembersDialog } from './ViewMembersDialog';
 
 export function TeamsCompleted() {
     const { can } = usePermissions();
@@ -20,6 +21,11 @@ export function TeamsCompleted() {
     const [teamMembers, setTeamMembers] = useState<any[]>([]);
     const [results, setResults] = useState<{ [key: number]: string }>({});
     const [processing, setProcessing] = useState(false);
+
+    // View Members State
+    const [isViewMembersModalOpen, setIsViewMembersModalOpen] = useState(false);
+    const [viewTeamContent, setViewTeamContent] = useState<any>(null);
+    const [viewTeamMembers, setViewTeamMembers] = useState<any[]>([]);
 
     const handleManageResults = async (team: any) => {
         setSelectedTeam(team);
@@ -59,57 +65,16 @@ export function TeamsCompleted() {
 
 
 
-    const formatMembersList = (members: any[]) => {
-        if (!members || members.length === 0) {
-            return '<div class="p-4 text-center text-slate-500">لا يوجد أفراد مسجلين</div>';
-        }
-
-        return `
-            <div class="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl m-2 border border-slate-200/60 dark:border-slate-700">
-                <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-200/50 dark:border-slate-700/50">
-                    <span class="text-xs font-bold text-slate-600 dark:text-slate-300">أفراد الفرقة المكتملة</span>
-                    <span class="px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 text-[11px] font-bold">${toArabicNumerals(members.length)} فرد</span>
-                </div>
-                <div class="max-h-[350px]" style="scrollbar-width: thin;">
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; padding-right: 4px;">
-                        ${members.map((member, index) => `
-                            <div class="flex items-center gap-2.5 py-2.5 px-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow transition-all">
-                                <span class="w-6 h-6 rounded-full bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 text-xs font-bold flex items-center justify-center flex-shrink-0 leading-none pt-[6px] pr-[-1px]">${toArabicNumerals(index + 1)}</span>
-                                <span class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate flex-1 min-w-0">${member.rank?.title || ''} / ${member.name}</span>
-                                <span class="text-[11px] font-medium text-slate-500 flex-shrink-0 font-mono">${toArabicNumerals(member.police_number)}</span>
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold flex-shrink-0 ${member.result ? 'bg-green-50 text-green-600 border border-green-100' : 'bg-amber-50 text-amber-500 border border-amber-100'}">${member.result || 'لم ترصد'}</span>
-                            </div>
-                        `).join('')}
-                    </div>
-                </div>
-            </div>
-        `;
-    };
-
-    const handleToggleMembers = async (btn: HTMLElement, rowData: any) => {
-        const api = tableRef.current.getApi();
-        const tr = btn.closest('tr');
-        if (!tr) return;
-        const row = api.row(tr);
-
-        if (row.child.isShown()) {
-            row.child.hide();
-            tr.classList.remove('shown');
-            btn.classList.remove('bg-blue-600', 'text-white');
-            btn.classList.add('bg-blue-50', 'text-blue-600');
-        } else {
-            row.child('<div class="p-4 text-center text-blue-600 animate-pulse font-bold">جاري تحميل الأفراد...</div>').show();
-            tr.classList.add('shown');
-            btn.classList.remove('bg-blue-50', 'text-blue-600');
-            btn.classList.add('bg-blue-600', 'text-white');
-
-            try {
-                const response = await fetch(route('teams.members', rowData.id));
-                const members = await response.json();
-                row.child(formatMembersList(members)).show();
-            } catch (error) {
-                row.child('<div class="p-4 text-center text-red-600 font-bold">حدث خطأ أثناء تحميل الأفراد</div>').show();
-            }
+    const handleViewMembers = async (rowData: any) => {
+        setViewTeamContent(rowData);
+        setViewTeamMembers([]);
+        setIsViewMembersModalOpen(true);
+        try {
+            const response = await fetch(route('teams.members', rowData.id));
+            const members = await response.json();
+            setViewTeamMembers(members);
+        } catch (error) {
+            toast.error('حدث خطأ أثناء تحميل الأفراد');
         }
     };
 
@@ -156,7 +121,7 @@ export function TeamsCompleted() {
                             buttons: ['pdf', 'print'],
                             searching: true,
                             ordering: true,
-                            pageLength: 10,
+                            pageLength: 25,
                         } as any}
                         columns={[
                             {
@@ -225,7 +190,7 @@ export function TeamsCompleted() {
                                 btn.onclick = (e: any) => {
                                     e.preventDefault();
                                     const row = tableRef.current.getApi().row(btn.closest('tr')).data();
-                                    handleToggleMembers(btn as HTMLElement, row);
+                                    handleViewMembers(row);
                                 };
                             });
                         }}
@@ -291,6 +256,14 @@ export function TeamsCompleted() {
                     </div>
                 </DialogContent>
             </Dialog>
+
+            <ViewMembersDialog
+                isOpen={isViewMembersModalOpen}
+                onClose={() => setIsViewMembersModalOpen(false)}
+                team={viewTeamContent}
+                members={viewTeamMembers}
+                theme="green"
+            />
         </div>
     );
 }

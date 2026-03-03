@@ -51,7 +51,7 @@ function Calendar({
   const months = React.useMemo(() => {
     return Array.from({ length: 12 }, (_, i) => ({
       value: i.toString(),
-      label: format(setMonth(new Date(), i), "LLLL", { locale: props.locale }),
+      label: format(setMonth(new Date(), i), "LLLL", { locale: props.locale as any }),
     }));
   }, [props.locale]);
 
@@ -69,95 +69,98 @@ function Calendar({
         classNames={{
           months: "flex flex-col",
           month: "space-y-2",
-          caption: "hidden",
+          month_caption: "hidden",
           caption_label: "hidden",
           nav: "hidden",
-          table: "w-full border-collapse",
-          head_row: "flex justify-center gap-0.5",
-          head_cell: "text-slate-400 dark:text-slate-500 rounded-md w-7 font-bold text-[10px] uppercase text-center flex items-center justify-center",
-          row: "flex justify-center gap-0.5 mt-0.5",
-          cell: cn(
+          month_grid: "w-full border-collapse",
+          weekdays: "flex justify-center gap-0.5",
+          weekday: "text-slate-400 dark:text-slate-500 rounded-md w-7 font-bold text-[10px] uppercase text-center flex items-center justify-center",
+          week: "flex justify-center gap-0.5 mt-0.5",
+          day: cn(
             "relative p-0 text-center text-sm focus-within:relative focus-within:z-20 flex items-center justify-center",
             props.mode === "range"
               ? "[&:has(>.day-range-end)]:rounded-r-md [&:has(>.day-range-start)]:rounded-l-md first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md"
               : "rounded-md"
           ),
-          day: cn(
+          day_button: cn(
             buttonVariants({ variant: "ghost" }),
             "size-7 p-0 font-bold hover:bg-blue-50 dark:hover:bg-blue-900/20 aria-selected:opacity-100 rounded-md transition-all duration-200 text-[11px] flex items-center justify-center"
           ),
-          day_range_start: "day-range-start aria-selected:bg-blue-600 aria-selected:text-white",
-          day_range_end: "day-range-end aria-selected:bg-blue-600 aria-selected:text-white",
-          day_selected: "bg-blue-600 text-white hover:bg-blue-700 hover:text-white focus:bg-blue-700 focus:text-white font-black shadow-sm",
-          day_today: "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-black ring-1 ring-inset ring-blue-100 dark:ring-blue-800",
-          day_outside: "day-outside text-slate-300 dark:text-slate-700 opacity-50 aria-selected:text-slate-400/50",
-          day_disabled: "text-slate-200 dark:text-slate-800 opacity-50",
-          day_hidden: "invisible",
+          range_start: "day-range-start aria-selected:bg-blue-600 aria-selected:text-white",
+          range_end: "day-range-end aria-selected:bg-blue-600 aria-selected:text-white",
+          selected: "bg-blue-600 text-white hover:bg-blue-700 hover:text-white focus:bg-blue-700 focus:text-white font-black shadow-sm",
+          today: "bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-black ring-1 ring-inset ring-blue-100 dark:ring-blue-800",
+          outside: "day-outside text-slate-300 dark:text-slate-700 opacity-50 aria-selected:text-slate-400/50",
+          disabled: "text-slate-200 dark:text-slate-800 opacity-50",
+          hidden: "invisible",
           ...classNames,
         }}
         components={{
-          Caption: ({ displayMonth }) => (
-            <div className="space-y-2 mb-2 p-1">
-              <div className="flex items-center justify-between gap-1 bg-slate-50 dark:bg-slate-800/50 p-1 rounded-lg border border-slate-100 dark:border-slate-800">
-                <div className="flex items-center">
-                  <button
-                    type="button"
-                    onClick={() => handleMonthChange(new Date(month.getFullYear(), month.getMonth() - 1))}
-                    className={cn(
-                      buttonVariants({ variant: "ghost", size: "icon" }),
-                      "size-6 rounded-md hover:bg-white dark:hover:bg-slate-800 transition-all"
-                    )}
-                  >
-                    <ChevronRight className="size-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleMonthChange(new Date(month.getFullYear(), month.getMonth() + 1))}
-                    className={cn(
-                      buttonVariants({ variant: "ghost", size: "icon" }),
-                      "size-6 rounded-md hover:bg-white dark:hover:bg-slate-800 transition-all"
-                    )}
-                  >
-                    <ChevronLeft className="size-3" />
-                  </button>
-                </div>
+          MonthCaption: ({ calendarMonth }) => {
+            const displayMonth = calendarMonth.date;
+            return (
+              <div className="space-y-2 mb-2 p-1">
+                <div className="flex items-center justify-between gap-1 bg-slate-50 dark:bg-slate-800/50 p-1 rounded-lg border border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => handleMonthChange(new Date(month.getFullYear(), month.getMonth() - 1))}
+                      className={cn(
+                        buttonVariants({ variant: "ghost", size: "icon" }),
+                        "size-6 rounded-md hover:bg-white dark:hover:bg-slate-800 transition-all"
+                      )}
+                    >
+                      <ChevronRight className="size-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMonthChange(new Date(month.getFullYear(), month.getMonth() + 1))}
+                      className={cn(
+                        buttonVariants({ variant: "ghost", size: "icon" }),
+                        "size-6 rounded-md hover:bg-white dark:hover:bg-slate-800 transition-all"
+                      )}
+                    >
+                      <ChevronLeft className="size-3" />
+                    </button>
+                  </div>
 
-                <div className="flex items-center gap-0.5 flex-1 min-w-0">
-                  <Select
-                    value={displayMonth.getMonth().toString()}
-                    onValueChange={(val) => handleMonthChange(setMonth(displayMonth, parseInt(val)))}
-                  >
-                    <SelectTrigger className="h-6 border-none bg-transparent hover:bg-white dark:hover:bg-slate-800 rounded-md font-bold text-[10px] shadow-none px-1 pr-3 min-w-0 overflow-hidden">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-lg border-slate-100 dark:border-slate-800">
-                      {months.map((m) => (
-                        <SelectItem key={m.value} value={m.value} className="text-xs font-bold rounded-md">
-                          {m.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="flex items-center gap-0.5 flex-1 min-w-0">
+                    <Select
+                      value={displayMonth.getMonth().toString()}
+                      onValueChange={(val) => handleMonthChange(setMonth(displayMonth, parseInt(val)))}
+                    >
+                      <SelectTrigger className="h-6 border-none bg-transparent hover:bg-white dark:hover:bg-slate-800 rounded-md font-bold text-[10px] shadow-none px-1 pr-3 min-w-0 overflow-hidden">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-lg border-slate-100 dark:border-slate-800">
+                        {months.map((m) => (
+                          <SelectItem key={m.value} value={m.value} className="text-xs font-bold rounded-md">
+                            {m.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
 
-                  <Select
-                    value={displayMonth.getFullYear().toString()}
-                    onValueChange={(val) => handleMonthChange(setYear(displayMonth, parseInt(val)))}
-                  >
-                    <SelectTrigger className="h-6 border-none bg-transparent hover:bg-white dark:hover:bg-slate-800 rounded-md font-bold text-[10px] shadow-none px-1 pr-3 min-w-[55px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-lg border-slate-100 dark:border-slate-800 max-h-[200px]">
-                      {years.map((y) => (
-                        <SelectItem key={y} value={y.toString()} className="text-xs font-bold rounded-md">
-                          {toArabicNumerals(y)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                    <Select
+                      value={displayMonth.getFullYear().toString()}
+                      onValueChange={(val) => handleMonthChange(setYear(displayMonth, parseInt(val)))}
+                    >
+                      <SelectTrigger className="h-6 border-none bg-transparent hover:bg-white dark:hover:bg-slate-800 rounded-md font-bold text-[10px] shadow-none px-1 pr-3 min-w-[55px]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-lg border-slate-100 dark:border-slate-800 max-h-[200px]">
+                        {years.map((y) => (
+                          <SelectItem key={y} value={y.toString()} className="text-xs font-bold rounded-md">
+                            {toArabicNumerals(y)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               </div>
-            </div>
-          )
+            );
+          }
         }}
         {...props}
       />
