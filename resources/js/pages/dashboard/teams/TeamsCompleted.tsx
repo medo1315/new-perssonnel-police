@@ -65,25 +65,22 @@ export function TeamsCompleted() {
         }
 
         return `
-            <div class="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl m-2 border border-slate-100 dark:border-slate-700">
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    ${members.map(member => `
-                        <div class="flex flex-col p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm text-right">
-                            <div class="flex items-center gap-3 mb-2">
-                                <div class="w-8 h-8 rounded-full bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-600 dark:text-blue-400 font-bold text-xs">
-                                    ${member.rank?.title?.charAt(0) || 'ف'}
-                                </div>
-                                <div class="flex flex-col">
-                                    <span class="font-bold text-slate-800 dark:text-slate-100 text-xs">${member.rank?.title || ''} / ${member.name}</span>
-                                    <span class="text-[10px] text-slate-500">${toArabicNumerals(member.police_number)}</span>
-                                </div>
+            <div class="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl m-2 border border-slate-200/60 dark:border-slate-700">
+                <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-200/50 dark:border-slate-700/50">
+                    <span class="text-xs font-bold text-slate-600 dark:text-slate-300">أفراد الفرقة المكتملة</span>
+                    <span class="px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 text-[11px] font-bold">${toArabicNumerals(members.length)} فرد</span>
+                </div>
+                <div class="max-h-[350px]" style="scrollbar-width: thin;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; padding-right: 4px;">
+                        ${members.map((member, index) => `
+                            <div class="flex items-center gap-2.5 py-2.5 px-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow transition-all">
+                                <span class="w-6 h-6 rounded-full bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 text-xs font-bold flex items-center justify-center flex-shrink-0 leading-none pt-[6px] pr-[-1px]">${toArabicNumerals(index + 1)}</span>
+                                <span class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate flex-1 min-w-0">${member.rank?.title || ''} / ${member.name}</span>
+                                <span class="text-[11px] font-medium text-slate-500 flex-shrink-0 font-mono">${toArabicNumerals(member.police_number)}</span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-bold flex-shrink-0 ${member.result ? 'bg-green-50 text-green-600 border border-green-100' : 'bg-amber-50 text-amber-500 border border-amber-100'}">${member.result || 'لم ترصد'}</span>
                             </div>
-                            <div class="mt-1 pt-2 border-t border-slate-50 dark:border-slate-800 flex items-center justify-between">
-                                <span class="text-[10px] font-bold text-slate-400">النتيجة:</span>
-                                <span class="text-xs font-bold text-blue-600 dark:text-blue-400">${member.result || 'لم ترصد'}</span>
-                            </div>
-                        </div>
-                    `).join('')}
+                        `).join('')}
+                    </div>
                 </div>
             </div>
         `;

@@ -246,21 +246,25 @@ export function TeamsManagement() {
         if (!members || members.length === 0) {
             return '<div class="p-4 text-center text-slate-500">لا يوجد أفراد في هذه الفرقة حالياً</div>';
         }
+        console.log(members);
 
         return `
-            <div class="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl m-2 border border-slate-100 dark:border-slate-700">
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                    ${members.map(member => `
-                        <a href="${route('personnel.view', member.id)}" class="flex items-center gap-3 p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm hover:border-blue-400 hover:shadow-md transition-all group/member">
-                            <div class="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-900/20 flex items-center justify-center text-blue-600 dark:text-blue-400 font-bold group-hover/member:bg-blue-600 group-hover/member:text-white transition-colors">
-                                ${member.rank?.title?.charAt(0) || 'ف'}
-                            </div>
-                            <div class="flex flex-col text-right">
-                                <span class="font-bold text-slate-800 dark:text-slate-100 text-sm group-hover/member:text-blue-600 transition-colors">${member.rank?.title || ''} / ${member.name}</span>
-                                <span class="text-xs text-slate-500">${toArabicNumerals(member.police_number)}</span>
-                            </div>
-                        </a>
-                    `).join('')}
+            <div class="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl m-2 border border-slate-200/60 dark:border-slate-700">
+                <div class="flex items-center justify-between mb-2 pb-2 border-b border-slate-200/50 dark:border-slate-700/50">
+                    <span class="text-xs font-bold text-slate-600 dark:text-slate-300">أفراد الفرقة</span>
+                    <span class="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-[11px] font-bold">${toArabicNumerals(members.length)} فرد</span>
+                </div>
+                <div class="max-h-[350px]" style="scrollbar-width: thin;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 8px; padding-right: 4px;">
+                        ${members.map((member, index) => `
+                            <a href="${route('personnel.view', member.id)}" class="flex items-center gap-2.5 py-2.5 px-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/10 hover:border-blue-200 transition-all shadow-sm hover:shadow">
+                                <span class="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center justify-center flex-shrink-0 leading-none pt-[6px] pr-[-1px]">${toArabicNumerals(index + 1)}</span>
+                                <span class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate flex-1 min-w-0">${member.rank?.title || ''} / ${member.name}</span>
+                                ${member.sub_department?.name ? `<span class="text-[10px] text-slate-500 truncate max-w-[80px] flex-shrink-0 bg-slate-50 dark:bg-slate-800/50 px-1.5 py-0.5 rounded">${member.sub_department.name}</span>` : ''}
+                                <span class="text-[11px] font-medium text-slate-500 flex-shrink-0 font-mono">${toArabicNumerals(member.police_number)}</span>
+                            </a>
+                        `).join('')}
+                    </div>
                 </div>
             </div>
         `;

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Head, useRemember } from '@inertiajs/react';
+import { Head, useRemember, usePage } from '@inertiajs/react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -9,11 +9,14 @@ import { TeamsSummary } from './TeamsSummary';
 import { TeamsArchive } from './TeamsArchive';
 import { Users, Archive, CheckCircle2, Layers } from 'lucide-react';
 
+import { toArabicNumerals } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ShieldAlert } from 'lucide-react';
 
 export default function TeamsPage() {
     const { can } = usePermissions();
+    const { activePersonnelCount, activePersonnel } = usePage().props as any;
     const [activeTab, setActiveTab] = useRemember('all_teams', 'teams-active-tab');
     return (
         <DashboardLayout>
@@ -78,7 +81,65 @@ export default function TeamsPage() {
                             <TeamsSummary />
                         </TabsContent>
 
-                        <TabsContent value="teams" className="mt-0 outline-none">
+                        <TabsContent value="teams" className="mt-0 outline-none space-y-4">
+                            <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                                        <Users className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                                    </div>
+                                    <div>
+                                        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">إجمالي الأفراد في الفرق النشطة</h3>
+                                        <p className="text-xs text-slate-500 dark:text-slate-400">جميع الأفراد المشاركين حالياً</p>
+                                    </div>
+                                </div>
+                                <Dialog>
+                                    <DialogTrigger asChild>
+                                        <button className="flex items-center gap-2 px-4 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg transition-colors border border-blue-100 dark:border-blue-800/50 cursor-pointer">
+                                            <span className="text-lg font-bold font-mono">{toArabicNumerals(activePersonnelCount || 0)}</span>
+                                            <span className="text-sm font-medium">فرد</span>
+                                        </button>
+                                    </DialogTrigger>
+                                    <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col" dir="rtl">
+                                        <DialogHeader>
+                                            <DialogTitle className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                                <Users className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                                                الأفراد في الفرق النشطة
+                                                <span className="text-sm bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full mr-2">
+                                                    {toArabicNumerals(activePersonnelCount || 0)} فرد
+                                                </span>
+                                            </DialogTitle>
+                                        </DialogHeader>
+                                        <div className="flex-1 overflow-y-auto pr-2" style={{ scrollbarWidth: 'thin' }}>
+                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '8px', paddingRight: '4px' }}>
+                                                {activePersonnel?.map((person: any, idx: number) => (
+                                                    // @ts-ignore
+                                                    <a key={person.id} href={route('personnel.view', person.id)} className="flex items-center gap-2.5 py-2.5 px-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/10 hover:border-blue-200 transition-all shadow-sm hover:shadow">
+                                                        <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center justify-center flex-shrink-0 leading-none pt-[6px] pr-[-1px]">
+                                                            {toArabicNumerals(idx + 1)}
+                                                        </span>
+                                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate flex-1 min-w-0">
+                                                            {person.rank} / {person.name}
+                                                        </span>
+                                                        {person.sub_department && (
+                                                            <span className="text-[10px] text-slate-500 truncate max-w-[80px] flex-shrink-0 bg-slate-50 dark:bg-slate-800/50 px-1.5 py-0.5 rounded">
+                                                                {person.sub_department}
+                                                            </span>
+                                                        )}
+                                                        <span className="text-[11px] font-medium text-slate-500 flex-shrink-0 font-mono">
+                                                            {toArabicNumerals(person.police_number)}
+                                                        </span>
+                                                    </a>
+                                                ))}
+                                                {!activePersonnel?.length && (
+                                                    <div className="col-span-full text-center py-8 text-slate-500 dark:text-slate-400 font-bold">
+                                                        لا يوجد أفراد في الفرق النشطة حالياً
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+                            </div>
                             <TeamsManagement />
                         </TabsContent>
 
@@ -88,6 +149,6 @@ export default function TeamsPage() {
                     </Tabs>
                 )}
             </div>
-        </DashboardLayout>
+        </DashboardLayout >
     );
 }

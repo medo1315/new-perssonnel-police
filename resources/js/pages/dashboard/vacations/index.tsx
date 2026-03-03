@@ -2,17 +2,20 @@ import { useState, useEffect, useRef } from 'react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { Head, router } from '@inertiajs/react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Plus, Calendar, Users, Clock, AlertCircle, FileText, Filter } from 'lucide-react';
+import { Plus, Calendar, Users, Clock, AlertCircle, FileText, Filter, Pencil, Trash2 } from 'lucide-react';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { route } from 'ziggy-js';
 import { AddVacationDialog } from './AddVacationDialog';
+import { EditVacationDialog } from './EditVacationDialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { usePermissions } from '@/hooks/usePermissions';
 import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
 import { toast } from 'sonner';
+import axios from 'axios';
 
 interface VacationEntry {
     id: number;
@@ -124,9 +127,26 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         {
             title: 'ملاحظات',
             data: 'notes',
-            className: 'text-right min-w-[150px]',
+            className: 'text-right min-w-[100px]',
             render: (data: any) => `<span class="text-sm font-medium text-slate-600 dark:text-slate-400">${data || '-'}</span>`,
         },
+        ...((can('edit-vacations') || can('delete-vacations')) ? [{
+            title: 'إجراءات',
+            data: null,
+            className: 'text-center w-24',
+            orderable: false,
+            searchable: false,
+            render: (_data: any, _type: any, row: any) => `
+                <div class="flex items-center justify-center gap-1">
+                    ${can('edit-vacations') ? `<button data-action="edit-vacation" data-vacation-id="${row.id}" class="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors" title="تعديل">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                    </button>` : ''}
+                    ${can('delete-vacations') ? `<button data-action="delete-vacation" data-vacation-id="${row.id}" class="p-1.5 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors" title="حذف">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    </button>` : ''}
+                </div>
+            `,
+        }] : []),
     ];
 
     const statCards = [
@@ -139,12 +159,32 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
     const [search, setSearch] = useState('');
     const [activeType, setActiveType] = useState<string | null>(null);
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+    const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+    const [editingVacation, setEditingVacation] = useState<VacationEntry | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<VacationEntry | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
     const searchRef = useRef<string>('');
 
     // Keep searchRef in sync
     useEffect(() => {
         searchRef.current = search;
     }, [search]);
+
+    const handleDelete = async (vacation: VacationEntry) => {
+        setIsDeleting(true);
+        try {
+            const response = await axios.delete(route('vacations.destroy', { id: vacation.id }));
+            if (response.data.success) {
+                toast.success(response.data.message);
+                router.reload();
+            }
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'حدث خطأ أثناء الحذف');
+        } finally {
+            setIsDeleting(false);
+            setDeleteTarget(null);
+        }
+    };
 
     useEffect(() => {
         const handleClick = (e: MouseEvent) => {
@@ -155,6 +195,25 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
                 const personId = nameEl.getAttribute('data-person-id');
                 if (personId && personId !== 'null') {
                     router.visit(route('personnel.view', { id: personId }));
+                }
+            }
+
+            const editEl = target.closest('[data-action="edit-vacation"]');
+            if (editEl) {
+                const vacId = Number(editEl.getAttribute('data-vacation-id'));
+                const vac = activeEntries.find(v => v.id === vacId);
+                if (vac) {
+                    setEditingVacation(vac);
+                    setIsEditDialogOpen(true);
+                }
+            }
+
+            const deleteEl = target.closest('[data-action="delete-vacation"]');
+            if (deleteEl) {
+                const vacId = Number(deleteEl.getAttribute('data-vacation-id'));
+                const vac = activeEntries.find(v => v.id === vacId);
+                if (vac) {
+                    setDeleteTarget(vac);
                 }
             }
         };
@@ -383,6 +442,35 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
                 onSuccess={() => router.reload()}
                 ledgerNames={ledgerNames}
             />
+
+            <EditVacationDialog
+                open={isEditDialogOpen}
+                onClose={() => { setIsEditDialogOpen(false); setEditingVacation(null); }}
+                onSuccess={() => router.reload()}
+                vacation={editingVacation}
+            />
+
+            <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>
+                <AlertDialogContent dir="rtl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>تأكيد حذف الأجازة</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            هل أنت متأكد من حذف أجازة <strong>{deleteTarget?.name}</strong> ({deleteTarget?.type})؟
+                            <br />لا يمكن التراجع عن هذا الإجراء.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex gap-3 sm:justify-start">
+                        <AlertDialogAction
+                            onClick={() => deleteTarget && handleDelete(deleteTarget)}
+                            className="bg-red-600 hover:bg-red-700 text-white"
+                            disabled={isDeleting}
+                        >
+                            {isDeleting ? 'جاري الحذف...' : 'حذف'}
+                        </AlertDialogAction>
+                        <AlertDialogCancel>إلغاء</AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </DashboardLayout >
     );
 }

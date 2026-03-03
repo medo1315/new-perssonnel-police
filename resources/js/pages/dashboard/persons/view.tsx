@@ -604,6 +604,7 @@ export default function PersonnelView() {
                                     indigo: 'bg-indigo-600 hover:bg-indigo-700',
                                     fuchsia: 'bg-fuchsia-600 hover:bg-fuchsia-700',
                                     slate: 'bg-slate-600 hover:bg-slate-700',
+                                    cyan: 'bg-cyan-600 hover:bg-cyan-700',
                                   };
                                   return colors[currentStatus.color] || 'bg-slate-500 hover:bg-slate-600';
                                 })()}`}

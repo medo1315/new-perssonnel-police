@@ -300,4 +300,54 @@ class VacationController extends Controller
             return response()->json(['success' => false, 'message' => 'حدث خطأ: ' . $e->getMessage()], 500);
         }
     }
+
+    public function update(Request $request, $id)
+    {
+        $request->validate([
+            'fromDate' => 'required|date',
+            'toDate' => 'required|date|after_or_equal:fromDate',
+            'notes' => 'nullable|string',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $entry = LedgerEntry::with('values.field')->findOrFail($id);
+            $ledgerId = $entry->ledger_id;
+
+            // Determine field keys based on ledger type
+            $fromKey = $ledgerId === 'special-leave-ledger' ? 'durationFrom' : 'fromDate';
+            $toKey = $ledgerId === 'special-leave-ledger' ? 'durationTo' : 'toDate';
+
+            // Update date values
+            foreach ($entry->values as $val) {
+                if ($val->field && $val->field->key === $fromKey) {
+                    $val->update(['value_date' => $request->input('fromDate')]);
+                } elseif ($val->field && $val->field->key === $toKey) {
+                    $val->update(['value_date' => $request->input('toDate')]);
+                } elseif ($val->field && $val->field->key === 'notes') {
+                    $val->update(['value_string' => $request->input('notes')]);
+                }
+            }
+
+            DB::commit();
+
+            return response()->json(['success' => true, 'message' => 'تم تعديل الأجازة بنجاح']);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['success' => false, 'message' => 'حدث خطأ: ' . $e->getMessage()], 500);
+        }
+    }
+
+    public function destroy($id)
+    {
+        try {
+            $entry = LedgerEntry::findOrFail($id);
+            $entry->delete(); // Cascade deletes values via FK
+
+            return response()->json(['success' => true, 'message' => 'تم حذف الأجازة بنجاح']);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => 'حدث خطأ: ' . $e->getMessage()], 500);
+        }
+    }
 }

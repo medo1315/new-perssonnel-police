@@ -44,6 +44,8 @@ Route::middleware(['auth'])->group(function () {
         // Vacations
         Route::get('vacations', [VacationController::class, 'index'])->name('vacations.index')->middleware('permission:view-vacations');
         Route::post('vacations/store', [VacationController::class, 'store'])->name('vacations.store')->middleware('permission:add-vacations');
+        Route::put('vacations/{id}', [VacationController::class, 'update'])->name('vacations.update')->middleware('permission:edit-vacations');
+        Route::delete('vacations/{id}', [VacationController::class, 'destroy'])->name('vacations.destroy')->middleware('permission:delete-vacations');
 
         // Missions
         Route::get('missions', function() {

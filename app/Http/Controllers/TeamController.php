@@ -29,7 +29,22 @@ class TeamController extends Controller
             ->whereDate('end_date', '<', now())
             ->update(['status' => 'archived']);
 
-        return Inertia::render('dashboard/teams/index');
+        $activePersonnel = Personnel::whereHas('teams', function($q) {
+            $q->where('status', 'active');
+        })->with(['rank', 'subDepartment'])->get();
+
+        return Inertia::render('dashboard/teams/index', [
+            'activePersonnelCount' => $activePersonnel->count(),
+            'activePersonnel' => $activePersonnel->map(function($p) {
+                return [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'police_number' => $p->police_number,
+                    'rank' => $p->rank ? $p->rank->title : '',
+                    'sub_department' => $p->subDepartment ? $p->subDepartment->name : '',
+                ];
+            }),
+        ]);
     }
 
     public function data(Request $request)
@@ -323,13 +338,14 @@ class TeamController extends Controller
     
     public function members(Team $team)
     {
-        return response()->json($team->personnel()->with('rank')->get()->map(function($p) {
+        return response()->json($team->personnel()->with('rank', 'subDepartment')->get()->map(function($p) {
             return [
                 'id' => $p->id,
                 'name' => $p->name,
                 'police_number' => $p->police_number,
                 'rank' => $p->rank,
                 'result' => $p->pivot->result,
+                'sub_department' => $p->subDepartment,
             ];
         }));
     }
