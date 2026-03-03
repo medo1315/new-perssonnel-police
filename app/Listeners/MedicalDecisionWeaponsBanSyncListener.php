@@ -5,6 +5,8 @@ namespace App\Listeners;
 use App\Events\LedgerEntryCreated;
 use App\Events\LedgerEntryUpdated;
 use App\Models\LedgerEntry;
+use App\Models\LedgerDefinition;
+use App\Models\LedgerEntryValue;
 use Illuminate\Support\Facades\Log;
 
 class MedicalDecisionWeaponsBanSyncListener
@@ -26,7 +28,13 @@ class MedicalDecisionWeaponsBanSyncListener
     }
 
     /**
-     * Sync weapons ban status based on medical decision
+     * Sync weapons ban status based on medical decision.
+     *
+     * When "إضافة لقائمة الممنوعين من حمل السلاح" is checked (true)
+     *   → ADD the person to weapons-ban-medical-ledger (if not already there).
+     *
+     * When unchecked (false / null)
+     *   → Remove their auto-created entry from weapons-ban-medical-ledger.
      */
     protected function syncWeaponsBan($entry, $ledger)
     {
@@ -35,37 +43,93 @@ class MedicalDecisionWeaponsBanSyncListener
             return;
         }
 
-        // Check if person_id exists
         if (!$entry->person_id) {
             return;
         }
 
-        // Get the removeFromWeaponsBan field value
-        $removeFromWeaponsBanField = $ledger->fields->firstWhere('key', 'removeFromWeaponsBan');
-        if (!$removeFromWeaponsBanField) {
+        // Load the field definition for the weapon ban checkbox
+        $banField = $ledger->fields->firstWhere('key', 'removeFromWeaponsBan');
+        if (!$banField) {
             return;
         }
 
-        $removeFromWeaponsBanValue = $entry->values
-            ->where('field_id', $removeFromWeaponsBanField->id)
+        // Get the checkbox value from this entry
+        $banValue = $entry->values
+            ->where('field_id', $banField->id)
             ->first();
 
-        $shouldRemove = $removeFromWeaponsBanValue && $removeFromWeaponsBanValue->value_boolean === true;
+        $shouldAdd = $banValue && $banValue->value_boolean === true;
 
-        if ($shouldRemove) {
-            // Find and delete all entries for this person in weapons-ban-medical-ledger
-            $weaponsBanEntries = LedgerEntry::where('ledger_id', 'weapons-ban-medical-ledger')
+        if ($shouldAdd) {
+            // Avoid duplicates: only add if not already in the ban ledger
+            $alreadyBanned = LedgerEntry::where('ledger_id', 'weapons-ban-medical-ledger')
                 ->where('person_id', $entry->person_id)
-                ->get();
+                ->exists();
 
-            foreach ($weaponsBanEntries as $weaponsBanEntry) {
-                try {
-                    $weaponsBanEntry->delete();
-                    Log::info("Removed person {$entry->person_id} from weapons-ban-medical-ledger due to medical decision");
-                } catch (\Exception $e) {
-                    Log::error("Failed to remove person {$entry->person_id} from weapons-ban-medical-ledger: " . $e->getMessage());
-                }
+            if ($alreadyBanned) {
+                Log::info("Person {$entry->person_id} is already in weapons-ban-medical-ledger. Skipping.");
+                return;
             }
+
+            // Load the weapons-ban-medical-ledger definition with its fields
+            $banLedger = LedgerDefinition::with('fields')->find('weapons-ban-medical-ledger');
+            if (!$banLedger) {
+                Log::error("weapons-ban-medical-ledger not found.");
+                return;
+            }
+
+            // Helper to get a text value from the medical decision entry by field key
+            $getVal = function (string $key) use ($entry, $ledger) {
+                $field = $ledger->fields->firstWhere('key', $key);
+                if (!$field) return null;
+                $val = $entry->values->where('field_id', $field->id)->first();
+                return $val ? $val->value_string : null;
+            };
+
+            // Create the new ban entry
+            $newEntry = LedgerEntry::create([
+                'ledger_id' => 'weapons-ban-medical-ledger',
+                'person_id' => $entry->person_id,
+            ]);
+
+            // Map fields from the medical entry → weapons ban ledger
+            $fieldMap = [
+                'fullName'     => $getVal('fullName'),
+                'rank'         => $getVal('rank'),
+                'policeNumber' => $getVal('policeNumber'),
+                'unit'         => $getVal('workUnit'),
+                'workUnit'     => $getVal('workUnit'),
+                'banReason'    => 'قرار طبي - ' . ($getVal('medicalCommitteeDecision66') ?? ''),
+                'banDate'      => now()->toDateString(),
+            ];
+
+            foreach ($banLedger->fields as $banLedgerField) {
+                $value = $fieldMap[$banLedgerField->key] ?? null;
+                if ($value === null) continue;
+
+                $valueData = [
+                    'entry_id' => $newEntry->id,
+                    'field_id' => $banLedgerField->id,
+                ];
+
+                if ($banLedgerField->type === 'date') {
+                    $valueData['value_date'] = $value;
+                } else {
+                    $valueData['value_string'] = $value;
+                }
+
+                LedgerEntryValue::create($valueData);
+            }
+
+            Log::info("Added person {$entry->person_id} to weapons-ban-medical-ledger via medical decision.");
+
+        } else {
+            // If unchecked, remove the auto-linked ban entry for this person
+            LedgerEntry::where('ledger_id', 'weapons-ban-medical-ledger')
+                ->where('person_id', $entry->person_id)
+                ->delete();
+
+            Log::info("Removed person {$entry->person_id} from weapons-ban-medical-ledger (checkbox unchecked).");
         }
     }
 

@@ -481,7 +481,7 @@ class LedgersController extends Controller
                             $entryValue['value_date'] = $value ? $value : null;
                             break;
                         case 'boolean':
-                            $entryValue['value_boolean'] = $value ? (bool)$value : null;
+                            $entryValue['value_boolean'] = ($value !== null && $value !== '') ? filter_var($value, FILTER_VALIDATE_BOOLEAN) : null;
                             break;
                         case 'multi-select':
                             if (is_array($value)) {
@@ -596,7 +596,7 @@ class LedgersController extends Controller
                             $entryValue['value_date'] = $value ? $value : null;
                             break;
                         case 'boolean':
-                            $entryValue['value_boolean'] = $value ? (bool)$value : null;
+                            $entryValue['value_boolean'] = ($value !== null && $value !== '') ? filter_var($value, FILTER_VALIDATE_BOOLEAN) : null;
                             break;
                         case 'multi-select':
                         case 'personnel-multi-select':
@@ -959,13 +959,18 @@ class LedgersController extends Controller
                     $formattedEntries = $entries->map(function ($entry) use ($ledger) {
                         $data = [
                             'id' => $entry->id,
-                            'serial_number' => $entry->serial_number,
+                            'serialNumber' => $entry->serial_number,
                             'notes' => $entry->notes,
                             'created_at' => $entry->created_at?->format('Y-m-d'),
                         ];
                         foreach ($ledger->fields as $field) {
                             $value = $entry->values->firstWhere('field_id', $field->id);
-                            $data[$field->key] = $value ? $this->getFieldValue($value, $field) : null;
+                            $val = $value ? $this->getFieldValue($value, $field) : null;
+                            
+                            // Don't overwrite basic info if already set and the value is null
+                            if ($val !== null || !isset($data[$field->key])) {
+                                $data[$field->key] = $val;
+                            }
                         }
                         return $data;
                     });

@@ -16,7 +16,14 @@ export const sortFieldsByOrder = (fields: LedgerField[]): LedgerField[] => {
 export const generateTableColumns = (ledger: LedgerDefinition | null): CustomColumn[] => {
   if (!ledger || !ledger.fields) return [];
 
-  const sortedFields = sortFieldsByOrder(ledger.fields).filter(f => f.key !== 'notes');
+  const sortedFields = sortFieldsByOrder(ledger.fields).filter(f => {
+    if (f.key === 'notes') return false;
+    // Hide non-essential columns for the medical ledger to save horizontal space
+    if (ledger.id === 'medical-decisions-ledger') {
+      if (f.key === 'policeNumber' || f.key === 'appointmentDate') return false;
+    }
+    return true;
+  });
   const columns: CustomColumn[] = sortedFields.map((field: LedgerField) => {
     const column: CustomColumn = {
       title: field.label,
@@ -25,6 +32,52 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
       orderable: true,
       searchable: true,
     };
+
+    // Shorten long column titles specifically for the medical decisions ledger
+    if (ledger.id === 'medical-decisions-ledger') {
+      if (field.key === 'commissionPresentationDate') column.title = 'ت. القومسيون';
+      if (field.key === 'commissionResult') column.title = 'النتيجة';
+      if (field.key === 'medicalCommitteeDecision66') column.title = 'قرار م51/66';
+      if (field.key === 'announcementDate') column.title = 'ت. الإعلان';
+      if (field.key === 'removeFromWeaponsBan') column.title = 'إضافة للممنوعين';
+      if (field.key === 'fullName') column.title = 'الاسم';
+      if (field.key === 'decision259') column.title = 'ق. 259';
+      if (field.key === 'lightWorkDecision') column.title = 'عمل خفيف';
+      if (field.key === 'mentalPatientsDecision') column.title = 'نفسيين';
+      if (field.key === 'workUnit') column.title = 'الجهة';
+      if (field.key === 'rank') column.title = 'الرتبة';
+      if (field.key === 'serialNumber') column.title = 'م';
+
+      // Render decision fields as clickable icons instead of raw text
+      const decisionFields: Record<string, { color: string; label: string }> = {
+        commissionResult: { color: 'amber', label: 'نتيجة القومسيون' },
+        medicalCommitteeDecision66: { color: 'purple', label: 'قرار م51/66' },
+        decision259: { color: 'blue', label: 'قرار 259' },
+        lightWorkDecision: { color: 'green', label: 'عمل خفيف' },
+        mentalPatientsDecision: { color: 'rose', label: 'نفسيين' },
+      };
+
+      if (decisionFields[field.key]) {
+        const { color, label } = decisionFields[field.key];
+        column.render = (data: any) => {
+          if (!data) return '<span class="text-slate-300">–</span>';
+          return `
+            <button
+              type="button"
+              class="view-reason-btn inline-flex items-center justify-center w-7 h-7 rounded-full bg-${color}-100 hover:bg-${color}-200 text-${color}-600 transition-colors shadow-sm"
+              data-reason="${encodeURIComponent(data)}"
+              title="${label}: ${data}"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                <path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+              </svg>
+            </button>
+          `;
+        };
+      }
+    }
 
     // Make fullName clickable to navigate to person profile
     if (field.key === 'fullName') {
@@ -71,6 +124,7 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
         return '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-400">لا</span>';
       };
     }
+
 
     // Handle date field to DD-MM-YYYY
     if (field.type === 'date') {

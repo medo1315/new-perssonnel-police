@@ -1,0 +1,388 @@
+import { useState, useEffect, useRef } from 'react';
+import { DashboardLayout } from '@/layouts/dashboard-layout';
+import { Head, router } from '@inertiajs/react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Plus, Calendar, Users, Clock, AlertCircle, FileText, Filter } from 'lucide-react';
+import { CustomDataTable } from '@/components/ui/data-table';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
+import { route } from 'ziggy-js';
+import { AddVacationDialog } from './AddVacationDialog';
+import { PageGradientHeader } from '@/components/PageGradientHeader';
+import { usePermissions } from '@/hooks/usePermissions';
+import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
+import { toast } from 'sonner';
+
+interface VacationEntry {
+    id: number;
+    person_id: number | null;
+    name: string;
+    rank: string;
+    sub_department: string;
+    type: string;
+    fromDate: string | null;
+    toDate: string | null;
+    duration: number;
+    notes: string;
+}
+
+interface Props {
+    counts: {
+        annual: number;
+        sick: number;
+        emergency: number;
+        special: number;
+    };
+    activeEntries: VacationEntry[];
+    fromDate: string;
+    toDate: string;
+    ledgerNames: {
+        annual: string;
+        sick: string;
+        emergency: string;
+        special: string;
+    };
+}
+
+export default function VacationsIndex({ counts, activeEntries, fromDate, toDate, ledgerNames }: Props) {
+    const { can } = usePermissions();
+
+    if (!can('view-vacations')) {
+        return (
+            <DashboardLayout>
+                <div className="flex h-[60vh] items-center justify-center">
+                    <div className="text-center space-y-4">
+                        <div className="bg-red-50 dark:bg-red-900/20 p-6 rounded-full inline-block">
+                            <Calendar className="w-12 h-12 text-red-600" />
+                        </div>
+                        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200">عفواً، ليس لديك صلاحية لعرض الأجازات</h2>
+                        <p className="text-slate-600 dark:text-slate-400">الرجاء التواصل مع مسؤول النظام لطلب الصلاحيات اللازمة.</p>
+                    </div>
+                </div>
+            </DashboardLayout>
+        );
+    }
+
+    const columns = [
+        {
+            title: 'م',
+            data: null,
+            className: 'text-center font-bold w-12',
+            render: (_data: any, _type: any, _row: any, meta: any) => toArabicNumerals(meta.row + 1),
+        },
+        {
+            title: 'الاسم',
+            data: 'name',
+            className: 'min-w-[140px]',
+            render: (data: any, _type: any, row: any) => `
+                <div class="flex flex-col text-right cursor-pointer group" data-action="view-name" data-person-id="${row.person_id}">
+                    <span class="font-bold text-blue-700 hover:text-blue-900 transition-colors">${data}</span>
+                    <span class="text-xs text-slate-500 font-bold">${row.rank}</span>
+                </div>
+            `,
+        },
+        {
+            title: 'جهة العمل',
+            data: 'sub_department',
+            className: 'min-w-[120px]',
+            render: (data: any) => `<span class="text-slate-700 dark:text-slate-200 font-bold">${data || '-'}</span>`,
+        },
+        {
+            title: 'نوع الأجازة',
+            data: 'type',
+            className: 'text-center min-w-[100px]',
+            render: (data: any) => `
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-sm dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800">
+                    <span class="w-1.5 h-1.5 rounded-full bg-blue-600 ml-2"></span>
+                    ${data}
+                </span>
+            `,
+        },
+        {
+            title: 'من',
+            data: 'fromDate',
+            className: 'text-center font-bold text-slate-700 dark:text-slate-200',
+            render: (data: any) => formatDateArabic(data),
+        },
+        {
+            title: 'إلى',
+            data: 'toDate',
+            className: 'text-center font-bold text-slate-700 dark:text-slate-200',
+            render: (data: any) => formatDateArabic(data),
+        },
+        {
+            title: 'المدة (يوم)',
+            data: 'duration',
+            className: 'text-center',
+            render: (data: any) => `
+                <span class="font-bold text-slate-900 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                    ${toArabicNumerals(data)} يوم
+                </span>
+            `,
+        },
+        {
+            title: 'ملاحظات',
+            data: 'notes',
+            className: 'text-right min-w-[150px]',
+            render: (data: any) => `<span class="text-sm font-medium text-slate-600 dark:text-slate-400">${data || '-'}</span>`,
+        },
+    ];
+
+    const statCards = [
+        { title: ledgerNames.annual, count: counts.annual, icon: Calendar, color: 'from-blue-500 to-blue-600', shadow: 'shadow-blue-500/20' },
+        { title: ledgerNames.emergency, count: counts.emergency, icon: Clock, color: 'from-orange-500 to-orange-600', shadow: 'shadow-orange-500/20' },
+        { title: ledgerNames.sick, count: counts.sick, icon: AlertCircle, color: 'from-red-500 to-red-600', shadow: 'shadow-red-500/20' },
+        { title: ledgerNames.special, count: counts.special, icon: FileText, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20' },
+    ];
+
+    const [search, setSearch] = useState('');
+    const [activeType, setActiveType] = useState<string | null>(null);
+    const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+    const searchRef = useRef<string>('');
+
+    // Keep searchRef in sync
+    useEffect(() => {
+        searchRef.current = search;
+    }, [search]);
+
+    useEffect(() => {
+        const handleClick = (e: MouseEvent) => {
+            const target = e.target as HTMLElement;
+            const nameEl = target.closest('[data-action="view-name"]');
+
+            if (nameEl) {
+                const personId = nameEl.getAttribute('data-person-id');
+                if (personId && personId !== 'null') {
+                    router.visit(route('personnel.view', { id: personId }));
+                }
+            }
+        };
+
+        document.addEventListener('click', handleClick);
+        return () => document.removeEventListener('click', handleClick);
+    }, []);
+
+    const updateFilter = (newFrom: string | null, newTo: string | null) => {
+        if (newFrom && newTo && new Date(newTo) < new Date(newFrom)) {
+            toast.error('تاريخ النهاية لا يمكن أن يكون قبل تاريخ البداية');
+            return;
+        }
+        const params: any = {};
+        // Use empty string to explicitly mean "Clear/All"
+        params.from_date = newFrom || '';
+        params.to_date = newTo || '';
+
+        router.get(route('vacations.index'), params, { preserveState: true });
+    };
+
+    const handleCardClick = (typeLabel: string) => {
+        if (activeType === typeLabel) {
+            setActiveType(null); // Toggle off if clicking the same card
+        } else {
+            setActiveType(typeLabel);
+        }
+    };
+
+    const filteredEntries = activeType
+        ? activeEntries.filter(entry => entry.type === activeType)
+        : activeEntries;
+
+    return (
+        <DashboardLayout>
+            <Head title="الأجازات الحالة" />
+            <div className="flex flex-col gap-8 p-6" dir="rtl">
+                <PageGradientHeader
+                    title="متابعة الأجازات"
+                    description="يتم عرض الأفراد في أجازة بناءً على الفترة الزمنية المختارة."
+                >
+                    <div className="flex w-full items-center justify-between gap-6 text-right">
+                        <div className="flex-1 text-right space-y-3">
+                            <div>
+                                <h1 className="text-3xl text-white font-bold leading-tight">متابعة الأجازات</h1>
+                                <p className="text-lg text-blue-100 dark:text-blue-200 mt-2 font-medium">يتم عرض الأفراد في أجازة بناءً على الفترة الزمنية المختارة.</p>
+                            </div>
+                        </div>
+                        <div className="flex flex-col items-center justify-center min-w-[140px] h-24 rounded-3xl bg-white/15 backdrop-blur-md border border-white/20 shadow-inner px-6">
+                            <span className="text-blue-100 text-xs font-bold uppercase tracking-wider mb-1">إجمالي الحالات</span>
+                            <span className="text-3xl font-black text-white">{toArabicNumerals(activeEntries.length)} فرد</span>
+                        </div>
+                    </div>
+                </PageGradientHeader>
+
+
+
+                {/* Stat Cards Grid */}
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    {statCards.map((stat, index) => {
+                        const isActive = activeType === stat.title;
+                        return (
+                            <Card
+                                key={index}
+                                onClick={() => handleCardClick(stat.title)}
+                                className={`overflow-hidden border-2 transition-all duration-300 cursor-pointer hover:scale-[1.02] shadow-xl ${isActive
+                                    ? 'border-blue-500 ring-2 ring-blue-500/20'
+                                    : 'border-transparent'
+                                    }`}
+                            >
+                                <div className={`h-1.5 w-full bg-gradient-to-r ${stat.color}`} />
+                                <CardContent className="p-6">
+                                    <div className="flex items-center justify-between">
+                                        <div className={`p-3 rounded-2xl bg-gradient-to-br ${stat.color} ${stat.shadow} text-white`}>
+                                            <stat.icon size={24} />
+                                        </div>
+                                        <div className="flex flex-col items-end">
+                                            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{stat.title}</span>
+                                            <span className="text-3xl font-black text-slate-900 dark:text-slate-100">{toArabicNumerals(stat.count)}</span>
+                                        </div>
+                                    </div>
+                                    {isActive && (
+                                        <div className="mt-2 text-xs text-center font-bold text-blue-600 animate-pulse">
+                                            (جارٍ عرض هذا النوع فقط)
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        );
+                    })}
+                </div>
+
+
+
+                {/* Main Table Area */}
+                <Card className="border-none shadow-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">
+                    <CardHeader className="border-b border-slate-100 dark:border-slate-800 p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                        <div className="flex items-center gap-3">
+                            <div className="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400">
+                                <Users size={20} />
+                            </div>
+                            <div>
+                                <CardTitle className="text-xl font-bold text-right">
+                                    كشف الأفراد في أجازات {activeType || 'حالية'}
+                                </CardTitle>
+                                <CardDescription className="text-right">
+                                    {activeType
+                                        ? `عرض جميع الأفراد الحاصلين على ${activeType}`
+                                        : 'قائمة بجميع الأفراد المتواجدين في أجازة'
+                                    }
+                                </CardDescription>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-4">
+                            {activeType && (
+                                <button
+                                    onClick={() => setActiveType(null)}
+                                    className="text-sm font-bold text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1 rounded-lg transition-colors border border-blue-100 whitespace-nowrap"
+                                >
+                                    عرض الكل ×
+                                </button>
+                            )}
+                            {/* Date Range Filters - Level with Title */}
+                            <div className="flex flex-wrap items-center gap-4">
+                                <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-2 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm min-w-[200px]">
+                                    <span className="text-xs font-bold text-slate-500 px-2 whitespace-nowrap">من</span>
+                                    <MyDatePicker
+                                        value={fromDate || ''}
+                                        onChange={(date) => updateFilter(date, toDate)}
+                                    />
+                                </div>
+                                <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-2 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm min-w-[200px]">
+                                    <span className="text-xs font-bold text-slate-500 px-2 whitespace-nowrap">إلى</span>
+                                    <MyDatePicker
+                                        value={toDate || ''}
+                                        onChange={(date) => updateFilter(fromDate, date)}
+                                    />
+                                </div>
+                                {(fromDate || toDate) && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => updateFilter(null, null)}
+                                        className="text-red-500 hover:text-red-600 hover:bg-red-50 gap-1 h-10 px-3 rounded-xl border border-red-100 shadow-sm"
+                                    >
+                                        <Filter size={14} />
+                                        إلغاء التاريخ
+                                    </Button>
+                                )}
+                            </div>
+                        </div>
+                    </CardHeader>
+
+                    <CardContent className="p-6">
+                        <div className="flex gap-4 mb-6">
+                            <Input
+                                type="text"
+                                placeholder="ابحث بالاسم، الدرجة، أو نوع الأجازة..."
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="h-12 text-lg shadow-sm flex-1 text-right"
+                            />
+                            {(can('add-vacations') || can('add-ledger-entries')) && (
+                                <Button
+                                    onClick={() => setIsAddDialogOpen(true)}
+                                    className="bg-blue-600 hover:bg-blue-700 text-white gap-2 h-12 px-6 rounded-xl shadow-lg shadow-blue-500/20 whitespace-nowrap"
+                                >
+                                    <Plus size={20} />
+                                    إضافة أجازة جديدة
+                                </Button>
+                            )}
+                        </div>
+                        <CustomDataTable
+                            columns={columns}
+                            data={filteredEntries}
+                            search={search}
+                            options={{
+                                processing: true,
+                                order: [],
+                                dom: 'Brtip',
+                                buttons: [
+                                    'pdf'
+                                ],
+                                drawCallback: function () {
+                                    const searchTerm = searchRef.current;
+                                    const wrapper = (this as any).api?.().table?.().container?.();
+                                    const tbody = wrapper
+                                        ? (wrapper as HTMLElement).querySelector('tbody')
+                                        : document.querySelector('.dataTables_wrapper tbody');
+                                    if (!tbody || !searchTerm || searchTerm.trim().length === 0) return;
+
+                                    const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                                    const regex = new RegExp(`(${escaped})`, 'gi');
+
+                                    tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
+                                        const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
+                                        const textNodes: Text[] = [];
+                                        while (walker.nextNode()) {
+                                            textNodes.push(walker.currentNode as Text);
+                                        }
+
+                                        textNodes.forEach((node) => {
+                                            const text = node.textContent || '';
+                                            if (!regex.test(text)) return;
+                                            regex.lastIndex = 0;
+
+                                            const span = document.createElement('span');
+                                            span.innerHTML = text.replace(
+                                                regex,
+                                                '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
+                                            );
+                                            node.parentNode?.replaceChild(span, node);
+                                        });
+                                    });
+                                },
+                            }}
+                        />
+                    </CardContent>
+                </Card>
+            </div>
+
+            <AddVacationDialog
+                open={isAddDialogOpen}
+                onClose={() => setIsAddDialogOpen(false)}
+                onSuccess={() => router.reload()}
+                ledgerNames={ledgerNames}
+            />
+        </DashboardLayout >
+    );
+}

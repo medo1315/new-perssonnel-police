@@ -617,7 +617,36 @@ table.dataTable .icon-btn:hover {
   }
 }
 
-/* Highlighting the processing div from DataTables native structure */
+/* ===== Medical Decisions Ledger – Single-line Compact Layout ===== */
+
+/* Let the table be as wide as it needs to be, scroll inside the wrapper */
+table.dataTable.medical-ledger-compact {
+  width: max-content !important;
+  min-width: 100% !important;
+  table-layout: auto !important;
+}
+
+/* Header cells: compact and non-wrapping */
+table.dataTable.medical-ledger-compact thead th {
+  white-space: nowrap !important;
+  padding: 8px 10px !important;
+  font-size: 15px !important;
+}
+
+/* Body cells: force ONE horizontal line, no wrapping ever */
+table.dataTable.medical-ledger-compact tbody td {
+  white-space: nowrap !important;
+  padding: 7px 10px !important;
+  font-size: 13px !important;
+}
+
+/* Make sure links and spans inside cells also don't wrap */
+table.dataTable.medical-ledger-compact tbody td a,
+table.dataTable.medical-ledger-compact tbody td span {
+  white-space: nowrap !important;
+}
+
+
 div.dt-processing {
   background: transparent !important;
   box-shadow: none !important;

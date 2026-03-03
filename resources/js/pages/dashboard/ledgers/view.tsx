@@ -632,7 +632,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                       });
                     },
                   }}
-                  className="ledger-table"
+                  className={`ledger-table${ledger?.id === 'medical-decisions-ledger' ? ' medical-ledger-compact' : ''}`}
                 />
               </div>
             ) : (

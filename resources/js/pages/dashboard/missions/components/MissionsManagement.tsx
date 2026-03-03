@@ -12,7 +12,17 @@ import { usePermissions } from '@/hooks/usePermissions';
 import axios from 'axios';
 import { router } from '@inertiajs/react'; // Add router import
 import { route } from 'ziggy-js';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 interface MissionsManagementProps {
     type: 'internal_mission' | 'external_mission' | 'un_mission' | 'daily_mission';
@@ -31,6 +41,8 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
     const [editingLedgerEntry, setEditingLedgerEntry] = useState<LedgerEntry | null>(null);
     const [notesDialogOpen, setNotesDialogOpen] = useState(false);
     const [currentNotes, setCurrentNotes] = useState('');
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [itemToDelete, setItemToDelete] = useState<any>(null);
 
     const handleOpenNewEntry = () => {
         setEditingLedgerEntry(null);
@@ -125,15 +137,8 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                                         btn.onclick = () => {
                                             const index = btn.getAttribute('data-index');
                                             const rowData = (ledgerTableRef.current as any).getApi().row(index).data();
-                                            if (confirm('هل أنت متأكد من حذف هذا القيد من الدفتر؟')) {
-                                                axios.delete(`/api/ledgers/${currentLedgerId}/entries/${rowData.id}`)
-                                                    .then(() => {
-                                                        toast.success('تم حذف القيد بنجاح');
-                                                        (ledgerTableRef.current as any).getApi().ajax.reload();
-                                                        onRefreshCounts?.();
-                                                    })
-                                                    .catch(() => toast.error('حدث خطأ أثناء الحذف'));
-                                            }
+                                            setItemToDelete(rowData);
+                                            setDeleteDialogOpen(true);
                                         };
                                     });
 
@@ -143,6 +148,17 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                                             const personId = span.getAttribute('data-person-id');
                                             if (personId) {
                                                 router.visit(`/personnel/view/${personId}`);
+                                            }
+                                        };
+                                    });
+
+                                    // Connect View Notes buttons
+                                    document.querySelectorAll('.view-notes-btn').forEach((btn: any) => {
+                                        btn.onclick = () => {
+                                            const notes = btn.getAttribute('data-notes');
+                                            if (notes) {
+                                                setCurrentNotes(decodeURIComponent(notes));
+                                                setNotesDialogOpen(true);
                                             }
                                         };
                                     });
@@ -304,10 +320,49 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                     }}
                 />
             )}
+
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <AlertDialogContent dir="rtl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-right">هل أنت متأكد من حذف هذا القيد؟</AlertDialogTitle>
+                        <AlertDialogDescription className="text-right">
+                            لا يمكن التراجع عن هذا الإجراء وسيتم حذف البيانات بشكل نهائي من الدفتر.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-row-reverse gap-2">
+                        <AlertDialogAction
+                            onClick={() => {
+                                if (itemToDelete) {
+                                    axios.delete(`/api/ledgers/${currentLedgerId}/entries/${itemToDelete.id}`)
+                                        .then(() => {
+                                            toast.success('تم حذف القيد بنجاح');
+                                            (ledgerTableRef.current as any).getApi().ajax.reload();
+                                            onRefreshCounts?.();
+                                        })
+                                        .catch(() => toast.error('حدث خطأ أثناء الحذف'))
+                                        .finally(() => {
+                                            setItemToDelete(null);
+                                            setDeleteDialogOpen(false);
+                                        });
+                                }
+                            }}
+                            className="bg-red-600 hover:bg-red-700 text-white"
+                        >
+                            نعم، احذف
+                        </AlertDialogAction>
+                        <AlertDialogCancel onClick={() => setItemToDelete(null)}>
+                            إلغاء
+                        </AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
             <Dialog open={notesDialogOpen} onOpenChange={setNotesDialogOpen}>
-                <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
+                <DialogContent aria-describedby={undefined} className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
                     <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
                         <DialogTitle className="text-right text-xl font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">الملاحظات التفصيلية</DialogTitle>
+                        <DialogDescription className="text-right sr-only">
+                            تفاصيل الملاحظات المسجلة لهذا القيد
+                        </DialogDescription>
                     </DialogHeader>
                     <div className="mt-6 p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 min-h-[200px] max-h-[60vh] overflow-y-auto">
                         <p className="text-slate-700 dark:text-slate-200 text-lg leading-relaxed whitespace-pre-wrap text-right break-words">{currentNotes || 'لا توجد ملاحظات مسجلة.'}</p>

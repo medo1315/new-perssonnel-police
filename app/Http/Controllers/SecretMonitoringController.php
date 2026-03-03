@@ -37,7 +37,9 @@ class SecretMonitoringController extends Controller
             ->with(['person.rank', 'values.field'])
             ->orderBy('id', 'desc')
             ->get()
+
             ->map(function ($entry) {
+          
                 $mappedValues = $entry->values->mapWithKeys(function ($val) {
                     $value = match ($val->field->type) {
                         'date' => $val->value_date ? $val->value_date->format('Y-m-d') : null,

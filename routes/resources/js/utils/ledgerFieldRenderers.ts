@@ -1,0 +1,328 @@
+import type { LedgerField, LedgerDefinition, LedgerEntry } from '../types';
+import { toArabicNumerals } from '../lib/utils';
+import type { CustomColumn } from '../components/ui/data-table';
+import { route } from 'ziggy-js';
+
+/**
+ * Sorts ledger fields by sort_order
+ */
+export const sortFieldsByOrder = (fields: LedgerField[]): LedgerField[] => {
+  return [...fields].sort((a, b) => a.sort_order - b.sort_order);
+};
+
+/**
+ * Generates table columns from ledger fields
+ */
+export const generateTableColumns = (ledger: LedgerDefinition | null): CustomColumn[] => {
+  if (!ledger || !ledger.fields) return [];
+
+  const sortedFields = sortFieldsByOrder(ledger.fields).filter(f => f.key !== 'notes');
+  const columns: CustomColumn[] = sortedFields.map((field: LedgerField) => {
+    const column: CustomColumn = {
+      title: field.label,
+      data: field.key,
+      className: 'text-center align-middle',
+      orderable: true,
+      searchable: true,
+    };
+
+    // Make fullName clickable to navigate to person profile
+    if (field.key === 'fullName') {
+      column.className = 'text-center align-middle text-blue-600 hover:text-blue-800 cursor-pointer';
+      column.render = (_data: any, _type: any, row: any) => {
+        if (row.personId && row.fullName) {
+          return `<a href="${route('personnel.view', row.personId)}" class="text-blue-600 hover:text-blue-800 hover:underline">${row.fullName}</a>`;
+        }
+        return row.fullName || '-';
+      };
+    }
+
+    // Handle personnel-multi-select field
+    if (field.type === 'personnel-multi-select') {
+      column.render = (data: any, _type: any, _row: any) => {
+        if (Array.isArray(data) && data.length > 0) {
+          const jsonData = encodeURIComponent(JSON.stringify(data));
+          return `<button type="button" class="view-participants-btn inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 border border-blue-200 transition-colors shadow-sm" data-participants="${jsonData}" title="عرض ${data.length} أفراد">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-eye"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            <span class="font-bold text-xs pt-0.5">${data.length}</span>
+          </button>`;
+        }
+        return '-';
+      };
+    }
+
+    // Handle number field to plain integer/float without extra zeros
+    if (field.type === 'number') {
+      column.className = 'text-center align-middle dir-ltr'; // Force LTR for numbers if needed, or just center
+      column.render = (data: any, _type: any, _row: any) => {
+        if (data === null || data === undefined || data === '') return '-';
+        const num = parseFloat(String(data));
+        return isNaN(num) ? data : String(num);
+      };
+    }
+
+    // Handle boolean field
+    if (field.type === 'boolean') {
+      column.className = 'text-center align-middle';
+      column.render = (data: any, _type: any, _row: any) => {
+        if (data === true || data === 1 || data === '1' || data === 'true') {
+          return '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">نعم</span>';
+        }
+        return '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-400">لا</span>';
+      };
+    }
+
+    // Handle date field to DD-MM-YYYY
+    if (field.type === 'date') {
+      column.className = 'text-center align-middle font-bold';
+      column.render = (data: any, _type: any, _row: any) => {
+        if (!data) return '-';
+        // If data is YYYY-MM-DD, reverse it
+        if (/^\d{4}-\d{2}-\d{2}$/.test(String(data))) {
+          const [y, m, d] = String(data).split('-');
+          return toArabicNumerals(`${d}-${m}-${y}`);
+        }
+        return toArabicNumerals(String(data));
+      };
+    }
+
+    // Handle "Reason" fields as icons
+    if (field.key.toLowerCase().includes('reason')) {
+      column.render = (data: any) => {
+        if (!data) return '-';
+        return `
+          <button 
+            class="view-reason-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm"
+            data-reason="${encodeURIComponent(data)}"
+            title="عرض ${field.label}"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text">
+              <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+            </svg>
+          </button>
+        `;
+      };
+    }
+
+    // Handle serialNumber to be auto-increment
+    if (field.key === 'serialNumber') {
+      column.render = (_data: any, _type: any, _row: any, meta: any) => {
+        return toArabicNumerals(meta.row + meta.settings._iDisplayStart + 1);
+      };
+    }
+
+    return column;
+  });
+
+  // Always add Notes column at the end
+  columns.push({
+    title: 'ملاحظات',
+    data: 'notes',
+    className: 'text-center align-middle',
+    orderable: true,
+    searchable: true,
+    render: (data: any) => {
+      if (!data) return '-';
+
+      // Return a button with an icon and the notes encoded in a data attribute
+      return `
+        <button 
+          class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm"
+          data-notes="${encodeURIComponent(data)}"
+          title="عرض الملاحظات"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text">
+            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+          </svg>
+        </button>
+      `;
+    },
+  });
+
+  // List of ledgers that need duration column
+  const leaveLedgers = [
+    'special-leave-ledger',
+    'annual-leave-ledger',
+    'emergency-leave-ledger',
+    'sick-leave-ledger'
+  ];
+
+  // Add virtual "Duration" column for the Absent Personnel Ledger
+  if (ledger.id === 'absent-personnel-ledger') {
+    const targetIndex = columns.findIndex(col => col.data === 'workUnit');
+    if (targetIndex !== -1) {
+      columns.splice(targetIndex + 1, 0, {
+        title: 'المدة (يوم)',
+        data: null,
+        className: 'text-center align-middle font-bold text-blue-600',
+        render: (_data: any, _type: any, row: any) => {
+          if (row.absenceDate && row.returnDate) {
+            const start = new Date(row.absenceDate);
+            const end = new Date(row.returnDate);
+            if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+              const diffTime = end.getTime() - start.getTime();
+              const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+              return toArabicNumerals(diffDays >= 0 ? diffDays : 0);
+            }
+          }
+          return '-';
+        }
+      });
+    }
+  }
+
+  // Add virtual "Duration" column for leave ledgers
+  if (leaveLedgers.includes(ledger.id)) {
+    const targetIndex = columns.findIndex(col => col.data === 'toDate');
+    if (targetIndex !== -1) {
+      columns.splice(targetIndex + 1, 0, {
+        title: 'المدة (يوم)',
+        data: null,
+        className: 'text-center align-middle font-bold text-blue-600',
+        render: (_data: any, _type: any, row: any) => {
+          if (row.fromDate && row.toDate) {
+            const start = new Date(row.fromDate);
+            const end = new Date(row.toDate);
+            if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+              const diffTime = end.getTime() - start.getTime();
+              const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1; // +1 to include both start and end days
+              return toArabicNumerals(diffDays >= 0 ? diffDays : 0);
+            }
+          }
+          return '-';
+        }
+      });
+    }
+  }
+
+  return columns;
+};
+
+/**
+ * Generates CSV data from entries and fields
+ */
+export const generateCsvData = (
+  entries: LedgerEntry[],
+  fields: LedgerField[],
+  ledgerId?: string
+): Array<Record<string, unknown>> => {
+  const sortedFields = sortFieldsByOrder(fields);
+
+  return entries.map((entry) => {
+    const row: Record<string, unknown> = {};
+    sortedFields.forEach((field: LedgerField) => {
+      row[field.label] = entry[field.key] || '';
+    });
+
+    // List of ledgers that need duration column
+    const leaveLedgers = [
+      'special-leave-ledger',
+      'annual-leave-ledger',
+      'emergency-leave-ledger',
+      'sick-leave-ledger'
+    ];
+
+    // Add virtual "Duration" for export if applicable
+    if (ledgerId === 'absent-personnel-ledger') {
+      let duration = '-';
+      if (entry.absenceDate && entry.returnDate) {
+        const start = new Date(entry.absenceDate);
+        const end = new Date(entry.returnDate);
+        if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+          const diffTime = end.getTime() - start.getTime();
+          const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+          duration = toArabicNumerals(diffDays >= 0 ? diffDays : 0);
+        }
+      }
+      row['المدة (يوم)'] = duration;
+    }
+
+    // Add virtual "Duration" for leave ledgers export
+    if (ledgerId && leaveLedgers.includes(ledgerId)) {
+      let duration = '-';
+      if (entry.fromDate && entry.toDate) {
+        const start = new Date(entry.fromDate);
+        const end = new Date(entry.toDate);
+        if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+          const diffTime = end.getTime() - start.getTime();
+          const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1; // +1 to include both start and end days
+          duration = toArabicNumerals(diffDays >= 0 ? diffDays : 0);
+        }
+      }
+      row['المدة (يوم)'] = duration;
+    }
+
+    return row;
+  });
+};
+
+/**
+ * Generates CSV string from entries and fields
+ */
+export const generateCsvString = (
+  entries: LedgerEntry[],
+  fields: LedgerField[],
+  ledgerId?: string
+): string => {
+  const sortedFields = sortFieldsByOrder(fields);
+  const csvData = generateCsvData(entries, fields, ledgerId);
+
+  const headerLabels = sortedFields.map(f => f.label);
+  // List of ledgers that need duration column
+  const leaveLedgers = [
+    'special-leave-ledger',
+    'annual-leave-ledger',
+    'emergency-leave-ledger',
+    'sick-leave-ledger'
+  ];
+
+  if (ledgerId === 'absent-personnel-ledger') {
+    const targetLabelIndex = sortedFields.findIndex(f => f.key === 'workUnit');
+    if (targetLabelIndex !== -1) {
+      headerLabels.splice(targetLabelIndex + 1, 0, 'المدة (يوم)');
+    } else {
+      headerLabels.push('المدة (يوم)');
+    }
+  }
+
+  if (ledgerId && leaveLedgers.includes(ledgerId)) {
+    const targetLabelIndex = sortedFields.findIndex(f => f.key === 'toDate');
+    if (targetLabelIndex !== -1) {
+      headerLabels.splice(targetLabelIndex + 1, 0, 'المدة (يوم)');
+    } else {
+      headerLabels.push('المدة (يوم)');
+    }
+  }
+
+  const csv = [
+    headerLabels.join(','),
+    ...csvData.map(row => headerLabels.map(label => row[label] || '').join(','))
+  ].join('\n');
+
+  return csv;
+};
+
+/**
+ * Exports CSV file
+ */
+export const exportCsvFile = (
+  csvContent: string,
+  filename: string
+): void => {
+  // Add UTF-8 BOM for proper Arabic text display in Excel
+  const BOM = '\uFEFF';
+  const blob = new Blob([BOM + csvContent], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(link.href);
+};
+
+/**
+ * Gets sorted fields from a ledger
+ */
+export const getSortedFields = (ledger: LedgerDefinition | null): LedgerField[] => {
+  if (!ledger || !ledger.fields) return [];
+  return sortFieldsByOrder(ledger.fields);
+};

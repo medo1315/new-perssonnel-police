@@ -1,0 +1,3 @@
+function p(i,n){if(!n.length){console.warn("No data to export");return}const s=Object.keys(n[0]),o=[];o.push(s.join(","));for(const d of n){const a=s.map(b=>{const r=d[b];if(r==null)return"";const t=String(r);return t.includes(",")||t.includes('"')||t.includes(`
+`)?`"${t.replace(/"/g,'""')}"`:t});o.push(a.join(","))}const l="\uFEFF"+o.join(`
+`),u=new Blob([l],{type:"text/csv;charset=utf-8;"}),c=URL.createObjectURL(u),e=document.createElement("a");e.setAttribute("href",c),e.setAttribute("download",i),e.style.visibility="hidden",document.body.appendChild(e),e.click(),document.body.removeChild(e),URL.revokeObjectURL(c)}export{p as e};

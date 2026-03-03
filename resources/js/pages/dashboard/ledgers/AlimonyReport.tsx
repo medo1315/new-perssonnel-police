@@ -7,7 +7,17 @@ import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { LedgerRegisterDialog } from './components/LedgerRegisterDialog';
 import {
     Banknote, Download, Printer, Plus, Eye, X, FileText, Users, Pencil, Trash2
@@ -33,6 +43,8 @@ export default function AlimonyReport({ ledger }: Props) {
     const [addDialogOpen, setAddDialogOpen] = useState(false);
     const [editDialogOpen, setEditDialogOpen] = useState(false);
     const [selectedEntry, setSelectedEntry] = useState<any>(null);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [entryIdToDelete, setEntryIdToDelete] = useState<number | null>(null);
 
     const fetchData = async () => {
         setLoading(true);
@@ -130,11 +142,16 @@ export default function AlimonyReport({ ledger }: Props) {
         setEditDialogOpen(true);
     };
 
-    const handleDeleteEntry = async (entryId: number) => {
-        if (!confirm('هل أنت متأكد من حذف هذه النفقة؟ لا يمكن التراجع عن هذا الإجراء.')) return;
+    const handleDeleteEntry = (entryId: number) => {
+        setEntryIdToDelete(entryId);
+        setDeleteDialogOpen(true);
+    };
+
+    const confirmDelete = async () => {
+        if (!entryIdToDelete) return;
 
         try {
-            const response = await axios.delete(route('ledgers.delete-entry', { id: 'alimony-ledger', entryIndex: entryId }));
+            const response = await axios.delete(route('ledgers.entries.delete', { id: 'alimony-ledger', entryIndex: entryIdToDelete }));
             if (response.data.success) {
                 toast.success('تم حذف النفقة بنجاح');
                 if (selectedPerson) {
@@ -152,6 +169,9 @@ export default function AlimonyReport({ ledger }: Props) {
         } catch (err) {
             console.error('Error deleting entry:', err);
             toast.error('حدث خطأ أثناء حذف النفقة');
+        } finally {
+            setEntryIdToDelete(null);
+            setDeleteDialogOpen(false);
         }
     };
 
@@ -209,8 +229,8 @@ export default function AlimonyReport({ ledger }: Props) {
     const fieldLabels: Record<string, string> = {};
     fields.forEach((f: any) => { fieldLabels[f.key] = f.label; });
 
-    // Fields to show in modal (exclude serialNumber, fullName, rank, policeNumber since shown in header)
-    const detailFields = fields.filter((f: any) => !['serialNumber', 'fullName', 'rank', 'policeNumber'].includes(f.key));
+    // Fields to show in modal (exclude fullName, rank, policeNumber since shown in header)
+    const detailFields = fields.filter((f: any) => !['fullName', 'rank', 'policeNumber'].includes(f.key));
 
     return (
         <DashboardLayout>
@@ -305,9 +325,10 @@ export default function AlimonyReport({ ledger }: Props) {
                                 options={{ pageLength: 25, ordering: true } as any}
                             />
                         ) : (
-                            <div className="text-center py-12 text-slate-400">
-                                <Banknote className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                                <p className="font-bold">لا يوجد أفراد مسجل لهم نفقات</p>
+                            <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+                                <Banknote className="w-16 h-16 mx-auto mb-4 opacity-20" />
+                                <p className="text-xl font-bold">لا يوجد أفراد مسجل لهم نفقات</p>
+                                <p className="text-sm mt-2 opacity-60">يمكنك البدء بإضافة نفقة جديدة من الزر في الأعلى</p>
                             </div>
                         )}
                     </CardContent>
@@ -315,12 +336,15 @@ export default function AlimonyReport({ ledger }: Props) {
 
                 {/* Details Modal */}
                 <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-                    <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto" dir="rtl">
+                    <DialogContent aria-describedby={undefined} className="max-w-4xl max-h-[90vh] overflow-y-auto" dir="rtl">
                         <DialogHeader>
                             <DialogTitle className="text-xl font-bold flex items-center gap-3 text-amber-800">
                                 <Banknote className="w-6 h-6" />
                                 نفقات: {selectedPerson?.rank?.title} / {selectedPerson?.name}
                             </DialogTitle>
+                            <DialogDescription className="sr-only">
+                                تفاصيل النفقات الخاصة بالفرد المختار
+                            </DialogDescription>
                         </DialogHeader>
                         {selectedPerson && (
                             <div className="space-y-4 mt-4">
@@ -338,7 +362,7 @@ export default function AlimonyReport({ ledger }: Props) {
                                             <div className="bg-gradient-to-l from-amber-50 to-amber-100 dark:from-amber-900/30 dark:to-amber-900/10 px-4 py-2 flex items-center justify-between">
                                                 <div className="flex items-center gap-2">
                                                     <span className="text-sm font-bold text-amber-800">
-                                                        نفقة رقم {toArabicNumerals(idx + 1)}
+                                                        مسلسل: {toArabicNumerals(entry.serialNumber || idx + 1)}
                                                     </span>
                                                     {entry.created_at && (
                                                         <span className="text-[10px] text-slate-500 bg-white/50 px-2 py-0.5 rounded-full">
@@ -422,6 +446,28 @@ export default function AlimonyReport({ ledger }: Props) {
                     }}
                     mode="create" // LedgerRegisterDialog uses mode="create" even for editing based on its logic unless mode="view"
                 />
+
+                <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                    <AlertDialogContent dir="rtl">
+                        <AlertDialogHeader>
+                            <AlertDialogTitle className="text-right">هل أنت متأكد من حذف هذه النفقة؟</AlertDialogTitle>
+                            <AlertDialogDescription className="text-right">
+                                لا يمكن التراجع عن هذا الإجراء وسيتم حذف البيانات بشكل نهائي.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter className="flex-row-reverse gap-2">
+                            <AlertDialogAction
+                                onClick={confirmDelete}
+                                className="bg-red-600 hover:bg-red-700 text-white"
+                            >
+                                نعم، احذف
+                            </AlertDialogAction>
+                            <AlertDialogCancel onClick={() => setEntryIdToDelete(null)}>
+                                إلغاء
+                            </AlertDialogCancel>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
         </DashboardLayout>
     );

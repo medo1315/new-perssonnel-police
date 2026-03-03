@@ -1,0 +1,374 @@
+import { useRef, useState, useEffect } from 'react';
+import { CustomDataTable } from '@/components/ui/data-table';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Search, Plus } from 'lucide-react';
+import { toArabicNumerals, formatDateArabic, formatDateTimeArabic } from '@/lib/utils';
+import { Input } from '@/components/ui/input';
+import { toast } from 'sonner';
+import { LedgerRegisterDialog } from '../../ledgers/components/LedgerRegisterDialog';
+import type { LedgerDefinition, LedgerEntry } from '../../../../types';
+import { usePermissions } from '@/hooks/usePermissions';
+import axios from 'axios';
+import { router } from '@inertiajs/react'; // Add router import
+import { route } from 'ziggy-js';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+
+interface MissionsManagementProps {
+    type: 'internal_mission' | 'external_mission' | 'un_mission' | 'daily_mission';
+    onRefreshCounts?: () => void;
+}
+
+export function MissionsManagement({ type, onRefreshCounts }: MissionsManagementProps) {
+    const { can } = usePermissions();
+    const canAdd = can('add-missions') || can('add-ledger-entries');
+    const canEdit = can('edit-missions') || can('edit-ledger-entries');
+    const canDelete = can('delete-missions') || can('delete-ledger-entries');
+    const ledgerTableRef = useRef<any>(null);
+    const searchRef = useRef<string>('');
+    const [ledger, setLedger] = useState<LedgerDefinition | null>(null);
+    const [ledgerRegisterOpen, setLedgerRegisterOpen] = useState(false);
+    const [editingLedgerEntry, setEditingLedgerEntry] = useState<LedgerEntry | null>(null);
+    const [notesDialogOpen, setNotesDialogOpen] = useState(false);
+    const [currentNotes, setCurrentNotes] = useState('');
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [itemToDelete, setItemToDelete] = useState<any>(null);
+
+    const handleOpenNewEntry = () => {
+        setEditingLedgerEntry(null);
+        setLedgerRegisterOpen(true);
+    };
+
+    // Dynamic ledger mapping based on mission type
+    const ledgerIdMap = {
+        'un_mission': 'peacekeeping-mission-ledger',
+        'internal_mission': 'internal-mission-ledger',
+        'external_mission': 'external-mission-ledger',
+        'daily_mission': 'daily-mission-ledger'
+    };
+    const currentLedgerId = ledgerIdMap[type];
+
+    // Fetch ledger definition once
+    useEffect(() => {
+        fetch(`/api/ledgers/${currentLedgerId}/export/fields`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    setLedger({
+                        id: data.ledger_id,
+                        name: data.ledger_name,
+                        fields: data.fields
+                    });
+                }
+            })
+            .catch(err => console.error('Failed to fetch ledger:', err));
+    }, [currentLedgerId]);
+
+    return (
+        <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            <Card className="border-0 shadow-lg bg-white dark:bg-slate-800">
+                <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">
+                    <CardTitle className="flex items-center justify-between flex-row-reverse gap-3 text-slate-800 dark:text-slate-100">
+                        {canAdd && (
+                            <Button
+                                size="sm"
+                                className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 shadow-lg shadow-green-500/30 flex-row-reverse gap-2 px-4 h-9"
+                                onClick={handleOpenNewEntry}
+                            >
+                                <Plus className="w-4 h-4" />
+                                إضافة قيد جديد
+                            </Button>
+                        )}
+                        <span className="text-right font-mono font-semibold">
+                            {ledger?.name || 'تحميل البيانات...'}
+                        </span>
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4 sm:space-y-5 pt-4 sm:pt-6">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
+                        <div className="relative flex-1 group">
+                            <Input
+                                type="text"
+                                placeholder="ابحث في المسجلين بالدفتر (بالاسم، رقم الشرطة، أو المكان)..."
+                                onChange={(e) => {
+                                    searchRef.current = e.target.value;
+                                    ledgerTableRef.current?.getApi?.().search(e.target.value).draw();
+                                }}
+                                className="h-11 sm:h-11 md:h-12 text-sm sm:text-base"
+                            />
+                        </div>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                        <CustomDataTable
+                            ref={ledgerTableRef}
+                            ajax={type === 'daily_mission'
+                                ? `/api/ledgers/${currentLedgerId}/entries?field_filters[travelDate]=${new Date().toISOString().split('T')[0]}`
+                                : `/api/ledgers/${currentLedgerId}/entries`
+                            }
+                            options={{
+                                processing: true,
+                                serverSide: type === 'daily_mission',
+                                scrollX: true,
+                                buttons: ['excel', 'pdf', 'print'],
+                                drawCallback: function () {
+                                    // Connect Edit buttons
+                                    document.querySelectorAll('.ledger-edit-btn').forEach((btn: any) => {
+                                        btn.onclick = () => {
+                                            const index = btn.getAttribute('data-index');
+                                            const rowData = (ledgerTableRef.current as any).getApi().row(index).data();
+                                            setEditingLedgerEntry(rowData);
+                                            setLedgerRegisterOpen(true);
+                                        };
+                                    });
+
+                                    // Connect Delete buttons
+                                    document.querySelectorAll('.ledger-delete-btn').forEach((btn: any) => {
+                                        btn.onclick = () => {
+                                            const index = btn.getAttribute('data-index');
+                                            const rowData = (ledgerTableRef.current as any).getApi().row(index).data();
+                                            setItemToDelete(rowData);
+                                            setDeleteDialogOpen(true);
+                                        };
+                                    });
+
+                                    // Connect Name View links
+                                    document.querySelectorAll('[data-action="view-name"]').forEach((span: any) => {
+                                        span.onclick = () => {
+                                            const personId = span.getAttribute('data-person-id');
+                                            if (personId) {
+                                                router.visit(`/personnel/view/${personId}`);
+                                            }
+                                        };
+                                    });
+
+                                    // Connect View Notes buttons
+                                    document.querySelectorAll('.view-notes-btn').forEach((btn: any) => {
+                                        btn.onclick = () => {
+                                            const notes = btn.getAttribute('data-notes');
+                                            if (notes) {
+                                                setCurrentNotes(decodeURIComponent(notes));
+                                                setNotesDialogOpen(true);
+                                            }
+                                        };
+                                    });
+
+                                    // Highlight search text
+                                    const searchTerm = searchRef.current;
+                                    if (!searchTerm || searchTerm.trim().length === 0) return;
+
+                                    let tbody: HTMLElement | null = null;
+                                    try {
+                                        tbody = (this as any).api().table().body() as HTMLElement;
+                                    } catch (e) {
+                                        // Fallback: use ref API
+                                        try {
+                                            tbody = ledgerTableRef.current?.getApi?.()?.table?.()?.body?.() as HTMLElement;
+                                        } catch (e2) { }
+                                    }
+                                    if (!tbody) return;
+
+                                    const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                                    const regex = new RegExp(`(${escaped})`, 'gi');
+
+                                    tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
+                                        if (td.querySelector('.action-btn')) return;
+
+                                        const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
+                                        const textNodes: Text[] = [];
+                                        while (walker.nextNode()) {
+                                            textNodes.push(walker.currentNode as Text);
+                                        }
+
+                                        textNodes.forEach((node) => {
+                                            const text = node.textContent || '';
+                                            if (!regex.test(text)) return;
+                                            regex.lastIndex = 0;
+
+                                            const span = document.createElement('span');
+                                            span.innerHTML = text.replace(
+                                                regex,
+                                                '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
+                                            );
+                                            node.parentNode?.replaceChild(span, node);
+                                        });
+                                    });
+                                }
+                            } as any}
+                            columns={type === 'un_mission' ? [
+                                { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
+                                { title: 'الدرجة', data: 'rank', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>` },
+                                {
+                                    title: 'الاسم',
+                                    data: 'fullName',
+                                    className: 'min-w-[200px] text-right',
+                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
+                                },
+                                { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d) },
+                                { title: 'الدولة', data: 'country', className: 'text-center font-bold' },
+                                { title: 'الجهة', data: 'destinationEntity', className: 'text-center font-bold' },
+                                { title: 'تاريخ السفر', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d) },
+                                { title: 'تاريخ العودة', data: 'returnDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d) },
+                                {
+                                    title: 'ملاحظات',
+                                    data: 'notes',
+                                    className: 'text-center',
+                                    render: (data: any) => {
+                                        if (!data) return '-';
+                                        return `<button class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-notes="${encodeURIComponent(data)}" title="عرض الملاحظات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></button>`;
+                                    }
+                                },
+                                { title: 'القرار الوزاري', data: 'ministerialDecisionNumber', className: 'text-center font-black text-blue-600' },
+                                ...(canEdit || canDelete ? [{
+                                    title: 'الإجراءات',
+                                    data: null,
+                                    className: 'text-center w-24',
+                                    render: (_: any, __: any, ___: any, meta: any) => `
+                                        <div class="flex items-center justify-center gap-1">
+                                            ${canEdit ? `
+                                            <button class="ledger-edit-btn action-btn px-2 py-1.5 rounded-lg hover:bg-amber-50 text-amber-600 hover:text-amber-700 border border-amber-200 hover:border-amber-300 transition-all shadow-sm" data-index="${meta.row}" title="تعديل">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                                            </button>` : ''}
+                                            ${canDelete ? `
+                                            <button class="ledger-delete-btn action-btn px-2 py-1.5 rounded-lg hover:bg-red-50 text-red-600 hover:text-red-700 border border-red-200 hover:border-red-300 transition-all shadow-sm" data-index="${meta.row}" title="حذف">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                            </button>` : ''}
+                                        </div>
+                                    `
+                                }] : [])
+                            ] : [
+                                { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
+                                { title: 'الدرجة', data: 'rank', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>` },
+                                {
+                                    title: 'الاسم',
+                                    data: 'fullName',
+                                    className: 'min-w-[200px] text-right',
+                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
+                                },
+                                { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d) },
+                                { title: 'المكان', data: 'location', className: 'text-center font-bold' },
+                                {
+                                    title: 'تاريخ القيام',
+                                    data: 'travelDate',
+                                    className: 'text-center font-semibold',
+                                    render: (d: any) => type === 'daily_mission' ? formatDateTimeArabic(d) : formatDateArabic(d)
+                                },
+                                {
+                                    title: 'تاريخ العودة',
+                                    data: 'returnDate',
+                                    className: 'text-center font-semibold',
+                                    render: (d: any) => type === 'daily_mission' ? formatDateTimeArabic(d) : formatDateArabic(d)
+                                },
+                                ...(type === 'daily_mission' ? [
+                                    { title: 'الإجراءات', data: 'actionsTaken', className: 'text-center' }
+                                ] : []),
+                                {
+                                    title: 'ملاحظات',
+                                    data: 'notes',
+                                    className: 'text-center',
+                                    render: (data: any) => {
+                                        if (!data) return '-';
+                                        return `<button class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-notes="${encodeURIComponent(data)}" title="عرض الملاحظات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></button>`;
+                                    }
+                                },
+                                ...(canEdit || canDelete ? [{
+                                    title: 'إدارة',
+                                    data: null,
+                                    className: 'text-center w-24',
+                                    render: (_: any, __: any, ___: any, meta: any) => `
+                                        <div class="flex items-center justify-center gap-1">
+                                            ${canEdit ? `
+                                            <button class="ledger-edit-btn action-btn px-2 py-1.5 rounded-lg hover:bg-amber-50 text-amber-600 hover:text-amber-700 border border-amber-200 hover:border-amber-300 transition-all shadow-sm" data-index="${meta.row}" title="تعديل">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+                                            </button>` : ''}
+                                            ${canDelete ? `
+                                            <button class="ledger-delete-btn action-btn px-2 py-1.5 rounded-lg hover:bg-red-50 text-red-600 hover:text-red-700 border border-red-200 hover:border-red-300 transition-all shadow-sm" data-index="${meta.row}" title="حذف">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                            </button>` : ''}
+                                        </div>
+                                    `
+                                }] : [])
+                            ]}
+                        />
+                    </div>
+                </CardContent>
+            </Card>
+
+            {ledger && (
+                <LedgerRegisterDialog
+                    open={ledgerRegisterOpen}
+                    ledger={ledger}
+                    entry={editingLedgerEntry}
+                    entryIndex={editingLedgerEntry?.id || null}
+                    onClose={() => {
+                        setLedgerRegisterOpen(false);
+                        setEditingLedgerEntry(null);
+                    }}
+                    onRefresh={() => {
+                        (ledgerTableRef.current as any)?.getApi().ajax.reload();
+                        onRefreshCounts?.();
+                    }}
+                />
+            )}
+
+            <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+                <AlertDialogContent dir="rtl">
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="text-right">هل أنت متأكد من حذف هذا القيد؟</AlertDialogTitle>
+                        <AlertDialogDescription className="text-right">
+                            لا يمكن التراجع عن هذا الإجراء وسيتم حذف البيانات بشكل نهائي من الدفتر.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-row-reverse gap-2">
+                        <AlertDialogAction
+                            onClick={() => {
+                                if (itemToDelete) {
+                                    axios.delete(`/api/ledgers/${currentLedgerId}/entries/${itemToDelete.id}`)
+                                        .then(() => {
+                                            toast.success('تم حذف القيد بنجاح');
+                                            (ledgerTableRef.current as any).getApi().ajax.reload();
+                                            onRefreshCounts?.();
+                                        })
+                                        .catch(() => toast.error('حدث خطأ أثناء الحذف'))
+                                        .finally(() => {
+                                            setItemToDelete(null);
+                                            setDeleteDialogOpen(false);
+                                        });
+                                }
+                            }}
+                            className="bg-red-600 hover:bg-red-700 text-white"
+                        >
+                            نعم، احذف
+                        </AlertDialogAction>
+                        <AlertDialogCancel onClick={() => setItemToDelete(null)}>
+                            إلغاء
+                        </AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <Dialog open={notesDialogOpen} onOpenChange={setNotesDialogOpen}>
+                <DialogContent aria-describedby={undefined} className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
+                    <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                        <DialogTitle className="text-right text-xl font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">الملاحظات التفصيلية</DialogTitle>
+                        <DialogDescription className="text-right sr-only">
+                            تفاصيل الملاحظات المسجلة لهذا القيد
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="mt-6 p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 min-h-[200px] max-h-[60vh] overflow-y-auto">
+                        <p className="text-slate-700 dark:text-slate-200 text-lg leading-relaxed whitespace-pre-wrap text-right break-words">{currentNotes || 'لا توجد ملاحظات مسجلة.'}</p>
+                    </div>
+                </DialogContent>
+            </Dialog>
+        </div>
+    );
+}

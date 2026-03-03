@@ -1,0 +1,1 @@
+import{c as e,j as a}from"./app-BIYKLMbI.js";import{l as m}from"./logoP-Xtq9nc5R.js";function l(t){const o=e.c(3),c=`object-contain ${t.className||""}`;let s;return o[0]!==t||o[1]!==c?(s=a.jsx("img",{src:m,alt:"Logo",...t,className:c}),o[0]=t,o[1]=c,o[2]=s):s=o[2],s}export{l as A};

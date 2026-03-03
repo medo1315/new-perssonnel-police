@@ -1,0 +1,197 @@
+@page {
+  size: A4;
+  margin: 0;
+}
+
+/* 2. تنسيق الحاوية لتظهر كأنها ورقة A4 على الشاشة */
+.a4-page-container {
+  width: 210mm;
+  /* عرض A4 */
+  min-height: 297mm;
+  /* طول A4 */
+  margin: 0 auto;
+  /* توسيط في الشاشة */
+  background: white;
+  padding: 10mm;
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+  /* ظل خفيف للشاشة فقط */
+}
+
+/* Hide print-only elements on screen */
+.print-only {
+  display: none !important;
+}
+
+/* Hide no-print elements when printing */
+.no-print-bg {
+  background: #f1f5f9;
+}
+
+/* Page break classes */
+.page-break-before-always {
+  page-break-before: always;
+}
+
+.page-break-after-always {
+  page-break-after: always;
+}
+
+/* 3. ميديا كويري خاصة عند الطباعة */
+@media print {
+  body {
+    counter-reset: pageNumber 0;
+  }
+
+  body * {
+    visibility: hidden;
+    /* إخفاء كل حاجة في الموقع */
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Show print-only elements */
+  .print-only {
+    display: flex !important;
+    visibility: visible !important;
+  }
+
+  /* إظهار فقط العنصر اللي جواه المحتوى */
+  .a4-page-container,
+  .a4-page-container *,
+  .printable-wrapper,
+  .printable-wrapper *,
+  .report-content,
+  .report-content * {
+    visibility: visible;
+  }
+
+  .printable-wrapper {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    /* إخفاء الظل في الطباعة */
+    border: none;
+  }
+
+  .report-content {
+    padding: 10mm 15mm !important;
+  }
+
+  .no-print-bg {
+    background: white !important;
+  }
+
+  /* إخفاء الأزرار والعناصر غير المرغوبة في الـ PDF */
+  .no-print,
+  button {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Ensure page breaks work correctly */
+  .page-break-before-always {
+    page-break-before: always;
+    break-before: page;
+  }
+
+  .page-break-after-always {
+    page-break-after: always;
+    break-after: page;
+  }
+
+  /* Prevent page breaks inside elements */
+  .first-page-cover,
+  .ledger-entry-item,
+  .report-footer,
+  table {
+    page-break-inside: avoid;
+  }
+
+  /* Page Numbering */
+  .page-footer-number {
+    display: block !important;
+    position: fixed;
+    bottom: 8mm;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 12px;
+    color: #000 !important;
+    font-weight: bold;
+    counter-increment: pageNumber;
+    visibility: visible !important;
+  }
+
+  .page-footer-number::after {
+    content: counter(pageNumber);
+  }
+}
+
+.page-footer-number {
+  display: none;
+}
+
+/* Ensure table header text remains visible when printing */
+.a4-page-container table thead th {
+  color: #000 !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.print-logo-sharp {
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  -ms-interpolation-mode: nearest-neighbor;
+}
+
+/* Watermark styles */
+.print-watermark {
+  display: none !important;
+}
+
+@media print {
+  .print-watermark {
+    display: none !important;
+  }
+}
+
+/* Master Print Table Style - matching Ledgers */
+.master-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 2px solid #000;
+  background-color: #fff;
+  table-layout: auto;
+}
+
+.master-print-table th,
+.master-print-table td {
+  border: 1px solid #000;
+  padding: 8px 6px;
+  font-size: 13px;
+  text-align: center !important;
+  vertical-align: middle;
+  word-break: break-word;
+  line-height: 1.3;
+  color: #000 !important;
+}
+
+.master-print-table th {
+  background-color: #f3f4f6 !important;
+  border-bottom: 2px solid #000;
+  font-weight: 900;
+}
+
+.master-print-table tr:nth-child(even) {
+  background-color: #f9fafb !important;
+}
+
+.report-header *,
+.report-footer *,
+.report-title h1 {
+  color: #000 !important;
+}
