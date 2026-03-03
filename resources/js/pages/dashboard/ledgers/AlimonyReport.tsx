@@ -10,8 +10,10 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { LedgerRegisterDialog } from './components/LedgerRegisterDialog';
 import {
-    Banknote, Download, Printer, Plus, Eye, X, FileText, Users
+    Banknote, Download, Printer, Plus, Eye, X, FileText, Users, Pencil, Trash2
 } from 'lucide-react';
+import { toast } from 'sonner';
+import axios from 'axios';
 import { toArabicNumerals } from '@/lib/utils';
 
 interface Props {
@@ -27,8 +29,10 @@ export default function AlimonyReport({ ledger }: Props) {
     const [detailsOpen, setDetailsOpen] = useState(false);
     const [selectedPerson, setSelectedPerson] = useState<any>(null);
 
-    // Add entry dialog
+    // Add/Edit entry dialog
     const [addDialogOpen, setAddDialogOpen] = useState(false);
+    const [editDialogOpen, setEditDialogOpen] = useState(false);
+    const [selectedEntry, setSelectedEntry] = useState<any>(null);
 
     const fetchData = async () => {
         setLoading(true);
@@ -40,8 +44,10 @@ export default function AlimonyReport({ ledger }: Props) {
             const data = await response.json();
             setPersonnel(data.personnel || []);
             setFields(data.fields || []);
+            return data.personnel || [];
         } catch (err) {
             console.error('Error fetching report:', err);
+            return [];
         } finally {
             setLoading(false);
         }
@@ -117,6 +123,37 @@ export default function AlimonyReport({ ledger }: Props) {
         document.addEventListener('click', handleClick);
         return () => document.removeEventListener('click', handleClick);
     }, [personnel]);
+
+    // Action Handlers
+    const handleEditEntry = (entry: any) => {
+        setSelectedEntry(entry);
+        setEditDialogOpen(true);
+    };
+
+    const handleDeleteEntry = async (entryId: number) => {
+        if (!confirm('هل أنت متأكد من حذف هذه النفقة؟ لا يمكن التراجع عن هذا الإجراء.')) return;
+
+        try {
+            const response = await axios.delete(route('ledgers.delete-entry', { id: 'alimony-ledger', entryIndex: entryId }));
+            if (response.data.success) {
+                toast.success('تم حذف النفقة بنجاح');
+                if (selectedPerson) {
+                    const newPersonnel = await fetchData();
+                    const updatedPerson = newPersonnel.find((p: any) => p.id === selectedPerson.id);
+                    if (updatedPerson) {
+                        setSelectedPerson(updatedPerson);
+                    } else {
+                        setDetailsOpen(false);
+                    }
+                } else {
+                    await fetchData();
+                }
+            }
+        } catch (err) {
+            console.error('Error deleting entry:', err);
+            toast.error('حدث خطأ أثناء حذف النفقة');
+        }
+    };
 
     // CSV Export
     const getPersonTotal = (p: any) => (p.entries || []).reduce((sum: number, e: any) => sum + (parseFloat(e.monthlyAmount) || 0), 0);
@@ -299,14 +336,34 @@ export default function AlimonyReport({ ledger }: Props) {
                                     {selectedPerson.entries?.map((entry: any, idx: number) => (
                                         <div key={entry.id} className="rounded-xl border border-amber-200 dark:border-amber-800 overflow-hidden">
                                             <div className="bg-gradient-to-l from-amber-50 to-amber-100 dark:from-amber-900/30 dark:to-amber-900/10 px-4 py-2 flex items-center justify-between">
-                                                <span className="text-sm font-bold text-amber-800">
-                                                    نفقة رقم {toArabicNumerals(idx + 1)}
-                                                </span>
-                                                {entry.created_at && (
-                                                    <span className="text-xs text-slate-500">
-                                                        تاريخ التسجيل: {new Date(entry.created_at).toLocaleDateString('ar-EG')}
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-sm font-bold text-amber-800">
+                                                        نفقة رقم {toArabicNumerals(idx + 1)}
                                                     </span>
-                                                )}
+                                                    {entry.created_at && (
+                                                        <span className="text-[10px] text-slate-500 bg-white/50 px-2 py-0.5 rounded-full">
+                                                            تاريخ التسجيل: {new Date(entry.created_at).toLocaleDateString('ar-EG')}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-1">
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
+                                                        onClick={() => handleEditEntry(entry)}
+                                                    >
+                                                        <Pencil className="w-4 h-4" />
+                                                    </Button>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg"
+                                                        onClick={() => handleDeleteEntry(entry.id)}
+                                                    >
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </Button>
+                                                </div>
                                             </div>
                                             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
                                                 {detailFields.map((field: any) => (
@@ -343,6 +400,27 @@ export default function AlimonyReport({ ledger }: Props) {
                     onClose={() => setAddDialogOpen(false)}
                     onRefresh={fetchData}
                     mode="create"
+                />
+
+                {/* Edit Entry Dialog */}
+                <LedgerRegisterDialog
+                    open={editDialogOpen}
+                    ledger={ledger}
+                    entry={selectedEntry}
+                    entryIndex={selectedEntry?.id}
+                    onClose={() => {
+                        setEditDialogOpen(false);
+                        setSelectedEntry(null);
+                    }}
+                    onRefresh={async () => {
+                        const newPersonnel = await fetchData();
+                        // Also update the person in the details modal if it's open
+                        if (selectedPerson) {
+                            const updatedPerson = newPersonnel.find((p: any) => p.id === selectedPerson.id);
+                            if (updatedPerson) setSelectedPerson(updatedPerson);
+                        }
+                    }}
+                    mode="create" // LedgerRegisterDialog uses mode="create" even for editing based on its logic unless mode="view"
                 />
             </div>
         </DashboardLayout>

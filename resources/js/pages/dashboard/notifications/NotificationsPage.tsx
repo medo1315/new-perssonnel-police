@@ -30,6 +30,11 @@ interface NotificationItem {
     read: boolean;
     category: string;
     created_at: string;
+    metadata?: {
+        url?: string;
+        entry_id?: number;
+        ledger_id?: string;
+    };
 }
 
 interface PaginationData {
@@ -87,6 +92,27 @@ export default function NotificationsPage() {
             preserveState: true,
             preserveScroll: true
         });
+    };
+
+    const handleNotificationClick = (notification: NotificationItem) => {
+        if (!notification.read && can('manage-notifications')) {
+            handleMarkAsRead(notification.id);
+        }
+
+        // If we have a ledger_id, go to that ledger
+        if (notification.metadata?.ledger_id) {
+            router.visit(route('ledgers.view', notification.metadata.ledger_id), {
+                data: notification.metadata.entry_id ? { highlight: notification.metadata.entry_id } : {}
+            });
+            return;
+        }
+
+        // Fallback to url if provided (though we're moving away from absolute URLs)
+        if (notification.metadata?.url) {
+            router.visit(notification.metadata.url, {
+                data: notification.metadata.entry_id ? { highlight: notification.metadata.entry_id } : {}
+            });
+        }
     };
 
     return (
@@ -193,7 +219,8 @@ export default function NotificationsPage() {
                                     notifications.map((notification) => (
                                         <Card
                                             key={notification.id}
-                                            className={`border-0 shadow-md hover:shadow-lg transition-all ${!notification.read
+                                            onClick={() => handleNotificationClick(notification)}
+                                            className={`border-0 shadow-md hover:shadow-lg transition-all ${notification.metadata?.url ? 'cursor-pointer hover:border-r-blue-300' : ''} ${!notification.read
                                                 ? 'bg-blue-50/50 border-r-4 border-r-blue-500 dark:bg-slate-900 dark:border-r-slate-600'
                                                 : 'bg-white dark:bg-slate-900'
                                                 }`}
@@ -251,7 +278,10 @@ export default function NotificationsPage() {
                                                                     <Button
                                                                         variant="ghost"
                                                                         size="sm"
-                                                                        onClick={() => handleMarkAsRead(notification.id)}
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            handleMarkAsRead(notification.id);
+                                                                        }}
                                                                         className="gap-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:text-slate-200 dark:hover:text-slate-100 dark:hover:bg-slate-800"
                                                                     >
                                                                         <Check className="w-4 h-4" />
@@ -262,7 +292,10 @@ export default function NotificationsPage() {
                                                                     <Button
                                                                         variant="ghost"
                                                                         size="sm"
-                                                                        onClick={() => setDeleteId(notification.id)}
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            setDeleteId(notification.id);
+                                                                        }}
                                                                         className="gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:text-red-300 dark:hover:bg-slate-800"
                                                                     >
                                                                         <Trash2 className="w-4 h-4" />

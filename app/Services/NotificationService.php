@@ -61,7 +61,12 @@ class NotificationService
                         'category' => 'alert',
                         'related_model_type' => 'Personnel',
                         'related_model_id' => $entry->person->id,
-                        'metadata' => ['target_date' => $targetDate, 'days_remaining' => $days]
+                        'metadata' => [
+                            'target_date' => $targetDate, 
+                            'days_remaining' => $days,
+                            'ledger_id' => $ledgerId,
+                            'entry_id' => $entry->id
+                        ]
                     ]);
                 }
             }
@@ -122,6 +127,10 @@ class NotificationService
                         'category' => 'alert',
                         'related_model_type' => 'Personnel',
                         'related_model_id' => $person->id,
+                        'metadata' => [
+                            'ledger_id' => $evaluationLedgerId,
+                            'entry_id' => $latestEntry ? $latestEntry->id : null
+                        ]
                     ]);
                 }
             }
@@ -186,7 +195,8 @@ class NotificationService
                             'metadata' => [
                                 'target_date' => $targetDate, 
                                 'days_remaining' => $days,
-                                'ledger_id' => $ledgerId
+                                'ledger_id' => $ledgerId,
+                                'entry_id' => $entry->id
                             ]
                         ]);
                     }
@@ -316,7 +326,8 @@ class NotificationService
                             'metadata' => [
                                 'target_date' => $targetDate, 
                                 'days_remaining' => $days,
-                                'ledger_id' => $ledgerId
+                                'ledger_id' => $ledgerId,
+                                'entry_id' => $entry->id
                             ]
                         ]);
                     }
@@ -492,7 +503,8 @@ class NotificationService
                         'metadata' => [
                             'target_date' => $targetDate, 
                             'days_remaining' => $days,
-                            'ledger_id' => $ledgerId
+                            'ledger_id' => $ledgerId,
+                            'entry_id' => $entry->id
                         ]
                     ]);
                 }
@@ -509,6 +521,21 @@ class NotificationService
             ->get();
 
         foreach ($reminders as $reminder) {
+            $metadata = [
+                'remind_at' => $reminder->remind_at->toDateTimeString(),
+                'frequency' => $reminder->frequency,
+                'person_name' => $reminder->person ? $reminder->person->name : null,
+            ];
+
+            // If reminder is linked to a LedgerEntry, add redirect information
+            if ($reminder->related_model_type === 'App\Models\LedgerEntry' || $reminder->related_model_type === 'LedgerEntry') {
+                $entry = \App\Models\LedgerEntry::find($reminder->related_model_id);
+                if ($entry) {
+                    $metadata['ledger_id'] = $entry->ledger_id;
+                    $metadata['entry_id'] = $entry->id;
+                }
+            }
+
             // Create notification
             Notification::create([
                 'user_id' => $reminder->user_id,
@@ -518,11 +545,7 @@ class NotificationService
                 'category' => 'alert',
                 'related_model_type' => 'Reminder',
                 'related_model_id' => $reminder->id,
-                'metadata' => [
-                    'remind_at' => $reminder->remind_at->toDateTimeString(),
-                    'frequency' => $reminder->frequency,
-                    'person_name' => $reminder->person ? $reminder->person->name : null,
-                ]
+                'metadata' => $metadata
             ]);
 
             // Update reminder based on frequency

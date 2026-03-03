@@ -151,10 +151,10 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware('permission:view-ledgers')->group(function(){
             Route::get('ledgers','index')->name('ledgers.index');
             Route::get('ledgers/all','all')->name('ledgers.all');
-            Route::get('ledgers/category/{category}','categoryView')->name('ledgers.category');
-            Route::get('ledgers/{id}','viewLedger')->name('ledgers.view');
             Route::get('ledgers/alimony-report','alimonyReport')->name('ledgers.alimony-report');
             Route::get('api/ledgers/alimony-report-data','alimonyReportData')->name('ledgers.alimony-report-data');
+            Route::get('ledgers/category/{category}','categoryView')->name('ledgers.category');
+            Route::get('ledgers/{id}','viewLedger')->name('ledgers.view');
         });
         
         // View ledger entries
@@ -305,6 +305,8 @@ Route::middleware(['auth'])->group(function () {
     // Teams Management
     Route::controller(TeamController::class)->group(function () {
         Route::get('teams', 'index')->name('teams.index')->middleware('permission:view-teams');
+        Route::get('teams/report', 'teamsReport')->name('teams.report')->middleware('permission:view-teams');
+        Route::get('api/teams/report-data', 'teamsReportData')->name('teams.report-data')->middleware('permission:view-teams');
         Route::get('api/teams/data', 'data')->name('teams.data')->middleware('permission:view-teams');
         Route::get('api/teams/statistics', 'statistics')->name('teams.statistics')->middleware('permission:view-teams');
         Route::get('api/teams/personnel-search', 'searchPersonnel')->name('teams.personnel-search')->middleware('permission:view-teams');
@@ -317,8 +319,6 @@ Route::middleware(['auth'])->group(function () {
         Route::post('teams/{team}/complete', 'complete')->name('teams.complete')->middleware('permission:complete-teams');
         Route::get('teams/personnel-by-type/{type}', 'personnelByType')->name('teams.personnel-by-type')->middleware('permission:view-teams')->where('type', '.*');
         Route::post('teams/{team}/save-results', 'saveResults')->name('teams.save-results')->middleware('permission:save-team-results');
-        Route::get('teams/report', 'teamsReport')->name('teams.report')->middleware('permission:view-teams');
-        Route::get('api/teams/report-data', 'teamsReportData')->name('teams.report-data')->middleware('permission:view-teams');
     });
 
     // Course Types Management

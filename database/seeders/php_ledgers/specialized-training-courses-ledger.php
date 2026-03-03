@@ -10,7 +10,7 @@ return [
         ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
         ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
         ['id' => 'fullName', 'label' => 'الاســـــــــم', 'type' => 'text'],
-        ['id' => 'workPlaceBeforeJoining', 'label' => 'جهة ونوع العمل قبل الالتحاق', 'type' => 'text'],
+        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'courseNumber', 'label' => 'رقم الدورة', 'type' => 'text'],
         ['id' => 'courseStartDate', 'label' => 'تاريخ بدء الدورة', 'type' => 'date'],
         ['id' => 'courseResult', 'label' => 'نتيجة الدورة', 'type' => 'text'],

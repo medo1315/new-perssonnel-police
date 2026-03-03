@@ -9,7 +9,7 @@ return [
     'fields' => [
         ['id' => 'rank', 'label' => 'الدرجات', 'type' => 'text'],
         ['id' => 'fullName', 'label' => 'الأســـــــم رباعيـــــاً', 'type' => 'text'],
-        ['id' => 'workType', 'label' => 'جهة أو نوع العمل', 'type' => 'text'],
+        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'weapon', 'label' => 'السلاح', 'type' => 'text'],
         ['id' => 'firstShootingScore', 'label' => 'الاولي 50 درجة', 'type' => 'number'],
         ['id' => 'secondShootingScore', 'label' => 'الثانية 50 درجة', 'type' => 'number'],
