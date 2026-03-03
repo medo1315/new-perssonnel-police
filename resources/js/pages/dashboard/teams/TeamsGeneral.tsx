@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect, useMemo } from 'react';
 import { useForm, router } from '@inertiajs/react';
+import axios from 'axios';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -44,15 +45,8 @@ export function TeamsGeneral() {
 
     const fetchCourseTypes = async () => {
         try {
-            const response = await fetch(route('course-types.index'), {
-                headers: {
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                credentials: 'include'
-            });
-            const data = await response.json();
-            setCourseTypes(data);
+            const response = await axios.get(route('course-types.index'));
+            setCourseTypes(response.data);
         } catch (error) {
             console.error('Error fetching course types:', error);
         }
@@ -62,29 +56,13 @@ export function TeamsGeneral() {
         if (!newCourseTypeName.trim()) return;
         setIsSavingCourseType(true);
         try {
-            const response = await fetch(route('course-types.store'), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || ''
-                },
-                credentials: 'include',
-                body: JSON.stringify({ name: newCourseTypeName })
-            });
-
-            if (response.ok) {
-                toast.success('تم إضافة نوع الفرقة بنجاح');
-                setNewCourseTypeName('');
-                setIsAddCourseTypeOpen(false);
-                await fetchCourseTypes();
-            } else {
-                const error = await response.json();
-                toast.error(error.message || 'حدث خطأ أثناء الإضافة');
-            }
-        } catch (error) {
-            toast.error('حدث خطأ في الاتصال في السيرفر');
+            await axios.post(route('course-types.store'), { name: newCourseTypeName });
+            toast.success('تم إضافة نوع الفرقة بنجاح');
+            setNewCourseTypeName('');
+            setIsAddCourseTypeOpen(false);
+            await fetchCourseTypes();
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'حدث خطأ أثناء الإضافة');
         } finally {
             setIsSavingCourseType(false);
         }

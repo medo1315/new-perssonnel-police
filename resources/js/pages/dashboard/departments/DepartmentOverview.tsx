@@ -319,23 +319,14 @@ export default function DepartmentOverview() {
   };
 
   const handleSetDefault = (departmentId: number) => {
-    fetch(route('departments.set-default', { id: departmentId }), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '',
+    router.post(route('departments.set-default', { id: departmentId }), {}, {
+      onSuccess: () => {
+        toast.success('تم تعيين الجهة الافتراضية بنجاح');
       },
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success) {
-          toast.success(data.message);
-          router.reload();
-        }
-      })
-      .catch(() => {
+      onError: () => {
         toast.error('حدث خطأ أثناء تعيين الجهة الافتراضية');
-      });
+      },
+    });
   };
 
   const totalSubDepartments = departments.reduce(
