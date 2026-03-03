@@ -28,7 +28,7 @@ class DepartmentController extends Controller
         $department = Department::findOrFail($id);
         $department->update(['default' => true]);
 
-        return response()->json(['success' => true, 'message' => 'تم تعيين الجهة الافتراضية بنجاح']);
+        return redirect()->back()->with('success', 'تم تعيين الجهة الافتراضية بنجاح');
     }
     public function store_department(Request $request)
     {
