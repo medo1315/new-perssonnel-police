@@ -429,7 +429,7 @@ export default function RankPersonnel({ rank, ranks, departments, subdepartments
                                                 </span>
                                             `;
                                         },
-                                        orderable: false,
+                                        orderable: true,
                                         searchable: false,
                                     },
                                     {

@@ -193,7 +193,8 @@ class LedgersController extends Controller
                 ->where('ledger_id', $id)
                 ->leftJoin('personnel', 'ledger_entries.person_id', '=', 'personnel.id')
                 ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
-                ->select('ledger_entries.*', 'personnel.name as person_name', 'personnel.police_number as person_police_number', 'ranks.title as person_rank_title');
+                ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
+                ->select('ledger_entries.*', 'personnel.name as person_name', 'personnel.police_number as person_police_number', 'ranks.title as person_rank_title', 'sub_departments.name as person_sub_department_name');
 
             // 1. Dynamic Column Subqueries - Flatten Values for Zero N+1 Lookups
             foreach ($ledger->fields as $field) {
@@ -316,6 +317,7 @@ class LedgersController extends Controller
                 ->addColumn('notes', fn($entry) => $entry->notes)
                 ->addColumn('personId', fn($entry) => $entry->person_id)
                 ->addColumn('person_name_full', fn($entry) => $entry->person_name ? ($entry->person_rank_title . ' / ' . $entry->person_name) : '-')
+                ->addColumn('person_sub_department_name', fn($entry) => $entry->person_sub_department_name ?? '-')
                 ->order(function ($query) use ($request, $ledger) {
                     if ($request->has('order')) {
                         $order = $request->input('order')[0];
@@ -997,4 +999,92 @@ class LedgersController extends Controller
 
 
 
+    public function medicalActiveReport()
+    {
+        $ledger = LedgerDefinition::with(['fields' => function($q) {
+            $q->orderBy('sort_order');
+        }])->findOrFail('medical-decisions-ledger');
+
+        return Inertia::render('dashboard/ledgers/MedicalActiveReport', [
+            'ledger' => $ledger,
+        ]);
+    }
+
+    public function medicalActiveReportData()
+    {
+        try {
+            $ledger = LedgerDefinition::with(['fields' => function($q) {
+                $q->orderBy('sort_order');
+            }])->findOrFail('medical-decisions-ledger');
+
+            $renewalField = $ledger->fields->where('key', 'renewalDate')->first();
+            $today = date('Y-m-d');
+
+            // Get the latest entry ID for each person in this ledger
+            $latestEntryIds = \App\Models\LedgerEntry::where('ledger_id', 'medical-decisions-ledger')
+                ->whereNotNull('person_id')
+                ->select(\DB::raw('MAX(id) as max_id'))
+                ->groupBy('person_id')
+                ->pluck('max_id');
+
+            $query = \App\Models\LedgerEntry::whereIn('id', $latestEntryIds)
+                ->with(['person.rank', 'person.subDepartment', 'values.field']);
+
+            // Filter for active only: renewalDate >= today OR renewalDate is NULL
+            if ($renewalField) {
+                $query->whereRaw("NOT EXISTS (
+                    SELECT 1 FROM ledger_entry_values v 
+                    WHERE v.entry_id = ledger_entries.id 
+                    AND v.field_id = {$renewalField->id} 
+                    AND v.value_date < '{$today}' 
+                    AND v.value_date IS NOT NULL
+                )");
+            }
+
+            $entries = $query->get()->map(function($entry) use ($ledger, $today) {
+                $data = [
+                    'id' => $entry->id,
+                    'person_id' => $entry->person_id,
+                    'person_name' => $entry->person?->name,
+                    'person_police_number' => $entry->person?->police_number,
+                    'person_rank' => $entry->person?->rank?->title,
+                    'person_sub_dept' => $entry->person?->subDepartment?->name,
+                    'serialNumber' => $entry->serial_number,
+                ];
+
+                foreach ($ledger->fields as $field) {
+                    $value = $entry->values->firstWhere('field_id', $field->id);
+                    $data[$field->key] = $value ? $this->getFieldValue($value, $field) : null;
+                }
+
+                // Auto-calculate renewalDate if renewalDate is null/empty but we have lastDecisionDate and duration
+                if (empty($data['renewalDate']) && !empty($data['lastDecisionDate']) && !empty($data['decisionDuration'])) {
+                    try {
+                        $startDate = new \DateTime($data['lastDecisionDate']);
+                        $duration = (int)$data['decisionDuration'];
+                        $startDate->modify("+{$duration} months");
+                        $data['renewalDate'] = $startDate->format('Y-m-d');
+                    } catch (\Exception $e) {
+                        // Keep as null if calculation fails
+                    }
+                }
+
+                return $data;
+            });
+
+            // Re-filter for active only after calculation (if not already handled)
+            $entries = $entries->filter(function($item) use ($today) {
+                if (empty($item['renewalDate'])) return true; // Still active if no renewal date set
+                return $item['renewalDate'] >= $today;
+            })->values();
+
+            return response()->json([
+                'success' => true,
+                'data' => $entries,
+                'fields' => $ledger->fields
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
 }

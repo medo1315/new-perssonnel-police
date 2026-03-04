@@ -35,3 +35,4 @@ yarn-error.log
 .gemini
 .venv
 wampserver3.4.0_x64.exe
+node_modules.zip

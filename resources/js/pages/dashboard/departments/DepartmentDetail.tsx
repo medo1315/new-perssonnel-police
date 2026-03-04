@@ -416,7 +416,7 @@ export default function DepartmentDetail({
                                                 </span>
                                             `;
                                         },
-                                        orderable: false,
+                                        orderable: true,
                                         searchable: false,
                                     },
                                     {

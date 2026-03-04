@@ -421,7 +421,7 @@ export default function SubDepartmentDetail({
                                                 </span>
                                             `;
                                         },
-                                        orderable: false,
+                                        orderable: true,
                                         searchable: false,
                                     },
                                     {

@@ -155,6 +155,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('ledgers/all','all')->name('ledgers.all');
             Route::get('ledgers/alimony-report','alimonyReport')->name('ledgers.alimony-report');
             Route::get('api/ledgers/alimony-report-data','alimonyReportData')->name('ledgers.alimony-report-data');
+            Route::get('ledgers/medical-active-report','medicalActiveReport')->name('ledgers.medical-active-report');
+            Route::get('api/ledgers/medical-active-report-data','medicalActiveReportData')->name('ledgers.medical-active-report-data');
             Route::get('ledgers/category/{category}','categoryView')->name('ledgers.category');
             Route::get('ledgers/{id}','viewLedger')->name('ledgers.view');
         });

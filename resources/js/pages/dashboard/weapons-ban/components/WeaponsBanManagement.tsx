@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import kfrawyImg from '@/assets/kfrawy.png';
 import { CustomDataTable } from '@/components/ui/data-table';
-import { CheckCircle2, History, Plus, Search, ShieldAlert, Archive } from 'lucide-react';
+import { CheckCircle2, History, Plus, Search, ShieldAlert, Archive, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toArabicNumerals, formatDateArabic, formatDateForInput } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -228,13 +229,124 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
         });
     };
 
+    const handlePrint = useCallback(() => {
+        const api = tableRef.current?.getApi?.();
+        if (!api) return;
+
+        // Get the current data from the table (respects filtering and pagination logic if needed)
+        // Usually, DataTables ajax response contains 'data'
+        const data = api.ajax.json()?.data || [];
+        if (data.length === 0) {
+            toast.error('لا توجد بيانات للطباعة');
+            return;
+        }
+
+        const reportTitle = type === 'medical'
+            ? 'كشف بأسماء الممنوعين من حمل السلاح بقرارات طبية'
+            : type === 'criminal'
+                ? 'كشف بأسماء الممنوعين من حمل السلاح (جنائي)'
+                : 'كشف بأسماء الممنوعين من حمل السلاح (احترازي)';
+
+        const headers = ['م', 'الدرجة', 'الاسم', 'جهة العمل الفرعية', 'التشخيص', 'تاريخ اخر قرار', 'مده القرار', 'تاريخ تجديد القرار'];
+
+        const columnStyles: Record<string, string> = {
+            'م': 'width: 40px;',
+            'الدرجة': 'width: 100px;',
+            'الاسم': 'min-width: 180px;',
+            'جهة العمل الفرعية': 'width: 130px;',
+            'التشخيص': 'min-width: 180px;',
+            'تاريخ اخر قرار': 'width: 110px;',
+            'مده القرار': 'width: 100px;',
+            'تاريخ تجديد القرار': 'width: 110px;'
+        };
+
+        const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:10px;background:#f8f9fa;font-weight:bold;font-size:16px;text-align:center;${columnStyles[h] || ''}">${h}</th>`).join('');
+
+        const bodyRows = data.map((row: any, idx: number) => {
+            const rank = row.rank || row.person_rank_title || '-';
+            const name = row.fullName || row.person_name || '-';
+            const subDept = row.person_sub_department_name || '-';
+            const diagnosis = row.banReason || '-';
+            const lastDecisionDate = formatDateArabic(row.banDate) || '-';
+            const durationVal = parseInt(row.duration);
+            const durationArr = (durationVal && durationVal > 0)
+                ? toArabicNumerals(String(durationVal))
+                : 'قرار ساري';
+            const renewalDate = row.liftDate ? formatDateArabic(row.liftDate) : 'قرار ساري';
+
+            return `<tr>
+                <td style="border:1px solid #000;padding:8px;text-align:center;font-weight:bold;width:40px;">${toArabicNumerals(idx + 1)}</td>
+                <td style="border:1px solid #000;padding:8px;text-align:center;width:100px;">${rank}</td>
+                <td style="border:1px solid #000;padding:8px;text-align:right;font-weight:bold;padding-right:10px;">${name}</td>
+                <td style="border:1px solid #000;padding:8px;text-align:center;width:130px;">${subDept}</td>
+                <td style="border:1px solid #000;padding:8px;text-align:center;padding-right:5px;padding-left:5px;">${diagnosis}</td>
+                <td style="border:1px solid #000;padding:8px;text-align:center;width:110px;">${lastDecisionDate}</td>
+                <td style="border:1px solid #000;padding:8px;text-align:center;width:100px;">${durationArr}</td>
+                <td style="border:1px solid #000;padding:8px;text-align:center;width:110px;">${renewalDate}</td>
+            </tr>`;
+        }).join('');
+
+        const printWindow = window.open('', '_blank');
+        if (printWindow) {
+            printWindow.document.write(`
+                <html dir="rtl">
+                    <head>
+                        <title>${reportTitle}</title>
+                        <style>
+                            @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');
+                            body { font-family: 'Amiri', 'Traditional Arabic', serif; padding: 40px; margin: 0; background-color: #fff; }
+                            .print-container { max-width: 100%; margin: 0 auto; }
+                            .header { text-align: center; margin-bottom: 40px; border-bottom: 3px double #000; padding-bottom: 15px; }
+                            .header h1 { margin: 0; font-size: 28px; font-weight: bold; color: #000; }
+                            table { width: 100%; border-collapse: collapse; margin-top: 20px; table-layout: auto; }
+                            th, td { border: 1px solid #000; font-size: 14px; word-wrap: break-word; }
+                            .date-footer { margin-top: 40px; text-align: right; font-size: 14px; font-weight: bold; }
+                            .signature-section { margin-top: 30px; text-align: left; }
+                            .signature-section img { max-width: 280px; height: auto; display: inline-block; }
+                            @media print {
+                                @page { size: A4 landscape; margin: 1cm; }
+                                body { padding: 0; }
+                                .no-print { display: none; }
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <div class="print-container">
+                            <div class="header">
+                                <h1>${reportTitle}</h1>
+                            </div>
+                            <table>
+                                <thead><tr>${headerRow}</tr></thead>
+                                <tbody>${bodyRows}</tbody>
+                            </table>
+                            
+                            <div class="date-footer">
+                                <p>تحريراً في: ${new Date().toLocaleDateString('ar-EG')}</p>
+                            </div>
+                            
+                            <div class="signature-section">
+                                <img src="${kfrawyImg}" alt="توقيع مدير الإدارة" />
+                            </div>
+                        </div>
+                    </body>
+                </html>
+            `);
+            printWindow.document.close();
+            // Give image/font resources a tiny bit of time if needed, though here it's mostly text
+            setTimeout(() => {
+                printWindow.print();
+                // printWindow.close(); // Optional, some users prefer it open
+            }, 500);
+        }
+    }, [type]);
+
     const columns = [
         { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
         { title: 'الدرجة', data: 'rank', className: 'text-center', searchable: false, render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>` },
         {
             title: 'الاسم',
             data: 'fullName',
-            className: 'text-right whitespace-nowrap min-w-[200px]',
+            className: 'text-right whitespace-nowrap w-fit',
             searchable: false,
             render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors whitespace-nowrap" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
         },
@@ -250,7 +362,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
                 return `<button class="view-reason-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-reason="${encodeURIComponent(data)}" title="عرض سبب المنع"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></button>`;
             }
         },
-        { title: 'المدة (شهور)', data: 'duration', className: 'text-center font-bold', searchable: false, render: (d: any) => toArabicNumerals(String(parseInt(d) || 0)) },
+        { title: 'المدة', data: 'duration', className: 'text-center font-bold', searchable: false, render: (d: any) => toArabicNumerals(String(parseInt(d) || 0)) },
         { title: 'تاريخ الرفع', data: 'liftDate', className: 'text-center', searchable: false, render: (d: any) => formatDateArabic(d) },
         {
             title: 'ملاحظات',
@@ -329,6 +441,14 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
                                         className="w-full pr-12 pl-4 py-3 bg-slate-50 dark:bg-slate-800/50 border-none rounded-xl focus:ring-2 focus:ring-blue-500/20 transition-all text-slate-700 dark:text-slate-200 outline-none h-12"
                                     />
                                 </div>
+
+                                <Button
+                                    onClick={handlePrint}
+                                    className="bg-slate-700 hover:bg-slate-800 text-white px-6 rounded-xl h-12 flex items-center gap-2 shadow-lg transition-all font-bold"
+                                >
+                                    <Printer className="w-5 h-5" />
+                                    طباعة
+                                </Button>
 
                                 {canAdd && (
                                     <Button
