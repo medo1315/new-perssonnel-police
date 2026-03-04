@@ -2,7 +2,7 @@ import { useRef, useState, useEffect } from 'react';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, Plus } from 'lucide-react';
+import { ArrowRight, Search, Plus, X } from 'lucide-react';
 import { toArabicNumerals, formatDateArabic, formatDateTimeArabic } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
@@ -35,7 +35,11 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
     const canEdit = can('edit-missions') || can('edit-ledger-entries');
     const canDelete = can('delete-missions') || can('delete-ledger-entries');
     const ledgerTableRef = useRef<any>(null);
-    const searchRef = useRef<string>('');
+    const [searchValue, setSearchValue] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('search') || '';
+    });
+    const searchRef = useRef<string>(searchValue);
     const [ledger, setLedger] = useState<LedgerDefinition | null>(null);
     const [ledgerRegisterOpen, setLedgerRegisterOpen] = useState(false);
     const [editingLedgerEntry, setEditingLedgerEntry] = useState<LedgerEntry | null>(null);
@@ -74,21 +78,56 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
             .catch(err => console.error('Failed to fetch ledger:', err));
     }, [currentLedgerId]);
 
+    // Handle initial search from URL
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (searchValue && ledgerTableRef.current) {
+                const api = ledgerTableRef.current.getApi?.();
+                if (api) {
+                    api.search(searchValue).draw();
+                }
+            }
+        }, 500); // Small delay to let table initialize
+        return () => clearTimeout(timer);
+    }, [searchValue]);
+
+    const handleClearSearch = () => {
+        setSearchValue('');
+        searchRef.current = '';
+        ledgerTableRef.current?.getApi?.().search('').draw();
+
+        // Remove search param from URL without refreshing
+        const url = new URL(window.location.href);
+        url.searchParams.delete('search');
+        window.history.replaceState({}, '', url);
+    };
+
     return (
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <Card className="border-0 shadow-lg bg-white dark:bg-slate-800">
                 <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">
                     <CardTitle className="flex items-center justify-between flex-row-reverse gap-3 text-slate-800 dark:text-slate-100">
-                        {canAdd && (
+                        <div className="flex items-center gap-2 flex-row-reverse">
+                            {canAdd && (
+                                <Button
+                                    size="sm"
+                                    className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 shadow-lg shadow-green-500/30 flex-row-reverse gap-2 px-4 h-9"
+                                    onClick={handleOpenNewEntry}
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    إضافة قيد جديد
+                                </Button>
+                            )}
                             <Button
+                                variant="outline"
                                 size="sm"
-                                className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 shadow-lg shadow-green-500/30 flex-row-reverse gap-2 px-4 h-9"
-                                onClick={handleOpenNewEntry}
+                                onClick={() => window.history.back()}
+                                className="flex-row-reverse gap-2 h-9 border-slate-200 dark:border-slate-700"
                             >
-                                <Plus className="w-4 h-4" />
-                                إضافة قيد جديد
+                                <ArrowRight className="w-4 h-4" />
+                                رجوع
                             </Button>
-                        )}
+                        </div>
                         <span className="text-right font-mono font-semibold">
                             {ledger?.name || 'تحميل البيانات...'}
                         </span>
@@ -100,12 +139,26 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                             <Input
                                 type="text"
                                 placeholder="ابحث في المسجلين بالدفتر (بالاسم، رقم الشرطة، أو المكان)..."
+                                value={searchValue}
                                 onChange={(e) => {
+                                    setSearchValue(e.target.value);
                                     searchRef.current = e.target.value;
                                     ledgerTableRef.current?.getApi?.().search(e.target.value).draw();
                                 }}
-                                className="h-11 sm:h-11 md:h-12 text-sm sm:text-base"
+                                className="h-11 sm:h-11 md:h-12 text-sm sm:text-base pr-10"
                             />
+                            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                            {searchValue && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={handleClearSearch}
+                                    className="absolute left-2 top-1/2 -translate-y-1/2 h-8 px-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                >
+                                    <X className="w-4 h-4 ml-1" />
+                                    إلغاء الفلتر
+                                </Button>
+                            )}
                         </div>
                     </div>
 
@@ -207,18 +260,19 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                             } as any}
                             columns={type === 'un_mission' ? [
                                 { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
-                                { title: 'الدرجة', data: 'rank', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>` },
+                                { title: 'الدرجة', data: 'rank', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>`, searchable: false },
                                 {
                                     title: 'الاسم',
                                     data: 'fullName',
                                     className: 'min-w-[200px] text-right',
-                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
+                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`,
+                                    searchable: false
                                 },
-                                { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d) },
-                                { title: 'الدولة', data: 'country', className: 'text-center font-bold' },
-                                { title: 'الجهة', data: 'destinationEntity', className: 'text-center font-bold' },
-                                { title: 'تاريخ السفر', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d) },
-                                { title: 'تاريخ العودة', data: 'returnDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d) },
+                                { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d), searchable: false },
+                                { title: 'الدولة', data: 'country', className: 'text-center font-bold', searchable: false },
+                                { title: 'الجهة', data: 'destinationEntity', className: 'text-center font-bold', searchable: false },
+                                { title: 'تاريخ السفر', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
+                                { title: 'تاريخ العودة', data: 'returnDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
                                 {
                                     title: 'ملاحظات',
                                     data: 'notes',
@@ -228,7 +282,7 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                                         return `<button class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-notes="${encodeURIComponent(data)}" title="عرض الملاحظات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></button>`;
                                     }
                                 },
-                                { title: 'القرار الوزاري', data: 'ministerialDecisionNumber', className: 'text-center font-black text-blue-600' },
+                                { title: 'القرار الوزاري', data: 'ministerialDecisionNumber', className: 'text-center font-black text-blue-600', searchable: false },
                                 ...(canEdit || canDelete ? [{
                                     title: 'الإجراءات',
                                     data: null,
@@ -248,29 +302,32 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                                 }] : [])
                             ] : [
                                 { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
-                                { title: 'الدرجة', data: 'rank', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>` },
+                                { title: 'الدرجة', data: 'rank', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>`, searchable: false },
                                 {
                                     title: 'الاسم',
                                     data: 'fullName',
                                     className: 'min-w-[200px] text-right',
-                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
+                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`,
+                                    searchable: false
                                 },
-                                { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d) },
-                                { title: 'المكان', data: 'location', className: 'text-center font-bold' },
+                                { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d), searchable: false },
+                                { title: 'المكان', data: 'location', className: 'text-center font-bold', searchable: false },
                                 {
                                     title: 'تاريخ القيام',
                                     data: 'travelDate',
                                     className: 'text-center font-semibold',
-                                    render: (d: any) => type === 'daily_mission' ? formatDateTimeArabic(d) : formatDateArabic(d)
+                                    render: (d: any) => type === 'daily_mission' ? formatDateTimeArabic(d) : formatDateArabic(d),
+                                    searchable: false
                                 },
                                 {
                                     title: 'تاريخ العودة',
                                     data: 'returnDate',
                                     className: 'text-center font-semibold',
-                                    render: (d: any) => type === 'daily_mission' ? formatDateTimeArabic(d) : formatDateArabic(d)
+                                    render: (d: any) => type === 'daily_mission' ? formatDateTimeArabic(d) : formatDateArabic(d),
+                                    searchable: false
                                 },
                                 ...(type === 'daily_mission' ? [
-                                    { title: 'الإجراءات', data: 'actionsTaken', className: 'text-center' }
+                                    { title: 'الإجراءات', data: 'actionsTaken', className: 'text-center', searchable: false }
                                 ] : []),
                                 {
                                     title: 'ملاحظات',

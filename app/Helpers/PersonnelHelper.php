@@ -67,11 +67,27 @@ class PersonnelHelper
             $result = $query->select('v_to.value_date as to_date')->first();
 
             if ($result) {
+                $targetUrl = null;
+                switch ($config['type']) {
+                    case 'مأمورية داخلية': $targetUrl = route('missions.index') . '?tab=internal'; break;
+                    case 'مأمورية خارجية': $targetUrl = route('missions.index') . '?tab=external'; break;
+                    case 'حفظ سلام': $targetUrl = route('missions.index') . '?tab=peacekeeping'; break;
+                    case 'مأمورية يومية': $targetUrl = route('missions.index') . '?tab=daily'; break;
+                    case 'ندب داخلي': $targetUrl = route('secondments.index') . '?tab=internal-delegation-ledger'; break;
+                    case 'ندب خارجي': $targetUrl = route('secondments.index') . '?tab=external-delegation-ledger'; break;
+                    case 'إعارة خارجية': $targetUrl = route('secondments.index') . '?tab=foreign-ministry-secondment-ledger'; break;
+                    case 'أجازة': $targetUrl = route('vacations.index'); break;
+                    case 'فرقة': 
+                    case 'فرقة تخصصية': $targetUrl = route('teams.index') . '?tab=teams'; break;
+                    default: $targetUrl = route('ledgers.view', ['id' => $ledgerId]);
+                }
+
                 return [
                     'label' => $config['type'],
                     'color' => $config['color'],
                     'until' => $result->to_date,
-                    'ledger_id' => $ledgerId
+                    'ledger_id' => $ledgerId,
+                    'target_url' => $targetUrl
                 ];
             }
         }
@@ -79,7 +95,8 @@ class PersonnelHelper
         return [
             'label' => 'في العمل',
             'color' => 'slate',
-            'ledger_id' => null
+            'ledger_id' => null,
+            'target_url' => null
         ];
     }
 

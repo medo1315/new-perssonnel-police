@@ -38,6 +38,7 @@ interface Person {
     image?: string;
     license_image?: string;
     license_expiry_date?: string;
+    is_weapons_banned?: boolean;
 }
 
 interface PageProps {
@@ -160,6 +161,11 @@ export default function ProfileReport({ person }: PageProps) {
                         <div className="border-b-4 border-black pb-2 mb-2 px-10">
                             <h1 className="text-4xl font-black tracking-widest text-slate-900">استمارة بيانات فرد</h1>
                         </div>
+                        {person.is_weapons_banned && (
+                            <div className="mt-2 bg-red-100 border-2 border-red-600 px-6 py-1 rounded-full">
+                                <span className="text-red-700 font-black text-xl">ممنوع من حمل السلاح</span>
+                            </div>
+                        )}
                     </div>
 
                     {/* Personal Segment & Photo Box */}

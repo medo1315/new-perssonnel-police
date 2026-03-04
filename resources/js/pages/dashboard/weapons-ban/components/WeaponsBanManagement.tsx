@@ -350,7 +350,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
             searchable: false,
             render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors whitespace-nowrap" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
         },
-        { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', searchable: false, render: (d: any) => toArabicNumerals(d) },
+        { title: 'الجهة', data: 'person_sub_department_name', className: 'text-center font-semibold', searchable: false, render: (d: any) => d || '-' },
         { title: 'تاريخ المنع', data: 'banDate', className: 'text-center', searchable: false, render: (d: any) => formatDateArabic(d) },
         {
             title: 'السبب',

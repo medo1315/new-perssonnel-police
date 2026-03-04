@@ -17,7 +17,18 @@ import { ShieldAlert } from 'lucide-react';
 export default function TeamsPage() {
     const { can } = usePermissions();
     const { activePersonnelCount, activePersonnel } = usePage().props as any;
-    const [activeTab, setActiveTab] = useRemember('all_teams', 'teams-active-tab');
+    const [activeTab, setActiveTab] = useRemember((() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get('tab') || 'all_teams';
+    })(), 'teams-active-tab');
+
+    useEffect(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tab = urlParams.get('tab');
+        if (tab && tab !== activeTab) {
+            setActiveTab(tab);
+        }
+    }, [window.location.search]);
     return (
         <DashboardLayout>
             <Head title="الفرق" />

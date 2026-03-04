@@ -89,7 +89,7 @@ export default function DiseaseReportingReport({ ledger }: Props) {
             render: (data: any) => data?.name || '-',
         },
         {
-            title: 'التشخيص (الأخير)', data: 'medicalCommissionDiagnosis', className: 'text-center font-bold',
+            title: 'التشخيص', data: 'medicalCommissionDiagnosis', className: 'text-center font-bold',
             render: (data: string) => data || '-',
         },
         {
@@ -240,7 +240,7 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                         <div className="flex-1 text-right space-y-2">
                             <h1 className="text-3xl text-white">تقرير الإبلاغ بالمرضى للأفراد</h1>
                             <p className="text-blue-100 dark:text-blue-200">
-                                عرض ومتابعة جميع حالات الإبلاغ بالمرضى للأفراد مع تاريخ الحالة والتشخيص الأخير.
+                                عرض ومتابعة جميع حالات الإبلاغ بالمرضى للأفراد مع تاريخ الحالة والتشخيص.
                             </p>
                         </div>
                         <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/15 backdrop-blur-sm">

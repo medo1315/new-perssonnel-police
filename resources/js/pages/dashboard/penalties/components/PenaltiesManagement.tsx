@@ -21,6 +21,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 interface PenaltiesManagementProps {
     type: 'minor' | 'major';
@@ -39,6 +40,8 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
     const [editingIndex, setEditingIndex] = useState<number | null>(null);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+    const [notesDialogOpen, setNotesDialogOpen] = useState(false);
+    const [currentNotes, setCurrentNotes] = useState('');
 
     const ledgerId = type === 'minor' ? 'minor-penalties-ledger' : 'major-penalties-ledger';
     const ledgerName = type === 'minor' ? 'دفتر الجزاءات الصغرى' : 'دفتر الجزاءات الكبرى';
@@ -173,6 +176,21 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
                                             }
                                         };
                                     });
+
+                                    // Connect Notes buttons
+                                    document.querySelectorAll('.view-notes-btn').forEach((btn: any) => {
+                                        btn.onclick = () => {
+                                            const notes = btn.getAttribute('data-notes');
+                                            if (notes) {
+                                                try {
+                                                    setCurrentNotes(decodeURIComponent(notes));
+                                                    setNotesDialogOpen(true);
+                                                } catch (e) {
+                                                    console.error('Error decoding notes data', e);
+                                                }
+                                            }
+                                        };
+                                    });
                                 }
                             } as any}
                             columns={[
@@ -184,10 +202,20 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
                                     className: 'min-w-[200px] text-right',
                                     render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
                                 },
-                                { title: 'رقم الشرطة', data: 'person_police_number', className: 'text-center font-semibold', render: (d: any, _type: any, row: any) => toArabicNumerals(d || row.policeNumber || '-') },
+                                { title: 'الجهة', data: 'workUnit', className: 'text-center', render: (d: any) => d || '-' },
                                 { title: 'نوع الجزاء', data: null, className: 'text-center font-bold', defaultContent: type === 'minor' ? 'جزاء صغرى' : 'جزاء كبرى', render: () => `<span class="${type === 'minor' ? 'text-amber-700 dark:text-amber-300' : 'text-red-700 dark:text-red-300'}">${type === 'minor' ? 'جزاء صغرى' : 'جزاء كبرى'}</span>` },
+                                { title: 'الجزاء', data: 'penalty', className: 'text-center font-bold', render: (d: any) => d || '-' },
+                                { title: 'توقيع الجزاء', data: 'penaltySignature', className: 'text-center', render: (d: any) => d || '-' },
 
-                                { title: 'ملاحظات', data: 'notes', className: 'text-center' },
+                                {
+                                    title: 'ملاحظات',
+                                    data: 'notes',
+                                    className: 'text-center',
+                                    render: (data: any) => {
+                                        if (!data) return '-';
+                                        return `<button class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-notes="${encodeURIComponent(data)}" title="عرض الملاحظات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></button>`;
+                                    }
+                                },
                                 {
                                     title: 'الإجراءات',
                                     data: null,
@@ -249,6 +277,33 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            <Dialog open={notesDialogOpen} onOpenChange={setNotesDialogOpen}>
+                <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
+                    <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                        <DialogTitle className="text-right text-xl font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-file-text">
+                                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />
+                            </svg>
+                            الملاحظات التفصيلية
+                        </DialogTitle>
+                    </DialogHeader>
+                    <div className="mt-6 p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 min-h-[200px] max-h-[60vh] overflow-y-auto">
+                        <p className="text-slate-700 dark:text-slate-200 text-lg leading-relaxed whitespace-pre-wrap text-right break-words">
+                            {currentNotes || 'لا توجد ملاحظات مسجلة.'}
+                        </p>
+                    </div>
+                    <div className="flex justify-end mt-4">
+                        <Button
+                            variant="outline"
+                            onClick={() => setNotesDialogOpen(false)}
+                            className="rounded-xl px-8"
+                        >
+                            إغلاق
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

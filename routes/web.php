@@ -60,8 +60,7 @@ Route::middleware(['auth'])->group(function () {
         // Secret Monitoring
         Route::get('secret-monitoring', [\App\Http\Controllers\SecretMonitoringController::class, 'index'])->name('secret-monitoring.index')->middleware('permission:view-secret-monitoring');
         Route::post('secret-monitoring/store', [\App\Http\Controllers\SecretMonitoringController::class, 'store'])->name('secret-monitoring.store')->middleware('permission:add-secret-monitoring');
-        Route::post('secret-monitoring/update/{id}', [\App\Http\Controllers\SecretMonitoringController::class, 'update'])->name('secret-monitoring.update')->middleware('permission:add-secret-monitoring');
-        Route::delete('secret-monitoring/destroy/{id}', [\App\Http\Controllers\SecretMonitoringController::class, 'destroy'])->name('secret-monitoring.destroy')->middleware('permission:add-secret-monitoring');
+
         // Cultural Parade
         Route::get('cultural-parade', function() {
             $ledger = \App\Models\LedgerDefinition::with(['fields' => function($q) {
@@ -92,7 +91,9 @@ Route::middleware(['auth'])->group(function () {
         Route::delete('rank-destroy/{id}', 'rank_destroy')->name('rank.destroy')->middleware('permission:manage-ranks');
     });
     
-    // Personnel Management
+    // Personnel Managementعرض ومتابعة جميع حالات الإبلاغ بالمرضى للأفراد مع تاريخ الحالة والتشخيص الأخير.
+
+
     Route::controller(PersonController::class)->group(function(){
         // Add personnel
         Route::middleware('permission:add-personnel')->group(function(){
@@ -157,6 +158,8 @@ Route::middleware(['auth'])->group(function () {
             Route::get('ledgers/all','all')->name('ledgers.all');
             Route::get('ledgers/alimony-report','alimonyReport')->name('ledgers.alimony-report');
             Route::get('api/ledgers/alimony-report-data','alimonyReportData')->name('ledgers.alimony-report-data');
+            Route::get('ledgers/disease-reporting-report','diseaseReportingReport')->name('ledgers.disease-reporting-report');
+            Route::get('api/ledgers/disease-reporting-report-data','diseaseReportingReportData')->name('ledgers.disease-reporting-report-data');
             Route::get('ledgers/medical-active-report','medicalActiveReport')->name('ledgers.medical-active-report');
             Route::get('api/ledgers/medical-active-report-data','medicalActiveReportData')->name('ledgers.medical-active-report-data');
             Route::get('ledgers/category/{category}','categoryView')->name('ledgers.category');

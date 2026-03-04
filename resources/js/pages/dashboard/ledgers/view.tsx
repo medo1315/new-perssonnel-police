@@ -59,7 +59,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   const [searchQuery, setSearchQuery] = useState(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      return params.get('q') || '';
+      return params.get('search') || params.get('q') || '';
     }
     return '';
   });
@@ -81,9 +81,14 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   useEffect(() => {
     const url = new URL(window.location.href);
     if (searchQuery) {
-      url.searchParams.set('q', searchQuery);
+      if (url.searchParams.has('search')) {
+        url.searchParams.set('search', searchQuery);
+      } else {
+        url.searchParams.set('q', searchQuery);
+      }
     } else {
       url.searchParams.delete('q');
+      url.searchParams.delete('search');
     }
 
     if (Object.keys(fieldFilters).length > 0) {
@@ -98,10 +103,14 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     searchRef.current = searchQuery;
 
     // Apply search to DataTable
-    const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
-    if (api) {
-      api.search(searchQuery).draw();
-    }
+    const timer = setTimeout(() => {
+      const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
+      if (api) {
+        api.search(searchQuery).draw();
+      }
+    }, 500);
+
+    return () => clearTimeout(timer);
   }, [searchQuery, fieldFilters]);
 
   // Helper function to reload table
@@ -518,10 +527,16 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
               {searchQuery && (
                 <Button
                   variant="ghost"
-                  onClick={() => setSearchQuery('')}
-                  className="h-10 sm:h-11 md:h-12 text-sm sm:text-base"
+                  onClick={() => {
+                    setSearchQuery('');
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('q');
+                    url.searchParams.delete('search');
+                    window.history.replaceState({}, '', url.toString());
+                  }}
+                  className="h-10 sm:h-11 md:h-12 text-sm sm:text-base text-slate-500 hover:text-red-500"
                 >
-                  مسح البحث
+                  إلغاء الفلتر
                 </Button>
               )}
               <Button

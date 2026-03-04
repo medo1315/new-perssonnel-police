@@ -68,7 +68,8 @@ interface LedgerEntry {
 
 interface PageProps {
   person: Person;
-  currentStatus: { label: string; color: string, until: string };
+  currentStatus: { label: string; color: string, until: string, target_url?: string };
+  is_weapons_banned: boolean;
   ranks: { id: number; title: string }[];
   governates: { id: number; governate_name: string }[];
   departments: { id: number; name: string; subDepartments?: { id: number; name: string }[] }[];
@@ -220,7 +221,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 
 export default function PersonnelView() {
   const { can } = usePermissions();
-  const { person, currentStatus } = usePage<PageProps>().props;
+  const { person, currentStatus, is_weapons_banned } = usePage<PageProps>().props;
 
   // Get initial tabs from URL to preserve state on back navigation
   const [mainTab, setMainTab] = useState(() => {
@@ -608,7 +609,14 @@ export default function PersonnelView() {
                                     slate: 'bg-slate-600 hover:bg-slate-700',
                                   };
                                   return colors[currentStatus.color] || 'bg-slate-500 hover:bg-slate-600';
-                                })()}`}
+                                })()} ${currentStatus.target_url ? 'cursor-pointer hover:ring-2 hover:ring-offset-2 hover:ring-slate-400 transition-all' : ''}`}
+                                onClick={() => {
+                                  if (currentStatus.target_url) {
+                                    const urlObj = new URL(currentStatus.target_url, window.location.origin);
+                                    urlObj.searchParams.set('person_id', person.id.toString());
+                                    router.visit(urlObj.pathname + urlObj.search);
+                                  }
+                                }}
                               >
                                 {currentStatus.label}
                                 {currentStatus.until && (
@@ -619,6 +627,12 @@ export default function PersonnelView() {
                                 {currentStatus.label !== 'في العمل' && (
                                   <span className="mr-2 w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
                                 )}
+                              </Badge>
+                            )}
+                            {is_weapons_banned && (
+                              <Badge className="bg-red-600 hover:bg-red-700 text-white border-0 gap-1.5 animate-pulse">
+                                <ShieldAlert className="w-3.5 h-3.5" />
+                                ممنوع من حمل السلاح
                               </Badge>
                             )}
                           </div>

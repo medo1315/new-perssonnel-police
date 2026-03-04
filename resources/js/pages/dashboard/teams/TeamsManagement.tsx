@@ -11,7 +11,8 @@ import {
     Briefcase,
     Download,
     CheckCircle2,
-    Trash2
+    Trash2,
+    ArrowRight
 } from 'lucide-react';
 import {
     AlertDialog,
@@ -69,6 +70,35 @@ export function TeamsManagement() {
     const [isViewMembersModalOpen, setIsViewMembersModalOpen] = useState(false);
     const [viewTeamContent, setViewTeamContent] = useState<any>(null);
     const [viewTeamMembers, setViewTeamMembers] = useState<any[]>([]);
+
+    const [search, setSearch] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('search') || '';
+    });
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            if (search) {
+                const api = tableRef.current?.getApi?.();
+                if (api) {
+                    api.search(search).draw();
+                }
+            }
+        }, 500);
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    const handleClearSearch = () => {
+        setSearch('');
+        const api = tableRef.current?.getApi?.();
+        if (api) {
+            api.search('').draw();
+        }
+        // Remove search param from URL
+        const url = new URL(window.location.href);
+        url.searchParams.delete('search');
+        window.history.replaceState({}, '', url);
+    };
 
     const { data, setData, post, put, processing, reset, errors } = useForm({
         name: '',
@@ -297,29 +327,48 @@ export function TeamsManagement() {
                                 <CardDescription className="text-right">الفرق وفرز الأعضاء</CardDescription>
                             </div>
                         </div>
-                        {can('add-teams') && (
+                        <div className="flex items-center gap-2">
+                            {can('add-teams') && (
+                                <Button
+                                    onClick={handleCreateTeam}
+                                    className="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white rounded-2xl px-6 h-12 gap-2 shadow-lg shadow-blue-500/30 active:scale-95 transition-all text-base"
+                                >
+                                    <Plus className="w-5 h-5" />
+                                    <span>إضافة فرقة جديدة</span>
+                                </Button>
+                            )}
                             <Button
-                                onClick={handleCreateTeam}
-                                className="bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white rounded-2xl px-6 h-12 gap-2 shadow-lg shadow-blue-500/30 active:scale-95 transition-all text-base"
+                                variant="outline"
+                                onClick={() => window.history.back()}
+                                className="h-12 rounded-2xl border-slate-200 dark:border-slate-700 px-6 gap-2"
                             >
-                                <Plus className="w-5 h-5" />
-                                <span>إضافة فرقة جديدة</span>
+                                <ArrowRight className="w-5 h-5" />
+                                <span>رجوع</span>
                             </Button>
-                        )}
+                        </div>
                     </div>
                 </CardHeader>
                 <CardContent className="pt-6 space-y-4">
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-                        <div className="flex-1">
+                        <div className="flex-1 relative">
                             <Input
                                 type="text"
                                 placeholder="ابحث باسم الفرقة..."
-                                onChange={(e) => {
-                                    const api = tableRef.current?.getApi?.();
-                                    if (api) api.search(e.target.value).draw();
-                                }}
-                                className="h-12 text-right"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="h-12 text-right pr-4 pl-12"
                             />
+                            {search && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={handleClearSearch}
+                                    className="absolute left-2 top-1/2 -translate-y-1/2 h-8 px-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                >
+                                    <X className="w-4 h-4 ml-1" />
+                                    إلغاء الفلتر
+                                </Button>
+                            )}
                         </div>
                     </div>
                     <CustomDataTable

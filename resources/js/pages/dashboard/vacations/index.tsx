@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { Head, router } from '@inertiajs/react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Plus, Calendar, Users, Clock, AlertCircle, FileText, Filter, Pencil, Trash2 } from 'lucide-react';
+import { Plus, Calendar, Users, Clock, AlertCircle, FileText, Filter, Pencil, Trash2, X, ArrowRight } from 'lucide-react';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -156,14 +156,26 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         { title: ledgerNames.special, count: counts.special, icon: FileText, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20' },
     ];
 
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('search') || '';
+    });
     const [activeType, setActiveType] = useState<string | null>(null);
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [editingVacation, setEditingVacation] = useState<VacationEntry | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<VacationEntry | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
-    const searchRef = useRef<string>('');
+    const searchRef = useRef<string>(search);
+
+    const handleClearSearch = () => {
+        setSearch('');
+        searchRef.current = '';
+        // Remove search param from URL
+        const url = new URL(window.location.href);
+        url.searchParams.delete('search');
+        window.history.replaceState({}, '', url);
+    };
 
     // Keep searchRef in sync
     useEffect(() => {
@@ -370,22 +382,45 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
 
                     <CardContent className="p-6">
                         <div className="flex gap-4 mb-6">
-                            <Input
-                                type="text"
-                                placeholder="ابحث بالاسم، الدرجة، أو نوع الأجازة..."
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                className="h-12 text-lg shadow-sm flex-1 text-right"
-                            />
-                            {(can('add-vacations') || can('add-ledger-entries')) && (
+                            <div className="relative flex-1">
+                                <Input
+                                    type="text"
+                                    placeholder="ابحث بالاسم، الدرجة، أو نوع الأجازة..."
+                                    value={search}
+                                    onChange={(e) => setSearch(e.target.value)}
+                                    className="h-12 text-lg shadow-sm w-full text-right pr-4 pl-12"
+                                />
+                                {search && (
+                                    <Button
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={handleClearSearch}
+                                        className="absolute left-2 top-1/2 -translate-y-1/2 h-8 px-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                    >
+                                        <X className="w-4 h-4 ml-1" />
+                                        إلغاء الفلتر
+                                    </Button>
+                                )}
+                            </div>
+                            <div className="flex items-center gap-2">
+                                {(can('add-vacations') || can('add-ledger-entries')) && (
+                                    <Button
+                                        onClick={() => setIsAddDialogOpen(true)}
+                                        className="bg-blue-600 hover:bg-blue-700 text-white gap-2 h-12 px-6 rounded-xl shadow-lg shadow-blue-500/20 whitespace-nowrap"
+                                    >
+                                        <Plus size={20} />
+                                        إضافة أجازة جديدة
+                                    </Button>
+                                )}
                                 <Button
-                                    onClick={() => setIsAddDialogOpen(true)}
-                                    className="bg-blue-600 hover:bg-blue-700 text-white gap-2 h-12 px-6 rounded-xl shadow-lg shadow-blue-500/20 whitespace-nowrap"
+                                    variant="outline"
+                                    onClick={() => window.history.back()}
+                                    className="gap-2 h-12 px-6 rounded-xl border-slate-200 dark:border-slate-700 shadow-sm"
                                 >
-                                    <Plus size={20} />
-                                    إضافة أجازة جديدة
+                                    <ArrowRight className="w-4 h-4" />
+                                    رجوع
                                 </Button>
-                            )}
+                            </div>
                         </div>
                         <CustomDataTable
                             columns={columns}

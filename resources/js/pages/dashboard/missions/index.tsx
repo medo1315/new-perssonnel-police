@@ -23,7 +23,19 @@ export default function Missions() {
         external: 0,
         peacekeeping: 0
     });
-    const [activeTab, setActiveTab] = useRemember('daily', 'missions-active-tab');
+
+    const [activeTab, setActiveTab] = useRemember((() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get('tab') || 'daily';
+    })(), 'missions-active-tab');
+
+    useEffect(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tab = urlParams.get('tab');
+        if (tab && tab !== activeTab) {
+            setActiveTab(tab);
+        }
+    }, [window.location.search]);
 
     const fetchMissionCounts = useCallback(() => {
         const missionLedgers = {
