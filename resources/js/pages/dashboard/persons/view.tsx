@@ -599,12 +599,13 @@ export default function PersonnelView() {
                                     blue: 'bg-blue-600 hover:bg-blue-700',
                                     emerald: 'bg-emerald-600 hover:bg-emerald-700',
                                     teal: 'bg-teal-600 hover:bg-teal-700',
+                                    cyan: 'bg-cyan-600 hover:bg-cyan-700',
+                                    indigo: 'bg-indigo-600 hover:bg-indigo-700',
+                                    violet: 'bg-violet-600 hover:bg-violet-700',
+                                    fuchsia: 'bg-fuchsia-600 hover:bg-fuchsia-700',
                                     purple: 'bg-purple-600 hover:bg-purple-700',
                                     rose: 'bg-rose-600 hover:bg-rose-700',
-                                    indigo: 'bg-indigo-600 hover:bg-indigo-700',
-                                    fuchsia: 'bg-fuchsia-600 hover:bg-fuchsia-700',
                                     slate: 'bg-slate-600 hover:bg-slate-700',
-                                    cyan: 'bg-cyan-600 hover:bg-cyan-700',
                                   };
                                   return colors[currentStatus.color] || 'bg-slate-500 hover:bg-slate-600';
                                 })()}`}

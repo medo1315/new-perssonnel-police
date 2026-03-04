@@ -272,6 +272,9 @@ class PersonController extends Controller
         }
         if ($request->filled('governorate_id')) $query->where('personnel.governorate_id', $request->input('governorate_id'));
         if ($request->input('has_license') == '1') $query->whereNotNull('personnel.license_expiry_date');
+        if ($request->filled('status')) {
+            $query->whereRaw("({$statusLabelSql}) = ?", [$request->input('status')]);
+        }
 
         return DataTables::of($query)
             ->addIndexColumn()
@@ -312,6 +315,154 @@ class PersonController extends Controller
             ->editColumn('hire_date', function ($row) { return Carbon::parse($row->hire_date)->format('Y-m-d'); })
             ->orderColumn('status', function ($query, $order) { $query->orderBy('status_priority', $order); })
             ->make(true);
+    }
+
+    public function stats(Request $request)
+    {
+        $today = \Carbon\Carbon::today()->format('Y-m-d');
+        
+        // 1. Prefetch all relevant Field IDs to ensure SQL is hyper-fast and accurate
+        $f = function($l, $k) { return \DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
+        
+        $fields = [
+            'absF' => $f('absent-personnel-ledger', 'absenceDate'),
+            'absT' => $f('absent-personnel-ledger', 'returnDate'),
+            'susF' => $f('suspended-personnel-ledger', 'hireDate'),
+            'susT' => $f('suspended-personnel-ledger', 'returnToWorkDate'),
+            'intDegF' => $f('internal-delegation-ledger', 'departureDate'),
+            'intDegT' => $f('internal-delegation-ledger', 'returnDate'),
+            'extDegF' => $f('external-delegation-ledger', 'departureDate'),
+            'extDegT' => $f('external-delegation-ledger', 'returnDate'),
+            'forMinF' => $f('foreign-ministry-secondment-ledger', 'secondmentStartDate'),
+            'forMinT' => $f('foreign-ministry-secondment-ledger', 'secondmentEndDate'),
+            'annF' => $f('annual-leave-ledger', 'fromDate'), 'annT' => $f('annual-leave-ledger', 'toDate'),
+            'emgF' => $f('emergency-leave-ledger', 'fromDate'), 'emgT' => $f('emergency-leave-ledger', 'toDate'),
+            'sckF' => $f('sick-leave-ledger', 'fromDate'), 'sckT' => $f('sick-leave-ledger', 'toDate'),
+            'spcF' => $f('special-leave-ledger', 'durationFrom'), 'spcT' => $f('special-leave-ledger', 'durationTo'),
+        ];
+
+        // SQL Fragment for active team check (highest priority)
+        $activeTeamExistsSql = "EXISTS (SELECT 1 FROM team_personnel tp JOIN teams t ON tp.team_id = t.id WHERE tp.personnel_id = personnel.id AND t.status = 'active')";
+
+        // SQL Fragment for Status Label
+        $statusLabelSql = "
+            CASE 
+                WHEN {$activeTeamExistsSql} THEN 'في فرقة'
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'absent-personnel-ledger' AND v1.field_id = {$fields['absF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['absT']} AND v2.value_date <= '{$today}')) THEN 'منقطع'
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'suspended-personnel-ledger' AND v1.field_id = {$fields['susF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['susT']} AND v2.value_date <= '{$today}')) THEN 'موقوف'
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id IN ('major-penalties-ledger', 'minor-penalties-ledger') AND v.value_date = '{$today}') THEN 'جزاء اليوم'
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND v1.field_id = {$fields['intDegF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['intDegT']} AND v2.value_date <= '{$today}')) THEN 'ندب داخلي'
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND v1.field_id = {$fields['extDegF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['extDegT']} AND v2.value_date <= '{$today}')) THEN 'ندب خارجي'
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND v1.field_id = {$fields['forMinF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} AND v2.value_date <= '{$today}')) THEN 'إعارة خارجية'
+                WHEN EXISTS (
+                    SELECT 1 FROM ledger_entries le 
+                    JOIN ledger_entry_values v1 ON le.id = v1.entry_id 
+                    JOIN ledger_entry_values v2 ON le.id = v2.entry_id 
+                    WHERE le.person_id = personnel.id 
+                    AND (
+                        (le.ledger_id = 'annual-leave-ledger' AND v1.field_id = {$fields['annF']} AND v2.field_id = {$fields['annT']}) OR
+                        (le.ledger_id = 'emergency-leave-ledger' AND v1.field_id = {$fields['emgF']} AND v2.field_id = {$fields['emgT']}) OR
+                        (le.ledger_id = 'sick-leave-ledger' AND v1.field_id = {$fields['sckF']} AND v2.field_id = {$fields['sckT']}) OR
+                        (le.ledger_id = 'special-leave-ledger' AND v1.field_id = {$fields['spcF']} AND v2.field_id = {$fields['spcT']})
+                    )
+                    AND v1.value_date <= '{$today}' AND (v2.value_date IS NULL OR v2.value_date > '{$today}')
+                ) THEN 'أجازة'
+                WHEN EXISTS (
+                    SELECT 1 FROM ledger_entries le 
+                    INNER JOIN ledger_entry_values v_from ON le.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom'))
+                    LEFT JOIN ledger_entry_values v_to ON le.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo'))
+                    WHERE le.person_id = personnel.id 
+                    AND (le.ledger_id LIKE '%training%' OR le.ledger_id LIKE '%teams%')
+                    AND v_from.value_date <= '{$today}'
+                    AND (v_to.value_date IS NULL OR v_to.value_date > '{$today}')
+                    AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '')
+                ) THEN (
+                    SELECT ld.name FROM ledger_entries le2
+                    JOIN ledger_definitions ld ON le2.ledger_id = ld.id
+                    INNER JOIN ledger_entry_values v_from ON le2.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom'))
+                    LEFT JOIN ledger_entry_values v_to ON le2.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo'))
+                    WHERE le2.person_id = personnel.id 
+                    AND (le2.ledger_id LIKE '%training%' OR le2.ledger_id LIKE '%teams%')
+                    AND v_from.value_date <= '{$today}'
+                    AND (v_to.value_date IS NULL OR v_to.value_date > '{$today}')
+                    AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le2.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '')
+                    LIMIT 1
+                )
+                WHEN EXISTS (
+                    SELECT 1 FROM ledger_entries le 
+                    INNER JOIN ledger_entry_values v_from ON le.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('travelDate', 'departureDate'))
+                    LEFT JOIN ledger_entry_values v_to ON le.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('returnDate'))
+                    WHERE le.person_id = personnel.id 
+                    AND (le.ledger_id LIKE '%mission%')
+                    AND v_from.value_date <= '{$today}'
+                    AND (v_to.value_date IS NULL OR v_to.value_date > '{$today}')
+                    AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('result', 'ministerialDecisionNumber')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '')
+                ) THEN 'مأمورية'
+                ELSE 'في العمل'
+            END
+        ";
+
+        $query = Personnel::query()
+            ->selectRaw("({$statusLabelSql}) as status_label");
+        
+        // Exact same filters
+        if ($request->has('search.value') && $request->input('search.value') !== null) {
+            $searchTerm = $request->input('search.value');
+            $query->where(function ($q) use ($searchTerm) {
+                \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'personnel.name', $searchTerm);
+                $q->orWhere('personnel.police_number', 'like', '%' . $searchTerm . '%')
+                  ->orWhere('personnel.excel_m', 'like', '%' . $searchTerm . '%');
+                
+                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'rank', 'title', $searchTerm);
+                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'subDepartment', 'name', $searchTerm);
+                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'department', 'name', $searchTerm);
+                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'governorate', 'governate_name', $searchTerm);
+            });
+        }
+
+        if ($request->filled('department_id')) $query->where('personnel.department_id', $request->input('department_id'));
+        if ($request->filled('sub_department_id')) $query->where('personnel.sub_department_id', $request->input('sub_department_id'));
+        if ($request->filled('rank_id')) {
+            $rankInput = $request->input('rank_id');
+            if (is_numeric($rankInput)) $query->where('personnel.rank_id', $rankInput);
+            else $query->whereHas('rank', function ($q) use ($rankInput) { \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'title', $rankInput); });
+        }
+        if ($request->filled('governorate_id')) $query->where('personnel.governorate_id', $request->input('governorate_id'));
+        if ($request->input('has_license') == '1') $query->whereNotNull('personnel.license_expiry_date');
+
+        $statsRaw = DB::query()
+            ->fromSub($query, 'sub')
+            ->select('status_label', DB::raw('count(*) as count'))
+            ->groupBy('status_label')
+            ->get();
+            
+        $colors = [
+            'في فرقة' => 'violet',
+            'منقطع' => 'amber',
+            'موقوف' => 'fuchsia',
+            'جزاء اليوم' => 'red',
+            'أجازة' => 'orange',
+            'ندب داخلي' => 'blue',
+            'ندب خارجي' => 'indigo',
+            'إعارة خارجية' => 'cyan',
+            'مأمورية' => 'teal',
+            'في العمل' => 'emerald',
+        ];
+
+        $stats = $statsRaw->map(function ($item) use ($colors) {
+            return [
+                'label' => $item->status_label,
+                'count' => $item->count,
+                'color' => $colors[$item->status_label] ?? 'slate'
+            ];
+        })->sortByDesc('count')->values();
+
+        $total = $statsRaw->sum('count');
+
+        return response()->json([
+            'total' => $total,
+            'stats' => $stats
+        ]);
     }
 
     public function add()
@@ -698,24 +849,33 @@ class PersonController extends Controller
             ]);
 
             // Handle image uploads
-            if ($request->has('image') && $request->image && strpos($request->image, 'data:image') === 0) {
-                $data['image'] = $this->storeBase64Image($request->image, 'personnel');
+            if ($request->has('image')) {
+                if ($request->image && strpos($request->image, 'data:image') === 0) {
+                    $data['image'] = $this->storeBase64Image($request->image, 'personnel');
+                } elseif (empty($request->image)) {
+                    $data['image'] = null;
+                }
             } else {
-                // Don't update image if not provided
                 unset($data['image']);
             }
 
-            if ($request->has('id_card_image') && $request->id_card_image && strpos($request->id_card_image, 'data:image') === 0) {
-                $data['id_card_image'] = $this->storeBase64Image($request->id_card_image, 'id-cards');
+            if ($request->has('id_card_image')) {
+                if ($request->id_card_image && strpos($request->id_card_image, 'data:image') === 0) {
+                    $data['id_card_image'] = $this->storeBase64Image($request->id_card_image, 'id-cards');
+                } elseif (empty($request->id_card_image)) {
+                    $data['id_card_image'] = null;
+                }
             } else {
-                // Don't update id_card_image if not provided
                 unset($data['id_card_image']);
             }
 
-            if ($request->has('license_image') && $request->license_image && strpos($request->license_image, 'data:image') === 0) {
-                $data['license_image'] = $this->storeBase64Image($request->license_image, 'licenses');
+            if ($request->has('license_image')) {
+                if ($request->license_image && strpos($request->license_image, 'data:image') === 0) {
+                    $data['license_image'] = $this->storeBase64Image($request->license_image, 'licenses');
+                } elseif (empty($request->license_image)) {
+                    $data['license_image'] = null;
+                }
             } else {
-                // Don't update license_image if not provided
                 unset($data['license_image']);
             }
 

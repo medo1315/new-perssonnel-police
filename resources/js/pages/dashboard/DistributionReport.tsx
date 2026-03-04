@@ -24,6 +24,7 @@ interface Statistics {
     foreign_secondment: number;
     teams: number;
     actual_present: number;
+    daily_mission: number;
 }
 
 interface PageProps {
@@ -45,7 +46,7 @@ export default function DistributionReport({ statistics }: PageProps) {
         return `${toArabicNumerals(d)} / ${toArabicNumerals(m)} / ${toArabicNumerals(y)}`;
     }, [today]);
 
-    const totalMissions = statistics.internal_mission + statistics.external_mission + statistics.peacekeeping_mission;
+    const totalMissions = statistics.internal_mission + statistics.external_mission + statistics.peacekeeping_mission + (statistics.daily_mission || 0);
     const totalSecondments = statistics.internal_secondment + statistics.external_secondment + statistics.foreign_secondment;
     const abroadCount = statistics.total - statistics.actual_present;
     const percentage = statistics.total > 0 ? Math.round((statistics.actual_present / statistics.total) * 100) : 0;

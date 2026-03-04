@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
-import { Building2, Users, ArrowRight, UserPlus, Filter, Download, ShieldAlert, ArrowLeft } from 'lucide-react';
+import { Building2, Users, ArrowRight, UserPlus, Filter, Download, ShieldAlert, ArrowLeft, Loader2 } from 'lucide-react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -48,12 +48,15 @@ export default function DepartmentDetail({
     const [showFilter, setShowFilter] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [selectedPersonnelId, setSelectedPersonnelId] = useState<string | null>(null);
+    const [stats, setStats] = useState<{ total: number; stats: any[] } | null>(null);
+    const [loadingStats, setLoadingStats] = useState(false);
 
     // Filter states
     const [rankFilter, setRankFilter] = useState<string>('');
     const [subDepartmentFilter, setSubDepartmentFilter] = useState<string>('');
     const [DepartmentFilter, setDepartmentFilter] = useState<string>(String(department.id));
     const [governorateFilter, setGovernorateFilter] = useState<string>('');
+    const [statusFilter, setStatusFilter] = useState<string>('');
 
     const filtersRef = useRef({
         rank: '',
@@ -61,6 +64,7 @@ export default function DepartmentDetail({
         department: String(department.id),
         governorate: '',
         search: '',
+        status: '',
     });
 
     useEffect(() => {
@@ -70,8 +74,9 @@ export default function DepartmentDetail({
             department: DepartmentFilter,
             governorate: governorateFilter,
             search: search,
+            status: statusFilter,
         };
-    }, [rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter, search]);
+    }, [rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter, search, statusFilter]);
 
     const rankOptions: SelectOption[] = useMemo(() => ranks.map(r => ({ value: String(r.id), label: r.title })), [ranks]);
     const subDepartmentOptions: SelectOption[] = useMemo(() => subdepartments.map(sd => ({ value: String(sd.id), label: sd.name })), [subdepartments]);
@@ -117,10 +122,40 @@ export default function DepartmentDetail({
         },
     ], [rankOptions, subDepartmentOptions, DepartmentOptions, governorateOptions, rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter]);
 
+    const fetchStats = async () => {
+        setLoadingStats(true);
+        try {
+            const params = new URLSearchParams();
+            if (filtersRef.current.department) params.append('department_id', filtersRef.current.department);
+            if (filtersRef.current.rank) params.append('rank_id', filtersRef.current.rank);
+            if (filtersRef.current.sub_department) params.append('sub_department_id', filtersRef.current.sub_department);
+            if (filtersRef.current.governorate) params.append('governorate_id', filtersRef.current.governorate);
+            if (filtersRef.current.search) params.append('search[value]', filtersRef.current.search);
+            if (filtersRef.current.status) params.append('status', filtersRef.current.status);
+
+            const response = await fetch(`/personnel/stats?${params.toString()}`);
+            if (response.ok) {
+                const data = await response.json();
+                setStats(data);
+            }
+        } catch (error) {
+            console.error('Error fetching stats:', error);
+        } finally {
+            setLoadingStats(false);
+        }
+    };
+
     useEffect(() => {
         const timeOutId = setTimeout(() => {
             const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
             if (api) api.ajax.reload(null, false);
+        }, 500);
+        return () => clearTimeout(timeOutId);
+    }, [search, rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter, statusFilter]);
+
+    useEffect(() => {
+        const timeOutId = setTimeout(() => {
+            fetchStats();
         }, 500);
         return () => clearTimeout(timeOutId);
     }, [search, rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter]);
@@ -164,6 +199,7 @@ export default function DepartmentDetail({
         if (DepartmentFilter) params.append('department_id', DepartmentFilter);
         if (governorateFilter) params.append('governorate_id', governorateFilter);
         if (search) params.append('search', search);
+        if (statusFilter) params.append('status', statusFilter);
         router.visit(`/personnel/export-pdf?${params.toString()}`);
     };
 
@@ -293,6 +329,49 @@ export default function DepartmentDetail({
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4 sm:space-y-5 pt-4 sm:pt-6">
+                        {/* الإحصائيات الخاصة بالفلاتر */}
+                        {stats && stats.stats.length > 0 && (
+                            <div className="mb-6">
+                                <div className="flex items-center justify-between mb-3 px-1">
+                                    <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400">إحصائية الأفراد المعروضين ({toArabicNumerals(stats.total)})</h3>
+                                    {loadingStats && <Loader2 className="w-4 h-4 animate-spin text-blue-500" />}
+                                </div>
+                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                                    {stats.stats.map((stat, idx) => {
+                                        const colorMap: Record<string, string> = {
+                                            red: 'bg-red-600 text-white border-red-700 dark:bg-red-800 dark:text-red-100 dark:border-red-900',
+                                            amber: 'bg-amber-600 text-white border-amber-700 dark:bg-amber-800 dark:text-amber-100 dark:border-amber-900',
+                                            orange: 'bg-orange-600 text-white border-orange-700 dark:bg-orange-800 dark:text-orange-100 dark:border-orange-900',
+                                            blue: 'bg-blue-600 text-white border-blue-700 dark:bg-blue-800 dark:text-blue-100 dark:border-blue-900',
+                                            emerald: 'bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-800 dark:text-emerald-100 dark:border-emerald-900',
+                                            teal: 'bg-teal-600 text-white border-teal-700 dark:bg-teal-800 dark:text-teal-100 dark:border-teal-900',
+                                            cyan: 'bg-cyan-600 text-white border-cyan-700 dark:bg-cyan-800 dark:text-cyan-100 dark:border-cyan-900',
+                                            indigo: 'bg-indigo-600 text-white border-indigo-700 dark:bg-indigo-800 dark:text-indigo-100 dark:border-indigo-900',
+                                            violet: 'bg-violet-600 text-white border-violet-700 dark:bg-violet-800 dark:text-violet-100 dark:border-violet-900',
+                                            fuchsia: 'bg-fuchsia-600 text-white border-fuchsia-700 dark:bg-fuchsia-800 dark:text-fuchsia-100 dark:border-fuchsia-900',
+                                            purple: 'bg-purple-600 text-white border-purple-700 dark:bg-purple-800 dark:text-purple-100 dark:border-purple-900',
+                                            rose: 'bg-rose-600 text-white border-rose-700 dark:bg-rose-800 dark:text-rose-100 dark:border-rose-900',
+                                            slate: 'bg-slate-600 text-white border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-900',
+                                        };
+                                        const colors = colorMap[stat.color] || colorMap.slate;
+                                        const isSelected = statusFilter === stat.label;
+                                        return (
+                                            <div
+                                                key={idx}
+                                                onClick={() => setStatusFilter(isSelected ? '' : stat.label)}
+                                                className={`flex justify-between items-center p-3 rounded-xl border cursor-pointer ${colors} shadow-sm transition-all ${isSelected ? 'ring-2 ring-offset-2 ring-blue-500 scale-[1.05]' : 'hover:scale-[1.02]'}`}
+                                            >
+                                                <span className="font-bold whitespace-nowrap">{stat.label}</span>
+                                                <span className="text-lg font-black bg-white/20 dark:bg-black/20 px-2 py-0.5 rounded-lg border border-white/20 dark:border-white/5 shadow-inner">
+                                                    {toArabicNumerals(stat.count)}
+                                                </span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
                             <div className="flex gap-4 w-full">
                                 <Input
@@ -403,6 +482,10 @@ export default function DepartmentDetail({
                                                 blue: 'bg-blue-600 text-white border-blue-700 dark:bg-blue-800 dark:text-blue-100 dark:border-blue-900',
                                                 emerald: 'bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-800 dark:text-emerald-100 dark:border-emerald-900',
                                                 teal: 'bg-teal-600 text-white border-teal-700 dark:bg-teal-800 dark:text-teal-100 dark:border-teal-900',
+                                                cyan: 'bg-cyan-600 text-white border-cyan-700 dark:bg-cyan-800 dark:text-cyan-100 dark:border-cyan-900',
+                                                indigo: 'bg-indigo-600 text-white border-indigo-700 dark:bg-indigo-800 dark:text-indigo-100 dark:border-indigo-900',
+                                                violet: 'bg-violet-600 text-white border-violet-700 dark:bg-violet-800 dark:text-violet-100 dark:border-violet-900',
+                                                fuchsia: 'bg-fuchsia-600 text-white border-fuchsia-700 dark:bg-fuchsia-800 dark:text-fuchsia-100 dark:border-fuchsia-900',
                                                 purple: 'bg-purple-600 text-white border-purple-700 dark:bg-purple-800 dark:text-purple-100 dark:border-purple-900',
                                                 rose: 'bg-rose-600 text-white border-rose-700 dark:bg-rose-800 dark:text-rose-100 dark:border-rose-900',
                                                 slate: 'bg-slate-600 text-white border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-900',
@@ -462,10 +545,11 @@ export default function DepartmentDetail({
                                     type: 'GET',
                                     data: (d: any) => {
                                         d.rank_id = filtersRef.current.rank;
-                                        d.sub_department_id = filtersRef.current.sub_department;
+                                        d.sub_department_id = subDepartmentFilter || filtersRef.current.sub_department;
                                         d.department_id = filtersRef.current.department;
-                                        d.governorate_id = filtersRef.current.governorate;
+                                        d.governorate_id = governorateFilter || filtersRef.current.governorate;
                                         d.search = { value: filtersRef.current.search, regex: false };
+                                        if (filtersRef.current.status) d.status = filtersRef.current.status;
                                         return d;
                                     },
                                 } as any}

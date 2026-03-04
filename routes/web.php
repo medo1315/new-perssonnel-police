@@ -60,7 +60,8 @@ Route::middleware(['auth'])->group(function () {
         // Secret Monitoring
         Route::get('secret-monitoring', [\App\Http\Controllers\SecretMonitoringController::class, 'index'])->name('secret-monitoring.index')->middleware('permission:view-secret-monitoring');
         Route::post('secret-monitoring/store', [\App\Http\Controllers\SecretMonitoringController::class, 'store'])->name('secret-monitoring.store')->middleware('permission:add-secret-monitoring');
-
+        Route::post('secret-monitoring/update/{id}', [\App\Http\Controllers\SecretMonitoringController::class, 'update'])->name('secret-monitoring.update')->middleware('permission:add-secret-monitoring');
+        Route::delete('secret-monitoring/destroy/{id}', [\App\Http\Controllers\SecretMonitoringController::class, 'destroy'])->name('secret-monitoring.destroy')->middleware('permission:add-secret-monitoring');
         // Cultural Parade
         Route::get('cultural-parade', function() {
             $ledger = \App\Models\LedgerDefinition::with(['fields' => function($q) {
@@ -103,6 +104,7 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware('permission:view-personnel')->group(function(){
             Route::get('personnel','index')->name('persons.index');
             Route::get('personnel/all','all')->name('persons.all');
+            Route::get('personnel/stats','stats')->name('persons.stats');
             Route::get('api/personnel', 'search')->name('personnel.search');
             Route::get('personnel/export-pdf', 'exportPdf')->name('personnel.export-pdf');
             Route::post('personnel/export-custom-pdf', 'exportCustomPdf')->name('personnel.export-custom-pdf');
