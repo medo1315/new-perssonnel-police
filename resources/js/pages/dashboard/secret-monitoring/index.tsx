@@ -9,9 +9,23 @@ import { Button } from '@/components/ui/button';
 import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { route } from 'ziggy-js';
 import { AddSecretMonitoringDialog } from './AddSecretMonitoringDialog';
+import { EditSecretMonitoringDialog } from './EditSecretMonitoringDialog';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { usePermissions } from '@/hooks/usePermissions';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Edit, Trash2, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+import axios from 'axios';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Entry {
     id: number;
@@ -22,8 +36,25 @@ interface Entry {
     reasons: string;
     decision_number: string;
     decision_date: string;
+    desertion_date: string | null;
     notes: string;
     hireDate: string | null;
+    entries_count: number;
+    history: Array<{
+        id: number;
+        decision_number: string;
+        decision_date: string;
+        desertion_date: string | null;
+        reasons: string;
+        notes: string;
+        created_at: string;
+    }>;
+    reminder: {
+        id: number;
+        remind_at: string;
+        frequency: string;
+        is_active: boolean;
+    } | null;
 }
 
 interface Props {
@@ -42,6 +73,12 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
     const [currentNotes, setCurrentNotes] = useState('');
     const [reasonDialogOpen, setReasonDialogOpen] = useState(false);
     const [currentReason, setCurrentReason] = useState('');
+
+    const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+    const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+    const [selectedEntry, setSelectedEntry] = useState<Entry | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
     useEffect(() => {
         searchRef.current = search;
@@ -82,13 +119,24 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
         {
             title: 'الدرجة',
             data: 'rank',
-            className: 'text-center font-bold text-slate-700 dark:text-slate-300',
-            width: '100px',
+            className: 'text-center font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap min-w-[140px]',
         },
         {
-            title: 'رقم الشرطة',
-            data: 'police_number',
-            render: (data: any) => toArabicNumerals(data),
+            title: 'تاريخ القرار',
+            data: 'decision_date',
+            render: (data: any) => `<span class="text-sm font-medium text-blue-600 dark:text-blue-400">${data ? formatDateArabic(data) : '-'}</span>`,
+            className: 'text-center',
+        },
+        {
+            title: 'رقم القرار',
+            data: 'decision_number',
+            render: (data: any) => `<span class="text-sm font-bold text-slate-700 dark:text-slate-300 px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg">${data ? toArabicNumerals(data) : '-'}</span>`,
+            className: 'text-center',
+        },
+        {
+            title: 'تاريخ آخر قرار',
+            data: 'desertion_date',
+            render: (data: any) => `<span class="text-sm font-bold text-slate-700 dark:text-slate-300 px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg">${data ? formatDateArabic(data) : '-'}</span>`,
             className: 'text-center',
         },
         {
@@ -111,18 +159,6 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
             },
         },
         {
-            title: 'رقم القرار',
-            data: 'decision_number',
-            render: (data: any) => `<span class="text-sm font-bold text-slate-700 dark:text-slate-300 px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg">${data ? toArabicNumerals(data) : '-'}</span>`,
-            className: 'text-center',
-        },
-        {
-            title: 'تاريخ القرار',
-            data: 'decision_date',
-            render: (data: any) => `<span class="text-sm font-medium text-blue-600 dark:text-blue-400">${data ? formatDateArabic(data) : '-'}</span>`,
-            className: 'text-center',
-        },
-        {
             title: 'ملاحظات',
             data: 'notes',
             className: 'text-center',
@@ -140,6 +176,40 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                     </button>
                 `;
             },
+        },
+        {
+            title: 'إجراءات',
+            data: null,
+            className: 'text-center',
+            render: (_data: any, _type: any, row: any) => {
+                const count = row.entries_count || 1;
+                return `
+                    <div class="flex items-center justify-center gap-2">
+                        <button 
+                            class="view-history-group-btn relative p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/20 dark:text-blue-400 dark:hover:bg-blue-900/30 transition-colors shadow-sm"
+                            data-id="${row.id}"
+                            title="تاريخ الملاحظة"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-history"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+                            ${count > 1 ? `<span class="absolute -top-1 -left-1 bg-red-500 text-white text-[10px] font-bold px-1 rounded-full border border-white min-w-[16px] h-[16px] flex items-center justify-center">${toArabicNumerals(count)}</span>` : ''}
+                        </button>
+                        <button 
+                            class="edit-entry-btn p-1.5 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:hover:bg-amber-900/30 transition-colors shadow-sm"
+                            data-id="${row.id}"
+                            title="تعديل أحدث سجل"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-edit"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
+                        </button>
+                        <button 
+                            class="delete-entry-btn p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-400 dark:hover:bg-rose-900/30 transition-colors shadow-sm"
+                            data-id="${row.id}"
+                            title="حذف أحدث سجل"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                        </button>
+                    </div>
+                `;
+            }
         },
     ];
 
@@ -176,6 +246,39 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                         setCurrentReason(decodeURIComponent(reason));
                         setReasonDialogOpen(true);
                     } catch (e) { console.error('Error decoding reason data', e); }
+                }
+                return;
+            }
+
+            const historyBtn = target.closest<HTMLButtonElement>('.view-history-group-btn');
+            if (historyBtn) {
+                const id = historyBtn.getAttribute('data-id');
+                const entry = entries.find(e => e.id === Number(id));
+                if (entry) {
+                    setSelectedEntry(entry);
+                    setIsHistoryOpen(true);
+                }
+                return;
+            }
+
+            const editBtn = target.closest<HTMLButtonElement>('.edit-entry-btn');
+            if (editBtn) {
+                const id = editBtn.getAttribute('data-id');
+                const entry = entries.find(e => e.id === Number(id));
+                if (entry) {
+                    setSelectedEntry(entry);
+                    setIsEditDialogOpen(true);
+                }
+                return;
+            }
+
+            const deleteBtn = target.closest<HTMLButtonElement>('.delete-entry-btn');
+            if (deleteBtn) {
+                const id = deleteBtn.getAttribute('data-id');
+                const entry = entries.find(e => e.id === Number(id));
+                if (entry) {
+                    setSelectedEntry(entry);
+                    setIsDeleteDialogOpen(true);
                 }
                 return;
             }
@@ -360,6 +463,170 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                         </div>
                     </DialogContent>
                 </Dialog>
+
+                <EditSecretMonitoringDialog
+                    open={isEditDialogOpen}
+                    onOpenChange={setIsEditDialogOpen}
+                    entry={selectedEntry}
+                />
+
+                <Dialog open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
+                    <DialogContent className="max-w-4xl p-0 border-none rounded-3xl shadow-2xl bg-white dark:bg-slate-900 overflow-hidden">
+                        <DialogHeader className="p-8 bg-blue-600 text-white">
+                            <DialogTitle className="text-2xl font-bold flex items-center gap-3">
+                                <div className="p-2 bg-white/20 rounded-xl">
+                                    <History className="w-6 h-6" />
+                                </div>
+                                <span>تاريخ الملاحظة السرية للفرد</span>
+                            </DialogTitle>
+                            <div className="flex justify-between items-center mt-2">
+                                <div className="text-blue-100 opacity-90">
+                                    {selectedEntry?.rank} / {selectedEntry?.name}
+                                </div>
+                                <div className="bg-white/20 px-3 py-1 rounded-full text-xs font-bold">
+                                    إجمالي السجلات: {toArabicNumerals(selectedEntry?.entries_count || 0)}
+                                </div>
+                            </div>
+                        </DialogHeader>
+
+                        <div className="p-8 max-h-[60vh] overflow-y-auto" dir="rtl">
+                            <div className="relative border-r-2 border-blue-100 dark:border-blue-900/30 pr-8 space-y-8">
+                                {selectedEntry?.history.map((item, idx) => (
+                                    <div key={item.id} className="relative">
+                                        <div className="absolute -right-[41px] top-1.5 w-4 h-4 rounded-full bg-blue-500 border-4 border-white dark:border-slate-900 shadow-sm" />
+                                        <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 transition-all hover:shadow-md">
+                                            <div className="flex justify-between items-start mb-4">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-3 py-1 rounded-full text-xs font-bold">
+                                                        تاريخ الإدراج: {toArabicNumerals(item.created_at)}
+                                                    </div>
+                                                    <button
+                                                        onClick={() => {
+                                                            if (!selectedEntry) return;
+                                                            setSelectedEntry({
+                                                                ...selectedEntry,
+                                                                id: item.id,
+                                                                reasons: item.reasons,
+                                                                decision_number: item.decision_number,
+                                                                decision_date: item.decision_date,
+                                                                desertion_date: item.desertion_date,
+                                                                notes: item.notes,
+                                                                // Hide reminder when editing old records unless we fetch them
+                                                                reminder: null,
+                                                            });
+                                                            setIsHistoryOpen(false);
+                                                            setIsEditDialogOpen(true);
+                                                        }}
+                                                        className="p-1.5 rounded-lg bg-amber-50 text-amber-600 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:hover:bg-amber-900/30 transition-all shadow-sm flex items-center gap-1 text-[10px] font-bold"
+                                                    >
+                                                        <Edit className="w-3 h-3" />
+                                                        تعديل هذا السجل
+                                                    </button>
+                                                </div>
+                                                <div className="text-slate-400 text-xs">
+                                                    #{toArabicNumerals(selectedEntry.history.length - idx)}
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-3 gap-4">
+                                                <div className="space-y-1">
+                                                    <span className="text-xs text-slate-500 font-medium">رقم القرار</span>
+                                                    <div className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                                        {item.decision_number ? toArabicNumerals(item.decision_number) : '-'}
+                                                    </div>
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <span className="text-xs text-slate-500 font-medium">تاريخ القرار</span>
+                                                    <div className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                                        {item.decision_date ? formatDateArabic(item.decision_date) : '-'}
+                                                    </div>
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <span className="text-xs text-slate-500 font-medium">تاريخ آخر قرار</span>
+                                                    <div className={`text-sm font-bold ${item.desertion_date ? 'text-rose-600' : 'text-slate-700 dark:text-slate-300'}`}>
+                                                        {item.desertion_date ? formatDateArabic(item.desertion_date) : '-'}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/50">
+                                                <span className="text-xs text-slate-500 font-medium block mb-1">أسباب الملاحظة</span>
+                                                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed bg-white dark:bg-slate-900/40 p-3 rounded-xl">
+                                                    {item.reasons || 'لا يوجد أسباب مسجلة'}
+                                                </p>
+                                            </div>
+
+                                            {item.notes && (
+                                                <div className="mt-4">
+                                                    <span className="text-xs text-slate-500 font-medium block mb-1">ملاحظات</span>
+                                                    <p className="text-sm text-slate-600 dark:text-slate-400 italic">
+                                                        {item.notes}
+                                                    </p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="p-6 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/20 text-center">
+                            <button
+                                onClick={() => setIsHistoryOpen(false)}
+                                className="px-8 py-2.5 bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 rounded-xl font-bold transition-all"
+                            >
+                                إغلاق السجل
+                            </button>
+                        </div>
+                    </DialogContent>
+                </Dialog>
+
+                <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+                    <AlertDialogContent className="bg-white dark:bg-slate-900 border-none rounded-3xl shadow-2xl" dir="rtl">
+                        <AlertDialogHeader className="text-right">
+                            <AlertDialogTitle className="text-xl font-bold text-rose-600 flex items-center gap-2">
+                                <Trash2 className="w-6 h-6" />
+                                تأكيد الحذف
+                            </AlertDialogTitle>
+                            <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base py-2">
+                                هل أنت متأكد من رغبتك في حذف <span className="font-bold text-slate-900 dark:text-slate-100">{selectedEntry?.rank} / {selectedEntry?.name}</span> من كشف الملاحظة السرية؟
+                                <br />
+                                لا يمكن التراجع عن هذا الإجراء.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter className="flex-row-reverse gap-3 mt-4">
+                            <AlertDialogAction
+                                onClick={async (e) => {
+                                    e.preventDefault();
+                                    if (!selectedEntry) return;
+                                    setIsDeleting(true);
+                                    try {
+                                        const response = await axios.delete(route('secret-monitoring.destroy', { id: selectedEntry.id }));
+                                        if (response.data.success) {
+                                            toast.success(response.data.message);
+                                            setIsDeleteDialogOpen(false);
+                                            router.reload();
+                                        }
+                                    } catch (error) {
+                                        toast.error('حدث خطأ أثناء الحذف');
+                                    } finally {
+                                        setIsDeleting(false);
+                                    }
+                                }}
+                                disabled={isDeleting}
+                                className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl px-6 h-11 transition-all shadow-lg shadow-rose-500/20 font-bold"
+                            >
+                                {isDeleting ? (
+                                    <>
+                                        <Loader2 className="w-4 h-4 animate-spin ml-2" />
+                                        جاري الحذف...
+                                    </>
+                                ) : 'نعم، قم بالحذف'}
+                            </AlertDialogAction>
+                            <AlertDialogCancel className="rounded-xl px-6 h-11 border-slate-200 dark:border-slate-800 font-bold">إلغاء</AlertDialogCancel>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
 
             <style dangerouslySetInnerHTML={{

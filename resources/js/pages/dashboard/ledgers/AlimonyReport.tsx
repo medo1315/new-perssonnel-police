@@ -208,13 +208,13 @@ export default function AlimonyReport({ ledger }: Props) {
         const headerRow = headers.map(h => `<th style="border:1px solid #ccc;padding:8px;background:#f0f0f0;font-weight:bold">${h}</th>`).join('');
         const bodyRows = personnel.map((p, idx) =>
             `<tr>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${idx + 1}</td>
+                <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(idx + 1)}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.rank?.title || '-'}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.name || '-'}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.police_number || '-'}</td>
+                <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(p.police_number || '-')}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.sub_department?.name || '-'}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.entries_count || 0}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${getPersonTotal(p)}</td>
+                <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(p.entries_count || 0)}</td>
+                <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(getPersonTotal(p).toLocaleString())}</td>
             </tr>`
         ).join('');
         const printWindow = window.open('', '_blank');
@@ -251,7 +251,7 @@ export default function AlimonyReport({ ledger }: Props) {
                 </PageGradientHeader>
 
                 {/* Summary Stats */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl mx-auto">
                     <div className="rounded-2xl p-5 bg-gradient-to-l from-amber-50 to-white dark:from-amber-900/20 dark:to-slate-800 border-2 border-amber-200 dark:border-amber-800">
                         <div className="flex items-center justify-between">
                             <span className="text-3xl font-black text-amber-700">{toArabicNumerals(personnel.length)}</span>
@@ -266,13 +266,7 @@ export default function AlimonyReport({ ledger }: Props) {
                         </div>
                         <p className="mt-2 font-bold text-sm text-blue-700">إجمالي النفقات</p>
                     </div>
-                    <div className="rounded-2xl p-5 bg-gradient-to-l from-emerald-50 to-white dark:from-emerald-900/20 dark:to-slate-800 border-2 border-emerald-200 dark:border-emerald-800">
-                        <div className="flex items-center justify-between">
-                            <span className="text-2xl font-black text-emerald-700">{toArabicNumerals(grandTotal.toLocaleString())}</span>
-                            <Banknote className="w-8 h-8 text-emerald-500 opacity-60" />
-                        </div>
-                        <p className="mt-2 font-bold text-sm text-emerald-700">إجمالي التكلفة الشهرية (جنيه)</p>
-                    </div>
+
                     <div className="rounded-2xl p-5 bg-gradient-to-l from-green-50 to-white dark:from-green-900/20 dark:to-slate-800 border-2 border-green-200 dark:border-green-800 cursor-pointer hover:shadow-lg transition-all"
                         onClick={() => setAddDialogOpen(true)}>
                         <div className="flex items-center justify-between">
@@ -287,6 +281,15 @@ export default function AlimonyReport({ ledger }: Props) {
                 <Card className="border-none shadow-xl bg-white/80 backdrop-blur-md dark:bg-slate-900/80 overflow-hidden rounded-[2rem]">
                     <CardHeader className="border-b border-slate-100 dark:border-slate-800 pb-5 bg-gradient-to-l from-amber-50 to-white dark:from-amber-900/10 dark:to-slate-800">
                         <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                                <CardTitle className="text-xl font-bold flex items-center gap-2 text-amber-800">
+                                    <Banknote className="w-6 h-6" />
+                                    تقرير النفقة
+                                </CardTitle>
+                                <Badge className="text-lg px-4 py-1 rounded-xl bg-amber-100 text-amber-800">
+                                    {toArabicNumerals(personnel.length)} فرد
+                                </Badge>
+                            </div>
                             <div className="flex items-center gap-3">
                                 <Button variant="default" size="sm" className="rounded-xl gap-2 h-10 px-4 text-white bg-amber-600 hover:bg-amber-700"
                                     onClick={handleExportCsv}>
@@ -300,15 +303,6 @@ export default function AlimonyReport({ ledger }: Props) {
                                     onClick={() => setAddDialogOpen(true)}>
                                     <Plus className="w-4 h-4" /><span>إضافة نفقة</span>
                                 </Button>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Badge className="text-lg px-4 py-1 rounded-xl bg-amber-100 text-amber-800">
-                                    {toArabicNumerals(personnel.length)} فرد
-                                </Badge>
-                                <CardTitle className="text-xl font-bold flex items-center gap-2 text-amber-800">
-                                    <Banknote className="w-6 h-6" />
-                                    تقرير النفقة
-                                </CardTitle>
                             </div>
                         </div>
                     </CardHeader>

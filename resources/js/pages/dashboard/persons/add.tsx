@@ -467,6 +467,7 @@ export default function AddPersonnel() {
                                     <ImageInput
                                         existingImage={basicInfo.image}
                                         editable={true}
+                                        label="الصورة الشخصية"
                                         onImageChange={(_file: File, base64: string) =>
                                             setBasicInfo({
                                                 ...basicInfo,
@@ -1766,6 +1767,7 @@ export default function AddPersonnel() {
                                             <ImageInput
                                                 existingImage={personalInfo.licenseImage}
                                                 editable={true}
+                                                label="صورة الرخصة"
                                                 onImageChange={(_file: File, base64: string) =>
                                                     setPersonalInfo({
                                                         ...personalInfo,

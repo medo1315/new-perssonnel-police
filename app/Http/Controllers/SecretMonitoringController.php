@@ -37,8 +37,15 @@ class SecretMonitoringController extends Controller
             ->with(['person.rank', 'values.field'])
             ->orderBy('id', 'desc')
             ->get()
-
-            ->map(function ($entry) {
+            ->groupBy('person_id')
+            ->map(function ($personEntries) {
+                // Get the latest entry
+                $entry = $personEntries->first();
+                
+                // Get reminder if exists for this latest entry
+                $reminder = \App\Models\Reminder::where('related_model_type', get_class($entry))
+                    ->where('related_model_id', $entry->id)
+                    ->first();
           
                 $mappedValues = $entry->values->mapWithKeys(function ($val) {
                     $value = match ($val->field->type) {
@@ -50,6 +57,28 @@ class SecretMonitoringController extends Controller
                     return [$val->field->key => $value];
                 });
 
+                // Map all entries for history
+                $history = $personEntries->map(function ($item) {
+                     $vals = $item->values->mapWithKeys(function ($val) {
+                        $v = match ($val->field->type) {
+                            'date' => $val->value_date ? $val->value_date->format('Y-m-d') : null,
+                            'number' => $val->value_number,
+                            'boolean' => $val->value_boolean,
+                            default => $val->value_string,
+                        };
+                        return [$val->field->key => $v];
+                    });
+                    return [
+                        'id' => $item->id,
+                        'decision_number' => $vals['decisionNumber'] ?? '',
+                        'decision_date' => $vals['decisionDate'] ?? '',
+                        'desertion_date' => $vals['desertionDate'] ?? null,
+                        'reasons' => $vals['observationReasons'] ?? '',
+                        'notes' => $vals['notes'] ?? '',
+                        'created_at' => $item->created_at->format('Y-m-d H:i'),
+                    ];
+                });
+
                 return [
                     'id' => $entry->id,
                     'person_id' => $entry->person_id,
@@ -59,12 +88,19 @@ class SecretMonitoringController extends Controller
                     'reasons' => $mappedValues['observationReasons'] ?? '',
                     'decision_number' => $mappedValues['decisionNumber'] ?? '',
                     'decision_date' => $mappedValues['decisionDate'] ?? '',
-                    'desertion_number' => $mappedValues['desertionNumber'] ?? '',
                     'desertion_date' => $mappedValues['desertionDate'] ?? '',
                     'notes' => $mappedValues['notes'] ?? '',
                     'hireDate' => $mappedValues['hireDate'] ?? ($entry->person ? $entry->person->hire_date : null),
+                    'entries_count' => $personEntries->count(),
+                    'history' => $history,
+                    'reminder' => $reminder ? [
+                        'id' => $reminder->id,
+                        'remind_at' => $reminder->remind_at->format('Y-m-d H:i'),
+                        'frequency' => $reminder->frequency,
+                        'is_active' => $reminder->is_active,
+                    ] : null,
                 ];
-            });
+            })->values();
 
         // Current count
         $count = $entries->count();
@@ -83,7 +119,6 @@ class SecretMonitoringController extends Controller
             'reasons' => 'nullable|string',
             'decisionNumber' => 'nullable|string',
             'decisionDate' => 'nullable|date',
-            'desertionNumber' => 'nullable|string',
             'desertionDate' => 'nullable|date',
             'notes' => 'nullable|string',
             'enableReminder' => 'nullable|boolean',
@@ -125,7 +160,6 @@ class SecretMonitoringController extends Controller
                 ['key' => 'observationReasons', 'value' => $request->reasons, 'type' => 'string'],
                 ['key' => 'decisionNumber', 'value' => $request->decisionNumber, 'type' => 'string'],
                 ['key' => 'decisionDate', 'value' => $request->decisionDate, 'type' => 'date'],
-                ['key' => 'desertionNumber', 'value' => $request->desertionNumber, 'type' => 'string'],
                 ['key' => 'desertionDate', 'value' => $request->desertionDate, 'type' => 'date'],
                 ['key' => 'notes', 'value' => $request->notes, 'type' => 'string'],
                 ['key' => 'serialNumber', 'value' => $serialNumber, 'type' => 'number'],
@@ -179,6 +213,138 @@ class SecretMonitoringController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'حدث خطأ أثناء الإضافة: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function update(Request $request, $id)
+    {
+        $request->validate([
+            'reasons' => 'nullable|string',
+            'decisionNumber' => 'nullable|string',
+            'decisionDate' => 'nullable|date',
+            'desertionDate' => 'nullable|date',
+            'notes' => 'nullable|string',
+            'enableReminder' => 'nullable|boolean',
+            'remindAt' => 'nullable|required_if:enableReminder,true',
+            'frequency' => 'nullable|string|in:once,daily,weekly,monthly,yearly',
+        ]);
+
+        $ledgerId = 'secret-observation-ledger';
+
+        try {
+            DB::beginTransaction();
+
+            $entry = LedgerEntry::where('ledger_id', $ledgerId)->findOrFail($id);
+
+            // Get Field IDs
+            $fields = DB::table('ledger_fields')
+                ->where('ledger_id', $ledgerId)
+                ->get()
+                ->keyBy('key');
+
+            $values = [
+                ['key' => 'observationReasons', 'value' => $request->reasons, 'type' => 'string'],
+                ['key' => 'decisionNumber', 'value' => $request->decisionNumber, 'type' => 'string'],
+                ['key' => 'decisionDate', 'value' => $request->decisionDate, 'type' => 'date'],
+                ['key' => 'desertionDate', 'value' => $request->desertionDate, 'type' => 'date'],
+                ['key' => 'notes', 'value' => $request->notes, 'type' => 'string'],
+            ];
+
+            foreach ($values as $val) {
+                if (isset($fields[$val['key']])) {
+                    $field = $fields[$val['key']];
+                    
+                    $data = [];
+                    if ($val['type'] === 'date') {
+                        $data['value_date'] = $val['value'];
+                        $data['value_string'] = null;
+                        $data['value_number'] = null;
+                    } elseif ($val['type'] === 'number') {
+                        $data['value_number'] = $val['value'];
+                        $data['value_string'] = null;
+                        $data['value_date'] = null;
+                    } else {
+                        $data['value_string'] = $val['value'];
+                        $data['value_number'] = null;
+                        $data['value_date'] = null;
+                    }
+
+                    LedgerEntryValue::updateOrCreate(
+                        ['entry_id' => $entry->id, 'field_id' => $field->id],
+                        $data
+                    );
+                }
+            }
+
+            // Handle Reminder in Update
+            if ($request->enableReminder && $request->remindAt) {
+                \App\Models\Reminder::updateOrCreate(
+                    [
+                        'related_model_type' => get_class($entry),
+                        'related_model_id' => $entry->id,
+                    ],
+                    [
+                        'user_id' => auth()->id(),
+                        'person_id' => $entry->person_id,
+                        'title' => 'متابعة ملاحظة سرية: ' . ($entry->person ? $entry->person->name : 'مجهول'),
+                        'description' => "متابعة للملاحظة السرية رقم قرار ({$request->decisionNumber}) بتاريخ ({$request->decisionDate}). الأسباب: " . ($request->reasons ?? 'بدون أسباب'),
+                        'remind_at' => Carbon::parse($request->remindAt),
+                        'frequency' => $request->frequency ?? 'once',
+                    ]
+                );
+            } else {
+                // If reminder is disabled, delete existing reminder for this entry
+                \App\Models\Reminder::where('related_model_type', get_class($entry))
+                    ->where('related_model_id', $entry->id)
+                    ->delete();
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'تم تحديث بيانات الملاحظة السرية بنجاح',
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء التحديث: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function destroy($id)
+    {
+        try {
+            DB::beginTransaction();
+            
+            $ledgerId = 'secret-observation-ledger';
+            $entry = LedgerEntry::where('ledger_id', $ledgerId)->findOrFail($id);
+            
+            // Delete associated values
+            LedgerEntryValue::where('entry_id', $entry->id)->delete();
+            
+            // Delete associated reminders
+            \App\Models\Reminder::where('related_model_type', get_class($entry))
+                ->where('related_model_id', $entry->id)
+                ->delete();
+            
+            // Delete the entry
+            $entry->delete();
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'تم حذف الفرد من الملاحظة السرية بنجاح',
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء الحذف: ' . $e->getMessage(),
             ], 500);
         }
     }

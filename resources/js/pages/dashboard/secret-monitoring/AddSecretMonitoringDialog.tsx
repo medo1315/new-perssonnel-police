@@ -41,6 +41,7 @@ export function AddSecretMonitoringDialog({ open, onOpenChange }: Props) {
     const [reasons, setReasons] = useState('');
     const [decisionNumber, setDecisionNumber] = useState('');
     const [decisionDate, setDecisionDate] = useState('');
+    const [desertionDate, setDesertionDate] = useState('');
     const [notes, setNotes] = useState('');
     const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
     const [enableReminder, setEnableReminder] = useState(false);
@@ -91,7 +92,7 @@ export function AddSecretMonitoringDialog({ open, onOpenChange }: Props) {
                 reasons,
                 decisionNumber,
                 decisionDate,
-
+                desertionDate,
                 notes,
                 enableReminder,
                 remindAt: enableReminder ? `${remindAt} ${remindTime}` : null,
@@ -105,6 +106,7 @@ export function AddSecretMonitoringDialog({ open, onOpenChange }: Props) {
                 setReasons('');
                 setDecisionNumber('');
                 setDecisionDate('');
+                setDesertionDate('');
                 setNotes('');
                 setSelectedPersonId(null);
                 setEnableReminder(false);
@@ -189,6 +191,14 @@ export function AddSecretMonitoringDialog({ open, onOpenChange }: Props) {
                                     onChange={(date) => setDecisionDate(date)}
                                 />
                             </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block">تاريخ آخر قرار</Label>
+                            <MyDatePicker
+                                value={desertionDate}
+                                onChange={(date) => setDesertionDate(date)}
+                            />
                         </div>
 
                         <div className="space-y-2">

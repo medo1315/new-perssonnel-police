@@ -31,6 +31,7 @@ import {
   Building2,
   Gavel,
   Activity,
+  Stethoscope,
 } from 'lucide-react';
 import { router, usePage } from '@inertiajs/react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
@@ -417,8 +418,8 @@ export default function Dashboard() {
     { label: 'ممنوعين من السلاح', page: route('dashboard.weapons-ban'), icon: ShieldAlert, color: 'text-orange-600', bgColor: 'bg-orange-50', darkBg: 'dark:bg-orange-900/20', permission: 'view-dashboard' },
     { label: 'المعاملين بقرارات طبية', page: route('ledgers.medical-active-report'), icon: Activity, color: 'text-blue-600', bgColor: 'bg-blue-50', darkBg: 'dark:bg-blue-900/20', permission: 'view-ledgers' },
     { label: 'إضافة فرد', page: route('persons.add'), icon: Users, color: 'text-blue-600', bgColor: 'bg-blue-50', darkBg: 'dark:bg-blue-900/20', permission: 'add-personnel' },
-    { label: 'كافة الأفراد', page: route('persons.index'), icon: ShieldCheck, color: 'text-indigo-600', bgColor: 'bg-indigo-50', darkBg: 'dark:bg-indigo-900/20', permission: 'view-personnel' },
     { label: 'تقرير النفقة', page: route('ledgers.alimony-report'), icon: Banknote, color: 'text-amber-600', bgColor: 'bg-amber-50', darkBg: 'dark:bg-amber-900/20', permission: 'view-ledgers' },
+    { label: 'تقرير المرضى', page: route('ledgers.disease-reporting-report'), icon: Stethoscope, color: 'text-blue-600', bgColor: 'bg-blue-50', darkBg: 'dark:bg-blue-900/20', permission: 'view-ledgers' },
     { label: 'الشكاوى', page: route('ledgers.view', { id: 'complaints-ledger' }), icon: MessageSquareWarning, color: 'text-rose-600', bgColor: 'bg-rose-50', darkBg: 'dark:bg-rose-900/20', permission: 'view-ledgers' },
     { label: 'الأحكام القضائية', page: route('ledgers.view', { id: 'judicial-follow-up-ledger' }), icon: Gavel, color: 'text-cyan-600', bgColor: 'bg-cyan-50', darkBg: 'dark:bg-cyan-900/20', permission: 'view-ledgers' },
     { label: 'توزيع القوة', page: route('departments.index'), icon: LayoutDashboard, color: 'text-emerald-600', bgColor: 'bg-emerald-50', darkBg: 'dark:bg-emerald-900/20', permission: 'view-department-overview' },

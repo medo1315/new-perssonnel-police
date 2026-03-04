@@ -40,8 +40,9 @@ class UpdateSecretObservationLedgerSeeder extends Seeder
             ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
             ['id' => 'hireDate', 'label' => 'تاريخ التعيين', 'type' => 'date'],
             // تم الفصل هنا
-            ['id' => 'decisionNumber', 'label' => 'رقم القرار', 'type' => 'text'],
-            ['id' => 'decisionDate', 'label' => 'تاريخ القرار', 'type' => 'date'],
+            ['id' => 'decisionNumber', 'label' => 'رقم قرار الوضع', 'type' => 'text'],
+            ['id' => 'decisionDate', 'label' => 'تاريخ قرار الوضع', 'type' => 'date'],
+            ['id' => 'desertionDate', 'label' => 'تاريخ آخر قرار', 'type' => 'date'],
             ['id' => 'observationReasons', 'label' => 'أسباب الوضع تحت الملاحظة', 'type' => 'textarea'],
         ];
 

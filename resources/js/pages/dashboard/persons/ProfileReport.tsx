@@ -36,6 +36,7 @@ interface Person {
     blood_type?: string;
     detailed_address?: string;
     image?: string;
+    license_image?: string;
     license_expiry_date?: string;
 }
 
@@ -191,21 +192,39 @@ export default function ProfileReport({ person }: PageProps) {
                                         </div>
 
                                         {/* Photo on the right */}
-                                        <div className="w-[160px] flex flex-col items-center gap-2 shrink-0">
-                                            <div className="relative border-2 border-slate-900 p-1 bg-white shadow-xl" style={{ width: '130px', height: '160px' }}>
-                                                {person.image ? (
-                                                    <img src={`/storage/${person.image}`} alt={person.name} className="w-full h-full object-cover" />
-                                                ) : (
-                                                    <div className="w-full h-full bg-slate-100 flex items-center justify-center text-slate-400 text-xs italic text-center px-2">
-                                                        يتم لصق الصورة الشخصية هنا
-                                                    </div>
-                                                )}
-                                                {/* Decorative photo corner markers */}
-                                                <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-slate-400"></div>
-                                                <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-slate-400"></div>
-                                                <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-slate-400"></div>
-                                                <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-slate-400"></div>
+                                        <div className="flex flex-col gap-4 shrink-0">
+                                            {/* Profile Photo */}
+                                            <div className="flex flex-col items-center gap-2">
+                                                <div className="relative border-2 border-slate-900 p-1 bg-white shadow-xl" style={{ width: '130px', height: '160px' }}>
+                                                    {person.image ? (
+                                                        <img src={`/storage/${person.image}`} alt={person.name} className="w-full h-full object-cover" />
+                                                    ) : (
+                                                        <div className="w-full h-full bg-slate-100 flex items-center justify-center text-slate-400 text-xs italic text-center px-2">
+                                                            يتم لصق الصورة الشخصية هنا
+                                                        </div>
+                                                    )}
+                                                    {/* Decorative photo corner markers */}
+                                                    <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-slate-400"></div>
+                                                    <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-slate-400"></div>
+                                                    <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-slate-400"></div>
+                                                    <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-slate-400"></div>
+                                                </div>
+                                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">الصورة الشخصية</span>
                                             </div>
+
+                                            {/* License Photo (If exists) */}
+                                            {person.license_image && (
+                                                <div className="flex flex-col items-center gap-2">
+                                                    <div className="relative border-2 border-slate-700 p-1 bg-white shadow-lg" style={{ width: '130px', height: '90px' }}>
+                                                        <img src={`/storage/${person.license_image}`} alt="License" className="w-full h-full object-cover" />
+                                                        <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-slate-300"></div>
+                                                        <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-slate-300"></div>
+                                                        <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-slate-300"></div>
+                                                        <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-slate-300"></div>
+                                                    </div>
+                                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">صورة الرخصة</span>
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 ) : (

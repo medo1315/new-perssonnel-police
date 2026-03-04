@@ -997,7 +997,80 @@ class LedgersController extends Controller
         }
     }
 
+    public function diseaseReportingReport()
+    {
+        $ledger = LedgerDefinition::with(['fields' => function($q) {
+            $q->orderBy('sort_order');
+        }])->findOrFail('disease-reporting-ledger');
 
+        return Inertia::render('dashboard/ledgers/DiseaseReportingReport', [
+            'ledger' => $ledger,
+        ]);
+    }
+
+    public function diseaseReportingReportData()
+    {
+        try {
+            $ledger = LedgerDefinition::with(['fields' => function($q) {
+                $q->orderBy('sort_order');
+            }])->findOrFail('disease-reporting-ledger');
+
+            // Get all persons who have entries in disease-reporting-ledger
+            $personIds = LedgerEntry::where('ledger_id', 'disease-reporting-ledger')
+                ->whereNotNull('person_id')
+                ->distinct()
+                ->pluck('person_id');
+
+            $personnel = Personnel::whereIn('id', $personIds)
+                ->with(['rank', 'subDepartment'])
+                ->get()
+                ->map(function ($person) use ($ledger) {
+                    $entries = LedgerEntry::where('ledger_id', 'disease-reporting-ledger')
+                        ->where('person_id', $person->id)
+                        ->with('values.field')
+                        ->orderBy('id', 'desc') // Latest first as requested
+                        ->get();
+
+                    $formattedEntries = $entries->map(function ($entry) use ($ledger) {
+                        $data = [
+                            'id' => $entry->id,
+                            'serialNumber' => $entry->serial_number,
+                            'notes' => $entry->notes,
+                            'created_at' => $entry->created_at?->format('Y-m-d'),
+                        ];
+                        foreach ($ledger->fields as $field) {
+                            $value = $entry->values->firstWhere('field_id', $field->id);
+                            $val = $value ? $this->getFieldValue($value, $field) : null;
+                            if ($val !== null || !isset($data[$field->key])) {
+                                $data[$field->key] = $val;
+                            }
+                        }
+                        return $data;
+                    });
+
+                    // The latest entry (index 0) will be used for display
+                    $latestEntry = $formattedEntries->first();
+
+                    return array_merge($latestEntry, [
+                        'person_id_real' => $person->id,
+                        'name' => $person->name,
+                        'police_number' => $person->police_number,
+                        'rank' => $person->rank ? ['title' => $person->rank->title] : null,
+                        'sub_department' => $person->subDepartment ? ['name' => $person->subDepartment->name] : null,
+                        'entries_count' => $entries->count(),
+                        'all_entries' => $formattedEntries,
+                        'latest_entry_id' => $latestEntry['id'] ?? null,
+                    ]);
+                });
+
+            return response()->json([
+                'personnel' => $personnel,
+                'fields' => $ledger->fields,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
 
     public function medicalActiveReport()
     {

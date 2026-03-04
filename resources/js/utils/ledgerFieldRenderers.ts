@@ -28,7 +28,7 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
     const column: CustomColumn = {
       title: field.label,
       data: field.key,
-      className: 'text-center align-middle',
+      className: 'text-center align-middle whitespace-nowrap',
       orderable: true,
       searchable: true,
     };
@@ -79,9 +79,79 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
       }
     }
 
+    // Shorten long column titles for the disease reporting ledger
+    if (ledger.id === 'disease-reporting-ledger') {
+      if (field.key === 'serialNumber') column.title = 'م';
+      if (field.key === 'fullName') column.title = 'الاسم';
+      if (field.key === 'workUnit') column.title = 'الجهة';
+      if (field.key === 'lightWork') {
+        column.title = 'عمل خفيف';
+        column.render = (data: any) => {
+          if (!data) return '<span class="text-slate-300">–</span>';
+          return `
+            <button
+              type="button"
+              class="view-reason-btn inline-flex items-center justify-center w-7 h-7 rounded-full bg-cyan-100 hover:bg-cyan-200 text-cyan-600 transition-colors shadow-sm"
+              data-reason="${encodeURIComponent(data)}"
+              title="العمل الخفيف: ${data}"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                <path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+              </svg>
+            </button>
+          `;
+        };
+      }
+      if (field.key === 'followUpResult') {
+        column.title = 'المتابعة';
+        column.render = (data: any) => {
+          if (!data) return '<span class="text-slate-300">–</span>';
+          return `
+            <button
+              type="button"
+              class="view-reason-btn inline-flex items-center justify-center w-7 h-7 rounded-full bg-blue-100 hover:bg-blue-200 text-blue-600 transition-colors shadow-sm"
+              data-reason="${encodeURIComponent(data)}"
+              title="المتابعة: ${data}"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                <path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+              </svg>
+            </button>
+          `;
+        };
+      }
+      if (field.key === 'diseaseReportingDate') column.title = 'ت. الإبلاغ';
+      if (field.key === 'medicalCommissionDiagnosis') {
+        column.title = 'التشخيص';
+        column.render = (data: any) => {
+          if (!data) return '<span class="text-slate-300">–</span>';
+          return `
+            <button
+              type="button"
+              class="view-reason-btn inline-flex items-center justify-center w-7 h-7 rounded-full bg-purple-100 hover:bg-purple-200 text-purple-600 transition-colors shadow-sm"
+              data-reason="${encodeURIComponent(data)}"
+              title="التشخيص: ${data}"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                <path d="M14 2v4a2 2 0 0 0 2 2h4"/>
+                <path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+              </svg>
+            </button>
+          `;
+        };
+      }
+      if (field.key === 'medicalExaminationDate') column.title = 'ت. الكشف';
+      if (field.key === 'returnToWorkDate') column.title = 'ت. العودة';
+    }
+
     // Make fullName clickable to navigate to person profile
     if (field.key === 'fullName') {
-      column.className = 'text-center align-middle text-blue-600 hover:text-blue-800 cursor-pointer';
+      column.className = 'text-center align-middle whitespace-nowrap text-blue-600 hover:text-blue-800 cursor-pointer';
       column.render = (_data: any, _type: any, row: any) => {
         if (row.personId && row.fullName) {
           return `<a href="${route('personnel.view', row.personId)}" class="text-blue-600 hover:text-blue-800 hover:underline">${row.fullName}</a>`;
@@ -106,7 +176,7 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
 
     // Handle number field to plain integer/float without extra zeros
     if (field.type === 'number') {
-      column.className = 'text-center align-middle dir-ltr'; // Force LTR for numbers if needed, or just center
+      column.className = 'text-center align-middle whitespace-nowrap dir-ltr'; // Force LTR for numbers if needed, or just center
       column.render = (data: any, _type: any, _row: any) => {
         if (data === null || data === undefined || data === '') return '-';
         const num = parseFloat(String(data));
@@ -116,7 +186,7 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
 
     // Handle boolean field
     if (field.type === 'boolean') {
-      column.className = 'text-center align-middle';
+      column.className = 'text-center align-middle whitespace-nowrap';
       column.render = (data: any, _type: any, _row: any) => {
         if (data === true || data === 1 || data === '1' || data === 'true') {
           return '<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-bold bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">نعم</span>';
@@ -128,7 +198,7 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
 
     // Handle date field to DD-MM-YYYY
     if (field.type === 'date') {
-      column.className = 'text-center align-middle font-bold';
+      column.className = 'text-center align-middle whitespace-nowrap font-bold';
       column.render = (data: any, _type: any, _row: any) => {
         if (!data) return '-';
         // If data is YYYY-MM-DD, reverse it

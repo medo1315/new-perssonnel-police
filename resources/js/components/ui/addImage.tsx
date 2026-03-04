@@ -41,33 +41,59 @@ export default function ImageInput({ onImageChange, existingImage, editable = tr
         reader.readAsDataURL(file);
     };
 
+    const getImageUrl = (path: string | null) => {
+        if (!path) return null;
+        if (path.startsWith('data:') || path.startsWith('http')) return path;
+        return `/storage/${path}`;
+    };
+
+    const handleClearImage = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setSelectedImage(null);
+        if (onImageChange) {
+            onImageChange(null as any, '');
+        }
+    };
+
     return (
         <div className="flex flex-col items-center gap-4 mb-8">
             <div className="flex items-center gap-6">
-                {editable ? (
-                    <label htmlFor="file-input" className="cursor-pointer relative">
-                        <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center overflow-hidden border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-blue-400 dark:hover:border-blue-500 transition-colors shadow-inner">
-                            {selectedImage ? (
-                                <img src={selectedImage} alt="profile" className="w-full h-full object-cover" />
-                            ) : (
-                                <img src={cameraIcon} alt="upload" className="w-12 h-12 object-contain opacity-50" />
-                            )}
-                        </div>
-                        <div className="absolute bottom-0 right-0 w-8 h-8 p-1 bg-blue-500 rounded-full drop-shadow-md flex items-center justify-center border-2 border-white">
-                            <img src={edit} alt="edit" className="w-4 h-4" />
-                        </div>
-                    </label>
-                ) : (
-                    <div className="relative">
+                <div className="relative group">
+                    {editable ? (
+                        <label htmlFor="file-input" className="cursor-pointer relative block">
+                            <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center overflow-hidden border-2 border-dashed border-slate-300 dark:border-slate-600 hover:border-blue-400 dark:hover:border-blue-500 transition-colors shadow-inner">
+                                {selectedImage ? (
+                                    <img src={getImageUrl(selectedImage)!} alt="profile" className="w-full h-full object-cover" />
+                                ) : (
+                                    <img src={cameraIcon} alt="upload" className="w-12 h-12 object-contain opacity-50" />
+                                )}
+                            </div>
+                            <div className="absolute bottom-0 right-0 w-8 h-8 p-1 bg-blue-500 rounded-full drop-shadow-md flex items-center justify-center border-2 border-white">
+                                <img src={edit} alt="edit" className="w-4 h-4" />
+                            </div>
+                        </label>
+                    ) : (
                         <div className="w-24 h-24 bg-gray-200 rounded-full flex items-center justify-center overflow-hidden border-2 border-slate-200">
                             {selectedImage ? (
-                                <img src={selectedImage} alt="profile" className="w-full h-full object-cover" />
+                                <img src={getImageUrl(selectedImage)!} alt="profile" className="w-full h-full object-cover" />
                             ) : (
                                 <img src={cameraIcon} alt="upload" className="w-12 h-12 object-contain opacity-50" />
                             )}
                         </div>
-                    </div>
-                )}
+                    )}
+
+                    {editable && selectedImage && (
+                        <button
+                            type="button"
+                            onClick={handleClearImage}
+                            className="absolute -top-1 -right-1 w-6 h-6 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-lg transition-colors border-2 border-white z-10"
+                            title="حذف الصورة"
+                        >
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>
+                    )}
+                </div>
 
                 {editable && (
                     <div className="flex flex-col gap-2">
