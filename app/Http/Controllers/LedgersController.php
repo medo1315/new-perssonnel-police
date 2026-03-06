@@ -193,8 +193,9 @@ class LedgersController extends Controller
                 ->where('ledger_id', $id)
                 ->leftJoin('personnel', 'ledger_entries.person_id', '=', 'personnel.id')
                 ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
+                ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
                 ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
-                ->select('ledger_entries.*', 'personnel.name as person_name', 'personnel.police_number as person_police_number', 'ranks.title as person_rank_title', 'sub_departments.name as person_sub_department_name');
+                ->select('ledger_entries.*', 'personnel.name as person_name', 'personnel.police_number as person_police_number', 'ranks.title as person_rank_title', 'departments.name as person_department_name', 'sub_departments.name as person_sub_department_name');
 
             // 1. Dynamic Column Subqueries - Flatten Values for Zero N+1 Lookups
             foreach ($ledger->fields as $field) {
@@ -317,6 +318,7 @@ class LedgersController extends Controller
                 ->addColumn('notes', fn($entry) => $entry->notes)
                 ->addColumn('personId', fn($entry) => $entry->person_id)
                 ->addColumn('person_name_full', fn($entry) => $entry->person_name ? ($entry->person_rank_title . ' / ' . $entry->person_name) : '-')
+                ->addColumn('person_department_name', fn($entry) => $entry->person_department_name ?? '-')
                 ->addColumn('person_sub_department_name', fn($entry) => $entry->person_sub_department_name ?? '-')
                 ->order(function ($query) use ($request, $ledger) {
                     if ($request->has('order')) {
@@ -327,6 +329,8 @@ class LedgersController extends Controller
 
                         if ($columnName === 'serialNumber') $query->orderBy('ledger_entries.serial_number', $direction);
                         elseif ($columnName === 'person_name_full') $query->orderBy('personnel.name', $direction);
+                        elseif ($columnName === 'person_department_name') $query->orderBy('departments.name', $direction);
+                        elseif ($columnName === 'person_sub_department_name') $query->orderBy('sub_departments.name', $direction);
                         elseif ($columnName === 'personId') $query->orderBy('ledger_entries.person_id', $direction);
                         elseif ($columnName === 'id') $query->orderBy('ledger_entries.id', $direction);
                         elseif ($ledger->fields->where('key', $columnName)->first()) $query->orderBy("f_{$columnName}", $direction);
