@@ -128,6 +128,9 @@ export function LedgerRegisterDialog({
             const options = Array.isArray(raw) ? raw : [];
             initialValues[field.key] = options;
             initialValues.attendeesCount = options.length;
+          } else if (field.key === 'serialNumber') {
+            const sn = entry.serialNumber ?? entry.serial_number ?? entry[field.key] ?? entry.id;
+            initialValues[field.key] = (sn !== undefined && sn !== null) ? String(sn) : '';
           } else {
             initialValues[field.key] = entry[field.key] ?? '';
           }
@@ -160,7 +163,8 @@ export function LedgerRegisterDialog({
             });
         }
       } else {
-        setFormValues(prepareDefaultFormValues(ledger));
+        const defaults = prepareDefaultFormValues(ledger);
+        setFormValues(defaults);
         setSelectedPersonnelId(null);
       }
     }
@@ -443,7 +447,7 @@ export function LedgerRegisterDialog({
       }
     }
   }, [ledger?.id, formValues.banDate, formValues.duration, formValues.liftDate]);
-// Auto-calculate renewalDate for medical-decisions-ledger
+  // Auto-calculate renewalDate for medical-decisions-ledger
   useEffect(() => {
     if (ledger?.id === 'medical-decisions-ledger' && formValues.lastDecisionDate && formValues.decisionDuration) {
       const startDate = new Date(formValues.lastDecisionDate);
@@ -880,7 +884,7 @@ export function LedgerRegisterDialog({
       >
         <DialogHeader className="text-right shrink-0">
           <DialogTitle className="text-xl font-semibold text-slate-800">
-            تسجيل قيد جديد في {ledger.name}
+            {entry || entryIndex !== null ? 'تعديل بيانات القيد في' : 'تسجيل قيد جديد في'} {ledger.name}
           </DialogTitle>
           <DialogDescription className="text-sm text-slate-500">
             أدخل بيانات القيد كما هي موجودة في الدفتر الورقي لضمان اكتمال السجل الإلكتروني.

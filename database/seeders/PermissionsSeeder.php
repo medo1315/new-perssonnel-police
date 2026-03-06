@@ -90,7 +90,14 @@ class PermissionsSeeder extends Seeder
             // Notifications Management
             'view-notifications' => 'عرض الإشعارات',
             'manage-notifications' => 'إدارة الإشعارات',
-            'manage-notification-settings' => 'إدارة إعدادات الإشعارات',
+            'manage-notification-settings' => 'التحكم في إعدادات الإشعارات',
+
+            // Reminders Management
+            'view-reminders' => 'عرض التنبيهات والمتابعة',
+            'add-reminders' => 'إضافة تنبيهات جديدة',
+            'edit-reminders' => 'تعديل التنبيهات',
+            'delete-reminders' => 'حذف التنبيهات',
+            'toggle-reminders' => 'تفعيل/تعطيل التنبيهات',
 
             // Reports
             'view-reports' => 'عرض التقارير',

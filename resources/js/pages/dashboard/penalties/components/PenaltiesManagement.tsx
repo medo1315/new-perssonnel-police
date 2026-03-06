@@ -2,7 +2,7 @@ import { useRef, useState, useEffect, useCallback } from 'react';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Plus } from 'lucide-react';
+import { Plus, Printer, FileSpreadsheet } from 'lucide-react';
 import { toArabicNumerals } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { router } from '@inertiajs/react';
@@ -41,7 +41,9 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
     const [notesDialogOpen, setNotesDialogOpen] = useState(false);
+    const [violationDialogOpen, setViolationDialogOpen] = useState(false);
     const [currentNotes, setCurrentNotes] = useState('');
+    const [currentViolation, setCurrentViolation] = useState('');
 
     const ledgerId = type === 'minor' ? 'minor-penalties-ledger' : 'major-penalties-ledger';
     const ledgerName = type === 'minor' ? 'دفتر الجزاءات الصغرى' : 'دفتر الجزاءات الكبرى';
@@ -90,25 +92,53 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
         tableRef.current?.getApi?.().ajax.reload(null, false);
     }, []);
 
+    const handlePrint = () => {
+        tableRef.current?.getApi?.().button('.buttons-print').trigger();
+    };
+
+    const handleExportExcel = () => {
+        tableRef.current?.getApi?.().button('.buttons-excel').trigger();
+    };
+
     return (
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <Card className="border-0 shadow-lg bg-white dark:bg-slate-800">
                 <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">
                     <CardTitle className="flex items-center justify-between flex-row-reverse gap-3 text-slate-800 dark:text-slate-100">
-                        {canAdd && (
+                        <div className="flex items-center gap-2 flex-row-reverse">
+                            {canAdd && (
+                                <Button
+                                    onClick={() => {
+                                        setEditingEntry(null);
+                                        setEditingIndex(null);
+                                        setLedgerRegisterOpen(true);
+                                    }}
+                                    size="sm"
+                                    className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 shadow-lg shadow-green-500/30 flex-row-reverse gap-2 px-4 h-9"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    إضافة قيد جديد
+                                </Button>
+                            )}
                             <Button
-                                onClick={() => {
-                                    setEditingEntry(null);
-                                    setEditingIndex(null);
-                                    setLedgerRegisterOpen(true);
-                                }}
+                                onClick={handleExportExcel}
+                                variant="outline"
                                 size="sm"
-                                className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 shadow-lg shadow-green-500/30 flex-row-reverse gap-2 px-4 h-9"
+                                className="border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 gap-2 h-9"
                             >
-                                <Plus className="w-4 h-4" />
-                                إضافة قيد جديد
+                                <FileSpreadsheet className="w-4 h-4" />
+                                <span>إكسيل</span>
                             </Button>
-                        )}
+                            <Button
+                                onClick={handlePrint}
+                                variant="outline"
+                                size="sm"
+                                className="border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 gap-2 h-9"
+                            >
+                                <Printer className="w-4 h-4" />
+                                <span>طباعة</span>
+                            </Button>
+                        </div>
                         <span className="text-right font-mono font-semibold">
                             {ledgerName}
                         </span>
@@ -191,6 +221,21 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
                                             }
                                         };
                                     });
+
+                                    // Connect Violation buttons
+                                    document.querySelectorAll('.view-violation-btn').forEach((btn: any) => {
+                                        btn.onclick = () => {
+                                            const violation = btn.getAttribute('data-violation');
+                                            if (violation) {
+                                                try {
+                                                    setCurrentViolation(decodeURIComponent(violation));
+                                                    setViolationDialogOpen(true);
+                                                } catch (e) {
+                                                    console.error('Error decoding violation data', e);
+                                                }
+                                            }
+                                        };
+                                    });
                                 }
                             } as any}
                             columns={[
@@ -205,7 +250,20 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
                                 { title: 'الجهة', data: 'workUnit', className: 'text-center', render: (d: any) => d || '-' },
                                 { title: 'نوع الجزاء', data: null, className: 'text-center font-bold', defaultContent: type === 'minor' ? 'جزاء صغرى' : 'جزاء كبرى', render: () => `<span class="${type === 'minor' ? 'text-amber-700 dark:text-amber-300' : 'text-red-700 dark:text-red-300'}">${type === 'minor' ? 'جزاء صغرى' : 'جزاء كبرى'}</span>` },
                                 { title: 'الجزاء', data: 'penalty', className: 'text-center font-bold', render: (d: any) => d || '-' },
-                                { title: 'توقيع الجزاء', data: 'penaltySignature', className: 'text-center', render: (d: any) => d || '-' },
+                                type === 'minor' ? {
+                                    title: 'توقيع الجزاء',
+                                    data: 'penaltySignature',
+                                    className: 'text-center',
+                                    render: (d: any) => d || '-'
+                                } : {
+                                    title: 'وصف المخالفة',
+                                    data: 'violationDescription',
+                                    className: 'text-center',
+                                    render: (data: any) => {
+                                        if (!data) return '-';
+                                        return `<button class="view-violation-btn p-1.5 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 dark:text-blue-400 transition-colors shadow-sm" data-violation="${encodeURIComponent(data)}" title="عرض وصف المخالفة"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-warning"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></button>`;
+                                    }
+                                },
 
                                 {
                                     title: 'ملاحظات',
@@ -297,6 +355,33 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
                         <Button
                             variant="outline"
                             onClick={() => setNotesDialogOpen(false)}
+                            className="rounded-xl px-8"
+                        >
+                            إغلاق
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={violationDialogOpen} onOpenChange={setViolationDialogOpen}>
+                <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
+                    <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                        <DialogTitle className="text-right text-xl font-bold flex items-center gap-2 text-red-600 dark:text-red-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-file-warning">
+                                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M12 9v4" /><path d="M12 17h.01" />
+                            </svg>
+                            وصف المخالفة (الجزاءات الكبرى)
+                        </DialogTitle>
+                    </DialogHeader>
+                    <div className="mt-6 p-6 bg-red-50/30 dark:bg-red-900/10 rounded-2xl border border-red-100 dark:border-red-900/20 min-h-[200px] max-h-[60vh] overflow-y-auto">
+                        <p className="text-slate-700 dark:text-slate-200 text-lg leading-relaxed whitespace-pre-wrap text-right break-words font-bold">
+                            {currentViolation || 'لا يوجد وصف مسجل للمخالفة.'}
+                        </p>
+                    </div>
+                    <div className="flex justify-end mt-4">
+                        <Button
+                            variant="outline"
+                            onClick={() => setViolationDialogOpen(false)}
                             className="rounded-xl px-8"
                         >
                             إغلاق

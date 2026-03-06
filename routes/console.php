@@ -22,7 +22,7 @@ Schedule::call(function (NotificationService $service) {
     $service->checkVacationsExpiry();
     $service->checkEvaluationsDue();
     $service->checkWeaponsBanMedicalLiftDate();
-})->dailyAt('00:00');
+})->everyFourHours();
 
 Schedule::call(function (NotificationService $service) {
     $service->checkReminders();

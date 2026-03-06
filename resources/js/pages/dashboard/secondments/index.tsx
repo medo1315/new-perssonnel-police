@@ -48,10 +48,16 @@ function SecondmentTab({ ledgerId, label, description, icon }: SecondmentTabProp
     const { can } = usePermissions();
     const canAdd = can('add-ledger-entries');
     const tableRef = useRef<any>(null);
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('search') || '';
+    });
     const [ledger, setLedger] = useState<LedgerDefinition | null>(null);
     const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
-    const searchRef = useRef('');
+    const searchRef = useRef((() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('search') || '';
+    })());
 
     useEffect(() => {
         searchRef.current = searchQuery;
@@ -99,6 +105,7 @@ function SecondmentTab({ ledgerId, label, description, icon }: SecondmentTabProp
                 title: 'الاسم',
                 data: 'fullName',
                 className: 'text-right font-semibold min-w-[200px]',
+                searchable: false,
                 render: (_data: any, _type: any, row: any) => `
                 <div class="flex flex-col text-right">
                     <span class="font-bold text-blue-700 hover:text-blue-900 dark:text-blue-300 dark:hover:text-blue-100 cursor-pointer transition-colors" data-person-id="${row.personId || row.person_id || ''}" data-action="view-name">
@@ -112,54 +119,63 @@ function SecondmentTab({ ledgerId, label, description, icon }: SecondmentTabProp
                 title: 'الدرجة',
                 data: 'rank',
                 className: 'text-center min-w-[120px]',
+                searchable: false,
                 render: (data: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${data || '-'}</span>`,
             },
             {
                 title: 'رقم القرار',
                 data: 'decisionNumber',
                 className: 'text-center min-w-[120px]',
+                searchable: false,
                 render: (data: any) => (data ? toArabicNumerals(data) : '-'),
             },
             {
                 title: 'تاريخ القرار',
                 data: 'decisionDate',
                 className: 'text-center min-w-[120px]',
+                searchable: false,
                 render: (data: any) => (data ? formatDateArabic(data) : '-'),
             },
             {
                 title: 'من',
                 data: ledgerId === 'foreign-ministry-secondment-ledger' ? 'secondmentStartDate' : 'delegationFrom',
                 className: 'text-center min-w-[110px]',
+                searchable: false,
                 render: (data: any) => (data ? formatDateArabic(data) : '-'),
             },
             {
                 title: 'إلى',
                 data: ledgerId === 'foreign-ministry-secondment-ledger' ? 'secondmentEndDate' : 'delegationTo',
                 className: 'text-center min-w-[110px]',
+                searchable: false,
                 render: (data: any) => (data ? formatDateArabic(data) : '-'),
             },
             {
                 title: 'الجهة المنتدب إليها',
                 data: 'delegatedUnit',
                 className: 'text-center min-w-[180px]',
+                searchable: false,
                 render: (data: any) => data || '-',
             },
             {
                 title: 'تاريخ القيام',
                 data: ledgerId === 'foreign-ministry-secondment-ledger' ? 'secondmentStartDate' : 'departureDate',
                 className: 'text-center min-w-[120px]',
+                searchable: false,
                 render: (data: any) => (data ? formatDateArabic(data) : '-'),
             },
             {
                 title: 'تاريخ العودة',
                 data: ledgerId === 'foreign-ministry-secondment-ledger' ? 'secondmentEndDate' : 'returnDate',
                 className: 'text-center min-w-[120px]',
+                searchable: false,
                 render: (data: any) => (data ? formatDateArabic(data) : '-'),
             },
             {
                 title: 'ملاحظات',
                 data: 'notes',
                 className: 'text-center min-w-[160px]',
+                searchable: false,
                 render: (data: any) => data || '-',
             },
         ],
@@ -222,7 +238,7 @@ function SecondmentTab({ ledgerId, label, description, icon }: SecondmentTabProp
                             ajax={{
                                 url: `/api/ledgers/${ledgerId}/entries`,
                                 data: (data: any) => {
-                                    data['search[value]'] = searchRef.current;
+                                    data.search = { value: searchRef.current, regex: false };
                                 },
                             }}
                             options={{
@@ -301,6 +317,15 @@ export default function SecondmentsIndex() {
         axios.get('/api/dashboard/statistics')
             .then(res => setStatistics(res.data))
             .catch(err => console.error('Failed to fetch statistics', err));
+    }, []);
+
+    // قراءة التاب من الـ URL عند تحميل الصفحة
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const tabFromUrl = params.get('tab');
+        if (tabFromUrl && LEDGERS.find(l => l.id === tabFromUrl)) {
+            setActiveTab(tabFromUrl);
+        }
     }, []);
 
     if (!can('view-secondments')) {

@@ -38,6 +38,7 @@ import {
     FileSearch,
     EyeOff,
     TrendingUp,
+    Clock,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { Badge } from './ui/badge';
@@ -101,6 +102,7 @@ export function AppSidebar() {
 
     const settingsItems = [
         { routeName: 'users.index', href: route('users.index'), label: 'إدارة المستخدمين', icon: UserCog, permission: 'view-users' },
+        { routeName: 'reminders.index', href: route('reminders.index'), label: 'التنبيهات والمتابعة', icon: Clock, permission: 'view-reminders' },
         { routeName: 'notifications.settings', href: route('notifications.settings'), label: 'إدارة الإشعارات', icon: Bell, permission: 'manage-notification-settings' },
         { routeName: 'backup.index', href: route('backup.index'), label: 'النسخ الاحتياطي', icon: HardDrive, permission: 'manage-backup' },
         { routeName: 'activity-log.*', href: route('activity-log.index'), label: 'سجل النشاط', icon: Activity, permission: 'view-activity-logs' },

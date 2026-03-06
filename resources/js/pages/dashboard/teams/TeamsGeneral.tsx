@@ -34,6 +34,7 @@ export function TeamsGeneral() {
     const [isAddCourseTypeOpen, setIsAddCourseTypeOpen] = useState(false);
     const [newCourseTypeName, setNewCourseTypeName] = useState('');
     const [isSavingCourseType, setIsSavingCourseType] = useState(false);
+    const [search, setSearch] = useState('');
 
     // View Members State
     const [isViewMembersModalOpen, setIsViewMembersModalOpen] = useState(false);
@@ -48,6 +49,16 @@ export function TeamsGeneral() {
     useEffect(() => {
         fetchCourseTypes();
     }, []);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            const api = tableRef.current?.getApi?.();
+            if (api) {
+                api.ajax.reload();
+            }
+        }, 500);
+        return () => clearTimeout(timer);
+    }, [search]);
 
     const fetchCourseTypes = async () => {
         try {
@@ -213,23 +224,36 @@ export function TeamsGeneral() {
                 </CardHeader>
                 <CardContent className="pt-6 space-y-4">
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-                        <div className="flex-1">
+                        <div className="flex-1 relative">
                             <Input
                                 type="text"
-                                placeholder="ابحث باسم الفرقة..."
-                                onChange={(e) => {
-                                    const api = tableRef.current?.getApi?.();
-                                    if (api) api.search(e.target.value).draw();
-                                }}
-                                className="h-12 text-right"
+                                placeholder="ابحث باسم الفرقة أو اسم الفرد..."
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="h-12 text-right pr-4 pl-12"
                             />
+                            {search && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setSearch('')}
+                                    className="absolute left-2 top-1/2 -translate-y-1/2 h-8 px-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                >
+                                    <X className="w-4 h-4 ml-1" />
+                                    إلغاء الفلتر
+                                </Button>
+                            )}
                         </div>
                     </div>
                     <CustomDataTable
                         ref={tableRef}
                         ajax={{
                             url: route('teams.data'),
-                            data: { status: 'all' }
+                            data: (d: any) => {
+                                d.status = 'all';
+                                d.custom_search = search;
+                                return d;
+                            }
                         }}
                         options={{
                             layout: {
@@ -239,6 +263,15 @@ export function TeamsGeneral() {
                             searching: true,
                             ordering: true,
                             pageLength: 25,
+                            createdRow: (row: any, data: any) => {
+                                if (data.matched_person_name) {
+                                    row.style.backgroundColor = '#fef9c3';
+                                    row.style.borderRight = '4px solid #eab308';
+                                } else {
+                                    row.style.backgroundColor = '';
+                                    row.style.borderRight = '';
+                                }
+                            }
                         } as any}
                         columns={[
                             {
@@ -248,6 +281,12 @@ export function TeamsGeneral() {
                                 orderable: false,
                                 searchable: false,
                                 render: (data: any) => toArabicNumerals(data)
+                            },
+                            {
+                                data: 'matched_person_name',
+                                visible: false,
+                                searchable: false,
+                                orderable: false
                             },
                             {
                                 title: 'اسم الفرقة',
@@ -291,14 +330,26 @@ export function TeamsGeneral() {
                                 title: 'الأفراد',
                                 data: 'personnel_count',
                                 className: 'text-center',
-                                render: (data: any) => (
-                                    `<button class="view-members-quick-btn p-2 rounded-xl bg-green-50 text-green-600 hover:bg-green-600 hover:text-white border border-green-200 transition-all shadow-sm group/eye" title="عرض الأعضاء">
-                                        <div class="flex items-center gap-2">
-                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                                            <span class="font-bold text-sm">${toArabicNumerals(data)}</span>
-                                        </div>
-                                    </button>`
-                                )
+                                searchable: false,
+                                orderable: false,
+                                render: (data: any, type: any, row: any) => {
+                                    const matchBg = row.matched_person_name ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-500 border-yellow-300' : 'bg-green-50 text-green-600 hover:bg-green-600 border-green-200';
+                                    const matchIcon = row.matched_person_name
+                                        ? `<svg class="w-5 h-5 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`
+                                        : `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>`;
+
+                                    return `
+                                    <div class="flex flex-col items-center gap-1">
+                                        <button class="view-members-quick-btn p-2 rounded-xl ${matchBg} hover:text-white border transition-all shadow-sm group/eye" title="${row.matched_person_name ? 'الفرد متواجد في هذه الفرقة' : 'عرض الأعضاء'}">
+                                            <div class="flex items-center gap-2">
+                                                ${matchIcon}
+                                                <span class="font-bold text-sm">${toArabicNumerals(data)}</span>
+                                            </div>
+                                        </button>
+                                        ${row.matched_person_name ? `<div class="text-[9px] text-yellow-700 font-bold bg-yellow-50 px-2 py-0.5 rounded-full border border-yellow-200 animate-pulse whitespace-nowrap">${row.matched_person_name}</div>` : ''}
+                                    </div>
+                                    `;
+                                }
                             },
                             ...(can('edit-teams') || can('delete-teams') ? [{
                                 title: 'الإجراءات',

@@ -41,6 +41,7 @@ import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { ViewMembersDialog } from './ViewMembersDialog';
+import { ReminderSection } from '@/components/ReminderSection';
 export function TeamsManagement() {
     const { can } = usePermissions();
     const tableRef = useRef<any>(null);
@@ -78,11 +79,9 @@ export function TeamsManagement() {
 
     useEffect(() => {
         const timer = setTimeout(() => {
-            if (search) {
-                const api = tableRef.current?.getApi?.();
-                if (api) {
-                    api.search(search).draw();
-                }
+            const api = tableRef.current?.getApi?.();
+            if (api) {
+                api.ajax.reload();
             }
         }, 500);
         return () => clearTimeout(timer);
@@ -108,6 +107,10 @@ export function TeamsManagement() {
         start_date: '',
         end_date: '',
         member_ids: [] as number[],
+        enableReminder: false,
+        remindAt: '',
+        remindTime: '',
+        frequency: 'once',
     });
 
     const [stats, setStats] = useState<any[]>([]);
@@ -300,6 +303,11 @@ export function TeamsManagement() {
                     setIsModalOpen(false);
                     toast.success('تم تحديث الفرقة بنجاح');
                 },
+                onError: (errs: any) => {
+                    if (errs.member_ids) {
+                        toast.error(errs.member_ids, { duration: 6000 });
+                    }
+                },
             });
         } else {
             post(route('teams.store'), {
@@ -308,6 +316,11 @@ export function TeamsManagement() {
                     setIsModalOpen(false);
                     toast.success('تم إنشاء الفرقة بنجاح');
                     reset();
+                },
+                onError: (errs: any) => {
+                    if (errs.member_ids) {
+                        toast.error(errs.member_ids, { duration: 6000 });
+                    }
                 },
             });
         }
@@ -375,7 +388,11 @@ export function TeamsManagement() {
                         ref={tableRef}
                         ajax={{
                             url: route('teams.data'),
-                            data: { status: 'active' }
+                            data: (d: any) => {
+                                d.status = 'active';
+                                d.custom_search = search;
+                                return d;
+                            }
                         }}
                         options={{
                             layout: {
@@ -385,6 +402,15 @@ export function TeamsManagement() {
                             searching: true,
                             ordering: true,
                             pageLength: 25,
+                            createdRow: (row: any, data: any) => {
+                                if (data.matched_person_name) {
+                                    row.style.backgroundColor = '#fef9c3';
+                                    row.style.borderRight = '4px solid #eab308';
+                                } else {
+                                    row.style.backgroundColor = '';
+                                    row.style.borderRight = '';
+                                }
+                            }
                         } as any}
                         columns={[
                             {
@@ -394,6 +420,12 @@ export function TeamsManagement() {
                                 orderable: false,
                                 searchable: false,
                                 render: (data: any) => toArabicNumerals(data)
+                            },
+                            {
+                                data: 'matched_person_name',
+                                visible: false,
+                                searchable: false,
+                                orderable: false
                             },
                             {
                                 title: 'اسم الفرقة',
@@ -426,14 +458,26 @@ export function TeamsManagement() {
                                 title: 'الأفراد',
                                 data: 'personnel_count',
                                 className: 'text-center',
-                                render: (data: any) => (
-                                    `<button class="view-members-quick-btn p-2 rounded-xl bg-green-50 text-green-600 hover:bg-green-600 hover:text-white border border-green-200 transition-all shadow-sm group/eye" title="عرض الأعضاء">
-                                        <div class="flex items-center gap-2">
-                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                                            <span class="font-bold text-sm">${toArabicNumerals(data)}</span>
-                                        </div>
-                                    </button>`
-                                )
+                                searchable: false,
+                                orderable: false,
+                                render: (data: any, type: any, row: any) => {
+                                    const matchBg = row.matched_person_name ? 'bg-yellow-100 text-yellow-800 hover:bg-yellow-500 border-yellow-300' : 'bg-green-50 text-green-600 hover:bg-green-600 border-green-200';
+                                    const matchIcon = row.matched_person_name
+                                        ? `<svg class="w-5 h-5 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>`
+                                        : `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>`;
+
+                                    return `
+                                    <div class="flex flex-col items-center gap-1">
+                                        <button class="view-members-quick-btn p-2 rounded-xl ${matchBg} hover:text-white border transition-all shadow-sm group/eye" title="${row.matched_person_name ? 'الفرد متواجد في هذه الفرقة' : 'عرض الأعضاء'}">
+                                            <div class="flex items-center gap-2">
+                                                ${matchIcon}
+                                                <span class="font-bold text-sm">${toArabicNumerals(data)}</span>
+                                            </div>
+                                        </button>
+                                        ${row.matched_person_name ? `<div class="text-[9px] text-yellow-700 font-bold bg-yellow-50 px-2 py-0.5 rounded-full border border-yellow-200 animate-pulse whitespace-nowrap">${row.matched_person_name}</div>` : ''}
+                                    </div>
+                                    `;
+                                }
                             },
                             ...(can('edit-teams') || can('delete-teams') ? [{
                                 title: 'الإجراءات',
@@ -691,6 +735,19 @@ export function TeamsManagement() {
                                     onChange={(e) => setData('description', e.target.value)}
                                     className="min-h-[80px] rounded-xl text-right resize-none"
                                     placeholder="اكتب أي ملاحظات هنا..."
+                                />
+                            </div>
+
+                            <div className="border-t pt-6">
+                                <ReminderSection
+                                    enableReminder={data.enableReminder}
+                                    onEnableChange={(val) => setData('enableReminder', val)}
+                                    remindAt={data.remindAt}
+                                    onDateChange={(val) => setData('remindAt', val)}
+                                    remindTime={data.remindTime}
+                                    onTimeChange={(val) => setData('remindTime', val)}
+                                    frequency={data.frequency}
+                                    onFrequencyChange={(val) => setData('frequency', val)}
                                 />
                             </div>
 

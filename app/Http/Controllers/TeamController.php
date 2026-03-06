@@ -13,9 +13,11 @@ use App\Models\LedgerDefinition;
 use App\Services\NotificationService;
 use App\Events\LedgerEntryCreated;
 use App\Helpers\ArabicHelper;
+use App\Traits\HasReminders;
 
 class TeamController extends Controller
 {
+    use HasReminders;
     protected $notificationService;
 
     public function __construct(NotificationService $notificationService)
@@ -63,6 +65,42 @@ class TeamController extends Controller
         }
 
         return DataTables::of($query)
+            ->filter(function ($query) use ($request) {
+                // Read our custom search param (avoids conflict with DataTables built-in search)
+                $search = $request->input('custom_search');
+                
+                if (!empty($search)) {
+                    $pattern = \App\Helpers\ArabicHelper::getRegexPattern($search);
+
+                    // STRICT: Only show teams that contain a person matching the search
+                    $query->whereHas('personnel', function ($pQ) use ($search, $pattern) {
+                        $pQ->where(function($q) use ($search, $pattern) {
+                            $q->whereRaw("name REGEXP ?", [$pattern])
+                              ->orWhere('police_number', 'like', "%{$search}%");
+                        });
+                    });
+                }
+            }, true)
+            ->addColumn('matched_person_name', function($row) use ($request) {
+                $search = $request->input('custom_search');
+                
+                if (!empty($search)) {
+                    $pattern = \App\Helpers\ArabicHelper::getRegexPattern($search);
+                    
+                    $person = \Illuminate\Support\Facades\DB::table('personnel')
+                        ->join('team_personnel', 'personnel.id', '=', 'team_personnel.personnel_id')
+                        ->where('team_personnel.team_id', $row->id)
+                        ->where(function($q) use ($pattern, $search) {
+                            $q->whereRaw("personnel.name REGEXP ?", [$pattern])
+                              ->orWhere('personnel.police_number', 'like', "%{$search}%");
+                        })
+                        ->select('personnel.name')
+                        ->first();
+
+                    return $person ? $person->name : null;
+                }
+                return null;
+            })
             ->addIndexColumn()
             ->make(true);
     }
@@ -96,6 +134,29 @@ class TeamController extends Controller
             $validated['name'] = $validated['type'];
         }
 
+        // Check if any personnel is already in an ACTIVE team
+        if (!empty($validated['member_ids'])) {
+            $conflicting = Personnel::whereIn('id', $validated['member_ids'])
+                ->whereHas('teams', function($q) {
+                    $q->where('status', 'active');
+                })
+                ->with(['teams' => function($q) {
+                    $q->where('status', 'active')->select('teams.id', 'teams.name', 'teams.type');
+                }])
+                ->get(['id', 'name']);
+
+            if ($conflicting->isNotEmpty()) {
+                $names = $conflicting->map(function($p) {
+                    $teamName = $p->teams->first()->name ?? $p->teams->first()->type ?? 'فرقة نشطة';
+                    return "{$p->name} (مشارك في فرقة: {$teamName})";
+                })->join('\n');
+
+                return back()->withErrors([
+                    'member_ids' => "الأفراد التاليون مشاركون في فرقة نشطة ولا يمكن إضافتهم:\n{$names}"
+                ])->withInput();
+            }
+        }
+
         $team = Team::create($validated);
 
         if (!empty($validated['member_ids'])) {
@@ -106,6 +167,9 @@ class TeamController extends Controller
         }
 
         $this->notificationService->notifyTeamCreated($team);
+
+        // Create reminder if requested
+        $this->createReminderFromRequest($request, $team, null, "فرقة: {$team->name}", "تذكير بخصوص متابعة الفرقة/المأمورية ({$team->type}) في {$team->location}");
 
         return redirect()->back()->with('success', 'تم إنشاء الفرقة وتسجيل الأفراد في الدفتر بنجاح');
     }
@@ -128,6 +192,34 @@ class TeamController extends Controller
             $validated['name'] = $validated['type'];
         }
 
+        // Check if any NEW personnel is already in another ACTIVE team (excluding current team)
+        if (!empty($validated['member_ids'])) {
+            $currentMemberIds = $team->personnel()->pluck('personnel.id')->toArray();
+            $newMemberIds = array_diff($validated['member_ids'], $currentMemberIds);
+
+            if (!empty($newMemberIds)) {
+                $conflicting = Personnel::whereIn('id', $newMemberIds)
+                    ->whereHas('teams', function($q) use ($team) {
+                        $q->where('status', 'active')->where('teams.id', '!=', $team->id);
+                    })
+                    ->with(['teams' => function($q) use ($team) {
+                        $q->where('status', 'active')->where('teams.id', '!=', $team->id)->select('teams.id', 'teams.name', 'teams.type');
+                    }])
+                    ->get(['id', 'name']);
+
+                if ($conflicting->isNotEmpty()) {
+                    $names = $conflicting->map(function($p) {
+                        $teamName = $p->teams->first()->name ?? $p->teams->first()->type ?? 'فرقة نشطة';
+                        return "{$p->name} (مشارك في فرقة: {$teamName})";
+                    })->join('\n');
+
+                    return back()->withErrors([
+                        'member_ids' => "الأفراد التاليون مشاركون في فرقة نشطة ولا يمكن إضافتهم:\n{$names}"
+                    ])->withInput();
+                }
+            }
+        }
+
         $team->update($validated);
         $this->syncTeamChangesInLedger($team);
 
@@ -138,13 +230,16 @@ class TeamController extends Controller
             $team->personnel()->sync($validated['member_ids']);
             
             // Find new members (members that weren't in the team before)
-            $newMemberIds = array_diff($validated['member_ids'], $oldMemberIds);
+            $newMembers = array_diff($validated['member_ids'], $oldMemberIds);
             
             // Register only new members in the ledger
-            if (!empty($newMemberIds)) {
-                $this->registerTeamMembersInLedger($team, $newMemberIds);
+            if (!empty($newMembers)) {
+                $this->registerTeamMembersInLedger($team, $newMembers);
             }
         }
+
+        // Create/Update reminder if requested
+        $this->createReminderFromRequest($request, $team, null, "فرقة: {$team->name}", "تذكير بخصوص متابعة الفرقة/المأمورية ({$team->type}) في {$team->location}");
 
         return redirect()->back()->with('success', 'تم تحديث الفرقة بنجاح');
     }

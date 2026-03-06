@@ -215,6 +215,17 @@ const PERMISSION_CATEGORIES = {
       'manage-notification-settings',
     ]
   },
+  reminders: {
+    title: 'إدارة التنبيهات والمتابعة',
+    icon: Bell,
+    permissions: [
+      'view-reminders',
+      'add-reminders',
+      'edit-reminders',
+      'delete-reminders',
+      'toggle-reminders',
+    ]
+  },
   culturalParade: {
     title: 'الطابور الثقافي',
     icon: FileEdit,

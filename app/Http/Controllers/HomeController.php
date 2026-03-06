@@ -469,8 +469,13 @@ class HomeController extends Controller
             'internal_secondment' => ['ledger_id' => 'internal-delegation-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],
             'external_secondment' => ['ledger_id' => 'external-delegation-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],
             'foreign_secondment' => ['ledger_id' => 'foreign-ministry-secondment-ledger', 'from' => 'secondmentStartDate', 'to' => 'secondmentEndDate'],
-            'teams' => ['ledger_id' => 'promotion-training-groups-ledger', 'from' => 'startDate', 'to' => 'endDate'],
         ];
+
+        if ($category === 'teams') {
+            return Personnel::whereHas('teams', function($q) {
+                $q->where('status', 'active');
+            });
+        }
 
         if (isset($categoryToLedger[$category])) {
             $config = $categoryToLedger[$category];
@@ -599,6 +604,7 @@ class HomeController extends Controller
             $categories = array_keys($categoryToLedger);
             $categories[] = 'daily_mission';
             $categories[] = 'suspension';
+            $categories[] = 'teams';
             
             foreach ($categories as $cat) {
                 $query = $this->getPersonnelQueryForCategory($cat, $today);
@@ -1086,8 +1092,16 @@ class HomeController extends Controller
         $stats['external_secondment'] = $countActiveEntries('external-delegation-ledger', 'departureDate', 'returnDate');
         $stats['foreign_secondment'] = $countActiveEntries('foreign-ministry-secondment-ledger', 'secondmentStartDate', 'secondmentEndDate');
 
-        // 9. فرق
-        $stats['teams'] = $countActiveEntries('promotion-training-groups-ledger', 'startDate', 'endDate');
+        // 9. فرق (الفرق النشطة من موديول الفرق)
+        $teamsCount = Personnel::whereHas('teams', function($q) {
+            $q->where('status', 'active');
+        });
+
+        if ($departmentId) {
+            $teamsCount->whereIn('id', $personnelIds);
+        }
+        
+        $stats['teams'] = $teamsCount->distinct()->count();
 
         // 10. الخارج
         $stats['abroad'] = 0;

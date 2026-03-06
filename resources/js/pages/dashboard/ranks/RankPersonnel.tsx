@@ -171,9 +171,54 @@ export default function RankPersonnel({ rank, ranks, departments, subdepartments
 
             if (statusBadge) {
                 const ledgerId = statusBadge.getAttribute('data-ledger-id');
+                const targetUrl = statusBadge.getAttribute('data-target-url');
                 const personId = statusBadge.getAttribute('data-person-id');
-                if (ledgerId && personId) {
-                    router.visit(`/ledgers/${ledgerId}?person_id=${personId}`);
+
+                if (!ledgerId && !targetUrl) return;
+
+                // إذا كان هناك رابط مباشر من السيرفر استخدمه
+                if (targetUrl) {
+                    router.visit(targetUrl);
+                    return;
+                }
+
+                // وإلا نبني الرابط بناءً على ledger_id
+                if (ledgerId) {
+                    // صفحة الانتداب
+                    if (ledgerId === 'internal-delegation-ledger') {
+                        router.visit(route('secondments.index') + '?tab=internal-delegation-ledger');
+                    } else if (ledgerId === 'external-delegation-ledger') {
+                        router.visit(route('secondments.index') + '?tab=external-delegation-ledger');
+                    } else if (ledgerId === 'foreign-ministry-secondment-ledger') {
+                        router.visit(route('secondments.index') + '?tab=foreign-ministry-secondment-ledger');
+                    }
+                    // صفحة المأموريات
+                    else if (ledgerId === 'internal-mission-ledger') {
+                        router.visit(route('missions.index') + '?tab=internal');
+                    } else if (ledgerId === 'external-mission-ledger') {
+                        router.visit(route('missions.index') + '?tab=external');
+                    } else if (ledgerId === 'peacekeeping-mission-ledger') {
+                        router.visit(route('missions.index') + '?tab=peacekeeping');
+                    } else if (ledgerId === 'daily-mission-ledger') {
+                        router.visit(route('missions.index') + '?tab=daily');
+                    }
+                    // صفحة الأجازات
+                    else if (
+                        ledgerId === 'annual-leave-ledger' ||
+                        ledgerId === 'sick-leave-ledger' ||
+                        ledgerId === 'emergency-leave-ledger' ||
+                        ledgerId === 'special-leave-ledger'
+                    ) {
+                        router.visit(route('vacations.index'));
+                    }
+                    // صفحة الفرق والتدريب
+                    else if (ledgerId === 'team' || ledgerId.includes('team') || ledgerId.includes('training')) {
+                        router.visit(route('teams.index'));
+                    }
+                    // الدفاتر الأخرى
+                    else {
+                        router.visit(`/ledgers/${ledgerId}?person_id=${personId}`);
+                    }
                 }
                 return;
             }
@@ -500,12 +545,12 @@ export default function RankPersonnel({ rank, ranks, departments, subdepartments
                                             };
                                             const classes = colorMap[data.color] || colorMap.slate;
                                             const untilText = data.until ? ` <span class="mr-1 text-[0.85em]" dir="rtl">(حتى ${formatDateArabic(data.until)})</span>` : '';
-                                            const cursorClass = data.ledger_id ? 'cursor-pointer hover:opacity-80 transition-opacity' : '';
+                                            const cursorClass = (data.ledger_id || row.status_target_url) ? 'cursor-pointer hover:opacity-80 transition-opacity' : '';
 
                                             return `
                                                 <span 
                                                     class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${classes} shadow-sm whitespace-nowrap ${cursorClass}"
-                                                    ${data.ledger_id ? `data-action="view-status-ledger" data-ledger-id="${data.ledger_id}" data-person-id="${row.id}"` : ''}
+                                                    ${(data.ledger_id || row.status_target_url) ? `data-action="view-status-ledger" data-ledger-id="${data.ledger_id || ''}" data-person-id="${row.id}" data-target-url="${row.status_target_url || ''}"` : ''}
                                                 >
                                                     <span class="w-1.5 h-1.5 rounded-full bg-white ml-2 animate-pulse"></span>
                                                     ${data.label}${untilText}

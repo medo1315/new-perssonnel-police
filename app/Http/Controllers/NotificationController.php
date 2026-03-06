@@ -71,7 +71,7 @@ class NotificationController extends Controller
 
         return response()->json([
             'unreadCount' => Notification::where('read', false)->count(),
-            'recent' => Notification::where('read','0')->orderBy('created_at', 'desc')->take(6)->get()
+            'recent' => Notification::where('read','0')->orderBy('created_at', 'desc')->take(8)->get()
         ]);
     }
 }

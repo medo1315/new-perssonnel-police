@@ -1,0 +1,936 @@
+warning: in the working copy of 'resources/js/pages/dashboard/persons/all.tsx', CRLF will be replaced by LF the next time Git touches it
+[1mdiff --git a/resources/js/pages/dashboard/persons/all.tsx b/resources/js/pages/dashboard/persons/all.tsx[m
+[1mindex e69de29..46a2944 100644[m
+[1m--- a/resources/js/pages/dashboard/persons/all.tsx[m
+[1m+++ b/resources/js/pages/dashboard/persons/all.tsx[m
+[36m@@ -0,0 +1,930 @@[m
+[32m+[m[32mimport { useState, useEffect, useRef } from 'react';[m
+[32m+[m[32mimport AsyncSelect from 'react-select/async';[m
+[32m+[m[32mimport { highlightOptionLabel } from '@/lib/highlightMatch';[m
+[32m+[m[32mimport { router, usePage, useRemember } from '@inertiajs/react';[m
+[32m+[m[32mimport { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';[m
+[32m+[m[32mimport { PageGradientHeader } from '@/components/PageGradientHeader';[m
+[32m+[m[32mimport { Input } from '@/components/ui/input';[m
+[32m+[m[32mimport { Button } from '@/components/ui/button';[m
+[32m+[m[32mimport { CustomDataTable } from '@/components/ui/data-table';[m
+[32m+[m[32mimport {[m
+[32m+[m[32m    AlertDialog,[m
+[32m+[m[32m    AlertDialogAction,[m
+[32m+[m[32m    AlertDialogCancel,[m
+[32m+[m[32m    AlertDialogContent,[m
+[32m+[m[32m    AlertDialogDescription,[m
+[32m+[m[32m    AlertDialogFooter,[m
+[32m+[m[32m    AlertDialogHeader,[m
+[32m+[m[32m    AlertDialogTitle,[m
+[32m+[m[32m} from '@/components/ui/alert-dialog';[m
+[32m+[m[32mimport { UserPlus, Download, User, Filter, ShieldAlert, FileText, X, Loader2 } from 'lucide-react';[m
+[32m+[m[32mimport { toast } from 'sonner';[m
+[32m+[m[32mimport { useMemo } from 'react';[m
+[32m+[m[32mimport { type SharedData } from '@/types';[m
+[32m+[m[32mimport { DashboardLayout } from '@/layouts/dashboard-layout';[m
+[32m+[m[32mimport { route } from 'ziggy-js';[m
+[32m+[m
+[32m+[m[32mimport { toArabicNumerals, formatDateArabic } from '@/lib/utils';[m
+[32m+[m[32mimport FilterBuilder, { FilterConfig } from '@/components/ui/filterBuilder';[m
+[32m+[m[32mimport type { SelectOption } from '@/components/ui/react-select-wrapper';[m
+[32m+[m
+[32m+[m
+[32m+[m[32mimport { usePermissions } from '@/hooks/usePermissions';[m
+[32m+[m
+[32m+[m[32mexport default function PersonnelManagement() {[m
+[32m+[m[32m    const { can } = usePermissions();[m
+[32m+[m[32m    const { ranks = [], subdepartments = [], departments = [], governates = [], personnel_count } = usePage<SharedData>().props;[m
+[32m+[m
+[32m+[m[32m    // الحصول على معاملات URL[m
+[32m+[m[32m    const urlParams = new URLSearchParams(window.location.search);[m
+[32m+[m[32m    const departmentParam = urlParams.get('department');[m
+[32m+[m[32m    const rankParam = urlParams.get('rank');[m
+[32m+[m[32m    const subParam = urlParams.get('sub_department');[m
+[32m+[m[32m    const hasLicenseParam = urlParams.get('has_license');[m
+[32m+[m[32m    const teamTypeParam = urlParams.get('team_type');[m
+[32m+[m
+[32m+[m[32m    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);[m
+[32m+[m[32m    const [selectedPersonnelId, setSelectedPersonnelId] = useState<string | null>(null);[m
+[32m+[m[32m    const [stats, setStats] = useState<{ total: number; stats: any[] } | null>(null);[m
+[32m+[m[32m    const [loadingStats, setLoadingStats] = useState(false);[m
+[32m+[m[32m    const tableRef = useRef<any>(null);[m
+[32m+[m[32m    const [search, setSearch] = useRemember('', 'personnel-search');[m
+[32m+[m[32m    const [showFilter, setShowFilter] = useRemember(false, 'personnel-show-filter');[m
+[32m+[m
+[32m+[m[32m    // Custom PDF Export Modal State[m
+[32m+[m[32m    const [customPdfOpen, setCustomPdfOpen] = useState(false);[m
+[32m+[m[32m    const [customPdfTitle, setCustomPdfTitle] = useState('');[m
+[32m+[m[32m    const [customPdfSheetName, setCustomPdfSheetName] = useState('');[m
+[32m+[m[32m    const [customPdfSelectedPersons, setCustomPdfSelectedPersons] = useState<any[]>([]);[m
+[32m+[m[32m    const [customPdfSubmitting, setCustomPdfSubmitting] = useState(false);[m
+[32m+[m
+[32m+[m[32m    // Filter states - initialize from URL params if available, and use remember to persist[m
+[32m+[m[32m    const [rankFilter, setRankFilter] = useRemember<string>(rankParam || '', 'perons-rank-filter');[m
+[32m+[m[32m    const [subDepartmentFilter, setSubDepartmentFilter] = useRemember<string>(subParam || '', 'perons-sub-filter');[m
+[32m+[m[32m    const [DepartmentFilter, setDepartmentFilter] = useRemember<string>(departmentParam || '', 'perons-dept-filter');[m
+[32m+[m[32m    const [governorateFilter, setGovernorateFilter] = useRemember<string>('', 'perons-gov-filter');[m
+[32m+[m[32m    const [statusFilter, setStatusFilter] = useRemember<string>('', 'personnel-status-filter');[m
+[32m+[m
+[32m+[m[32m    // Use ref to store current filter values for ajax data function[m
+[32m+[m[32m    const filtersRef = useRef<{[m
+[32m+[m[32m        rank: string;[m
+[32m+[m[32m        sub_department: string;[m
+[32m+[m[32m        department: string;[m
+[32m+[m[32m        governorate: string;[m
+[32m+[m[32m        team_type: string;[m
+[32m+[m[32m        search: string;[m
+[32m+[m[32m        status: string;[m
+[32m+[m[32m    }>({[m
+[32m+[m[32m        rank: rankParam || '',[m
+[32m+[m[32m        sub_department: subParam || '',[m
+[32m+[m[32m        department: departmentParam || '',[m
+[32m+[m[32m        governorate: '',[m
+[32m+[m[32m        team_type: teamTypeParam || '',[m
+[32m+[m[32m        search: '',[m
+[32m+[m[32m        status: '',[m
+[32m+[m[32m    });[m
+[32m+[m
+[32m+[m[32m    // Update ref whenever filters change[m
+[32m+[m[32m    useEffect(() => {[m
+[32m+[m[32m        filtersRef.current = {[m
+[32m+[m[32m            rank: rankFilter,[m
+[32m+[m[32m            sub_department: subDepartmentFilter,[m
+[32m+[m[32m            department: DepartmentFilter,[m
+[32m+[m[32m            governorate: governorateFilter,[m
+[32m+[m[32m            team_type: teamTypeParam || '',[m
+[32m+[m[32m            search: search,[m
+[32m+[m[32m            status: statusFilter,[m
+[32m+[m[32m        };[m
+[32m+[m[32m    }, [rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter, search, statusFilter]);[m
+[32m+[m
+[32m+[m[32m    // تحويل المصفوفات إلى options لـ react-select[m
+[32m+[m[32m    const rankOptions: SelectOption[] = useMemo(() => ranks.map(rank => ({ value: String(rank.id), label: rank.title })), [ranks]);[m
+[32m+[m[32m    const subDepartmentOptions: SelectOption[] = useMemo(() => subdepartments.map(subdept => ({ value: String(subdept.id), label: subdept.name })), [subdepartments]);[m
+[32m+[m[32m    const DepartmentOptions: SelectOption[] = useMemo(() => departments.map(dept => ({ value: String(dept.id), label: dept.name })), [departments]);[m
+[32m+[m[32m    const governorateOptions: SelectOption[] = useMemo(() => governates.map(gov => ({ value: String(gov.id), label: gov.governate_name })), [governates]);[m
+[32m+[m
+[32m+[m[32m    // Define filters configuration[m
+[32m+[m[32m    const filters: FilterConfig[] = useMemo(() => [[m
+[32m+[m[32m        {[m
+[32m+[m[32m            label: 'الدرجات',[m
+[32m+[m[32m            name: 'rank',[m
+[32m+[m[32m            type: 'select',[m
+[32m+[m[32m            placeholder: 'اختر الدرجات',[m
+[32m+[m[32m            options: rankOptions,[m
+[32m+[m[32m            value: rankFilter,[m
+[32m+[m[32m            onChange: setRankFilter,[m
+[32m+[m[32m        },[m
+[32m+[m[32m        {[m
+[32m+[m[32m            label: 'الجهة',[m
+[32m+[m[32m            name: 'sub_department',[m
+[32m+[m[32m            type: 'select',[m
+[32m+[m[32m            placeholder: 'اختر الجهة',[m
+[32m+[m[32m            options: subDepartmentOptions,[m
+[32m+[m[32m            value: subDepartmentFilter,[m
+[32m+[m[32m            onChange: setSubDepartmentFilter,[m
+[32m+[m[32m        },[m
+[32m+[m[32m        {[m
+[32m+[m[32m            label: 'الجهة',[m
+[32m+[m[32m            name: 'department',[m
+[32m+[m[32m            type: 'select',[m
+[32m+[m[32m            placeholder: 'اختر الجهة',[m
+[32m+[m[32m            options: DepartmentOptions,[m
+[32m+[m[32m            value: DepartmentFilter,[m
+[32m+[m[32m            onChange: setDepartmentFilter,[m
+[32m+[m[32m        },[m
+[32m+[m[32m        {[m
+[32m+[m[32m            label: 'المحافظة',[m
+[32m+[m[32m            name: 'governorate',[m
+[32m+[m[32m            type: 'select',[m
+[32m+[m[32m            placeholder: 'اختر المحافظة',[m
+[32m+[m[32m            options: governorateOptions,[m
+[32m+[m[32m            value: governorateFilter,[m
+[32m+[m[32m            onChange: setGovernorateFilter,[m
+[32m+[m[32m        },[m
+[32m+[m[32m    ], [rankOptions, subDepartmentOptions, DepartmentOptions, governorateOptions, rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter]);[m
+[32m+[m
+[32m+[m[32m    // إعادة تحميل جدول البيانات عند تغيير البحث والفلاتر[m
+[32m+[m[32m    useEffect(() => {[m
+[32m+[m[32m        const timeOutId = setTimeout(() => {[m
+[32m+[m[32m            const api = tableRef.current?.getApi?.() ||[m
+[32m+[m[32m                tableRef.current?.dt?.() ||[m
+[32m+[m[32m                tableRef.current?.api?.();[m
+[32m+[m
+[32m+[m[32m            if (api) {[m
+[32m+[m[32m                try {[m
+[32m+[m[32m                    api.ajax.reload(null, false);[m
+[32m+[m[32m                } catch (error) {[m
+[32m+[m[32m                    console.error('Error reloading table:', error);[m
+[32m+[m[32m                }[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }, 500); // 500ms delay for debounce[m
+[32m+[m
+[32m+[m[32m        return () => clearTimeout(timeOutId);[m
+[32m+[m[32m    }, [search, rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter, statusFilter]);[m
+[32m+[m
+[32m+[m[32m    // إعادة تحميل الجدول عند تغيير عدد الأفراد (بعد الإضافة/الحذف)[m
+[32m+[m[32m    useEffect(() => {[m
+[32m+[m[32m        const api = tableRef.current?.getApi?.() ||[m
+[32m+[m[32m            tableRef.current?.dt?.() ||[m
+[32m+[m[32m            tableRef.current?.api?.();[m
+[32m+[m
+[32m+[m[32m        if (api) {[m
+[32m+[m[32m            try {[m
+[32m+[m[32m                api.ajax.reload(null, false);[m
+[32m+[m[32m            } catch (error) {[m
+[32m+[m[32m                console.error('Error reloading table:', error);[m
+[32m+[m[32m            }[m
+[32m+[m[32m        }[m
+[32m+[m[32m    }, [personnel_count]);[m
+[32m+[m
+[32m+[m[32m    const fetchStats = async () => {[m
+[32m+[m[32m        setLoadingStats(true);[m
+[32m+[m[32m        try {[m
+[32m+[m[32m            const params = new URLSearchParams();[m
+[32m+[m[32m            if (filtersRef.current.department) params.append('department_id', filtersRef.current.department);[m
+[32m+[m[32m            if (filtersRef.current.rank) params.append('rank_id', filtersRef.current.rank);[m
+[32m+[m[32m            if (filtersRef.current.sub_department) params.append('sub_department_id', filtersRef.current.sub_department);[m
+[32m+[m[32m            if (filtersRef.current.governorate) params.append('governorate_id', filtersRef.current.governorate);[m
+[32m+[m[32m            if (teamTypeParam) params.append('team_type', teamTypeParam);[m
+[32m+[m[32m            if (hasLicenseParam) params.append('has_license', hasLicenseParam);[m
+[32m+[m[32m            if (filtersRef.current.search) params.append('search[value]', filtersRef.current.search);[m
+[32m+[m
+[32m+[m[32m            const response = await fetch(`/personnel/stats?${params.toString()}`);[m
+[32m+[m[32m            if (response.ok) {[m
+[32m+[m[32m                const data = await response.json();[m
+[32m+[m[32m                setStats(data);[m
+[32m+[m[32m            }[m
+[32m+[m[32m        } catch (error) {[m
+[32m+[m[32m            console.error('Error fetching stats:', error);[m
+[32m+[m[32m        } finally {[m
+[32m+[m[32m            setLoadingStats(false);[m
+[32m+[m[32m        }[m
+[32m+[m[32m    };[m
+[32m+[m
+[32m+[m[32m    useEffect(() => {[m
+[32m+[m[32m        const timeOutId = setTimeout(() => {[m
+[32m+[m[32m            fetchStats();[m
+[32m+[m[32m        }, 500);[m
+[32m+[m[32m        return () => clearTimeout(timeOutId);[m
+[32m+[m[32m    }, [search, rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter, personnel_count]);[m
+[32m+[m
+[32m+[m
+[32m+[m[32m    // ربط الأحداث للأزرار في DataTable[m
+[32m+[m[32m    useEffect(() => {[m
+[32m+[m[32m        const handleClick = async (e: Event) => {[m
+[32m+[m[32m            const target = e.target as HTMLElement;[m
+[32m+[m[32m            const button = target.closest('.action-btn');[m
+[32m+[m[32m            const nameSpan = target.closest('[data-action="view-name"]');[m
+[32m+[m[32m            const statusBadge = target.closest('[data-action="view-status-ledger"]');[m
+[32m+[m
+[32m+[m[32m            // النقر على الاسم[m
+[32m+[m[32m            if (nameSpan) {[m
+[32m+[m[32m                const personId = nameSpan.getAttribute('data-person-id');[m
+[32m+[m[32m                if (personId) {[m
+[32m+[m[32m                    router.visit(`/personnel/view/${personId}`);[m
+[32m+[m[32m                }[m
+[32m+[m[32m                return;[m
+[32m+[m[32m            }[m
+[32m+[m
+[32m+[m[32m            // النقر على حالة الفرد (الذهاب للدفتر)[m
+[32m+[m[32m            if (statusBadge) {[m
+[32m+[m[32m                const ledgerId = statusBadge.getAttribute('data-ledger-id');[m
+[32m+[m[32m                const personId = statusBadge.getAttribute('data-person-id');[m
+[32m+[m[32m                if (ledgerId && personId) {[m
+[32m+[m[32m                    router.visit(`/ledgers/${ledgerId}?person_id=${personId}`);[m
+[32m+[m[32m                }[m
+[32m+[m[32m                return;[m
+[32m+[m[32m            }[m
+[32m+[m
+[32m+[m[32m            // أزرار الإجراءات[m
+[32m+[m[32m            if (!button) return;[m
+[32m+[m
+[32m+[m[32m            const row = button.closest('[data-person-id]');[m
+[32m+[m[32m            if (!row) return;[m
+[32m+[m
+[32m+[m[32m            const personId = row.getAttribute('data-person-id');[m
+[32m+[m[32m            if (!personId) return;[m
+[32m+[m
+[32m+[m[32m            if (button.classList.contains('view-person-btn')) {[m
+[32m+[m[32m                router.visit(`/personnel/view/${personId}`);[m
+[32m+[m[32m            } else if (button.classList.contains('quick-edit-btn')) {[m
+[32m+[m[32m                // Navigate to quick edit page[m
+[32m+[m[32m                router.visit(`/personnel/edit/${personId}`);[m
+[32m+[m[32m            } else if (button.classList.contains('full-edit-btn')) {[m
+[32m+[m[32m                // Navigate to full edit page[m
+[32m+[m[32m                router.visit(`/personnel/edit/${personId}`);[m
+[32m+[m[32m            } else if (button.classList.contains('report-btn')) {[m
+[32m+[m[32m                // Navigate to report page[m
+[32m+[m[32m                router.visit(`/personnel/report/${personId}`);[m
+[32m+[m[32m            } else if (button.classList.contains('delete-person-btn')) {[m
+[32m+[m[32m                openDeleteDialog(personId);[m
+[32m+[m[32m            }[m
+[32m+[m[32m        };[m
+[32m+[m
+[32m+[m[32m        document.addEventListener('click', handleClick);[m
+[32m+[m[32m        return () => document.removeEventListener('click', handleClick);[m
+[32m+[m[32m    }, []);[m
+[32m+[m
+[32m+[m[32m    const handleExportPdf = () => {[m
+[32m+[m[32m        // Build query params from current filters[m
+[32m+[m[32m        const params = new URLSearchParams();[m
+[32m+[m
+[32m+[m[32m        if (rankFilter) params.append('rank_id', rankFilter);[m
+[32m+[m[32m        if (subDepartmentFilter) params.append('sub_department_id', subDepartmentFilter);[m
+[32m+[m[32m        if (DepartmentFilter) params.append('department_id', DepartmentFilter);[m
+[32m+[m[32m        if (governorateFilter) params.append('governorate_id', governorateFilter);[m
+[32m+[m[32m        if (teamTypeParam) params.append('team_type', teamTypeParam);[m
+[32m+[m[32m        if (search) params.append('search', search);[m
+[32m+[m[32m        if (statusFilter) params.append('status', statusFilter);[m
+[32m+[m
+[32m+[m[32m        const queryString = params.toString();[m
+[32m+[m[32m        const url = queryString ? `/personnel/export-pdf?${queryString}` : '/personnel/export-pdf';[m
+[32m+[m
+[32m+[m[32m        router.visit(url);[m
+[32m+[m[32m    };[m
+[32m+[m
+[32m+[m[32m    // Custom PDF - loadOptions for AsyncSelect[m
+[32m+[m[32m    const loadPersonnelOptions = (inputValue: string, callback: (options: any[]) => void) => {[m
+[32m+[m[32m        if (!inputValue) {[m
+[32m+[m[32m            callback([]);[m
+[32m+[m[32m            return;[m
+[32m+[m[32m        }[m
+[32m+[m[32m        fetch(`/api/personnel?search=${encodeURIComponent(inputValue)}`)[m
+[32m+[m[32m            .then(response => response.json())[m
+[32m+[m[32m            .then((data: any) => {[m
+[32m+[m[32m                const options = (data.data || []).map((person: any) => ({[m
+[32m+[m[32m                    value: person.id,[m
+[32m+[m[32m                    label: `${person.name} - ${toArabicNumerals(person.police_number)}`,[m
+[32m+[m[32m                    person: person,[m
+[32m+[m[32m                }));[m
+[32m+[m[32m                callback(options);[m
+[32m+[m[32m            })[m
+[32m+[m[32m            .catch(() => callback([]));[m
+[32m+[m[32m    };[m
+[32m+[m
+[32m+[m[32m    // Custom PDF - Submit[m
+[32m+[m[32m    const handleCustomPdfSubmit = () => {[m
+[32m+[m[32m        if (customPdfSelectedPersons.length === 0) {[m
+[32m+[m[32m            toast.error('يجب اختيار فرد واحد على الأقل');[m
+[32m+[m[32m            return;[m
+[32m+[m[32m        }[m
+[32m+[m[32m        setCustomPdfSubmitting(true);[m
+[32m+[m[32m        router.post(route('personnel.export-custom-pdf'), {[m
+[32m+[m[32m            person_ids: customPdfSelectedPersons.map((p: any) => p.value),[m
+[32m+[m[32m            custom_title: customPdfTitle || 'قائمة الأفراد',[m
+[32m+[m[32m            sheet_name: customPdfSheetName || '',[m
+[32m+[m[32m        }, {[m
+[32m+[m[32m            onFinish: () => setCustomPdfSubmitting(false),[m
+[32m+[m[32m        });[m
+[32m+[m[32m    };[m
+[32m+[m
+[32m+[m[32m    // Reset custom PDF modal on close[m
+[32m+[m[32m    const resetCustomPdfModal = () => {[m
+[32m+[m[32m        setCustomPdfOpen(false);[m
+[32m+[m[32m        setCustomPdfTitle('');[m
+[32m+[m[32m        setCustomPdfSheetName('');[m
+[32m+[m[32m        setCustomPdfSelectedPersons([]);[m
+[32m+[m[32m    };[m
+[32m+[m
+[32m+[m[32m    const handleDelete = () => {[m
+[32m+[m[32m        if (selectedPersonnelId) {[m
+[32m+[m[32m            router.delete(route('personnel.destroy', selectedPersonnelId), {[m
+[32m+[m[32m                onSuccess: () => {[m
+[32m+[m[32m                    toast.success('تم حذف الفرد بنجاح');[m
+[32m+[m[32m                    setDeleteDialogOpen(false);[m
+[32m+[m[32m                    setSelectedPersonnelId(null);[m
+[32m+[m
+[32m+[m[32m                    // إعادة تحميل الجدول[m
+[32m+[m[32m                    if (tableRef.current) {[m
+[32m+[m[32m                        try {[m
+[32m+[m[32m                            const api = tableRef.current?.getApi?.() ||[m
+[32m+[m[32m                                tableRef.current?.dt?.() ||[m
+[32m+[m[32m                                tableRef.current?.api?.();[m
+[32m+[m
+[32m+[m[32m                            if (api && api.ajax?.reload) {[m
+[32m+[m[32m                                api.ajax.reload(null, false);[m
+[32m+[m[32m                            }[m
+[32m+[m[32m                        } catch (error) {[m
+[32m+[m[32m                            console.error('Error reloading table:', error);[m
+[32m+[m[32m                        }[m
+[32m+[m[32m                    }[m
+[32m+[m[32m                },[m
+[32m+[m[32m                onError: () => {[m
+[32m+[m[32m                    toast.error('حدث خطأ أثناء حذف الفرد');[m
+[32m+[m[32m                }[m
+[32m+[m[32m            });[m
+[32m+[m[32m        }[m
+[32m+[m[32m    };[m
+[32m+[m
+[32m+[m[32m    const openDeleteDialog = (id: string) => {[m
+[32m+[m[32m        setSelectedPersonnelId(id);[m
+[32m+[m[32m        setDeleteDialogOpen(true);[m
+[32m+[m[32m    };[m
+[32m+[m
+[32m+[m[32m    if (!can('view-personnel')) {[m
+[32m+[m[32m        return ([m
+[32m+[m[32m            <DashboardLayout>[m
+[32m+[m[32m                <div className="flex h-[50vh] items-center justify-center bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-800" dir="rtl">[m
+[32m+[m[32m                    <div className="text-center space-y-4">[m
+[32m+[m[32m                        <div className="bg-red-50 dark:bg-red-900/20 p-6 rounded-full inline-block">[m
+[32m+[m[32m                            <ShieldAlert className="w-12 h-12 text-red-600" />[m
+[32m+[m[32m                        </div>[m
+[32m+[m[32m                        <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100">عفواً، ليس لديك صلاحية لعرض الأفراد</h2>[m
+[32m+[m[32m                        <p className="text-slate-600 dark:text-slate-400">الرجاء التواصل مع مسؤول النظام لطلب الصلاحيات اللازمة.</p>[m
+[32m+[m[32m                    </div>[m
+[32m+[m[32m                </div>[m
+[32m+[m[32m            </DashboardLayout>[m
+[32m+[m[32m        );[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m[32m    return ([m
+[32m+[m[32m        <DashboardLayout>[m
+[32m+[m[32m            <div className="space-y-6" dir="rtl">[m
+[32m+[m[32m                <PageGradientHeader[m
+[32m+[m[32m                    title="إدارة الأفراد"[m
+[32m+[m[32m                    description="عرض وتعديل وحذف بيانات الأفراد"[m
+[32m+[m[32m                >[m
+[32m+[m[32m                    <div className="flex w-full items-center justify-between gap-6 text-right">[m
+[32m+[m[32m                        <div className="flex-1 text-right space-y-3">[m
+[32m+[m[32m                            <div>[m
+[32m+[m[32m                                <h1 className="text-3xl text-white">إدارة الأفراد</h1>[m
+[32m+[m[32m                                <p className="text-lg text-blue-100 dark:text-blue-200 mt-2">عرض وتعديل وحذف بيانات الأفراد</p>[m
+[32m+[m[32m                            </div>[m
+[32m+[m[32m                        </div>[m
+[32m+[m[32m                        <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/15 backdrop-blur-sm">[m
+[32m+[m[32m                            <User className="w-10 h-10 text-white" />[m
+[32m+[m[32m                        </div>[m
+[32m+[m[32m                    </div>[m
+[32m+[m[32m                </PageGradientHeader>[m
+[32m+[m
+[32m+[m[32m                <Card className="border-0 shadow-lg bg-white dark:bg-slate-800">[m
+[32m+[m[32m                    <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">[m
+[32m+[m[32m                        <CardTitle className="flex items-center justify-between flex-row-reverse gap-3 text-slate-800 dark:text-slate-100">[m
+[32m+[m[32m                            {can('add-personnel') && ([m
+[32m+[m[32m                                <Button[m
+[32m+[m[32m                                    onClick={() => router.visit(rankFilter ? `${route('persons.add')}?rank=${rankFilter}` : route('persons.add'))}[m
+[32m+[m[32m                                    size="sm"[m
+[32m+[m[32m                                    className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 shadow-lg shadow-green-500/30 flex-row-reverse gap-2 px-4 h-9"[m
+[32m+[m[32m                                >[m
+[32m+[m[32m                                    <UserPlus className="w-4 h-4" />[m
+[32m+[m[32m                                    إضافة فرد[m
+[32m+[m[32m                                </Button>[m
+[32m+[m[32m                            )}[m
+[32m+[m[32m                            <span className="text-right font-mono font-semibold">القوة - {toArabicNumerals(personnel_count)} فرد</span>[m
+[32m+[m[32m                        </CardTitle>[m
+[32m+[m[32m                    </CardHeader>[m
+[32m+[m[32m                    <CardContent className="space-y-4 sm:space-y-5 pt-4 sm:pt-6">[m
+[32m+[m[32m                        {/* الإحصائيات الخاصة بالفلاتر */}[m
+[32m+[m[32m                        {stats && stats.stats.length > 0 && ([m
+[32m+[m[32m                            <div className="mb-6">[m
+[32m+[m[32m                                <div className="flex items-center justify-between mb-3 px-1">[m
+[32m+[m[32m                                    <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400">إحصائية الأفراد المعروضين ({toArabicNumerals(stats.total)})</h3>[m
+[32m+[m[32m                                    {loadingStats && <Loader2 className="w-4 h-4 animate-spin text-blue-500" />}[m
+[32m+[m[32m                                </div>[m
+[32m+[m[32m                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">[m
+[32m+[m[32m                                    {stats.stats.map((stat, idx) => {[m
+[32m+[m[32m                                        const colorMap: Record<string, string> = {[m
+[32m+[m[32m                                            red: 'bg-red-600 text-white border-red-700 dark:bg-red-800 dark:text-red-100 dark:border-red-900',[m
+[32m+[m[32m                                            amber: 'bg-amber-600 text-white border-amber-700 dark:bg-amber-800 dark:text-amber-100 dark:border-amber-900',[m
+[32m+[m[32m                                            orange: 'bg-orange-600 text-white border-orange-700 dark:bg-orange-800 dark:text-orange-100 dark:border-orange-900',[m
+[32m+[m[32m                                            blue: 'bg-blue-600 text-white border-blue-700 dark:bg-blue-800 dark:text-blue-100 dark:border-blue-900',[m
+[32m+[m[32m                                            emerald: 'bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-800 dark:text-emerald-100 dark:border-emerald-900',[m
+[32m+[m[32m                                            teal: 'bg-teal-600 text-white border-teal-700 dark:bg-teal-800 dark:text-teal-100 dark:border-teal-900',[m
+[32m+[m[32m                                            cyan: 'bg-cyan-600 text-white border-cyan-700 dark:bg-cyan-800 dark:text-cyan-100 dark:border-cyan-900',[m
+[32m+[m[32m                                            indigo: 'bg-indigo-600 text-white border-indigo-700 dark:bg-indigo-800 dark:text-indigo-100 dark:border-indigo-900',[m
+[32m+[m[32m                                            violet: 'bg-violet-600 text-white border-violet-700 dark:bg-violet-800 dark:text-violet-100 dark:border-violet-900',[m
+[32m+[m[32m                                            fuchsia: 'bg-fuchsia-600 text-white border-fuchsia-700 dark:bg-fuchsia-800 dark:text-fuchsia-100 dark:border-fuchsia-900',[m
+[32m+[m[32m                                            purple: 'bg-purple-600 text-white border-purple-700 dark:bg-purple-800 dark:text-purple-100 dark:border-purple-900',[m
+[32m+[m[32m                                            rose: 'bg-rose-600 text-white border-rose-700 dark:bg-rose-800 dark:text-rose-100 dark:border-rose-900',[m
+[32m+[m[32m                                            slate: 'bg-slate-600 text-white border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-900',[m
+[32m+[m[32m                                        };[m
+[32m+[m[32m                                        const colors = colorMap[stat.color] || colorMap.slate;[m
+[32m+[m[32m                                        const isSelected = statusFilter === stat.label;[m
+[32m+[m[32m                                        return ([m
+[32m+[m[32m                                            <div[m
+[32m+[m[32m                                                key={idx}[m
+[32m+[m[32m                                                onClick={() => setStatusFilter(isSelected ? '' : stat.label)}[m
+[32m+[m[32m                                                className={`flex justify-between items-center p-3 rounded-xl border cursor-pointer ${colors} shadow-sm transition-all ${isSelected ? 'ring-2 ring-offset-2 ring-blue-500 scale-[1.05]' : 'hover:scale-[1.02]'}`}[m
+[32m+[m[32m                                            >[m
+[32m+[m[32m                                                <span className="font-bold whitespace-nowrap">{stat.label}</span>[m
+[32m+[m[32m                                                <span className="text-lg font-black bg-white/50 dark:bg-black/20 px-2 py-0.5 rounded-lg border border-black/5 dark:border-white/5 shadow-inner">[m
+[32m+[m[32m                                                    {toArabicNumerals(stat.count)}[m
+[32m+[m[32m                                                </span>[m
+[32m+[m[32m                                            </div>[m
+[32m+[m[32m                                        );[m
+[32m+[m[32m                                    })}[m
+[32m+[m[32m                                </div>[m
+[32m+[m[32m                            </div>[m
+[32m+[m[32m                        )}[m
+[32m+[m
+[32m+[m[32m                        {/* شريط البحث + أستخراج */}[m
+[32m+[m[32m                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">[m
+[32m+[m[32m                            <div className="flex gap-4 w-full">[m
+[32m+[m[32m                                <Input[m
+[32m+[m[32m                                    type="text"[m
+[32m+[m[32m                                    placeholder="ابحث بالاسم، الرتبة، رقم الشرطة، المحافظة..."[m
+[32m+[m[32m                                    value={search}[m
+[32m+[m[32m                                    onChange={(e) => setSearch(e.target.value)}[m
+[32m+[m[32m                                    className="h-11 sm:h-11 md:h-12 text-sm sm:text-base"[m
+[32m+[m[32m                                />[m
+[32m+[m[32m                                <Button[m
+[32m+[m[32m                                    onClick={() => setShowFilter(!showFilter)}[m
+[32m+[m[32m                                    className="bg-blue-600 hover:bg-blue-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base p-2 rounded-md"[m
+[32m+[m[32m                                >[m
+[32m+[m[32m                                    <Filter className="w-4 h-4" />[m
+[32m+[m[32m                                </Button>[m
+[32m+[m[32m                            </div>[m
+[32m+[m[32m                            {can('export-data') && ([m
+[32m+[m[32m                                <Button[m
+[32m+[m[32m                                    className="bg-green-600 hover:bg-green-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base"[m
+[32m+[m[32m                                    onClick={() => {[m
+[32m+[m[32m                                        const api = tableRef.current?.getApi?.();[m
+[32m+[m[32m                                        if (api) {[m
+[32m+[m[32m                                            api.button('.buttons-excel').trigger();[m
+[32m+[m[32m                                        }[m
+[32m+[m[32m                                    }}[m
+[32m+[m[32m                                >[m
+[32m+[m[32m                                    <span className="hidden sm:inline">إستخراج Excel</span>[m
+[32m+[m[32m                                    <span className="sm:hidden">إستخراج Excel</span>[m
+[32m+[m[32m                                    <Download className="w-4 h-4" />[m
+[32m+[m[32m                                </Button>[m
+[32m+[m[32m                            )}[m
+[32m+[m[32m                            {can('export-data') && ([m
+[32m+[m[32m                                <Button[m
+[32m+[m[32m                                    className="bg-red-600 hover:bg-red-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base"[m
+[32m+[m[32m                                    onClick={handleExportPdf}[m
+[32m+[m[32m                                >[m
+[32m+[m[32m                                    <span className="hidden sm:inline">تصدير إلى PDF</span>[m
+[32m+[m[32m                                    <span className="sm:hidden">PDF</span>[m
+[32m+[m[32m                                    <Download className="w-4 h-4" />[m
+[32m+[m[32m                                </Button>[m
+[32m+[m[32m                            )}[m
+[32m+[m[32m                            {can('export-data') && ([m
+[32m+[m[32m                                <Button[m
+[32m+[m[32m                                    className="bg-purple-600 hover:bg-purple-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base"[m
+[32m+[m[32m                                    onClick={() => setCustomPdfOpen(true)}[m
+[32m+[m[32m                                >[m
+[32m+[m[32m                                    <span className="hidden sm:inline">PDF مخصص</span>[m
+[32m+[m[32m                                    <span className="sm:hidden">مخصص</span>[m
+[32m+[m[32m                                    <FileText className="w-4 h-4" />[m
+[32m+[m[32m                                </Button>[m
+[32m+[m[32m                            )}[m
+[32m+[m[32m                        </div>[m
+[32m+[m
+[32m+[m[32m                        {showFilter && ([m
+[32m+[m[32m                            <div className="mb-10 p-4 bg-slate-50 dark:bg-slate-700 rounded-lg">[m
+[32m+[m[32m                                <FilterBuilder filters={filters} />[m
+[32m+[m[32m                            </div>[m
+[32m+[m[32m                        )}[m
+[32m+[m
+[32m+[m[32m                        {/* الجدول */}[m
+[32m+[m[32m                        <div>[m
+[32m+[m[32m                            <CustomDataTable[m
+[32m+[m[32m                                ref={tableRef}[m
+[32m+[m[32m                                columns={[[m
+[32m+[m[32m                                    {[m
+[32m+[m[32m                                        title: 'م',[m
+[32m+[m[32m                                        data: 'excel_m',[m
+[32m+[m[32m                                        name: 'excel_m',[m
+[32m+[m[32m                                        className: 'text-center font-bold w-12',[m
+[32m+[m[32m                                        render: (data: any) => toArabicNumerals(data),[m
+[32m+[m[32m                                        searchable: false,[m
+[32m+[m[32m                                        orderable: false,[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                    {[m
+[32m+[m[32m                                        title: 'الاسم',[m
+[32m+[m[32m                                        data: 'name',[m
+[32m+[m[32m                                        className: 'min-w-[140px]',[m
+[32m+[m[32m                                        render: (_data: any, _type: any, row: any) => {[m
+[32m+[m[32m                                            return `[m
+[32m+[m[32m                      <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">[m
+[32m+[m[32m                        ${row.name}[m
+[32m+[m[32m                      </span>[m
+[32m+[m[32m                    `;[m
+[32m+[m[32m                                        },[m
+[32m+[m[32m                                        orderable: true,[m
+[32m+[m[32m                                        searchable: false,[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                    {[m
+[32m+[m[32m                                        title: 'الدرجات',[m
+[32m+[m[32m                                        data: 'rank',[m
+[32m+[m[32m                                        className: 'min-w-[90px]',[m
+[32m+[m[32m                                        searchable: false,[m
+[32m+[m[32m                                        render: (data: any) => {[m
+[32m+[m[32m                                            return `<span class="text-blue-800 dark:text-blue-300 font-bold">${data}</span>`;[m
+[32m+[m[32m                                        },[m
+[32m+[m[32m                                        orderable: true,[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                    {[m
+[32m+[m[32m                                        title: 'رقم الشرطة',[m
+[32m+[m[32m                                        data: 'police_number',[m
+[32m+[m[32m                                        className: 'min-w-[80px] font-semibold',[m
+[32m+[m[32m                                        searchable: false,[m
+[32m+[m[32m                                        render: (data: any) => {[m
+[32m+[m[32m                                            return `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(data)}</span>`;[m
+[32m+[m[32m                                        },[m
+[32m+[m[32m                                        orderable: true,[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                    {[m
+[32m+[m[32m                                        title: 'الجهة',[m
+[32m+[m[32m                                        data: 'sub_department',[m
+[32m+[m[32m                                        searchable: false,[m
+[32m+[m[32m                                        render: (data: any) => {[m
+[32m+[m[32m                                            return `<span class="text-slate-700 dark:text-white font-bold">${data || '-'}</span>`;[m
+[32m+[m[32m                                        },[m
+[32m+[m[32m                                        orderable: true,[m
+[32m+[m[32m                                        className: 'min-w-[120px]',[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                    {[m
+[32m+[m[32m                                        title: 'العمر',[m
+[32m+[m[32m                                        data: 'birth_date',[m
+[32m+[m[32m                                        className: 'text-center min-w-[140px]',[m
+[32m+[m[32m                                        searchable: false,[m
+[32m+[m[32m                                        render: (_data: any, _type: any, row: any) => {[m
+[32m+[m[32m                                            if (!row.birth_date) return '<span class="text-slate-700 dark:text-white">-</span>';[m
+[32m+[m
+[32m+[m[32m                                            const birthDate = new Date(row.birth_date);[m
+[32m+[m[32m                                            const today = new Date();[m
+[32m+[m
+[32m+[m[32m                                            let years = today.getFullYear() - birthDate.getFullYear();[m
+[32m+[m[32m                                            let months = today.getMonth() - birthDate.getMonth();[m
+[32m+[m[32m                                            let days = today.getDate() - birthDate.getDate();[m
+[32m+[m
+[32m+[m[32m                                            if (days < 0) {[m
+[32m+[m[32m                                                months--;[m
+[32m+[m[32m                                                const prevMonth = new Date(today.getFullYear(), today.getMonth(), 0);[m
+[32m+[m[32m                                                days += prevMonth.getDate();[m
+[32m+[m[32m                                            }[m
+[32m+[m
+[32m+[m[32m                                            if (months < 0) {[m
+[32m+[m[32m                                                years--;[m
+[32m+[m[32m                                                months += 12;[m
+[32m+[m[32m                                            }[m
+[32m+[m
+[32m+[m[32m                                            return `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(years)} سنة ${toArabicNumerals(months)} شهر ${toArabicNumerals(days)} يوم</span>`;[m
+[32m+[m[32m                                        },[m
+[32m+[m[32m                                        orderable: true,[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                    {[m
+[32m+[m[32m                                        title: 'تاريخ التعيين',[m
+[32m+[m[32m                                        data: 'hire_date',[m
+[32m+[m[32m                                        className: 'text-center min-w-[140px]',[m
+[32m+[m[32m                                        render: (_data: any, _type: any, row: any) => {[m
+[32m+[m[32m                                            if (!row.hire_date) return '<span class="text-slate-700 dark:text-white">-</span>';[m
+[32m+[m[32m                                            return `<span class="text-slate-700 dark:text-white font-bold">${formatDateArabic(row.hire_date)}</span>`;[m
+[32m+[m[32m                                        },[m
+[32m+[m[32m                                        searchable: false,[m
+[32m+[m[32m                                        orderable: true,[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                    {[m
+[32m+[m[32m                                        title: 'الحالة',[m
+[32m+[m[32m                                        data: 'status',[m
+[32m+[m[32m                                        className: 'text-center min-w-[90px]',[m
+[32m+[m[32m                                        render: (data: any, _type: any, row: any) => {[m
+[32m+[m[32m                                            if (!data || !data.label) return '-';[m
+[32m+[m
+[32m+[m[32m                                            const colorMap: Record<string, string> = {[m
+[32m+[m[32m                                                red: 'bg-red-600 text-white border-red-700 dark:bg-red-800 dark:text-red-100 dark:border-red-900',[m
+[32m+[m[32m                                                amber: 'bg-amber-600 text-white border-amber-700 dark:bg-amber-800 dark:text-amber-100 dark:border-amber-900',[m
+[32m+[m[32m                                                orange: 'bg-orange-600 text-white border-orange-700 dark:bg-orange-800 dark:text-orange-100 dark:border-orange-900',[m
+[32m+[m[32m                                                blue: 'bg-blue-600 text-white border-blue-700 dark:bg-blue-800 dark:text-blue-100 dark:border-blue-900',[m
+[32m+[m[32m                                                emerald: 'bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-800 dark:text-emerald-100 dark:border-emerald-900',[m
+[32m+[m[32m                                                teal: 'bg-teal-600 text-white border-teal-700 dark:bg-teal-800 dark:text-teal-100 dark:border-teal-900',[m
+[32m+[m[32m                                                cyan: 'bg-cyan-600 text-white border-cyan-700 dark:bg-cyan-800 dark:text-cyan-100 dark:border-cyan-900',[m
+[32m+[m[32m                                                indigo: 'bg-indigo-600 text-white border-indigo-700 dark:bg-indigo-800 dark:text-indigo-100 dark:border-indigo-900',[m
+[32m+[m[32m                                                violet: 'bg-violet-600 text-white border-violet-700 dark:bg-violet-800 dark:text-violet-100 dark:border-violet-900',[m
+[32m+[m[32m                                                fuchsia: 'bg-fuchsia-600 text-white border-fuchsia-700 dark:bg-fuchsia-800 dark:text-fuchsia-100 dark:border-fuchsia-900',[m
+[32m+[m[32m                                                purple: 'bg-purple-600 text-white border-purple-700 dark:bg-purple-800 dark:text-purple-100 dark:border-purple-900',[m
+[32m+[m[32m                                                rose: 'bg-rose-600 text-white border-rose-700 dark:bg-rose-800 dark:text-rose-100 dark:border-rose-900',[m
+[32m+[m[32m                                                slate: 'bg-slate-600 text-white border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-900',[m
+[32m+[m[32m                                            };[m
+[32m+[m
+[32m+[m[32m                                            const classes = colorMap[data.color] || colorMap.slate;[m
+[32m+[m
+[32m+[m[32m                                            const untilText = data.until ? ` <span class="mr-1 text-[0.85em]  dir="rtl">(حتى ${formatDateArabic(data.until)})</span>` : '';[m
+[32m+[m
+[32m+[m[32m                                            const cursorClass = data.ledger_id ? 'cursor-pointer hover:opacity-80 transition-opacity' : '';[m
+[32m+[m
+[32m+[m[32m                                            return `[m
+[32m+[m[32m                        <span[m[41m [m
+[32m+[m[32m                          class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${classes} shadow-sm whitespace-nowrap ${cursorClass}"[m
+[32m+[m[32m                          ${data.ledger_id ? `data-action="view-status-ledger" data-ledger-id="${data.ledger_id}" data-person-id="${row.id}"` : ''}[m
+[32m+[m[32m                        >[m
+[32m+[m[32m                          <span class="w-1.5 h-1.5 rounded-full bg-white ml-2 animate-pulse"></span>[m
+[32m+[m[32m                          ${data.label}${untilText}[m
+[32m+[m[32m                        </span>[m
+[32m+[m[32m                      `;[m
+[32m+[m[32m                                        },[m
+[32m+[m[32m                                        searchable: false,[m
+[32m+[m[32m                                        orderable: true,[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                    {[m
+[32m+[m[32m                                        title: 'الإجراءات',[m
+[32m+[m[32m                                        data: 'id' as any,[m
+[32m+[m[32m                                        className: 'min-w-[130px] text-center',[m
+[32m+[m[32m                                        render: (_data: any, _type: any, row: any) => {[m
+[32m+[m[32m                                            const canView = can('view-personnel-details');[m
+[32m+[m[32m                                            const canEdit = can('edit-personnel');[m
+[32m+[m[32m                                            const canDelete = can('delete-personnel');[m
+[32m+[m
+[32m+[m[32m                                            if (!canView && !canEdit && !canDelete) return '';[m
+[32m+[m
+[32m+[m[32m                                            return `[m
+[32m+[m[32m                      <div class="flex items-center justify-center gap-1" data-person-id="${row.id}">[m
+[32m+[m[32m                        ${canView ? `[m
+[32m+[m[32m                        <button class="action-btn view-person-btn px-2 py-1.5 rounded-lg hover:bg-blue-50 text-blue-600 hover:text-blue-700 border border-blue-200 hover:border-blue-300 transition-all shadow-sm hover:shadow-md" title="عرض">[m
+[32m+[m[32m                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">[m
+[32m+[m[32m                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>[m
+[32m+[m[32m                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>[m
+[32m+[m[32m                          </svg>[m
+[32m+[m[32m                        </button>` : ''}[m
+[32m+[m[32m                        ${canEdit ? `[m
+[32m+[m[32m                        <button class="action-btn quick-edit-btn px-2 py-1.5 rounded-lg hover:bg-amber-50 text-amber-600 hover:text-amber-700 border border-amber-300 hover:border-amber-300 transition-all shadow-sm hover:shadow-md" title="تعديل سريع">[m
+[32m+[m[32m                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">[m
+[32m+[m[32m                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>[m
+[32m+[m[32m                          </svg>[m
+[32m+[m[32m                        </button>` : ''}[m
+[32m+[m[32m                        ${canDelete ? `[m
+[32m+[m[32m                        <button class="action-btn delete-person-btn px-2 py-1.5 rounded-lg hover:bg-red-50 text-red-600 hover:text-red-700 border border-red-200 hover:border-red-300 transition-all shadow-sm hover:shadow-md" title="حذف">[m
+[32m+[m[32m                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">[m
+[32m+[m[32m                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path>[m
+[32m+[m[32m                          </svg>[m
+[32m+[m[32m                        </button>` : ''}[m
+[32m+[m[32m                      </div>[m
+[32m+[m[32m                    `;[m
+[32m+[m[32m                                        },[m
+[32m+[m[32m                                        orderable: false,[m
+[32m+[m[32m                                        searchable: false,[m
+[32m+[m[32m                                        visible: can('view-personnel-details') || can('edit-personnel') || can('delete-personnel'),[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                ]}[m
+[32m+[m[32m                                ajax={{[m
+[32m+[m[32m                                    url: route('persons.all'),[m
+[32m+[m[32m                                    type: 'GET',[m
+[32m+[m[32m                                    data: (d: any) => {[m
+[32m+[m[32m                                        d.department_id = departmentParam || filtersRef.current.department;[m
+[32m+[m[32m                                        d.rank_id = rankParam || filtersRef.current.rank;[m
+[32m+[m[32m                                        d.sub_department_id = subParam || filtersRef.current.sub_department;[m
+[32m+[m[32m                                        d.governorate_id = filtersRef.current.governorate;[m
+[32m+[m[32m                                        if (filtersRef.current.team_type) d.team_type = filtersRef.current.team_type;[m
+[32m+[m[32m                                        if (hasLicenseParam) d.has_license = hasLicenseParam;[m
+[32m+[m[32m                                        d.search = { value: filtersRef.current.search, regex: false };[m
+[32m+[m[32m                                        if (filtersRef.current.status) d.status = filtersRef.current.status;[m
+[32m+[m[32m                                        return d;[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                } as any}[m
+[32m+[m[32m                                options={{[m
+[32m+[m[32m                                    processing: true,[m
+[32m+[m[32m                                    serverSide: true,[m
+[32m+[m[32m                                    scrollX: true,[m
+[32m+[m[32m                                    searching: false,[m
+[32m+[m[32m                                    ordering: true,[m
+[32m+[m[32m                                    order: [[0, 'asc']], // Default sort by excel_m initially[m
+[32m+[m[32m                                    layout: {[m
+[32m+[m[32m                                        topStart: 'buttons',[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                    buttons: [[m
+[32m+[m[32m                                        'copy',[m
+[32m+[m[32m                                        'csv',[m
+[32m+[m[32m                                        'excel',[m
+[32m+[m[32m                                        'pdf',[m
+[32m+[m[32m                                        'print',[m
+[32m+[m[32m                                        'colvis',[m
+[32m+[m[32m                                    ],[m
+[32m+[m[32m                                    drawCallback: function () {[m
+[32m+[m[32m                                        const searchTerm = filtersRef.current.search;[m
+[32m+[m[32m                                        const wrapper = (this as any).api?.().table?.().container?.();[m
+[32m+[m[32m                                        const tbody = wrapper[m
+[32m+[m[32m                                            ? (wrapper as HTMLElement).querySelector('tbody')[m
+[32m+[m[32m                                            : document.querySelector('.dataTables_wrapper tbody');[m
+[32m+[m[32m                                        if (!tbody || !searchTerm || searchTerm.trim().length === 0) return;[m
+[32m+[m
+[32m+[m[32m                                        const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');[m
+[32m+[m[32m                                        const regex = new RegExp(`(${escaped})`, 'gi');[m
+[32m+[m
+[32m+[m[32m                                        tbody.querySelectorAll('td').forEach((td: HTMLElement) => {[m
+[32m+[m[32m                                            // Skip action column cells[m
+[32m+[m[32m                                            if (td.querySelector('.action-btn')) return;[m
+[32m+[m
+[32m+[m[32m                                            const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);[m
+[32m+[m[32m                                            const textNodes: Text[] = [];[m
+[32m+[m[32m                                            while (walker.nextNode()) {[m
+[32m+[m[32m                                                textNodes.push(walker.currentNode as Text);[m
+[32m+[m[32m                                            }[m
+[32m+[m
+[32m+[m[32m                                            textNodes.forEach((node) => {[m
+[32m+[m[32m                                                const text = node.textContent || '';[m
+[32m+[m[32m                                                if (!regex.test(text)) return;[m
+[32m+[m[32m                                                regex.lastIndex = 0; // Reset regex state[m
+[32m+[m
+[32m+[m[32m                                                const span = document.createElement('span');[m
+[32m+[m[32m                                                span.innerHTML = text.replace([m
+[32m+[m[32m                                                    regex,[m
+[32m+[m[32m                                                    '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'[m
+[32m+[m[32m                                                );[m
+[32m+[m[32m                                                node.parentNode?.replaceChild(span, node);[m
+[32m+[m[32m                                            });[m
+[32m+[m[32m                                        });[m
+[32m+[m[32m                                    },[m
+[32m+[m[32m                                } as any}[m
+[32m+[m[32m                                search={search}[m
+[32m+[m[32m                            />[m
+[32m+[m[32m                        </div>[m
+[32m+[m[32m                    </CardContent>[m
+[32m+[m[32m                </Card>[m
+[32m+[m
+[32m+[m[32m                {/* نافذة تأكيد الحذف */}[m
+[32m+[m[32m                <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>[m
+[32m+[m[32m                    <AlertDialogContent dir="rtl" className="bg-white dark:bg-slate-800 border-0 shadow-xl">[m
+[32m+[m[32m                        <AlertDialogHeader className="text-right">[m
+[32m+[m[32m                            <AlertDialogTitle className="text-xl text-slate-800 dark:text-slate-100">هل أنت متأكد؟</AlertDialogTitle>[m
+[32m+[m[32m                            <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">[m
+[32m+[m[32m                                سيتم حذف الفرد نهائياً من قاعدة البيانات. هذا الإجراء لا يمكن التراجع عنه.[m
+[32m+[m[32m                            </AlertDialogDescription>[m
+[32m+[m[32m                        </AlertDialogHeader>[m
+[32m+[m[32m                        <AlertDialogFooter className="flex-row-reverse gap-3">[m
+[32m+[m[32m                            <AlertDialogAction[m
+[32m+[m[32m                                onClick={handleDelete}[m
+[32m+[m[32m                                className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white shadow-lg shadow-red-500/30"[m
+[32m+[m[32m                            >[m
+[32m+[m[32m                                حذف[m
+[32m+[m[32m                            </AlertDialogAction>[m
+[32m+[m[32m                            <AlertDialogCancel className="hover:bg-slate-100">إلغاء</AlertDialogCancel>[m
+[32m+[m[32m                        </AlertDialogFooter>[m
+[32m+[m[32m                    </AlertDialogContent>[m
+[32m+[m[32m                </AlertDialog>[m
+[32m+[m
+[32m+[m[32m                {/* نافذة PDF مخصص */}[m
+[32m+[m[32m                <AlertDialog open={customPdfOpen} onOpenChange={(open) => { if (!open) resetCustomPdfModal(); }}>[m
+[32m+[m[32m                    <AlertDialogContent dir="rtl" className="bg-white dark:bg-slate-800 border-0 shadow-xl max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">[m
+[32m+[m[32m                        <AlertDialogHeader className="text-right">[m
+[32m+[m[32m                            <AlertDialogTitle className="text-xl text-slate-800 dark:text-slate-100 flex items-center gap-2">[m
+[32m+[m[32m                                <FileText className="w-5 h-5 text-purple-600" />[m
+[32m+[m[32m                                تصدير PDF مخصص[m
+[32m+[m[32m                            </AlertDialogTitle>[m
+[32m+[m[32m                            <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">[m
+[32m+[m[32m                                اختر الأفراد المطلوبين وحدد عنوان واسم مخصص للشيت[m
+[32m+[m[32m                            </AlertDialogDescription>[m
+[32m+[m[32m                        </AlertDialogHeader>[m
+[32m+[m
+[32m+[m[32m                        <div className="flex-1 overflow-y-auto space-y-4 py-2 px-1">[m
+[32m+[m[32m                            {/* العنوان المخصص */}[m
+[32m+[m[32m                            <div className="space-y-2">[m
+[32m+[m[32m                                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">العنوان المخصص</label>[m
+[32m+[m[32m                                <Input[m
+[32m+[m[32m                                    placeholder="مثال: كشف أفراد الحراسة"[m
+[32m+[m[32m                                    value={customPdfTitle}[m
+[32m+[m[32m                                    onChange={(e) => setCustomPdfTitle(e.target.value)}[m
+[32m+[m[32m                                    className="h-10"[m
+[32m+[m[32m                                />[m
+[32m+[m[32m                            </div>[m
+[32m+[m
+[32m+[m[32m                            {/* اسم الشيت */}[m
+[32m+[m[32m                            <div className="space-y-2">[m
+[32m+[m[32m                                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">اسم الشيت</label>[m
+[32m+[m[32m                                <Input[m
+[32m+[m[32m                                    placeholder="مثال: حراسة يوم السبت"[m
+[32m+[m[32m                                    value={customPdfSheetName}[m
+[32m+[m[32m                                    onChange={(e) => setCustomPdfSheetName(e.target.value)}[m
+[32m+[m[32m                                    className="h-10"[m
+[32m+[m[32m                                />[m
+[32m+[m[32m                            </div>[m
+[32m+[m
+[32m+[m[32m                            {/* بحث الأفراد */}[m
+[32m+[m[32m                            <div className="space-y-2">[m
+[32m+[m[32m                                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">اختر الأفراد</label>[m
+[32m+[m[32m                                <AsyncSelect[m
+[32m+[m[32m                                    placeholder="ابحث عن أفراد..."[m
+[32m+[m[32m                                    value={customPdfSelectedPersons}[m
+[32m+[m[32m                                    isMulti={true}[m
+[32m+[m[32m                                    cacheOptions[m
+[32m+[m[32m                                    defaultOptions[m
+[32m+[m[32m                                    loadOptions={loadPersonnelOptions}[m
+[32m+[m[32m                                    onChange={(newOptions) => {[m
+[32m+[m[32m                                        setCustomPdfSelectedPersons([...(newOptions || [])]);[m
+[32m+[m[32m                                    }}[m
+[32m+[m[32m                                    menuPortalTarget={typeof document !== 'undefined' ? document.body : null}[m
+[32m+[m[32m                                    menuPosition="fixed"[m
+[32m+[m[32m                                    isRtl={true}[m
+[32m+[m[32m                                    styles={{[m
+[32m+[m[32m                                        menuPortal: (base) => ({ ...base, zIndex: 99999, pointerEvents: 'auto' as const }),[m
+[32m+[m[32m                                        control: (base) => ({[m
+[32m+[m[32m                                            ...base,[m
+[32m+[m[32m                                            minHeight: '42px',[m
+[32m+[m[32m                                            borderRadius: '0.5rem',[m
+[32m+[m[32m                                            borderColor: '#e2e8f0',[m
+[32m+[m[32m                                            textAlign: 'right' as const,[m
+[32m+[m[32m                                        }),[m
+[32m+[m[32m                                        menu: (base) => ({ ...base, textAlign: 'right' as const, zIndex: 99999 }),[m
+[32m+[m[32m                                        option: (base, state) => ({[m
+[32m+[m[32m                                            ...base,[m
+[32m+[m[32m                                            textAlign: 'right' as const,[m
+[32m+[m[32m                                            backgroundColor: state.isSelected ? '#3b82f6' : state.isFocused ? '#f3f4f6' : '#ffffff',[m
+[32m+[m[32m                                            color: state.isSelected ? '#ffffff' : '#0f172a',[m
+[32m+[m[32m                                            cursor: 'pointer',[m
+[32m+[m[32m                                            '&:active': {[m
+[32m+[m[32m                                                backgroundColor: '#3b82f6',[m
+[32m+[m[32m                                                color: '#ffffff',[m
+[32m+[m[32m                                            },[m
+[32m+[m[32m                                            '&:hover': {[m
+[32m+[m[32m                                                backgroundColor: state.isSelected ? '#3b82f6' : '#f3f4f6',[m
+[32m+[m[32m                                                color: state.isSelected ? '#ffffff' : '#0f172a',[m
+[32m+[m[32m                                            }[m
+[32m+[m[32m                                        }),[m
+[32m+[m[32m                                    }}[m
+[32m+[m[32m                                    className="text-right"[m
+[32m+[m[32m                                    classNamePrefix="react-select"[m
+[32m+[m[32m                                    formatOptionLabel={(option: any, { inputValue }) =>[m
+[32m+[m[32m                                        highlightOptionLabel(option.label, inputValue || '')[m
+[32m+[m[32m                                    }[m
+[32m+[m[32m                                />[m
+[32m+[m[32m                            </div>[m
+[32m+[m
+[32m+[m[32m                            {/* الأفراد المختارين */}[m
+[32m+[m[32m                            {customPdfSelectedPersons.length > 0 && ([m
+[32m+[m[32m                                <div className="space-y-2">[m
+[32m+[m[32m                                    <label className="text-sm font-bold text-slate-700 dark:text-slate-300">[m
+[32m+[m[32m                                        الأفراد المختارين ({toArabicNumerals(customPdfSelectedPersons.length)} فرد)[m
+[32m+[m[32m                                    </label>[m
+[32m+[m[32m                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[200px] overflow-y-auto p-2 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700">[m
+[32m+[m[32m                                        {customPdfSelectedPersons.map((option: any) => ([m
+[32m+[m[32m                                            <div key={option.value} className="flex items-center justify-between p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm group">[m
+[32m+[m[32m                                                <div className="flex flex-col text-right">[m
+[32m+[m[32m                                                    <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{option.label}</span>[m
+[32m+[m[32m                                                </div>[m
+[32m+[m[32m                                                <button[m
+[32m+[m[32m                                                    type="button"[m
+[32m+[m[32m                                                    onClick={() => {[m
+[32m+[m[32m                                                        setCustomPdfSelectedPersons(prev => prev.filter((o: any) => o.value !== option.value));[m
+[32m+[m[32m                                                    }}[m
+[32m+[m[32m                                                    className="w-8 h-8 rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-all flex items-center justify-center"[m
+[32m+[m[32m                                                >[m
+[32m+[m[32m                                                    <X className="w-4 h-4" />[m
+[32m+[m[32m                                                </button>[m
+[32m+[m[32m                                            </div>[m
+[32m+[m[32m                                        ))}[m
+[32m+[m[32m                                    </div>[m
+[32m+[m[32m                                </div>[m
+[32m+[m[32m                            )}[m
+[32m+[m[32m                        </div>[m
+[32m+[m
+[32m+[m[32m                        <AlertDialogFooter className="flex-row-reverse gap-3 pt-4 border-t border-slate-200 dark:border-slate-600">[m
+[32m+[m[32m                            <AlertDialogAction[m
+[32m+[m[32m                                onClick={handleCustomPdfSubmit}[m
+[32m+[m[32m                                disabled={customPdfSelectedPersons.length === 0 || customPdfSubmitting}[m
+[32m+[m[32m                                className="bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-700 hover:to-purple-600 text-white shadow-lg shadow-purple-500/30 disabled:opacity-50"[m
+[32m+[m[32m                            >[m
+[32m+[m[32m                                {customPdfSubmitting ? ([m
+[32m+[m[32m                                    <><Loader2 className="w-4 h-4 animate-spin ml-2" /> جاري التصدير...</>[m
+[32m+[m[32m                                ) : ([m
+[32m+[m[32m                                    <><FileText className="w-4 h-4 ml-2" /> تصدير PDF</>[m
+[32m+[m[32m                                )}[m
+[32m+[m[32m                            </AlertDialogAction>[m
+[32m+[m[32m                            <AlertDialogCancel className="hover:bg-slate-100" onClick={resetCustomPdfModal}>إلغاء</AlertDialogCancel>[m
+[32m+[m[32m                        </AlertDialogFooter>[m
+[32m+[m[32m                    </AlertDialogContent>[m
+[32m+[m[32m                </AlertDialog>[m
+[32m+[m[32m            </div>[m
+[32m+[m[32m        </DashboardLayout>[m
+[32m+[m[32m    );[m
+[32m+[m[32m}[m

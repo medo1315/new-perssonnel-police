@@ -262,6 +262,15 @@ Route::middleware(['auth'])->group(function () {
             Route::put('notifications/settings/{id}', [\App\Http\Controllers\NotificationSettingsController::class, 'update'])->name('notifications.settings.update');
         });
     });
+
+    // Reminders
+    Route::controller(\App\Http\Controllers\ReminderController::class)->group(function () {
+        Route::get('reminders', 'index')->name('reminders.index')->middleware('permission:view-reminders');
+        Route::post('reminders', 'store')->name('reminders.store')->middleware('permission:add-reminders');
+        Route::put('reminders/{id}', 'update')->name('reminders.update')->middleware('permission:edit-reminders');
+        Route::delete('reminders/{id}', 'destroy')->name('reminders.destroy')->middleware('permission:delete-reminders');
+        Route::post('reminders/{id}/toggle', 'toggle')->name('reminders.toggle')->middleware('permission:toggle-reminders');
+    });
     
     
     Route::controller(UserController::class)->group(function(){

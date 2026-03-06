@@ -160,7 +160,10 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         const params = new URLSearchParams(window.location.search);
         return params.get('search') || '';
     });
-    const [activeType, setActiveType] = useState<string | null>(null);
+    const [activeType, setActiveType] = useState<string | null>(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('type');
+    });
     const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
     const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
     const [editingVacation, setEditingVacation] = useState<VacationEntry | null>(null);
@@ -439,7 +442,18 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
                                     const tbody = wrapper
                                         ? (wrapper as HTMLElement).querySelector('tbody')
                                         : document.querySelector('.dataTables_wrapper tbody');
-                                    if (!tbody || !searchTerm || searchTerm.trim().length === 0) return;
+                                    if (!tbody) return;
+
+                                    // Remove old highlights first (prevents stacking marks on each keystroke)
+                                    tbody.querySelectorAll('span[data-hl="1"]').forEach((span: Element) => {
+                                        const parent = span.parentNode;
+                                        if (parent) {
+                                            const text = document.createTextNode(span.textContent || '');
+                                            parent.replaceChild(text, span);
+                                        }
+                                    });
+
+                                    if (!searchTerm || searchTerm.trim().length === 0) return;
 
                                     const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                                     const regex = new RegExp(`(${escaped})`, 'gi');
@@ -453,10 +467,12 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
 
                                         textNodes.forEach((node) => {
                                             const text = node.textContent || '';
+                                            regex.lastIndex = 0;
                                             if (!regex.test(text)) return;
                                             regex.lastIndex = 0;
 
                                             const span = document.createElement('span');
+                                            span.setAttribute('data-hl', '1');
                                             span.innerHTML = text.replace(
                                                 regex,
                                                 '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'

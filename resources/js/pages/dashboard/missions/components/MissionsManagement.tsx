@@ -78,28 +78,29 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
             .catch(err => console.error('Failed to fetch ledger:', err));
     }, [currentLedgerId]);
 
-    // Handle initial search from URL
+    // تفعيل البحث التلقائي عند الكتابة (Debounce)
     useEffect(() => {
         const timer = setTimeout(() => {
-            if (searchValue && ledgerTableRef.current) {
+            if (ledgerTableRef.current) {
                 const api = ledgerTableRef.current.getApi?.();
                 if (api) {
-                    api.search(searchValue).draw();
+                    api.ajax.reload(null, false);
                 }
             }
-        }, 500); // Small delay to let table initialize
+        }, 500);
         return () => clearTimeout(timer);
     }, [searchValue]);
 
     const handleClearSearch = () => {
         setSearchValue('');
         searchRef.current = '';
-        ledgerTableRef.current?.getApi?.().search('').draw();
 
         // Remove search param from URL without refreshing
         const url = new URL(window.location.href);
         url.searchParams.delete('search');
         window.history.replaceState({}, '', url);
+
+        ledgerTableRef.current?.getApi?.().ajax.reload(null, false);
     };
 
     return (
@@ -143,7 +144,6 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                                 onChange={(e) => {
                                     setSearchValue(e.target.value);
                                     searchRef.current = e.target.value;
-                                    ledgerTableRef.current?.getApi?.().search(e.target.value).draw();
                                 }}
                                 className="h-11 sm:h-11 md:h-12 text-sm sm:text-base pr-10"
                             />
@@ -166,76 +166,104 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                         <CustomDataTable
                             ref={ledgerTableRef}
                             ajax={type === 'daily_mission'
-                                ? `/api/ledgers/${currentLedgerId}/entries?field_filters[travelDate]=${new Date().toISOString().split('T')[0]}`
-                                : `/api/ledgers/${currentLedgerId}/entries`
+                                ? {
+                                    url: `/api/ledgers/${currentLedgerId}/entries?field_filters[travelDate]=${new Date().toISOString().split('T')[0]}`,
+                                    data: (d: any) => {
+                                        d.search = { value: searchRef.current, regex: false };
+                                    }
+                                }
+                                : {
+                                    url: `/api/ledgers/${currentLedgerId}/entries`,
+                                    data: (d: any) => {
+                                        d.search = { value: searchRef.current, regex: false };
+                                    }
+                                }
                             }
-                            options={{
-                                processing: true,
-                                serverSide: type === 'daily_mission',
-                                scrollX: true,
-                                buttons: ['excel', 'pdf', 'print'],
-                                drawCallback: function () {
-                                    // Connect Edit buttons
-                                    document.querySelectorAll('.ledger-edit-btn').forEach((btn: any) => {
-                                        btn.onclick = () => {
-                                            const index = btn.getAttribute('data-index');
-                                            const rowData = (ledgerTableRef.current as any).getApi().row(index).data();
+                            onInit={(e: any) => {
+                                // Event Delegation for Table Actions
+                                const api = (ledgerTableRef.current as any)?.getApi();
+                                const tbody = api?.table().body();
+
+                                if (tbody) {
+                                    tbody.addEventListener('click', (event: MouseEvent) => {
+                                        const target = event.target as HTMLElement;
+
+                                        // Edit Button
+                                        const editBtn = target.closest('.ledger-edit-btn');
+                                        if (editBtn) {
+                                            const index = editBtn.getAttribute('data-index');
+                                            const rowData = api.row(index).data();
                                             setEditingLedgerEntry(rowData);
                                             setLedgerRegisterOpen(true);
-                                        };
-                                    });
+                                            return;
+                                        }
 
-                                    // Connect Delete buttons
-                                    document.querySelectorAll('.ledger-delete-btn').forEach((btn: any) => {
-                                        btn.onclick = () => {
-                                            const index = btn.getAttribute('data-index');
-                                            const rowData = (ledgerTableRef.current as any).getApi().row(index).data();
+                                        // Delete Button
+                                        const deleteBtn = target.closest('.ledger-delete-btn');
+                                        if (deleteBtn) {
+                                            const index = deleteBtn.getAttribute('data-index');
+                                            const rowData = api.row(index).data();
                                             setItemToDelete(rowData);
                                             setDeleteDialogOpen(true);
-                                        };
-                                    });
+                                            return;
+                                        }
 
-                                    // Connect Name View links
-                                    document.querySelectorAll('[data-action="view-name"]').forEach((span: any) => {
-                                        span.onclick = () => {
-                                            const personId = span.getAttribute('data-person-id');
+                                        // Name View Link
+                                        const nameLink = target.closest('[data-action="view-name"]');
+                                        if (nameLink) {
+                                            const personId = nameLink.getAttribute('data-person-id');
                                             if (personId) {
                                                 router.visit(`/personnel/view/${personId}`);
                                             }
-                                        };
-                                    });
+                                            return;
+                                        }
 
-                                    // Connect View Notes buttons
-                                    document.querySelectorAll('.view-notes-btn').forEach((btn: any) => {
-                                        btn.onclick = () => {
-                                            const notes = btn.getAttribute('data-notes');
+                                        // View Notes Button
+                                        const notesBtn = target.closest('.view-notes-btn');
+                                        if (notesBtn) {
+                                            const notes = notesBtn.getAttribute('data-notes');
                                             if (notes) {
                                                 setCurrentNotes(decodeURIComponent(notes));
                                                 setNotesDialogOpen(true);
                                             }
-                                        };
+                                            return;
+                                        }
                                     });
+                                }
+                            }}
+                            options={{
+                                processing: true,
+                                serverSide: true,
+                                scrollX: true,
+                                searching: false,
+                                buttons: ['excel', 'pdf', 'print'],
+                                drawCallback: function () {
+                                    const dtApi = (this as any).api();
+                                    const tbody = dtApi.table().body();
+                                    if (!tbody) return;
 
                                     // Highlight search text
                                     const searchTerm = searchRef.current;
-                                    if (!searchTerm || searchTerm.trim().length === 0) return;
 
-                                    let tbody: HTMLElement | null = null;
-                                    try {
-                                        tbody = (this as any).api().table().body() as HTMLElement;
-                                    } catch (e) {
-                                        // Fallback: use ref API
-                                        try {
-                                            tbody = ledgerTableRef.current?.getApi?.()?.table?.()?.body?.() as HTMLElement;
-                                        } catch (e2) { }
-                                    }
-                                    if (!tbody) return;
+                                    // 1. First cleanup: Remove any existing highlight spans from previous draws
+                                    tbody.querySelectorAll('span[data-hl="1"]').forEach((span: Element) => {
+                                        const parent = span.parentNode;
+                                        if (parent) {
+                                            const textNode = document.createTextNode(span.textContent || '');
+                                            parent.replaceChild(textNode, span);
+                                            parent.normalize();
+                                        }
+                                    });
+
+                                    // 2. Apply new highlights if there's a search term
+                                    if (!searchTerm || searchTerm.trim().length === 0) return;
 
                                     const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                                     const regex = new RegExp(`(${escaped})`, 'gi');
 
                                     tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
-                                        if (td.querySelector('.action-btn')) return;
+                                        // Skip cells with action buttons to avoid breaking icons
+                                        if (td.querySelector('.action-btn') || td.querySelector('button') || td.querySelector('svg')) return;
 
                                         const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
                                         const textNodes: Text[] = [];
@@ -245,10 +273,12 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
 
                                         textNodes.forEach((node) => {
                                             const text = node.textContent || '';
+                                            regex.lastIndex = 0;
                                             if (!regex.test(text)) return;
                                             regex.lastIndex = 0;
 
                                             const span = document.createElement('span');
+                                            span.setAttribute('data-hl', '1');
                                             span.innerHTML = text.replace(
                                                 regex,
                                                 '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
@@ -277,6 +307,7 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                                     title: 'ملاحظات',
                                     data: 'notes',
                                     className: 'text-center',
+                                    searchable: false,
                                     render: (data: any) => {
                                         if (!data) return '-';
                                         return `<button class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-notes="${encodeURIComponent(data)}" title="عرض الملاحظات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></button>`;
@@ -333,6 +364,7 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                                     title: 'ملاحظات',
                                     data: 'notes',
                                     className: 'text-center',
+                                    searchable: false,
                                     render: (data: any) => {
                                         if (!data) return '-';
                                         return `<button class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-notes="${encodeURIComponent(data)}" title="عرض الملاحظات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></button>`;

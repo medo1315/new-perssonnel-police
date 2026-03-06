@@ -34,6 +34,8 @@ interface NotificationItem {
         url?: string;
         entry_id?: number;
         ledger_id?: string;
+        route_name?: string;
+        search_term?: string;
     };
 }
 
@@ -103,6 +105,14 @@ export default function NotificationsPage() {
         if (notification.metadata?.ledger_id) {
             router.visit(route('ledgers.view', notification.metadata.ledger_id), {
                 data: notification.metadata.entry_id ? { highlight: notification.metadata.entry_id } : {}
+            });
+            return;
+        }
+
+        // If we have a direct route_name (like teams.index)
+        if (notification.metadata?.route_name) {
+            router.visit(route(notification.metadata.route_name), {
+                data: notification.metadata.search_term ? { search: notification.metadata.search_term } : {}
             });
             return;
         }

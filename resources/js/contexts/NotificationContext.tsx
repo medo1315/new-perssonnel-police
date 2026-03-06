@@ -95,7 +95,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
         const interval = setInterval(() => {
             refresh();
-        }, 30000); // 30 seconds
+        }, 15000); // 15 seconds
 
         return () => clearInterval(interval);
     }, [auth.user, auth.permissions, refresh]);

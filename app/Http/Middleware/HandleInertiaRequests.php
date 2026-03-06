@@ -53,7 +53,7 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'globalNotifications' => [
                 'unreadCount' => ($user && $user->can('view-notifications')) ? Notification::where('read', false)->count() : 0,
-                'recent' => ($user && $user->can('view-notifications')) ? Notification::orderBy('created_at', 'desc')->take(6)->get() : [],
+                'recent' => ($user && $user->can('view-notifications')) ? Notification::orderBy('created_at', 'desc')->take(8)->get() : [],
             ],
         ];
     }

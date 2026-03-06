@@ -153,6 +153,8 @@ export function TeamsCompleted() {
                                 title: 'الأفراد',
                                 data: 'personnel_count',
                                 className: 'text-center',
+                                searchable: false,
+                                orderable: false,
                                 render: (data: any) => (
                                     `<button class="view-members-completed-btn p-2 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white border border-blue-200 transition-all shadow-sm" title="عرض الأعضاء">
                                         <div class="flex items-center gap-2">

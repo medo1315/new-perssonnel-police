@@ -534,6 +534,9 @@ class NotificationService
                     $metadata['ledger_id'] = $entry->ledger_id;
                     $metadata['entry_id'] = $entry->id;
                 }
+            } elseif ($reminder->related_model_type === 'App\Models\Team' || $reminder->related_model_type === 'Team') {
+                $metadata['route_name'] = 'teams.index';
+                $metadata['search_term'] = $reminder->title; // Used to filter the teams table
             }
 
             // Create notification
