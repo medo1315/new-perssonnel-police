@@ -1,16 +1,120 @@
 import * as React from "react";
 import { format, parse, isValid } from "date-fns";
 import { arSA } from "date-fns/locale";
-import { Calendar as CalendarIcon, CalendarDays } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 import { cn, toArabicNumerals } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+
+// react-date-range imports
+import { Calendar } from "react-date-range";
+import "react-date-range/dist/styles.css";
+import "react-date-range/dist/theme/default.css";
+
+// Minimal CSS overrides strictly for RTL and dark mode wrapper support to use original package styling
+const calendarStyles = `
+  /* Main Container */
+  .rdrCalendarWrapper {
+    direction: rtl; 
+  }
+
+  /* Necessary RTL flips for the calendar layout */
+  .rdrWeekDays {
+      direction: rtl;
+  }
+  .rdrDays {
+      direction: rtl;
+      display: flex;
+      flex-wrap: wrap;
+  }
+
+  /* Navigation Arrows (Flipped for RTL) */
+  .rdrPprevButton i {
+      transform: rotate(180deg) translate(0px, 0px) !important; 
+      margin: 0 !important;
+  }
+  .rdrNextButton i {
+      transform: rotate(180deg) translate(0px, 0px) !important;
+      margin: 0 !important;
+  }
+  .rdrNextPrevButton {
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      padding: 0 !important;
+  }
+  .dark .rdrPprevButton i {
+      border-color: transparent currentcolor transparent transparent !important;
+  }
+  .dark .rdrNextButton i {
+      border-color: transparent transparent transparent currentcolor !important;
+  }
+  .dark .rdrPprevButton i, .dark .rdrNextButton i {
+      color: #94a3b8;
+  }
+
+
+  /* Basic Dark Mode Legibility (Since original library is light-only) */
+  .dark .rdrCalendarWrapper {
+      background-color: transparent !important;
+  }
+  
+  /* Fix Dropdown Menus in dark mode (background, padding, and white caret icon) */
+  .dark .rdrMonthAndYearPickers select {
+      color: #f1f5f9;
+      background-color: #1e293b;
+      border-radius: 6px;
+      padding: 4px 8px 4px 28px !important; /* Increased left padding for the arrow */
+      background-image: url('data:image/svg+xml;utf8,<svg width="9px" height="6px" viewBox="0 0 9 6" version="1.1" xmlns="http://www.w3.org/2000/svg"><g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(-130.000000, -56.000000)" stroke="%23f1f5f9" stroke-width="2"><polyline points="131 57 134.5 60.5 138 57"></polyline></g></g></svg>') !important;
+      background-position: left 8px center !important;
+      background-repeat: no-repeat !important;
+      background-size: 10px !important;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+  }
+  .dark .rdrMonthAndYearPickers select:hover {
+      background-color: #334155;
+  }
+  .dark .rdrMonthAndYearWrapper {
+      color: #f1f5f9;
+  }
+  
+  /* Force text colors in dark mode to not be overridden by inline styles */
+  .dark .rdrDayNumber span {
+      color: #f1f5f9 !important;
+  }
+  .dark .rdrDayPassive .rdrDayNumber span {
+      color: #475569 !important;
+  }
+  .dark .rdrDayToday:not(.rdrDayPassive) .rdrDayNumber span {
+      color: #60a5fa !important; /* Brighter blue for "Today" in dark mode */
+  }
+  .dark .rdrSelected ~ .rdrDayNumber span,
+  .dark .rdrDayToday:not(.rdrDayPassive) .rdrSelected ~ .rdrDayNumber span {
+      color: #ffffff !important;
+  }
+  .dark .rdrWeekDay {
+      color: #94a3b8;
+  }
+  .dark .rdrNextPrevButton {
+      background-color: #1e293b;
+  }
+  .dark .rdrNextPrevButton:hover {
+      background-color: #334155;
+  }
+  .dark .rdrDayHovered {
+      background: #1e293b !important;
+  }
+  .dark .rdrDayStartPreview, .dark .rdrDayInPreview, .dark .rdrDayEndPreview {
+      background: transparent !important;
+  }
+`;
 
 interface MyDatePickerProps {
     value?: string; // Expecting YYYY-MM-DD
@@ -26,12 +130,10 @@ const toLatinNumerals = (str: string) => {
     return str.replace(/[٠-٩]/g, (w) => String(arabicNumerals.indexOf(w)));
 };
 
-// Helper to safely parse YYYY-MM-DD or YYYY/MM/DD as local time without any timezone shifts
+// Helper to safely parse YYYY-MM-DD, YYYY/MM/DD, or DD/MM/YYYY as local time without any timezone shifts
 const parseLocalDate = (dateStr: string) => {
     if (!dateStr) return undefined;
 
-    // 1. Force string to be just the date part if it contains 'T' or time
-    // This handles cases where backend sends "2024-03-14T00:00:00.000000Z"
     let cleanDateStr = dateStr;
     if (dateStr.includes('T')) {
         cleanDateStr = dateStr.split('T')[0];
@@ -39,19 +141,23 @@ const parseLocalDate = (dateStr: string) => {
         cleanDateStr = dateStr.split(' ')[0];
     }
 
-    // 2. Extract YYYY, MM, DD using regex
-    const match = cleanDateStr.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-    if (!match) {
-        // Fallback (risky but shouldn't happen with standard YYYY-MM-DD)
-        const d = new Date(cleanDateStr);
-        return isValid(d) ? d : undefined;
+    let year, month, day;
+    const matchYMD = cleanDateStr.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    const matchDMY = cleanDateStr.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+
+    if (matchYMD) {
+        year = parseInt(matchYMD[1], 10);
+        month = parseInt(matchYMD[2], 10) - 1;
+        day = parseInt(matchYMD[3], 10);
+    } else if (matchDMY) {
+        day = parseInt(matchDMY[1], 10);
+        month = parseInt(matchDMY[2], 10) - 1;
+        year = parseInt(matchDMY[3], 10);
+    } else {
+        // Enforce full date presence. Avoid aggressive fallback parsing of partial dates like "2026".
+        return undefined;
     }
 
-    const year = parseInt(match[1], 10);
-    const month = parseInt(match[2], 10) - 1; // JS months are 0-indexed
-    const day = parseInt(match[3], 10);
-
-    // 3. Construct date at NOON local time to be safe from DST/Timezone shifts
     const date = new Date(year, month, day, 12, 0, 0);
     return isValid(date) ? date : undefined;
 };
@@ -84,7 +190,6 @@ export function MyDatePicker({
             const parsedDate = parseLocalDate(value);
             if (parsedDate && isValid(parsedDate)) {
                 setDate(parsedDate);
-                // Ensure manual format for input display
                 const y = parsedDate.getFullYear();
                 const m = String(parsedDate.getMonth() + 1).padStart(2, '0');
                 const d = String(parsedDate.getDate()).padStart(2, '0');
@@ -96,9 +201,9 @@ export function MyDatePicker({
         }
     }, [value]);
 
-    const handleSelect = (selectedDate: Date | undefined) => {
+    const handleSelect = (selectedDate: Date) => {
+        // selectedDate from react-date-range is a Date object
         if (selectedDate) {
-            // Force local date to noon before any processing
             const localDate = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), selectedDate.getDate(), 12, 0, 0);
             setDate(localDate);
             const formattedDisplay = `${localDate.getFullYear()}/${String(localDate.getMonth() + 1).padStart(2, '0')}/${String(localDate.getDate()).padStart(2, '0')}`;
@@ -107,32 +212,88 @@ export function MyDatePicker({
                 onChange(toLocalISOString(localDate));
             }
             setOpen(false);
-        } else {
-            setDate(undefined);
-            setInputValue("");
-            if (onChange) onChange("");
         }
+    };
+
+    const handleClear = () => {
+        setDate(undefined);
+        setInputValue("");
+        if (onChange) onChange("");
     };
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const input = e.target;
-        const selectionStart = input.selectionStart;
-        const rawVal = input.value;
+        let selectionStart = input.selectionStart || 0;
+        let rawVal = input.value;
 
-        let latinVal = toLatinNumerals(rawVal).replace(/[-.]/g, '/');
-        setInputValue(latinVal);
+        // Preserve numbers and slashes natively typed by user
+        let latinRaw = toLatinNumerals(rawVal).replace(/[-.]/g, '/').replace(/[^\d/]/g, '').replace(/\/+/g, '/');
+        if (latinRaw.startsWith('/')) latinRaw = latinRaw.substring(1);
 
-        if (latinVal === "") {
-            setDate(undefined);
-            if (onChange) onChange("");
-        } else if (latinVal.length === 10) {
-            const parsedDate = parseLocalDate(latinVal);
+        const parts = latinRaw.split('/');
+
+        const firstPart = parts[0] || '';
+        let isYearFirst = false;
+
+        if (firstPart.length === 4) {
+            isYearFirst = true;
+        } else if (firstPart.length > 0 && (firstPart.startsWith('19') || firstPart.startsWith('20'))) {
+            isYearFirst = true;
+        } else if (firstPart.length === 2 && parseInt(firstPart, 10) > 31) {
+            isYearFirst = true;
+        }
+
+        // Apply natural spill-over boundaries
+        if (isYearFirst) {
+            if (parts[0] && parts[0].length > 4) {
+                const p0 = parts[0];
+                parts[0] = p0.slice(0, 4);
+                parts.splice(1, 0, p0.slice(4));
+            }
+            if (parts[1] && parts[1].length > 2) {
+                const p1 = parts[1];
+                parts[1] = p1.slice(0, 2);
+                parts.splice(2, 0, p1.slice(2));
+            }
+            if (parts[2] && parts[2].length > 2) {
+                parts[2] = parts[2].slice(0, 2);
+            }
+        } else {
+            if (parts[0] && parts[0].length > 2) {
+                const p0 = parts[0];
+                parts[0] = p0.slice(0, 2);
+                parts.splice(1, 0, p0.slice(2));
+            }
+            if (parts[1] && parts[1].length > 2) {
+                const p1 = parts[1];
+                parts[1] = p1.slice(0, 2);
+                parts.splice(2, 0, p1.slice(2));
+            }
+            if (parts[2] && parts[2].length > 4) {
+                parts[2] = parts[2].slice(0, 4);
+            }
+        }
+
+        // Limit to maximum of 3 segments
+        let masked = parts.slice(0, 3).join('/');
+
+        setInputValue(masked);
+
+        if (masked === "") {
+            handleClear();
+        } else {
+            const parsedDate = parseLocalDate(masked);
             if (parsedDate && isValid(parsedDate)) {
                 setDate(parsedDate);
                 if (onChange) {
                     onChange(toLocalISOString(parsedDate));
                 }
             }
+        }
+
+        // Cursor stabilization when we naturally push the slash over
+        if (masked.length > rawVal.length && selectionStart === rawVal.length) {
+            selectionStart = masked.length;
         }
 
         requestAnimationFrame(() => {
@@ -146,6 +307,7 @@ export function MyDatePicker({
 
     return (
         <div className={cn("relative w-full group", className)}>
+            <style dangerouslySetInnerHTML={{ __html: calendarStyles }} />
             <Popover open={open} onOpenChange={setOpen}>
                 <div className="relative flex items-center">
                     <Input
@@ -187,9 +349,9 @@ export function MyDatePicker({
                             onClick={(e) => {
                                 e.preventDefault();
                                 e.stopPropagation();
-                                handleSelect(undefined);
+                                handleClear();
                             }}
-                            className="absolute right-12 h-8 w-8 p-0 text-slate-300 hover:text-red-500 hover:bg-transparent transition-colors duration-200"
+                            className="absolute left-10 h-8 w-8 p-0 text-slate-300 hover:text-red-500 hover:bg-transparent transition-colors duration-200"
                         >
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                         </Button>
@@ -200,15 +362,16 @@ export function MyDatePicker({
                     align="start"
                 >
                     <Calendar
-                        mode="single"
-                        selected={date}
-                        onSelect={handleSelect}
-                        initialFocus
+                        date={date || new Date()}
+                        onChange={handleSelect}
                         locale={arSA}
-                        className="bg-white dark:bg-slate-900 p-4"
+                        weekdayDisplayFormat="iiii" /* Force full day names */
+                        showMonthAndYearPickers={true}
+                        className="bg-white dark:bg-slate-900"
                     />
                 </PopoverContent>
             </Popover>
         </div>
     );
 }
+

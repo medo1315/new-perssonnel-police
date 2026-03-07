@@ -58,6 +58,7 @@ export interface ReusableDataTableProps {
   onSelect?: (e: any, dt: Api, type: string, indexes: any[]) => void;
   onDeselect?: (e: any, dt: Api, type: string, indexes: any[]) => void;
   search?: string;
+  bordered?: boolean;
 }
 
 /**
@@ -134,6 +135,7 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
       onLength,
       onSelect,
       onDeselect,
+      bordered = true,
     },
     ref
   ) => {
@@ -331,7 +333,7 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
       ajax,
       columns: processedColumns,
       options: finalOptions,
-      className,
+      className: `${className} ${bordered ? 'cell-bordered' : ''}`,
       slots,
     };
 
@@ -356,7 +358,7 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
 
     return (
       <div className="custom-datatable-wrapper">
-        <DataTable className={className} {...dataTableProps}>
+        <DataTable {...dataTableProps}>
           <thead>
             <tr>
               {columns?.map((column: any, index: number) => {

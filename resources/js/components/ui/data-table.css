@@ -656,3 +656,52 @@ div.dt-processing {
   top: 0 !important;
   left: 0 !important;
 }
+
+/* ===================== BORDERED STYLE (OFFICIAL LOOK) ===================== */
+
+/* Full Grid style for official ledgers */
+table.dataTable.cell-bordered {
+  border: 1px solid var(--dt-color-gray-300) !important;
+  border-collapse: collapse !important;
+}
+
+table.dataTable.cell-bordered thead th,
+table.dataTable.cell-bordered tfoot th {
+  border: 1px solid var(--dt-color-gray-400) !important;
+  border-bottom: 2px solid var(--dt-color-gray-500) !important;
+  background-color: var(--dt-color-gray-50) !important;
+  color: var(--dt-color-gray-900) !important;
+  /* padding: 10px 8px !important; */
+}
+
+table.dataTable.cell-bordered tbody td {
+  border: 1px solid var(--dt-color-gray-300) !important;
+  padding: 8px 6px !important;
+}
+
+/* Dark Mode Borders - Robust Overrides */
+.dark table.dataTable.cell-bordered {
+  border-color: #334155 !important;
+}
+
+.dark table.dataTable.cell-bordered thead th,
+.dark table.dataTable.cell-bordered tfoot th {
+  border-color: #334155 !important;
+  border-bottom-color: #475569 !important;
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+.dark table.dataTable.cell-bordered tbody td {
+  border: 1px solid #2d3a4f !important;
+  border-color: #334155 !important;
+}
+
+/* Hover effect with subtle tint */
+table.dataTable.cell-bordered tbody tr:hover td {
+  background-color: rgba(42, 124, 255, 0.05) !important;
+}
+
+.dark table.dataTable.cell-bordered tbody tr:hover td {
+  background-color: rgba(59, 130, 246, 0.1) !important;
+}

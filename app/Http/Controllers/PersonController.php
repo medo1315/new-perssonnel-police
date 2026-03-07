@@ -333,7 +333,11 @@ class PersonController extends Controller
             END
         ";
 
-        $query = Personnel::with(['rank', 'subDepartment', 'department', 'governorate'])
+        $query = Personnel::query()
+            ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
+            ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
+            ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
+            ->leftJoin('governates', 'personnel.governorate_id', '=', 'governates.id')
             ->select('personnel.id', 'personnel.name', 'personnel.police_number', 'personnel.excel_m', 'personnel.birth_date', 'personnel.hire_date', 'personnel.rank_id', 'personnel.sub_department_id', 'personnel.department_id', 'personnel.governorate_id')
             ->selectRaw("({$statusLabelSql}) as status_label")
             ->selectRaw("({$statusLedgerSql}) as status_ledger_id")
@@ -351,26 +355,34 @@ class PersonController extends Controller
                 ) as is_weapons_banned
             ");
         
-        if ($request->has('search.value') && $request->input('search.value') !== null) {
+        if ($request->filled('search.value')) {
             $searchTerm = $request->input('search.value');
-            $query->where(function ($q) use ($searchTerm) {
-                \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'personnel.name', $searchTerm);
+            $pattern = \App\Helpers\ArabicHelper::getRegexPattern($searchTerm);
+            
+            $query->where(function ($q) use ($searchTerm, $pattern) {
+                // Use REGEXP for name but LIKE for numbers/ids for performance
+                $q->whereRaw("personnel.name REGEXP ?", [$pattern]);
                 $q->orWhere('personnel.police_number', 'like', '%' . $searchTerm . '%')
-                  ->orWhere('personnel.excel_m', 'like', '%' . $searchTerm . '%');
-                
-                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'rank', 'title', $searchTerm);
-                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'subDepartment', 'name', $searchTerm);
-                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'department', 'name', $searchTerm);
-                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'governorate', 'governate_name', $searchTerm);
+                  ->orWhere('personnel.excel_m', 'like', '%' . $searchTerm . '%')
+                  ->orWhereRaw("ranks.title REGEXP ?", [$pattern])
+                  ->orWhereRaw("sub_departments.name REGEXP ?", [$pattern])
+                  ->orWhereRaw("departments.name REGEXP ?", [$pattern])
+                  ->orWhereRaw("governates.governate_name REGEXP ?", [$pattern]);
             });
         }
 
+        if ($request->filled('name')) {
+            $query->whereRaw("personnel.name REGEXP ?", [\App\Helpers\ArabicHelper::getRegexPattern($request->input('name'))]);
+        }
+        if ($request->filled('police_number')) {
+            $query->where('personnel.police_number', 'like', '%' . $request->input('police_number') . '%');
+        }
         if ($request->filled('department_id')) $query->where('personnel.department_id', $request->input('department_id'));
         if ($request->filled('sub_department_id')) $query->where('personnel.sub_department_id', $request->input('sub_department_id'));
         if ($request->filled('rank_id')) {
             $rankInput = $request->input('rank_id');
             if (is_numeric($rankInput)) $query->where('personnel.rank_id', $rankInput);
-            else $query->whereHas('rank', function ($q) use ($rankInput) { \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'title', $rankInput); });
+            else $query->whereRaw("ranks.title REGEXP ?", [\App\Helpers\ArabicHelper::getRegexPattern($rankInput)]);
         }
         if ($request->filled('governorate_id')) $query->where('personnel.governorate_id', $request->input('governorate_id'));
         if ($request->input('has_license') == '1') $query->whereNotNull('personnel.license_expiry_date');
@@ -387,7 +399,7 @@ class PersonController extends Controller
 
         return DataTables::of($query)
             ->addIndexColumn()
-            ->addColumn('rank', function ($row) { return $row->rank ? $row->rank->title : '-'; })
+            ->addColumn('rank', function ($row) { return $row->rank_title ?? ($row->rank ? $row->rank->title : '-'); })
             ->addColumn('status_target_url', function ($row) {
                 if ($row->status_label === 'في العمل' || empty($row->status_ledger_id)) return null;
                 
@@ -410,18 +422,22 @@ class PersonController extends Controller
 
                 return route('ledgers.view', ['id' => $ledgerId]) . '?search=' . urlencode($row->name);
             })
-            ->filterColumn('rank', function($query, $keyword) { \App\Helpers\ArabicHelper::wrapHasSearchQuery($query, 'rank', 'title', $keyword); })
+            ->filterColumn('rank', function($query, $keyword) { 
+                $pattern = \App\Helpers\ArabicHelper::getRegexPattern($keyword);
+                $query->whereRaw("ranks.title REGEXP ?", [$pattern]);
+            })
             ->orderColumn('rank', function ($query, $order) {
-                $query->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')->orderBy('ranks.title', $order);
+                // ranks table is already joined now
+                $query->orderBy('ranks.title', $order);
             })
             ->orderColumn('excel_m', function ($query, $order) { $query->orderByRaw('CAST(excel_m AS UNSIGNED) ' . $order); })
-            ->addColumn('sub_department', function ($row) { return $row->subDepartment ? $row->subDepartment->name : '-'; })
+            ->addColumn('sub_department', function ($row) { return $row->sub_department_name ?? ($row->subDepartment ? $row->subDepartment->name : '-'); })
             ->orderColumn('sub_department', function ($query, $order) {
-                $query->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')->orderBy('sub_departments.name', $order);
+                $query->orderBy('sub_departments.name', $order);
             })
-            ->addColumn('governorate', function ($row) { return $row->governorate ? $row->governorate->governate_name : '-'; })
+            ->addColumn('governorate', function ($row) { return $row->governate_name ?? ($row->governorate ? $row->governorate->governate_name : '-'); })
             ->orderColumn('governorate', function ($query, $order) {
-                $query->leftJoin('governates', 'personnel.governorate_id', '=', 'governates.id')->orderBy('governates.governate_name', $order);
+                $query->orderBy('governates.governate_name', $order);
             })
             ->addColumn('status', function ($row) {
                 return [
@@ -565,37 +581,46 @@ class PersonController extends Controller
         ";
 
         $query = Personnel::query()
-            ->selectRaw("({$statusLabelSql}) as status_label");
+            ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
+            ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
+            ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
+            ->leftJoin('governates', 'personnel.governorate_id', '=', 'governates.id')
+            ->selectRaw("({$statusLabelSql}) as label");
         
-        // Exact same filters
-        if ($request->has('search.value') && $request->input('search.value') !== null) {
+        // Exact same filters using Joins
+        if ($request->filled('search.value')) {
             $searchTerm = $request->input('search.value');
-            $query->where(function ($q) use ($searchTerm) {
-                \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'personnel.name', $searchTerm);
+            $pattern = \App\Helpers\ArabicHelper::getRegexPattern($searchTerm);
+            $query->where(function ($q) use ($searchTerm, $pattern) {
+                $q->whereRaw("personnel.name REGEXP ?", [$pattern]);
                 $q->orWhere('personnel.police_number', 'like', '%' . $searchTerm . '%')
-                  ->orWhere('personnel.excel_m', 'like', '%' . $searchTerm . '%');
-                
-                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'rank', 'title', $searchTerm);
-                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'subDepartment', 'name', $searchTerm);
-                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'department', 'name', $searchTerm);
-                \App\Helpers\ArabicHelper::wrapHasSearchQuery($q, 'governorate', 'governate_name', $searchTerm);
+                  ->orWhere('personnel.excel_m', 'like', '%' . $searchTerm . '%')
+                  ->orWhereRaw("ranks.title REGEXP ?", [$pattern])
+                  ->orWhereRaw("sub_departments.name REGEXP ?", [$pattern])
+                  ->orWhereRaw("departments.name REGEXP ?", [$pattern])
+                  ->orWhereRaw("governates.governate_name REGEXP ?", [$pattern]);
             });
         }
 
+        if ($request->filled('name')) {
+            $query->whereRaw("personnel.name REGEXP ?", [\App\Helpers\ArabicHelper::getRegexPattern($request->input('name'))]);
+        }
+        if ($request->filled('police_number')) {
+            $query->where('personnel.police_number', 'like', '%' . $request->input('police_number') . '%');
+        }
         if ($request->filled('department_id')) $query->where('personnel.department_id', $request->input('department_id'));
         if ($request->filled('sub_department_id')) $query->where('personnel.sub_department_id', $request->input('sub_department_id'));
         if ($request->filled('rank_id')) {
             $rankInput = $request->input('rank_id');
             if (is_numeric($rankInput)) $query->where('personnel.rank_id', $rankInput);
-            else $query->whereHas('rank', function ($q) use ($rankInput) { \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'title', $rankInput); });
+            else $query->whereRaw("ranks.title REGEXP ?", [\App\Helpers\ArabicHelper::getRegexPattern($rankInput)]);
         }
         if ($request->filled('governorate_id')) $query->where('personnel.governorate_id', $request->input('governorate_id'));
         if ($request->input('has_license') == '1') $query->whereNotNull('personnel.license_expiry_date');
 
-        $statsRaw = DB::query()
-            ->fromSub($query, 'sub')
-            ->select('status_label', DB::raw('count(*) as count'))
-            ->groupBy('status_label')
+        // Direct Group By for much better performance than fromSub
+        $statsRaw = $query->groupBy('label')
+            ->selectRaw("count(*) as count")
             ->get();
             
         $colors = [
@@ -612,9 +637,9 @@ class PersonController extends Controller
 
         $stats = $statsRaw->map(function ($item) use ($colors) {
             return [
-                'label' => $item->status_label,
+                'label' => $item->label,
                 'count' => $item->count,
-                'color' => $colors[$item->status_label] ?? 'slate'
+                'color' => $colors[$item->label] ?? 'slate'
             ];
         })->sortByDesc('count')->values();
 
@@ -1326,6 +1351,12 @@ class PersonController extends Controller
         $query = Personnel::query();
         
         // Apply filters
+        if ($request->filled('name')) {
+            $query->whereRaw("personnel.name REGEXP ?", [\App\Helpers\ArabicHelper::getRegexPattern($request->input('name'))]);
+        }
+        if ($request->filled('police_number')) {
+            $query->where('personnel.police_number', 'like', '%' . $request->input('police_number') . '%');
+        }
         if ($request->filled('rank_id')) {
             $query->where('rank_id', $request->input('rank_id'));
         }
@@ -1373,7 +1404,7 @@ class PersonController extends Controller
         
         return Inertia::render('dashboard/persons/PersonnelExportPdf', [
             'personnel' => $personnel,
-            'filters' => $request->only(['rank_id', 'sub_department_id', 'department_id', 'governorate_id', 'search']),
+            'filters' => $request->only(['rank_id', 'sub_department_id', 'department_id', 'governorate_id', 'search', 'name', 'police_number']),
         ]);
     }
 

@@ -139,6 +139,7 @@ class VacationController extends Controller
                     'rank' => $entry->person && $entry->person->rank ? $entry->person->rank->title : ($mappedValues['rank'] ?? ''),
                     'sub_department' => $entry->person && $entry->person->subDepartment ? $entry->person->subDepartment->name : '',
                     'type' => $config['label'],
+                    'type_key' => $key,
                     'fromDate' => $fromDate,
                     'toDate' => $toDate,
                     'duration' => $duration,
@@ -304,6 +305,8 @@ class VacationController extends Controller
     public function update(Request $request, $id)
     {
         $request->validate([
+            'personId' => 'required|exists:personnel,id',
+            'type' => 'required|in:annual,sick,emergency,special',
             'fromDate' => 'required|date',
             'toDate' => 'required|date|after_or_equal:fromDate',
             'notes' => 'nullable|string',
@@ -313,24 +316,116 @@ class VacationController extends Controller
             DB::beginTransaction();
 
             $entry = LedgerEntry::with('values.field')->findOrFail($id);
-            $ledgerId = $entry->ledger_id;
+            $type = $request->input('type');
+            $personId = $request->input('personId');
+            $newFrom = $request->input('fromDate');
+            $newTo = $request->input('toDate');
 
-            // Determine field keys based on ledger type
-            $fromKey = $ledgerId === 'special-leave-ledger' ? 'durationFrom' : 'fromDate';
-            $toKey = $ledgerId === 'special-leave-ledger' ? 'durationTo' : 'toDate';
+            $configs = [
+                'annual' => ['id' => 'annual-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
+                'sick' => ['id' => 'sick-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
+                'emergency' => ['id' => 'emergency-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
+                'special' => ['id' => 'special-leave-ledger', 'from' => 'durationFrom', 'to' => 'durationTo'],
+            ];
 
-            // Update date values
-            foreach ($entry->values as $val) {
-                if ($val->field && $val->field->key === $fromKey) {
-                    $val->update(['value_date' => $request->input('fromDate')]);
-                } elseif ($val->field && $val->field->key === $toKey) {
-                    $val->update(['value_date' => $request->input('toDate')]);
-                } elseif ($val->field && $val->field->key === 'notes') {
-                    $val->update(['value_string' => $request->input('notes')]);
+            $targetConfig = $configs[$type];
+            $targetLedgerId = $targetConfig['id'];
+
+            // Check for overlaps (excluding current entry)
+            foreach ($configs as $vKey => $vConfig) {
+                $vLedgerId = $vConfig['id'];
+                $fIdFrom = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $vConfig['from'])->value('id');
+                $fIdTo = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $vConfig['to'])->value('id');
+
+                if (!$fIdFrom || !$fIdTo) continue;
+
+                $overlap = LedgerEntry::where('ledger_id', $vLedgerId)
+                    ->where('person_id', $personId)
+                    ->where('id', '!=', $id)
+                    ->whereHas('values', function ($q) use ($fIdFrom, $newTo) {
+                        $q->where('field_id', $fIdFrom)->whereDate('value_date', '<=', $newTo);
+                    })
+                    ->whereHas('values', function ($q) use ($fIdTo, $newFrom) {
+                        $q->where('field_id', $fIdTo)->whereDate('value_date', '>=', $newFrom);
+                    })
+                    ->exists();
+
+                if ($overlap) {
+                    $vLabel = match ($vKey) {
+                        'annual' => 'دورية',
+                        'sick' => 'مرضية',
+                        'emergency' => 'طارئة',
+                        'special' => 'خاصة',
+                        default => 'أخرى'
+                    };
+                    return response()->json([
+                        'success' => false,
+                        'message' => "عفواً، الفرد لديه أجازة ($vLabel) سارية بالفعل خلال هذه الفترة !"
+                    ], 422);
+                }
+            }
+
+            // Update LedgerEntry if type changed
+            if ($entry->ledger_id !== $targetLedgerId) {
+                $entry->ledger_id = $targetLedgerId;
+                // Generate new serial number for target ledger if it's a move
+                $lastSerial = DB::table('ledger_entries')->where('ledger_id', $targetLedgerId)->max('serial_number');
+                $entry->serial_number = ($lastSerial ?? 0) + 1;
+            }
+
+            // Update Person if changed
+            if ($entry->person_id != $personId) {
+                $entry->person_id = $personId;
+            }
+
+            $entry->save();
+
+            // Prepare values (Redundant fields for ledger display)
+            $person = Personnel::with('rank')->findOrFail($personId);
+            $fields = DB::table('ledger_fields')
+                ->where('ledger_id', $targetLedgerId)
+                ->get()
+                ->keyBy('key');
+
+            // Delete existing values to re-create them for the target ledger (safest approach for type changes)
+            $entry->values()->delete();
+
+            $valuesToInsert = [
+                ['key' => $targetConfig['from'], 'value' => $newFrom, 'type' => 'date'],
+                ['key' => $targetConfig['to'], 'value' => $newTo, 'type' => 'date'],
+                ['key' => 'notes', 'value' => $request->input('notes'), 'type' => 'string'],
+                ['key' => 'fullName', 'value' => $person->name, 'type' => 'string'],
+                ['key' => 'rank', 'value' => $person->rank ? $person->rank->title : '', 'type' => 'string'],
+                ['key' => 'policeNumber', 'value' => $person->police_number, 'type' => 'string'],
+                ['key' => 'workUnit', 'value' => $person->subDepartment ? $person->subDepartment->name : '', 'type' => 'string'],
+            ];
+
+            foreach ($valuesToInsert as $val) {
+                if (isset($fields[$val['key']])) {
+                    $field = $fields[$val['key']];
+                    $valData = [
+                        'entry_id' => $entry->id,
+                        'field_id' => $field->id,
+                    ];
+                    if ($val['type'] === 'date') {
+                        $valData['value_date'] = $val['value'];
+                    } else {
+                        $valData['value_string'] = $val['value'];
+                    }
+                    LedgerEntryValue::create($valData);
                 }
             }
 
             DB::commit();
+
+            // Create reminder if requested
+            $typeLabels = [
+                'annual' => 'دورية',
+                'sick' => 'مرضية',
+                'emergency' => 'طارئة',
+                'special' => 'خاصة',
+            ];
+            $this->createReminderFromRequest($request, $entry, $person->id, "عرض عودة من أجازة: {$person->name}", "تذكير بخصوص العودة من أجازة {$typeLabels[$type]} للفرد {$person->name}");
 
             return response()->json(['success' => true, 'message' => 'تم تعديل الأجازة بنجاح']);
         } catch (\Exception $e) {
