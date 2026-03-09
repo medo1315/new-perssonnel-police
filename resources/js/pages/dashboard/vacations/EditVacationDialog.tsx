@@ -3,48 +3,102 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Pencil, Loader2, Clock } from 'lucide-react';
+import { Pencil, Loader2, Clock, User, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import { toArabicNumerals, formatDateForInput } from '@/lib/utils';
 import axios from 'axios';
 import { route } from 'ziggy-js';
 import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
+import AsyncSelect from 'react-select/async';
+import { ReactSelect } from '../../../components/ui/react-select-wrapper';
+import { highlightOptionLabel } from '@/lib/highlightMatch';
+import { ReminderSection } from '@/components/ReminderSection';
 
 interface EditVacationDialogProps {
     open: boolean;
     onClose: () => void;
     onSuccess: () => void;
+    ledgerNames: {
+        annual: string;
+        sick: string;
+        emergency: string;
+        special: string;
+    };
     vacation: {
         id: number;
+        person_id: number | null;
         name: string;
         rank: string;
         type: string;
+        type_key: string;
         fromDate: string | null;
         toDate: string | null;
         notes: string;
     } | null;
 }
 
-export function EditVacationDialog({ open, onClose, onSuccess, vacation }: EditVacationDialogProps) {
+export function EditVacationDialog({ open, onClose, onSuccess, vacation, ledgerNames }: EditVacationDialogProps) {
     const [isLoading, setIsLoading] = useState(false);
     const [formData, setFormData] = useState({
+        personId: '',
+        type: '',
         fromDate: '',
         toDate: '',
         notes: '',
     });
 
+    const [enableReminder, setEnableReminder] = useState(false);
+    const [remindAt, setRemindAt] = useState('');
+    const [remindTime, setRemindTime] = useState('');
+    const [frequency, setFrequency] = useState('once');
+
     useEffect(() => {
         if (vacation) {
             setFormData({
+                personId: vacation.person_id?.toString() || '',
+                type: vacation.type_key || 'annual',
                 fromDate: vacation.fromDate || formatDateForInput(new Date()),
                 toDate: vacation.toDate || formatDateForInput(new Date()),
                 notes: vacation.notes || '',
             });
+            // Reset reminder state when switching vacations
+            setEnableReminder(false);
+            setRemindAt('');
+            setRemindTime('');
+            setFrequency('once');
         }
     }, [vacation]);
 
+    const vacationOptions = [
+        { value: 'annual', label: ledgerNames.annual },
+        { value: 'emergency', label: ledgerNames.emergency },
+        { value: 'sick', label: ledgerNames.sick },
+        { value: 'special', label: ledgerNames.special },
+    ];
+
+    const loadPersonnel = async (inputValue: string) => {
+        if (!inputValue || inputValue.length < 2) return [];
+        try {
+            const response = await axios.get(route('personnel.search'), {
+                params: { search: inputValue }
+            });
+            return response.data.data.map((person: any) => ({
+                value: person.id,
+                label: `${person.rank} / ${person.name}`,
+            }));
+        } catch (error) {
+            console.error('Error loading personnel:', error);
+            return [];
+        }
+    };
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (!formData.personId) {
+            toast.error('يرجى اختيار الفرد');
+            return;
+        }
 
         if (new Date(formData.toDate) < new Date(formData.fromDate)) {
             toast.error('تاريخ العودة لا يمكن أن يكون قبل تاريخ البداية');
@@ -53,7 +107,14 @@ export function EditVacationDialog({ open, onClose, onSuccess, vacation }: EditV
 
         setIsLoading(true);
         try {
-            const response = await axios.put(route('vacations.update', { id: vacation!.id }), formData);
+            const submitData = {
+                ...formData,
+                enableReminder,
+                remindAt: enableReminder ? `${remindAt}T${remindTime}:00` : null,
+                frequency: enableReminder ? frequency : null,
+            };
+
+            const response = await axios.put(route('vacations.update', { id: vacation!.id }), submitData);
             if (response.data.success) {
                 toast.success(response.data.message);
                 onSuccess();
@@ -70,27 +131,61 @@ export function EditVacationDialog({ open, onClose, onSuccess, vacation }: EditV
 
     return (
         <Dialog open={open} onOpenChange={onClose}>
-            <DialogContent className="w-[400px] max-w-[95vw] p-6" dir="rtl">
+            <DialogContent className="w-[450px] max-w-[95vw] p-6" dir="rtl">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-xl font-bold">
                         <Pencil className="w-5 h-5 text-amber-600" />
-                        تعديل أجازة
+                        تعديل بيانات الأجازة
                     </DialogTitle>
                 </DialogHeader>
 
                 <form onSubmit={handleSubmit} className="flex flex-col gap-0">
                     <div className="max-h-[70vh] overflow-y-auto px-1 custom-scrollbar scroll-smooth">
                         <div className="space-y-6 py-4">
-                            {/* Person Info (read-only) */}
-                            <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                                <div className="flex items-center justify-between">
-                                    <span className="text-sm text-slate-500">الفرد</span>
-                                    <span className="font-bold text-slate-800 dark:text-slate-200">{vacation.rank} / {vacation.name}</span>
-                                </div>
-                                <div className="flex items-center justify-between mt-2">
-                                    <span className="text-sm text-slate-500">نوع الأجازة</span>
-                                    <span className="font-bold text-blue-700 dark:text-blue-400">{vacation.type}</span>
-                                </div>
+
+                            {/* Person Selection */}
+                            <div className="space-y-2 relative">
+                                <Label className="text-right flex items-center gap-2 font-semibold text-slate-700">
+                                    <User className="size-4 text-blue-600" />
+                                    الفرد
+                                </Label>
+                                <AsyncSelect
+                                    cacheOptions
+                                    loadOptions={loadPersonnel}
+                                    defaultOptions={[{
+                                        value: vacation.person_id as any,
+                                        label: `${vacation.rank} / ${vacation.name}`
+                                    }]}
+                                    value={formData.personId ? {
+                                        value: formData.personId as any,
+                                        label: formData.personId == vacation.person_id?.toString()
+                                            ? `${vacation.rank} / ${vacation.name}`
+                                            : "فرد مختار" // ReactSelect updates label based on loadOptions result
+                                    } : null}
+                                    onChange={(option: any) => setFormData({ ...formData, personId: option?.value?.toString() || '' })}
+                                    placeholder="ابحث عن الفرد..."
+                                    noOptionsMessage={() => "لم يتم العثور على أفراد"}
+                                    loadingMessage={() => "جاري البحث..."}
+                                    className="react-select-container"
+                                    classNamePrefix="react-select"
+                                    formatOptionLabel={(option: any, { inputValue }: any) =>
+                                        highlightOptionLabel(option.label, inputValue || '')
+                                    }
+                                />
+                            </div>
+
+                            {/* Vacation Type */}
+                            <div className="space-y-2 relative">
+                                <Label className="text-right flex items-center gap-2 font-semibold text-slate-700">
+                                    <FileText className="size-4 text-amber-600" />
+                                    نوع الأجازة
+                                </Label>
+                                <ReactSelect
+                                    options={vacationOptions}
+                                    value={formData.type}
+                                    onChange={(val: string) => setFormData({ ...formData, type: val })}
+                                    menuPortalTarget={null}
+                                />
                             </div>
 
                             {/* Dates */}
@@ -145,6 +240,18 @@ export function EditVacationDialog({ open, onClose, onSuccess, vacation }: EditV
                                     rows={3}
                                 />
                             </div>
+
+                            {/* Reminder Section */}
+                            <ReminderSection
+                                enableReminder={enableReminder}
+                                onEnableChange={setEnableReminder}
+                                remindAt={remindAt}
+                                onDateChange={setRemindAt}
+                                remindTime={remindTime}
+                                onTimeChange={setRemindTime}
+                                frequency={frequency}
+                                onFrequencyChange={setFrequency}
+                            />
                         </div>
                     </div>
 
@@ -152,7 +259,7 @@ export function EditVacationDialog({ open, onClose, onSuccess, vacation }: EditV
                         <Button
                             type="submit"
                             disabled={isLoading}
-                            className="flex-1 bg-amber-600 hover:bg-amber-700 h-11 font-bold"
+                            className="flex-1 bg-amber-600 hover:bg-amber-700 h-11 font-bold shadow-lg shadow-amber-500/20"
                         >
                             {isLoading ? (
                                 <>

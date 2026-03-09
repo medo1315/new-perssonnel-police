@@ -179,7 +179,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
         },
         {
             title: 'تاريخ القرار', data: 'lastDecisionDate', className: 'text-center',
-            render: (val: any) => val ? toArabicNumerals(val) : '-'
+            render: (val: any) => val ? `<span dir="rtl" class="inline-block">${toArabicNumerals(val)}</span>` : '-'
         },
         {
             title: 'المدة', data: 'decisionDuration', className: 'text-center',
@@ -187,7 +187,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
         },
         {
             title: 'تجديد القرار', data: 'renewalDate', className: 'text-center font-bold',
-            render: (val: any) => val ? `<span class="text-blue-600">${toArabicNumerals(val)}</span>` : '<span class="text-green-600">قرار ساري</span>'
+            render: (val: any) => val ? `<span dir="rtl" class="text-blue-600 inline-block">${toArabicNumerals(val)}</span>` : '<span class="text-green-600">قرار ساري</span>'
         },
         {
             title: 'الإجراءات', data: null, orderable: false, className: 'text-center',

@@ -24,6 +24,7 @@ interface VacationEntry {
     rank: string;
     sub_department: string;
     type: string;
+    type_key: string;
     fromDate: string | null;
     toDate: string | null;
     duration: number;
@@ -499,6 +500,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
                 onClose={() => { setIsEditDialogOpen(false); setEditingVacation(null); }}
                 onSuccess={() => router.reload()}
                 vacation={editingVacation}
+                ledgerNames={ledgerNames}
             />
 
             <AlertDialog open={!!deleteTarget} onOpenChange={() => setDeleteTarget(null)}>

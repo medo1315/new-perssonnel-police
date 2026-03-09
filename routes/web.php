@@ -229,6 +229,8 @@ Route::middleware(['auth'])->group(function () {
         Route::get('activity-log/log-names','getLogNames')->name('activity-log.log-names');
         Route::get('activity-log/event-types','getEventTypes')->name('activity-log.event-types');
         Route::get('activity-log/subject-types','getSubjectTypes')->name('activity-log.subject-types');
+        Route::get('activity-log/ledgers','getLedgers')->name('activity-log.ledgers');
+        Route::get('activity-log/users','getUsers')->name('activity-log.users');
     });
     
     // Backup Management

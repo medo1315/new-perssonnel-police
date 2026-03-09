@@ -46,6 +46,10 @@ export default function DiseaseReportingReport({ ledger }: Props) {
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [entryIdToDelete, setEntryIdToDelete] = useState<number | null>(null);
 
+    // Note dialog
+    const [noteDialogOpen, setNoteDialogOpen] = useState(false);
+    const [selectedNoteText, setSelectedNoteText] = useState("");
+
     const fetchData = async () => {
         setLoading(true);
         try {
@@ -130,11 +134,48 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                         setDetailsOpen(true);
                     }
                 }
+                return;
+            }
+
+            // Edit history entry from dialog table
+            const historyEditBtn = target.closest('.history-edit-btn');
+            if (historyEditBtn) {
+                const entryData = historyEditBtn.getAttribute('data-entry');
+                if (entryData) {
+                    try {
+                        const entry = JSON.parse(entryData.replace(/&apos;/g, "'"));
+                        handleEditEntry(entry);
+                    } catch (err) {
+                        console.error('Failed to parse entry data', err);
+                    }
+                }
+                return;
+            }
+
+            // Delete history entry from dialog table
+            const historyDeleteBtn = target.closest('.history-delete-btn');
+            if (historyDeleteBtn) {
+                const entryId = historyDeleteBtn.getAttribute('data-entry-id');
+                if (entryId) {
+                    handleDeleteEntry(parseInt(entryId));
+                }
+                return;
+            }
+
+            // View full note dialog
+            const noteIcon = target.closest('[data-action="view-note"]');
+            if (noteIcon) {
+                const note = noteIcon.getAttribute('data-note');
+                if (note) {
+                    setSelectedNoteText(note);
+                    setNoteDialogOpen(true);
+                }
+                return;
             }
         };
         document.addEventListener('click', handleClick);
         return () => document.removeEventListener('click', handleClick);
-    }, [personnel]);
+    }, [personnel, selectedPerson]);
 
     // Action Handlers
     const handleEditEntry = (entry: any) => {
@@ -329,8 +370,13 @@ export default function DiseaseReportingReport({ ledger }: Props) {
 
                 {/* Details Modal */}
                 <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-                    <DialogContent aria-describedby={undefined} className="max-w-4xl max-h-[90vh] overflow-y-auto" dir="rtl">
-                        <DialogHeader>
+                    <DialogContent
+                        aria-describedby={undefined}
+                        className="w-full max-h-[96vh] overflow-hidden flex flex-col p-0 rounded-3xl shadow-2xl border-none"
+                        style={{ maxWidth: '80vw', width: '80vw' }}
+                        dir="rtl"
+                    >
+                        <DialogHeader className="p-8 pb-5 border-b bg-white/50 backdrop-blur-xl sticky top-0 z-20">
                             <DialogTitle className="text-xl font-bold flex items-center gap-3 text-blue-800">
                                 <Stethoscope className="w-6 h-6" />
                                 سجل المرضى: {selectedPerson?.rank?.title} / {selectedPerson?.name}
@@ -339,72 +385,117 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                                 تفاصيل الحالات المرضية السابقة للفرد
                             </DialogDescription>
                         </DialogHeader>
+
                         {selectedPerson && (
-                            <div className="space-y-4 mt-4">
+                            <div className="flex-1 overflow-y-auto p-6 pt-2 space-y-8 bg-slate-50/10">
                                 {/* Person info bar */}
-                                <div className="flex flex-wrap gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                                    <Badge className="bg-blue-100 text-blue-800 px-3 py-1">الجهة: {selectedPerson.sub_department?.name || '-'}</Badge>
-                                    <Badge className="bg-amber-100 text-amber-800 px-3 py-1">رقم الشرطة: {toArabicNumerals(selectedPerson.police_number)}</Badge>
-                                    <Badge className="bg-purple-100 text-purple-800 px-3 py-1">عدد المرات: {toArabicNumerals(selectedPerson.entries_count)}</Badge>
+                                <div className="grid grid-cols-3 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+                                    <div className="flex flex-col gap-1">
+                                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">الجهة</span>
+                                        <span className="text-sm font-bold text-blue-700">{selectedPerson.sub_department?.name || '-'}</span>
+                                    </div>
+                                    <div className="flex flex-col gap-1 border-r pr-4 border-slate-100">
+                                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">رقم الشرطة</span>
+                                        <span className="text-sm font-bold text-amber-700">{toArabicNumerals(selectedPerson.police_number)}</span>
+                                    </div>
+                                    <div className="flex flex-col gap-1 border-r pr-4 border-slate-100">
+                                        <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">إجمالي الحالات</span>
+                                        <span className="text-sm font-bold text-purple-700">{toArabicNumerals(selectedPerson.entries_count)} حالة مسجلة</span>
+                                    </div>
                                 </div>
 
-                                {/* Entries */}
-                                <div className="space-y-3">
-                                    {selectedPerson.all_entries?.map((entry: any, idx: number) => (
-                                        <div key={entry.id} className={`rounded-xl border overflow-hidden ${idx === 0 ? 'border-blue-400 shadow-md ring-2 ring-blue-50' : 'border-slate-200 dark:border-slate-700'}`}>
-                                            <div className={`${idx === 0 ? 'bg-gradient-to-l from-blue-50 to-blue-100 dark:from-blue-900/30' : 'bg-slate-50 dark:bg-slate-800/50'} px-4 py-2 flex items-center justify-between`}>
-                                                <div className="flex items-center gap-2">
-                                                    <span className={`text-sm font-bold ${idx === 0 ? 'text-blue-800' : 'text-slate-600'}`}>
-                                                        {idx === 0 ? 'الحالة الحالية (الأخيرة)' : `حالة سابقة (${toArabicNumerals(selectedPerson.entries_count - idx)})`}
-                                                    </span>
-                                                    {entry.diseaseReportingDate && (
-                                                        <span className="text-[10px] text-slate-500 bg-white/50 px-2 py-0.5 rounded-full flex items-center gap-1">
-                                                            <Calendar className="w-3 h-3" />
-                                                            تاريخ الإبلاغ: {toArabicNumerals(entry.diseaseReportingDate.split('-').reverse().join('-'))}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="flex items-center gap-1">
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-8 w-8 text-blue-600 hover:text-blue-700 hover:bg-blue-50 rounded-lg"
-                                                        onClick={() => handleEditEntry(entry)}
-                                                    >
-                                                        <Pencil className="w-4 h-4" />
-                                                    </Button>
-                                                    <Button
-                                                        variant="ghost"
-                                                        size="icon"
-                                                        className="h-8 w-8 text-red-600 hover:text-red-700 hover:bg-red-50 rounded-lg"
-                                                        onClick={() => handleDeleteEntry(entry.id)}
-                                                    >
-                                                        <Trash2 className="w-4 h-4" />
-                                                    </Button>
-                                                </div>
-                                            </div>
-                                            <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-                                                {detailFields.map((field: any) => (
-                                                    <div key={field.key} className={`flex items-start gap-2 ${['medicalCommissionDiagnosis', 'followUpResult', 'lightWork'].includes(field.key) ? 'md:col-span-2' : ''}`}>
-                                                        <span className="text-xs font-bold text-slate-500 min-w-[120px] shrink-0">{field.label}:</span>
-                                                        <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                                                            {field.type === 'date' && entry[field.key]
-                                                                ? toArabicNumerals(entry[field.key].split('-').reverse().join('-'))
-                                                                : field.type === 'number' && entry[field.key] != null
-                                                                    ? toArabicNumerals(entry[field.key])
-                                                                    : entry[field.key] || '-'}
-                                                        </span>
+                                {/* Entries - Single DataTable for History */}
+                                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl p-6">
+                                    <CustomDataTable
+                                        data={selectedPerson.all_entries || []}
+                                        columns={[
+                                            {
+                                                title: 'م',
+                                                data: null,
+                                                className: 'text-center font-bold w-12 bg-slate-50/50',
+                                                render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(selectedPerson.entries_count - meta.row),
+                                                orderable: false,
+                                            },
+                                            {
+                                                title: 'تاريخ الإبلاغ',
+                                                data: 'diseaseReportingDate',
+                                                className: 'text-center font-bold min-w-[120px] text-blue-700',
+                                                render: (data: string) => data ? toArabicNumerals(data.split('-').reverse().join('-')) : '-',
+                                            },
+                                            {
+                                                title: 'التشخيص / العرض على القومسيون',
+                                                data: 'medicalCommissionDiagnosis',
+                                                className: 'text-right min-w-[250px] font-semibold text-slate-800',
+                                                render: (data: string) => data || '-',
+                                            },
+                                            {
+                                                title: 'نتيجة المتابعة',
+                                                data: 'followUpResult',
+                                                className: 'text-right min-w-[200px] text-slate-600',
+                                                render: (data: string) => data || '-',
+                                            },
+                                            {
+                                                title: 'العمل الخفيف',
+                                                data: 'lightWork',
+                                                className: 'text-center min-w-[130px]',
+                                                render: (data: string) => data || '-',
+                                            },
+                                            {
+                                                title: 'ت. النتيجة',
+                                                data: 'medicalDecisionDate',
+                                                className: 'text-center min-w-[110px]',
+                                                render: (data: string) => data ? toArabicNumerals(data.split('-').reverse().join('-')) : '-',
+                                            },
+                                            {
+                                                title: 'ت. العودة',
+                                                data: 'returnToWorkDate',
+                                                className: 'text-center min-w-[110px]',
+                                                render: (data: string) => data ? toArabicNumerals(data.split('-').reverse().join('-')) : '-',
+                                            },
+                                            {
+                                                title: 'ملاحظات',
+                                                data: 'notes',
+                                                className: 'text-center w-16',
+                                                render: (data: string) => data ? `
+                                                    <div class="flex items-center justify-center">
+                                                        <button 
+                                                            class="p-2 rounded-xl bg-amber-50 text-amber-600 hover:bg-amber-100 transition-all cursor-pointer border border-amber-100/50 shadow-sm"
+                                                            data-action="view-note"
+                                                            data-note="${data.replace(/"/g, '&quot;')}"
+                                                            title="عرض الملاحظات"
+                                                        >
+                                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                                                        </button>
                                                     </div>
-                                                ))}
-                                                {entry.notes && (
-                                                    <div className="md:col-span-2 flex items-start gap-2 border-t pt-2 mt-1">
-                                                        <span className="text-xs font-bold text-slate-500 min-w-[120px] shrink-0">ملاحظات:</span>
-                                                        <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">{entry.notes}</span>
+                                                ` : '<span class="text-slate-300">-</span>',
+                                            },
+                                            {
+                                                title: 'الإجراءات',
+                                                data: null,
+                                                className: 'text-center w-[120px]',
+                                                orderable: false,
+                                                render: (_: any, __: any, row: any) => `
+                                                    <div class="flex items-center justify-center gap-1">
+                                                        <button class="history-edit-btn p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-all" data-entry='${JSON.stringify(row).replace(/'/g, "&apos;")}'>
+                                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                                                        </button>
+                                                        <button class="history-delete-btn p-2 text-red-600 hover:bg-red-50 rounded-xl transition-all" data-entry-id="${row.id}">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                                                        </button>
                                                     </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
+                                                `
+                                            }
+                                        ]}
+                                        options={{
+                                            pageLength: 10,
+                                            searching: false,
+                                            lengthChange: false,
+                                            info: true,
+                                            scrollY: '500px',
+                                            scrollCollapse: true,
+                                            ordering: false,
+                                        } as any}
+                                    />
                                 </div>
                             </div>
                         )}
@@ -461,6 +552,28 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>
+
+                {/* Notes Dialog */}
+                <Dialog open={noteDialogOpen} onOpenChange={setNoteDialogOpen}>
+                    <DialogContent className="max-w-md rounded-3xl" dir="rtl">
+                        <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2 text-amber-700">
+                                <FileText className="w-5 h-5" />
+                                تفاصيل الملاحظات
+                            </DialogTitle>
+                        </DialogHeader>
+                        <div className="p-4 bg-amber-50/30 rounded-2xl border border-amber-100 mt-2">
+                            <p className="text-slate-700 leading-relaxed font-medium whitespace-pre-wrap text-right">
+                                {selectedNoteText}
+                            </p>
+                        </div>
+                        <div className="mt-4 flex justify-end">
+                            <Button variant="outline" onClick={() => setNoteDialogOpen(false)} className="rounded-xl px-6 border-slate-200">
+                                إغلاق
+                            </Button>
+                        </div>
+                    </DialogContent>
+                </Dialog>
             </div>
         </DashboardLayout>
     );

@@ -469,7 +469,7 @@ export default function SubDepartmentDetail({
                         </div>
 
                         {showFilter && (
-                            <div className="mb-10 p-4 bg-slate-50 dark:bg-slate-700 rounded-lg border border-slate-100 dark:border-slate-600 transition-all duration-300">
+                            <div className="mb-5 p-4 bg-slate-50 dark:bg-slate-700 rounded-lg border border-slate-100 dark:border-slate-600 transition-all duration-300">
                                 <FilterBuilder filters={filters} />
                             </div>
                         )}

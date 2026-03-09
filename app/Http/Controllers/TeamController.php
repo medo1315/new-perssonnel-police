@@ -340,6 +340,9 @@ class TeamController extends Controller
     {
         return Inertia::render('dashboard/teams/TeamsReport', [
             'allTeams' => \App\Models\CourseType::all(),
+            'departments' => \App\Models\SubDepartment::orderBy('name')->get(),
+            'rankCategories' => \App\Models\RankCategory::orderBy('order')->get(),
+            'ranks' => \App\Models\Rank::orderBy('order')->get(),
         ]);
     }
 
@@ -349,6 +352,7 @@ class TeamController extends Controller
         $courseTypes = \App\Models\CourseType::whereIn('id', $courseTypeIds)->get();
         $typeNames = $courseTypes->pluck('name')->toArray();
 
+        // Get participants
         $personnel = Personnel::whereHas('teams', function($q) use ($typeNames) {
                 $q->whereIn('teams.type', $typeNames);
             })
@@ -356,6 +360,10 @@ class TeamController extends Controller
                 $q->whereIn('teams.type', $typeNames)->withPivot('result');
             }])
             ->get();
+
+        $participantIds = $personnel->pluck('id')->toArray();
+        $rankCategoryIds = $personnel->pluck('rank.rank_category_id')->filter()->unique()->toArray();
+        $subDeptIds = $personnel->pluck('sub_department_id')->filter()->unique()->toArray();
 
         $completedPersonnel = [];
         $notCompletedPersonnel = [];
@@ -372,13 +380,34 @@ class TeamController extends Controller
             }
         }
 
+        // Total Absent Logic with filters
+        $totalAbsentCategoryId = $request->get('total_absent_category_id');
+        $totalAbsentRankId = $request->get('total_absent_rank_id');
+        $totalAbsentDeptId = $request->get('total_absent_dept_id');
+
+        $totalAbsentQuery = Personnel::whereNotIn('id', $participantIds);
+
+        if (!empty($totalAbsentCategoryId)) {
+            $totalAbsentQuery->whereHas('rank', function($q) use ($totalAbsentCategoryId) {
+                $q->where('rank_category_id', $totalAbsentCategoryId);
+            });
+        }
+
+        if (!empty($totalAbsentRankId)) {
+            $totalAbsentQuery->where('rank_id', $totalAbsentRankId);
+        }
+
+        if (!empty($totalAbsentDeptId)) {
+            $totalAbsentQuery->where('sub_department_id', $totalAbsentDeptId);
+        }
+
+        $totalAbsentPersonnel = $totalAbsentQuery->with(['rank', 'subDepartment'])->get();
+
         return response()->json([
             'teams' => $courseTypes,
             'completedPersonnel' => $completedPersonnel,
             'notCompletedPersonnel' => $notCompletedPersonnel,
-            'absentPersonnel' => Personnel::whereDoesntHave('teams', function($q) use ($typeNames) {
-                $q->whereIn('teams.type', $typeNames);
-            })->with(['rank', 'subDepartment'])->get(),
+            'totalAbsentPersonnel' => $totalAbsentPersonnel,
         ]);
     }
 

@@ -52,6 +52,7 @@
         "@types/jest": "^30.0.0",
         "@types/node": "^22.13.5",
         "@types/react": "^19.2.0",
+        "@types/react-date-range": "^1.4.10",
         "@types/react-dom": "^19.2.0",
         "@types/react-select": "^5.0.0",
         "@vitejs/plugin-react": "^5.0.0",
@@ -156,6 +157,7 @@
     },
     "dependencies": {
         "install": "^0.13.0",
+        "react-date-range": "^2.0.1",
         "react-tailwindcss-datepicker": "^2.0.0",
         "xlsx": "^0.18.5"
     }

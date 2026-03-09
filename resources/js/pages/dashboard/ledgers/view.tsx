@@ -74,8 +74,26 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     return {};
   });
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(Object.keys(fieldFilters).length > 0);
-  const tableRef = useRef<any>(null); // To reload table
+  const fieldFiltersRef = useRef(fieldFilters);
   const searchRef = useRef<string>('');
+  const tableRef = useRef<any>(null); // To reload table
+
+  // Helper function to reload table
+  const reloadTable = useCallback(() => {
+    try {
+      const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
+      if (api && api.ajax?.reload) {
+        api.ajax.reload(null, false);
+      }
+    } catch (error) {
+      console.error('Error reloading table:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    fieldFiltersRef.current = fieldFilters;
+    reloadTable();
+  }, [fieldFilters, reloadTable]);
 
   // Sync search and filters with URL
   useEffect(() => {
@@ -113,18 +131,6 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     return () => clearTimeout(timer);
   }, [searchQuery, fieldFilters]);
 
-  // Helper function to reload table
-  const reloadTable = useCallback(() => {
-    try {
-      const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
-      if (api && api.ajax?.reload) {
-        api.ajax.reload(null, false);
-      }
-    } catch (error) {
-      console.error('Error reloading table:', error);
-    }
-  }, []);
-
   // Ajax options for DataTables
   const ajaxOptions = useMemo(() => {
     if (!ledger) return {};
@@ -134,8 +140,9 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
       type: 'GET',
       data: (d: any) => {
         // Add custom filters
-        if (Object.keys(fieldFilters).length > 0) {
-          d.field_filters = JSON.stringify(fieldFilters);
+        const currentFilters = fieldFiltersRef.current;
+        if (Object.keys(currentFilters).length > 0) {
+          d.field_filters = JSON.stringify(currentFilters);
         }
 
         const urlParams = new URLSearchParams(window.location.search);
@@ -156,30 +163,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
         return d;
       }
     };
-  }, [ledger, fieldFilters]);
-
-  // Handle table reload when filters change
-  useEffect(() => {
-    // We need a ref to the table instance to call reload. 
-    // Assuming CustomDataTable exposes an API or we trigger it via changing ajax url/data? 
-    // DataTables 'ajax.data' function is evaluated on every request. 
-    // We just need to trigger a draw. 
-    // CustomDataTable commonly accepts a ref or exposes an api? 
-    // Looking at previous usage: tableRef.current.reload() might be available if we pass a ref.
-    // The previous code didn't use a ref for the table in this file, so let's check CustomDataTable.
-    // It seems we should simply pass the props and let standard behavior work, 
-    // but for external `searchQuery` state change to affect table, we might need a ref.
-
-    // For now, let's assume CustomDataTable can accept a `ref` that we can call `draw()` or `ajax.reload()` on.
-    // Or we use the `key` prop to force re-render, but that resets state.
-    // Better: If CustomDataTable forwards a ref to the underlying generic ID or instance.
-
-    // If we can't easily trigger reload, we might need to rely on the user interacting with the table 
-    // or maybe the CustomDataTable monitors `ajax` prop and re-inits? (Unlikely efficiently).
-
-    // Let's modify the CustomDataTable usage to use the ref pattern seen in 'activity-log/all.tsx' 
-    // which uses `tableRef.current.reload()`.
-  }, [fieldFilters]);
+  }, [ledger]);
 
   const tableColumns = useMemo(() => {
     if (!ledger || !ledger.fields) return [];

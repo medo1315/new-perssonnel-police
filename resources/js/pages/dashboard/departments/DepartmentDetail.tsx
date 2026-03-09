@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
-import { Building2, Users, ArrowRight, UserPlus, Filter, Download, ShieldAlert, ArrowLeft, Loader2 } from 'lucide-react';
+import { Building2, Users, ArrowRight, UserPlus, Filter, Download, ShieldAlert, ArrowLeft, Loader2, X, FilterX, Search } from 'lucide-react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -50,8 +50,9 @@ export default function DepartmentDetail({
     const [selectedPersonnelId, setSelectedPersonnelId] = useState<string | null>(null);
     const [stats, setStats] = useState<{ total: number; stats: any[] } | null>(null);
     const [loadingStats, setLoadingStats] = useState(false);
+    const exportByRankRef = useRef(false);
 
-    // Filter states
+    // Initial countser states
     const [rankFilter, setRankFilter] = useState<string>('');
     const [subDepartmentFilter, setSubDepartmentFilter] = useState<string>('');
     const [DepartmentFilter, setDepartmentFilter] = useState<string>(String(department.id));
@@ -301,16 +302,16 @@ export default function DepartmentDetail({
                     description={`عرض الأفراد والبيانات التفصيلية لـ ${department.name}`}
                 >
                     <div className="flex w-full items-center justify-between gap-6 text-right">
-                        <div className="text-right flex-1">
-                            <h1 className="text-3xl text-white">قوة {department.name}</h1>
-                            <p className="text-lg text-blue-100 dark:text-blue-200">
+                        <div className="text-right flex-1 space-y-2">
+                            <h1 className="text-3xl font-bold text-white drop-shadow-sm">قوة {department.name}</h1>
+                            <p className="text-base text-blue-100/90 dark:text-blue-200/90">
                                 {department.subDepartments && department.subDepartments.length > 0
                                     ? `${toArabicNumerals(department.subDepartments.length)} جهة فرعية`
                                     : 'الجهة الرئيسية'}
                             </p>
                         </div>
-                        <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/15 backdrop-blur-sm">
-                            <Building2 className="w-10 h-10 text-white" />
+                        <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/10 backdrop-blur-md border border-white/20 shadow-lg shadow-black/5">
+                            <Building2 className="w-10 h-10 text-white drop-shadow-sm" />
                         </div>
                     </div>
                 </PageGradientHeader>
@@ -345,15 +346,15 @@ export default function DepartmentDetail({
                     </div>
                 )}
 
-                <Card className="border-0 shadow-lg bg-white dark:bg-slate-800">
-                    <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">
-                        <CardTitle className="flex items-center justify-between flex-row-reverse gap-3 text-slate-800 dark:text-slate-100">
+                <Card className="border-0 shadow-xl bg-white dark:bg-slate-800 rounded-2xl overflow-hidden">
+                    <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-slate-50/80 via-white to-blue-50/30 dark:from-slate-800 dark:via-slate-800 dark:to-slate-800 py-4">
+                        <CardTitle className="flex items-center justify-between flex-row-reverse gap-3">
                             <div className="flex items-center gap-2">
                                 {can('add-personnel') && (
                                     <Button
                                         onClick={() => router.visit(`${route('persons.add')}?department=${department.id}`)}
                                         size="sm"
-                                        className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 shadow-lg shadow-green-500/30 flex-row-reverse gap-2 px-4 h-9"
+                                        className="bg-gradient-to-r from-green-600 to-emerald-500 hover:from-green-700 hover:to-emerald-600 shadow-lg shadow-green-500/25 hover:shadow-xl hover:shadow-green-500/30 flex-row-reverse gap-2 px-5 h-10 rounded-xl transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
                                     >
                                         <UserPlus className="w-4 h-4" />
                                         إضافة فرد
@@ -362,7 +363,7 @@ export default function DepartmentDetail({
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="gap-2 px-4 h-9 border-slate-200 hover:bg-slate-50 text-slate-600"
+                                    className="gap-2 px-4 h-10 rounded-xl border-slate-200 hover:bg-slate-50 text-slate-600"
                                     onClick={() => router.visit(route('dashboard'))}
                                 >
                                     العودة للرئيسية
@@ -371,42 +372,57 @@ export default function DepartmentDetail({
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="gap-2 px-4 h-9 border-slate-200 hover:bg-slate-50 text-slate-600"
+                                    className="gap-2 px-4 h-10 rounded-xl border-slate-200 hover:bg-slate-50 text-slate-600"
                                     onClick={handleBack}
                                 >
                                     العودة للجهات
                                     <ArrowRight className="w-4 h-4 rotate-180" />
                                 </Button>
                             </div>
-                            <div className="flex items-center gap-4">
-                                <span className="text-right font-mono font-semibold">القوة - {toArabicNumerals(initialCount)} فرد</span>
+                            <div className="flex items-center gap-3">
+                                <div className="flex items-center gap-2 bg-gradient-to-r from-blue-600 to-blue-500 text-white px-4 py-2 rounded-xl shadow-md shadow-blue-500/20">
+                                    <Building2 className="w-4 h-4" />
+                                    <span className="font-bold text-sm">القوة</span>
+                                    <div className="w-px h-4 bg-white/30" />
+                                    <span className="font-black text-lg tabular-nums">{toArabicNumerals(initialCount)}</span>
+                                    <span className="text-xs text-blue-100 font-medium">فرد</span>
+                                </div>
                             </div>
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-4 sm:space-y-5 pt-4 sm:pt-6">
+                    <CardContent className="space-y-5 pt-5 px-5 pb-5">
                         {/* الإحصائيات الخاصة بالفلاتر */}
                         {stats && stats.stats.length > 0 && (
-                            <div className="mb-6">
+                            <div className="rounded-xl overflow-hidden">
                                 <div className="flex items-center justify-between mb-3 px-1">
-                                    <h3 className="text-sm font-bold text-slate-500 dark:text-slate-400">إحصائية الأفراد المعروضين ({toArabicNumerals(stats.total)})</h3>
-                                    {loadingStats && <Loader2 className="w-4 h-4 animate-spin text-blue-500" />}
+                                    <div className="flex items-center gap-2">
+                                        <div className="w-1 h-5 rounded-full bg-gradient-to-b from-blue-500 to-blue-600" />
+                                        <h3 className="text-sm font-bold text-slate-600 dark:text-slate-300">إحصائية الأفراد المعروضين</h3>
+                                        <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-xs font-bold tabular-nums">{toArabicNumerals(stats.total)}</span>
+                                    </div>
+                                    {loadingStats && (
+                                        <div className="flex items-center gap-1.5 text-blue-500">
+                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                            <span className="text-[10px] font-medium">جاري التحديث</span>
+                                        </div>
+                                    )}
                                 </div>
-                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
                                     {stats.stats.map((stat, idx) => {
-                                        const colorMap: Record<string, string> = {
-                                            red: 'bg-red-600 text-white border-red-700 dark:bg-red-800 dark:text-red-100 dark:border-red-900',
-                                            amber: 'bg-amber-600 text-white border-amber-700 dark:bg-amber-800 dark:text-amber-100 dark:border-amber-900',
-                                            orange: 'bg-orange-600 text-white border-orange-700 dark:bg-orange-800 dark:text-orange-100 dark:border-orange-900',
-                                            blue: 'bg-blue-600 text-white border-blue-700 dark:bg-blue-800 dark:text-blue-100 dark:border-blue-900',
-                                            emerald: 'bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-800 dark:text-emerald-100 dark:border-emerald-900',
-                                            teal: 'bg-teal-600 text-white border-teal-700 dark:bg-teal-800 dark:text-teal-100 dark:border-teal-900',
-                                            cyan: 'bg-cyan-600 text-white border-cyan-700 dark:bg-cyan-800 dark:text-cyan-100 dark:border-cyan-900',
-                                            indigo: 'bg-indigo-600 text-white border-indigo-700 dark:bg-indigo-800 dark:text-indigo-100 dark:border-indigo-900',
-                                            violet: 'bg-violet-600 text-white border-violet-700 dark:bg-violet-800 dark:text-violet-100 dark:border-violet-900',
-                                            fuchsia: 'bg-fuchsia-600 text-white border-fuchsia-700 dark:bg-fuchsia-800 dark:text-fuchsia-100 dark:border-fuchsia-900',
-                                            purple: 'bg-purple-600 text-white border-purple-700 dark:bg-purple-800 dark:text-purple-100 dark:border-purple-900',
-                                            rose: 'bg-rose-600 text-white border-rose-700 dark:bg-rose-800 dark:text-rose-100 dark:border-rose-900',
-                                            slate: 'bg-slate-600 text-white border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-900',
+                                        const colorMap: Record<string, { bg: string; shadow: string }> = {
+                                            red: { bg: 'bg-gradient-to-br from-red-500 to-red-600 text-white border-red-600/50 dark:from-red-700 dark:to-red-800 dark:border-red-700/50', shadow: 'shadow-red-500/20' },
+                                            amber: { bg: 'bg-gradient-to-br from-amber-500 to-amber-600 text-white border-amber-600/50 dark:from-amber-700 dark:to-amber-800 dark:border-amber-700/50', shadow: 'shadow-amber-500/20' },
+                                            orange: { bg: 'bg-gradient-to-br from-orange-500 to-orange-600 text-white border-orange-600/50 dark:from-orange-700 dark:to-orange-800 dark:border-orange-700/50', shadow: 'shadow-orange-500/20' },
+                                            blue: { bg: 'bg-gradient-to-br from-blue-500 to-blue-600 text-white border-blue-600/50 dark:from-blue-700 dark:to-blue-800 dark:border-blue-700/50', shadow: 'shadow-blue-500/20' },
+                                            emerald: { bg: 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white border-emerald-600/50 dark:from-emerald-700 dark:to-emerald-800 dark:border-emerald-700/50', shadow: 'shadow-emerald-500/20' },
+                                            teal: { bg: 'bg-gradient-to-br from-teal-500 to-teal-600 text-white border-teal-600/50 dark:from-teal-700 dark:to-teal-800 dark:border-teal-700/50', shadow: 'shadow-teal-500/20' },
+                                            cyan: { bg: 'bg-gradient-to-br from-cyan-500 to-cyan-600 text-white border-cyan-600/50 dark:from-cyan-700 dark:to-cyan-800 dark:border-cyan-700/50', shadow: 'shadow-cyan-500/20' },
+                                            indigo: { bg: 'bg-gradient-to-br from-indigo-500 to-indigo-600 text-white border-indigo-600/50 dark:from-indigo-700 dark:to-indigo-800 dark:border-indigo-700/50', shadow: 'shadow-indigo-500/20' },
+                                            violet: { bg: 'bg-gradient-to-br from-violet-500 to-violet-600 text-white border-violet-600/50 dark:from-violet-700 dark:to-violet-800 dark:border-violet-700/50', shadow: 'shadow-violet-500/20' },
+                                            fuchsia: { bg: 'bg-gradient-to-br from-fuchsia-500 to-fuchsia-600 text-white border-fuchsia-600/50 dark:from-fuchsia-700 dark:to-fuchsia-800 dark:border-fuchsia-700/50', shadow: 'shadow-fuchsia-500/20' },
+                                            purple: { bg: 'bg-gradient-to-br from-purple-500 to-purple-600 text-white border-purple-600/50 dark:from-purple-700 dark:to-purple-800 dark:border-purple-700/50', shadow: 'shadow-purple-500/20' },
+                                            rose: { bg: 'bg-gradient-to-br from-rose-500 to-rose-600 text-white border-rose-600/50 dark:from-rose-700 dark:to-rose-800 dark:border-rose-700/50', shadow: 'shadow-rose-500/20' },
+                                            slate: { bg: 'bg-gradient-to-br from-slate-500 to-slate-600 text-white border-slate-600/50 dark:from-slate-700 dark:to-slate-800 dark:border-slate-700/50', shadow: 'shadow-slate-500/20' },
                                         };
                                         const colors = colorMap[stat.color] || colorMap.slate;
                                         const isSelected = statusFilter === stat.label;
@@ -414,10 +430,18 @@ export default function DepartmentDetail({
                                             <div
                                                 key={idx}
                                                 onClick={() => setStatusFilter(isSelected ? '' : stat.label)}
-                                                className={`flex justify-between items-center p-3 rounded-xl border cursor-pointer ${colors} shadow-sm transition-all ${isSelected ? 'ring-2 ring-offset-2 ring-blue-500 scale-[1.05]' : 'hover:scale-[1.02]'}`}
+                                                className={`relative flex justify-between items-center p-3 rounded-xl border cursor-pointer ${colors.bg} shadow-md ${colors.shadow} transition-all duration-200 ${isSelected ? 'ring-2 ring-offset-2 ring-blue-400 scale-[1.04] shadow-lg' : 'hover:scale-[1.03] hover:shadow-lg'} active:scale-[0.98]`}
                                             >
-                                                <span className="font-bold whitespace-nowrap">{stat.label}</span>
-                                                <span className="text-lg font-black bg-white/20 dark:bg-black/20 px-2 py-0.5 rounded-lg border border-white/20 dark:border-white/5 shadow-inner">
+                                                {isSelected && (
+                                                    <div className="absolute top-1 left-1">
+                                                        <span className="flex h-2.5 w-2.5">
+                                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                                                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white shadow-sm" />
+                                                        </span>
+                                                    </div>
+                                                )}
+                                                <span className="font-bold text-sm whitespace-nowrap">{stat.label}</span>
+                                                <span className="text-lg font-black bg-white/25 backdrop-blur-sm px-2.5 py-0.5 rounded-lg border border-white/20 shadow-inner min-w-[2rem] text-center tabular-nums">
                                                     {toArabicNumerals(stat.count)}
                                                 </span>
                                             </div>
@@ -427,49 +451,110 @@ export default function DepartmentDetail({
                             </div>
                         )}
 
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
-                            <div className="flex gap-4 w-full">
-                                <Input
-                                    type="text"
-                                    placeholder="ابحث بالاسم، برقم م، الدرجة، رقم الشرطة، المحافظة..."
-                                    value={search}
-                                    onChange={(e) => setSearch(e.target.value)}
-                                    className="h-11 sm:h-11 md:h-12 text-sm sm:text-base"
-                                />
+                        {/* شريط البحث */}
+                        <div className="space-y-3">
+                            {/* Row 1: Search + Filter toggle */}
+                            <div className="flex gap-3 items-center">
+                                <div className="relative flex-1">
+                                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none">
+                                        <Search className="w-5 h-5" />
+                                    </div>
+                                    <Input
+                                        type="text"
+                                        placeholder="ابحث بالاسم، الدرجة، رقم الشرطة، المحافظة..."
+                                        value={search}
+                                        onChange={(e) => setSearch(e.target.value)}
+                                        className="h-12 text-base pr-10 pl-10 rounded-xl border-slate-200 dark:border-slate-600 bg-slate-50/50 dark:bg-slate-700/50 focus:bg-white dark:focus:bg-slate-700 transition-colors shadow-sm"
+                                    />
+                                    {search && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearch('')}
+                                            className="absolute left-3 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200 hover:bg-red-100 dark:bg-slate-600 dark:hover:bg-red-900/50 text-slate-500 hover:text-red-600 dark:text-slate-400 dark:hover:text-red-400 flex items-center justify-center transition-all"
+                                            title="مسح البحث"
+                                        >
+                                            <X className="w-3.5 h-3.5" />
+                                        </button>
+                                    )}
+                                </div>
                                 <Button
                                     onClick={() => setShowFilter(!showFilter)}
-                                    className="bg-blue-600 hover:bg-blue-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base p-2 rounded-md"
+                                    className={`gap-2 h-12 px-4 rounded-xl whitespace-nowrap transition-all duration-200 shadow-sm ${showFilter
+                                        ? 'bg-blue-700 hover:bg-blue-800 ring-2 ring-blue-300 dark:ring-blue-600 shadow-blue-500/20'
+                                        : 'bg-blue-600 hover:bg-blue-700'
+                                        }`}
                                 >
                                     <Filter className="w-4 h-4" />
+                                    فلترة
                                 </Button>
                             </div>
+
+                            {/* Row 2: Export buttons */}
                             {can('export-data') && (
-                                <Button
-                                    className="bg-green-600 hover:bg-green-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base"
-                                    onClick={() => tableRef.current?.getApi?.()?.button('.buttons-excel').trigger()}
-                                >
-                                    <span className="hidden sm:inline">إستخراج Excel</span>
-                                    <Download className="w-4 h-4" />
-                                </Button>
-                            )}
-                            {can('export-data') && (
-                                <Button
-                                    className="bg-red-600 hover:bg-red-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base"
-                                    onClick={handleExportPdf}
-                                >
-                                    <span className="hidden sm:inline">تصدير إلى PDF</span>
-                                    <Download className="w-4 h-4" />
-                                </Button>
+                                <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-50/80 dark:bg-slate-700/30 rounded-xl border border-slate-100 dark:border-slate-700/50">
+                                    <span className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-1">التصدير:</span>
+
+                                    {/* Excel group */}
+                                    <div className="flex items-center gap-1.5">
+                                        <Button
+                                            size="sm"
+                                            className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 gap-1.5 h-9 text-xs font-bold whitespace-nowrap rounded-lg shadow-sm shadow-green-500/20 hover:shadow-md hover:shadow-green-500/30 transition-all duration-200"
+                                            onClick={() => {
+                                                const api = tableRef.current?.getApi?.();
+                                                if (api) {
+                                                    api.button('.buttons-excel').trigger();
+                                                }
+                                            }}
+                                        >
+                                            <Download className="w-3.5 h-3.5" />
+                                            إستخراج Excel
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            className="bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-700 hover:to-emerald-600 gap-1.5 h-9 text-xs font-bold whitespace-nowrap rounded-lg shadow-sm shadow-emerald-500/20 hover:shadow-md hover:shadow-emerald-500/30 transition-all duration-200"
+                                            onClick={() => {
+                                                const api = tableRef.current?.getApi?.();
+                                                if (api) {
+                                                    exportByRankRef.current = true;
+
+                                                    api.one('draw.dt', function () {
+                                                        api.button('.buttons-excel').trigger();
+                                                        setTimeout(() => {
+                                                            exportByRankRef.current = false;
+                                                            api.ajax.reload(null, false);
+                                                        }, 1000);
+                                                    });
+
+                                                    api.ajax.reload(null, false);
+                                                }
+                                            }}
+                                        >
+                                            <Download className="w-3.5 h-3.5" />
+                                            Excel بترتيب الدرجة
+                                        </Button>
+                                    </div>
+
+                                    <div className="w-px h-6 bg-slate-200 dark:bg-slate-600 hidden sm:block mx-1" />
+
+                                    <Button
+                                        size="sm"
+                                        className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 gap-1.5 h-9 text-xs font-bold whitespace-nowrap rounded-lg shadow-sm shadow-red-500/20 hover:shadow-md hover:shadow-red-500/30 transition-all duration-200"
+                                        onClick={handleExportPdf}
+                                    >
+                                        <Download className="w-3.5 h-3.5" />
+                                        تصدير PDF
+                                    </Button>
+                                </div>
                             )}
                         </div>
 
                         {showFilter && (
-                            <div className="mb-10 p-4 bg-slate-50 dark:bg-slate-700 rounded-lg border border-slate-100 dark:border-slate-600 transition-all duration-300">
+                            <div className="p-5 bg-gradient-to-b from-slate-50 to-white dark:from-slate-700 dark:to-slate-800 rounded-xl border border-slate-200 dark:border-slate-600 shadow-sm">
                                 <FilterBuilder filters={filters} />
                             </div>
                         )}
 
-                        <div className="overflow-x-auto">
+                        <div className="rounded-xl overflow-hidden border border-slate-100 dark:border-slate-700">
                             <CustomDataTable
                                 ref={tableRef}
                                 columns={[
@@ -610,6 +695,11 @@ export default function DepartmentDetail({
                                         d.governorate_id = governorateFilter || filtersRef.current.governorate;
                                         d.search = { value: filtersRef.current.search, regex: false };
                                         if (filtersRef.current.status) d.status = filtersRef.current.status;
+                                        if (exportByRankRef.current) {
+                                            d.order_by_rank = true;
+                                            d.order = [];
+                                            d.length = -1;
+                                        }
                                         return d;
                                     },
                                 } as any}

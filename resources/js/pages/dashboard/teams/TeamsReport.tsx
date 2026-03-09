@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { route } from 'ziggy-js';
-import Select from 'react-select';
+import { ReactSelect } from '@/components/ui/react-select-wrapper';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
@@ -10,27 +10,45 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
     FileText, ArrowRight, ArrowLeft, Download, Printer,
-    CheckCircle2, XCircle, Users, Layers, UserX
+    CheckCircle2, XCircle, Users, Layers, UserX,
+    Filter
 } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 import { toArabicNumerals } from '@/lib/utils';
 import { COURSE_TYPE_NAMES } from '@/types/course-types';
 
 interface Props {
     allTeams: any[];
+    departments: any[];
+    rankCategories: any[];
+    ranks: any[];
 }
 
-type ActiveTab = 'completed' | 'notCompleted' | 'absent';
+type ActiveTab = 'participants' | 'total_absent';
 
-export default function TeamsReport({ allTeams }: Props) {
+export default function TeamsReport({ allTeams, departments, rankCategories, ranks }: Props) {
     const [step, setStep] = useState<1 | 2>(1);
     const [selectedTeamIds, setSelectedTeamIds] = useState<number[]>([]);
-    const [activeTab, setActiveTab] = useState<ActiveTab>('completed');
+    const [activeTab, setActiveTab] = useState<ActiveTab>('participants');
+    const [showCompletedOnly, setShowCompletedOnly] = useState(false);
 
     const [teams, setTeams] = useState<any[]>([]);
     const [completedPersonnel, setCompletedPersonnel] = useState<any[]>([]);
     const [notCompletedPersonnel, setNotCompletedPersonnel] = useState<any[]>([]);
-    const [absentPersonnel, setAbsentPersonnel] = useState<any[]>([]);
+    const [totalAbsentPersonnel, setTotalAbsentPersonnel] = useState<any[]>([]);
     const [loadingReport, setLoadingReport] = useState(false);
+
+    const [totalAbsentCategoryId, setTotalAbsentCategoryId] = useState<number | null>(null);
+    const [totalAbsentRankId, setTotalAbsentRankId] = useState<number | null>(null);
+    const [totalAbsentDeptId, setTotalAbsentDeptId] = useState<number | null>(null);
+
+    // Auto-update when filters change in step 2
+    useEffect(() => {
+        if (step === 2 && activeTab === 'total_absent') {
+            handleNext();
+        }
+    }, [totalAbsentCategoryId, totalAbsentRankId, totalAbsentDeptId]);
 
     // Export helpers
     const handleExportCsv = (data: any[], columns: { title: string; getValue: (row: any) => string }[], filename: string) => {
@@ -80,7 +98,7 @@ export default function TeamsReport({ allTeams }: Props) {
     };
 
     const exportCurrentTab = () => {
-        const isAbsent = activeTab === 'absent';
+        const isAbsent = activeTab === 'total_absent';
         const cols = getExportColumns(isAbsent);
         const colsWithIndex = cols.map(c => ({
             ...c,
@@ -92,11 +110,11 @@ export default function TeamsReport({ allTeams }: Props) {
         // Rebuild with index
         const exportCols = colsWithIndex.map(c => ({ title: c.title, getValue: (row: any) => '' }));
         handleExportCsv(
-            current.data,
+            current.displayData,
             cols.map((c, ci) => ({
                 title: c.title,
                 getValue: (r: any) => {
-                    if (ci === 0) return String(current.data.indexOf(r) + 1);
+                    if (ci === 0) return String(current.displayData.indexOf(r) + 1);
                     return c.getValue(r);
                 }
             })),
@@ -105,10 +123,10 @@ export default function TeamsReport({ allTeams }: Props) {
     };
 
     const handlePrint = () => {
-        const isAbsent = activeTab === 'absent';
+        const isAbsent = activeTab === 'total_absent';
         const cols = getExportColumns(isAbsent);
         const headerRow = cols.map(c => `<th style="border:1px solid #ccc;padding:8px;background:#f0f0f0;font-weight:bold">${c.title}</th>`).join('');
-        const bodyRows = current.data.map((row: any, idx: number) =>
+        const bodyRows = current.displayData.map((row: any, idx: number) =>
             `<tr>${cols.map((c, ci) => {
                 const val = ci === 0 ? String(idx + 1) : c.getValue(row);
                 return `<td style="border:1px solid #ccc;padding:6px;text-align:center">${val}</td>`;
@@ -129,15 +147,21 @@ export default function TeamsReport({ allTeams }: Props) {
 
     const selectedOptions = teamOptions.filter(opt => selectedTeamIds.includes(opt.value));
 
-    const handleSelectChange = (selected: any) => {
-        setSelectedTeamIds(selected ? selected.map((s: any) => s.value) : []);
+    const handleSelectChange = (values: any) => {
+        setSelectedTeamIds(values || []);
     };
 
     const handleNext = async () => {
         if (selectedTeamIds.length === 0) return;
         setLoadingReport(true);
         try {
-            const params = selectedTeamIds.map(id => `team_ids[]=${id}`).join('&');
+            const paramsList = [
+                ...selectedTeamIds.map(id => `team_ids[]=${id}`),
+                `total_absent_category_id=${totalAbsentCategoryId || ''}`,
+                `total_absent_rank_id=${totalAbsentRankId || ''}`,
+                `total_absent_dept_id=${totalAbsentDeptId || ''}`
+            ];
+            const params = paramsList.join('&');
             const response = await fetch(route('teams.report-data') + `?${params}`, {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 credentials: 'include'
@@ -146,9 +170,11 @@ export default function TeamsReport({ allTeams }: Props) {
             setTeams(data.teams || []);
             setCompletedPersonnel(data.completedPersonnel || []);
             setNotCompletedPersonnel(data.notCompletedPersonnel || []);
-            setAbsentPersonnel(data.absentPersonnel || []);
-            setActiveTab('completed');
-            setStep(2);
+            setTotalAbsentPersonnel(data.totalAbsentPersonnel || []);
+            if (step === 1) {
+                setActiveTab('participants');
+                setStep(2);
+            }
         } catch (err) {
             console.error('Error fetching report:', err);
         } finally {
@@ -253,15 +279,47 @@ export default function TeamsReport({ allTeams }: Props) {
         }
     };
 
+    const participantsData = [...completedPersonnel, ...notCompletedPersonnel];
+    const filteredParticipants = showCompletedOnly ? completedPersonnel : participantsData;
+
     const tabConfig = {
-        completed: { label: 'أتموا الفرق', icon: CheckCircle2, color: 'green', data: completedPersonnel, columns: tableColumns, gradient: 'from-green-50 to-white dark:from-green-900/10 dark:to-slate-800', bgLight: '#f0fdf4', bgActive: '#dcfce7', textColor: '#15803d', borderColor: '#bbf7d0', btnBg: '#16a34a', badgeBg: '#dcfce7', ringColor: 'rgba(34,197,94,0.3)' },
-        notCompleted: { label: 'لم يتموا الفرق', icon: XCircle, color: 'red', data: notCompletedPersonnel, columns: tableColumns, gradient: 'from-red-50 to-white dark:from-red-900/10 dark:to-slate-800', bgLight: '#fef2f2', bgActive: '#fee2e2', textColor: '#b91c1c', borderColor: '#fecaca', btnBg: '#dc2626', badgeBg: '#fee2e2', ringColor: 'rgba(239,68,68,0.3)' },
-        absent: { label: 'لم يحضروا الفرق', icon: UserX, color: 'orange', data: absentPersonnel, columns: absentColumns, gradient: 'from-orange-50 to-white dark:from-orange-900/10 dark:to-slate-800', bgLight: '#fff7ed', bgActive: '#ffedd5', textColor: '#c2410c', borderColor: '#fed7aa', btnBg: '#ea580c', badgeBg: '#ffedd5', ringColor: 'rgba(249,115,22,0.3)' },
+        participants: {
+            label: 'إجمالي الحضور',
+            icon: Users,
+            color: 'blue',
+            data: participantsData,
+            displayData: filteredParticipants,
+            columns: tableColumns,
+            gradient: 'from-blue-50 to-white dark:from-blue-900/10 dark:to-slate-800',
+            bgLight: '#eff6ff',
+            bgActive: '#dbeafe',
+            textColor: '#1d4ed8',
+            borderColor: '#bfdbfe',
+            btnBg: '#2563eb',
+            badgeBg: '#dbeafe',
+            ringColor: 'rgba(59,130,246,0.3)'
+        },
+        total_absent: {
+            label: 'باقي القوة (لم يحضروا)',
+            icon: Users,
+            color: 'slate',
+            data: totalAbsentPersonnel,
+            displayData: totalAbsentPersonnel,
+            columns: absentColumns,
+            gradient: 'from-slate-50 to-white dark:from-slate-900/10 dark:to-slate-800',
+            bgLight: '#f8fafc',
+            bgActive: '#f1f5f9',
+            textColor: '#475569',
+            borderColor: '#e2e8f0',
+            btnBg: '#64748b',
+            badgeBg: '#f1f5f9',
+            ringColor: 'rgba(100,116,139,0.3)'
+        },
     };
 
-    const current = tabConfig[activeTab];
+    const current = tabConfig[activeTab as keyof typeof tabConfig];
     const CurrentIcon = current.icon;
-    const totalPersonnel = completedPersonnel.length + notCompletedPersonnel.length + absentPersonnel.length;
+    const totalPersonnel = participantsData.length + totalAbsentPersonnel.length;
 
     return (
         <DashboardLayout>
@@ -302,6 +360,16 @@ export default function TeamsReport({ allTeams }: Props) {
                         <CardHeader className="border-b border-slate-100 dark:border-slate-800 pb-5 bg-gradient-to-l from-blue-50 to-white dark:from-blue-900/10 dark:to-slate-800">
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-3">
+                                    <CardTitle className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                        <Layers className="w-6 h-6 text-blue-600" /> اختر الفرق
+                                    </CardTitle>
+                                    {selectedTeamIds.length > 0 && (
+                                        <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-base px-4 py-1.5 rounded-xl">
+                                            {toArabicNumerals(selectedTeamIds.length)} فرقة محددة
+                                        </Badge>
+                                    )}
+                                </div>
+                                <div className="flex items-center gap-3">
                                     <Button variant="outline" size="sm" onClick={() => router.visit(route('teams.index'))} className="rounded-xl border-slate-200 gap-2 h-10">
                                         <ArrowRight className="w-4 h-4" /><span>العودة للفرق</span>
                                     </Button>
@@ -309,38 +377,31 @@ export default function TeamsReport({ allTeams }: Props) {
                                         {loadingReport ? <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> : <><span>التالي</span><ArrowLeft className="w-4 h-4" /></>}
                                     </Button>
                                 </div>
-                                <div className="flex items-center gap-3">
-                                    {selectedTeamIds.length > 0 && (
-                                        <Badge className="bg-blue-100 text-blue-700 border-blue-200 text-base px-4 py-1.5 rounded-xl">
-                                            {toArabicNumerals(selectedTeamIds.length)} فرقة محددة
-                                        </Badge>
-                                    )}
-                                    <CardTitle className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                                        <Layers className="w-6 h-6 text-blue-600" /> اختر الفرق
-                                    </CardTitle>
-                                </div>
                             </div>
                         </CardHeader>
                         <CardContent className="p-6">
                             <div className="max-w-2xl mx-auto">
-                                <Select
-                                    isMulti options={teamOptions} value={selectedOptions} onChange={handleSelectChange}
-                                    placeholder="اختر الفرق..." noOptionsMessage={() => 'لا توجد فرق'}
-                                    isSearchable closeMenuOnSelect={false} isRtl
-                                    menuPortalTarget={document.body} menuPosition="fixed"
+                                <ReactSelect
+                                    isMulti
+                                    options={teamOptions}
+                                    value={selectedTeamIds.map(String)}
+                                    onChange={handleSelectChange}
+                                    placeholder="اختر الفرق..."
+                                    noOptionsMessage={() => 'لا توجد فرق'}
+                                    isSearchable
+                                    closeMenuOnSelect={false}
                                     styles={{
-                                        control: (base, state) => ({ ...base, minHeight: '48px', borderRadius: '12px', borderColor: state.isFocused ? '#3b82f6' : '#e2e8f0', boxShadow: state.isFocused ? '0 0 0 2px rgba(59,130,246,0.2)' : 'none', '&:hover': { borderColor: '#3b82f6' }, fontSize: '14px', zIndex: 1000, padding: '2px 8px' }),
-                                        valueContainer: (base) => ({ ...base, padding: '4px 8px', gap: '4px' }),
-                                        input: (base) => ({ ...base, margin: '0', padding: '0' }),
-                                        multiValue: (base) => ({ ...base, backgroundColor: '#dbeafe', borderRadius: '8px', padding: '2px 4px', margin: '2px' }),
-                                        multiValueLabel: (base) => ({ ...base, color: '#1d4ed8', fontWeight: 700, fontSize: '13px', padding: '2px 6px' }),
-                                        multiValueRemove: (base) => ({ ...base, color: '#3b82f6', borderRadius: '6px', padding: '0 4px', '&:hover': { backgroundColor: '#bfdbfe', color: '#1e40af' } }),
-                                        menu: (base) => ({ ...base, borderRadius: '12px', overflow: 'hidden', boxShadow: '0 20px 25px -5px rgba(0,0,0,0.1)', border: '1px solid #e2e8f0', zIndex: 50 }),
-                                        menuList: (base) => ({ ...base, maxHeight: '300px' }),
-                                        option: (base, state) => ({ ...base, backgroundColor: state.isSelected ? '#3b82f6' : state.isFocused ? '#eff6ff' : 'white', color: state.isSelected ? 'white' : '#1e293b', fontWeight: 600, fontSize: '14px', padding: '10px 16px', cursor: 'pointer' }),
-                                        placeholder: (base) => ({ ...base, color: '#94a3b8', fontWeight: 600 }),
-                                        indicatorsContainer: (base) => ({ ...base, padding: '0 4px' }),
-                                        menuPortal: (base) => ({ ...base, zIndex: 9999 }),
+                                        control: (base) => ({
+                                            ...base,
+                                            minHeight: '48px',
+                                            backgroundColor: 'white',
+                                            borderColor: '#1a385f',
+                                        }),
+                                        menu: (base) => ({
+                                            ...base,
+                                            backgroundColor: 'white',
+                                            zIndex: 9999,
+                                        })
                                     }}
                                 />
                             </div>
@@ -352,27 +413,129 @@ export default function TeamsReport({ allTeams }: Props) {
                 {step === 2 && (
                     <>
                         {/* Selected Teams Bar */}
-                        <Card className="border-none shadow-lg bg-white/80 backdrop-blur-md dark:bg-slate-900/80 rounded-2xl">
-                            <CardContent className="p-4">
-                                <div className="flex items-center gap-3 flex-wrap">
-                                    <Button variant="outline" size="sm" onClick={handleBackToSelection} className="rounded-xl border-slate-200 gap-2 h-9">
-                                        <ArrowRight className="w-4 h-4" /><span>تعديل الاختيار</span>
-                                    </Button>
-                                    <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
-                                    <span className="text-sm font-bold text-slate-500 dark:text-slate-400">الفرق:</span>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {teams.map(team => (
-                                            <Badge key={team.id} className="bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border-blue-200 dark:border-blue-800 px-2.5 py-1 text-xs font-bold rounded-lg">
-                                                {team.name}
-                                            </Badge>
-                                        ))}
+                        <div className="flex flex-col gap-4">
+                            <Card className="border-none shadow-lg bg-white/80 backdrop-blur-md dark:bg-slate-900/80 rounded-2xl">
+                                <CardContent className="p-4">
+                                    <div className="flex items-center gap-3 flex-wrap">
+                                        <Button variant="outline" size="sm" onClick={handleBackToSelection} className="rounded-xl border-slate-200 gap-2 h-9">
+                                            <ArrowRight className="w-4 h-4" /><span>تعديل الاختيار</span>
+                                        </Button>
+                                        <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
+                                        <span className="text-sm font-bold text-slate-500 dark:text-slate-400">الفرق:</span>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {teams.map(team => (
+                                                <Badge key={team.id} className="bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400 border-blue-200 dark:border-blue-800 px-2.5 py-1 text-xs font-bold rounded-lg">
+                                                    {team.name}
+                                                </Badge>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </CardContent>
+                            </Card>
+
+                            <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800/50 p-4 rounded-xl space-y-4">
+                                <div className="flex items-start gap-3">
+                                    <Filter className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
+                                    <div className="text-xs text-blue-800 dark:text-blue-200 leading-relaxed font-bold">
+                                        {activeTab === 'participants' ? 'عرض قائمة الأشخاص الذين تم تسجيلهم بالفعل في الفرق المختارة.' : 'عرض كافة أفراد النظام الذين لم يتم رصد أي من الفرق المختارة لهم.'}
                                     </div>
                                 </div>
-                            </CardContent>
-                        </Card>
+
+                                {activeTab === 'total_absent' && (
+                                    <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-blue-100/50">
+                                        <div className="flex flex-col gap-1.5 min-w-[250px]">
+                                            <span className="text-[10px] font-bold text-blue-600 mr-1">فلترة بالجهة (باقي القوة)</span>
+                                            <ReactSelect
+                                                options={[
+                                                    { value: '', label: 'كل الجهات' },
+                                                    ...departments.map(dept => ({ value: String(dept.id), label: dept.name }))
+                                                ]}
+                                                value={totalAbsentDeptId ? String(totalAbsentDeptId) : ''}
+                                                onChange={(val) => setTotalAbsentDeptId(val ? parseInt(val) : null)}
+                                                placeholder="كل الجهات"
+                                                styles={{
+                                                    control: (base) => ({
+                                                        ...base,
+                                                        backgroundColor: 'white',
+                                                        borderColor: '#1a385f',
+                                                    }),
+                                                    menu: (base) => ({
+                                                        ...base,
+                                                        backgroundColor: 'white',
+                                                        zIndex: 9999,
+                                                    })
+                                                }}
+                                            />
+                                        </div>
+
+                                        <div className="flex flex-col gap-1.5 min-w-[250px]">
+                                            <span className="text-[10px] font-bold text-blue-600 mr-1">فلترة بالفئة (باقي القوة)</span>
+                                            <ReactSelect
+                                                options={[
+                                                    { value: '', label: 'كل الفئات' },
+                                                    ...rankCategories.map(cat => ({ value: String(cat.id), label: cat.title }))
+                                                ]}
+                                                value={totalAbsentCategoryId ? String(totalAbsentCategoryId) : ''}
+                                                onChange={(val) => {
+                                                    setTotalAbsentCategoryId(val ? parseInt(val) : null);
+                                                    setTotalAbsentRankId(null); // Reset specific rank when category changes
+                                                }}
+                                                placeholder="كل الفئات"
+                                                styles={{
+                                                    control: (base) => ({
+                                                        ...base,
+                                                        backgroundColor: 'white',
+                                                        borderColor: '#1a385f',
+                                                    }),
+                                                    menu: (base) => ({
+                                                        ...base,
+                                                        backgroundColor: 'white',
+                                                        zIndex: 9999,
+                                                    })
+                                                }}
+                                            />
+                                        </div>
+
+                                        <div className="flex flex-col gap-1.5 min-w-[250px]">
+                                            <span className="text-[10px] font-bold text-blue-600 mr-1">فلترة بالدرجة/الرتبة (باقي القوة)</span>
+                                            <ReactSelect
+                                                options={[
+                                                    { value: '', label: 'كل الدرجات' },
+                                                    ...ranks
+                                                        .filter(r => !totalAbsentCategoryId || r.rank_category_id === totalAbsentCategoryId)
+                                                        .map(r => ({ value: String(r.id), label: r.title }))
+                                                ]}
+                                                value={totalAbsentRankId ? String(totalAbsentRankId) : ''}
+                                                onChange={(val) => setTotalAbsentRankId(val ? parseInt(val) : null)}
+                                                placeholder="كل الدرجات"
+                                                styles={{
+                                                    control: (base) => ({
+                                                        ...base,
+                                                        backgroundColor: 'white',
+                                                        borderColor: '#1a385f',
+                                                    }),
+                                                    menu: (base) => ({
+                                                        ...base,
+                                                        backgroundColor: 'white',
+                                                        zIndex: 9999,
+                                                    })
+                                                }}
+                                            />
+                                        </div>
+
+                                        {loadingReport && (
+                                            <div className="self-end pb-2 flex items-center gap-2 text-blue-600 bg-blue-100/50 px-3 py-1.5 rounded-xl">
+                                                <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                                                <span className="text-[10px] font-bold">جاري التحديث...</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
 
                         {/* Stat Cards as Tab Selectors */}
-                        <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-2 gap-4">
                             {(Object.entries(tabConfig) as [ActiveTab, typeof current][]).map(([key, tab]) => {
                                 const Icon = tab.icon;
                                 const isActive = activeTab === key;
@@ -404,6 +567,28 @@ export default function TeamsReport({ allTeams }: Props) {
                         <Card className="border-none shadow-xl bg-white/80 backdrop-blur-md dark:bg-slate-900/80 overflow-hidden rounded-[2rem]">
                             <CardHeader className={`border-b border-slate-100 dark:border-slate-800 pb-5 bg-gradient-to-l ${current.gradient}`}>
                                 <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-4">
+                                        <CardTitle className="text-xl font-bold flex items-center gap-2" style={{ color: current.textColor }}>
+                                            <CurrentIcon className="w-6 h-6" />
+                                            {activeTab === 'participants' && showCompletedOnly ? 'أتموا الفرق' : current.label}
+                                        </CardTitle>
+                                        <Badge className="text-lg px-4 py-1 rounded-xl" style={{ backgroundColor: current.badgeBg, color: current.textColor }}>
+                                            {toArabicNumerals(current.displayData.length)} فرد
+                                        </Badge>
+                                        {activeTab === 'participants' && (
+                                            <div className="flex items-center gap-3 bg-white/50 dark:bg-slate-800/50 px-4 py-1.5 rounded-xl border border-slate-200/50 dark:border-slate-700/50 shadow-sm mr-2">
+                                                <div className="flex flex-col items-start">
+                                                    <Label htmlFor="completed-filter" className="text-[10px] font-bold text-slate-500 mb-0.5">فلترة النتائج</Label>
+                                                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">أتموا الفرق فقط</span>
+                                                </div>
+                                                <Switch
+                                                    id="completed-filter"
+                                                    checked={showCompletedOnly}
+                                                    onCheckedChange={setShowCompletedOnly}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
                                     <div className="flex items-center gap-3">
                                         <Button variant="default" size="sm" className="rounded-xl gap-2 h-10 px-4 text-white" style={{ backgroundColor: current.btnBg }}
                                             onClick={exportCurrentTab}>
@@ -414,22 +599,13 @@ export default function TeamsReport({ allTeams }: Props) {
                                             <Printer className="w-4 h-4" /><span>طباعة</span>
                                         </Button>
                                     </div>
-                                    <div className="flex items-center gap-2">
-                                        <Badge className="text-lg px-4 py-1 rounded-xl" style={{ backgroundColor: current.badgeBg, color: current.textColor }}>
-                                            {toArabicNumerals(current.data.length)} فرد
-                                        </Badge>
-                                        <CardTitle className="text-xl font-bold flex items-center gap-2" style={{ color: current.textColor }}>
-                                            <CurrentIcon className="w-6 h-6" />
-                                            {current.label}
-                                        </CardTitle>
-                                    </div>
                                 </div>
                             </CardHeader>
                             <CardContent className="pt-6">
-                                {current.data.length > 0 ? (
+                                {current.displayData.length > 0 ? (
                                     <CustomDataTable
-                                        key={activeTab}
-                                        data={current.data}
+                                        key={`${activeTab}-${showCompletedOnly}`}
+                                        data={current.displayData}
                                         columns={current.columns}
                                         options={{ pageLength: 25, ordering: true } as any}
                                     />
@@ -444,6 +620,6 @@ export default function TeamsReport({ allTeams }: Props) {
                     </>
                 )}
             </div>
-        </DashboardLayout>
+        </DashboardLayout >
     );
 }

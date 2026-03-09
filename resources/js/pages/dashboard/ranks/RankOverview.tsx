@@ -43,7 +43,8 @@ interface RankOption {
 
 export default function RankOverview() {
   const { can } = usePermissions();
-  const { auth, rankCategories = [] } = usePage<SharedData>().props;
+  const { url, props } = usePage<any>();
+  const { auth, rankCategories = [] } = props;
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const RANK_CATEGORIES = rankCategories;
   const [openAddDialog, setOpenAddDialog] = useState(false);
@@ -65,13 +66,19 @@ export default function RankOverview() {
   const [deleteRankId, setDeleteRankId] = useState<number | null>(null);
   const [deleteRankTitle, setDeleteRankTitle] = useState<string>('');
 
-  // Read category from URL on mount
+  // Read category from URL and sync on history changes
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const catId = params.get('category');
-    if (catId) {
+    const handlePopState = () => {
+      const params = new URLSearchParams(window.location.search);
+      const catId = params.get('category');
       setSelectedCategory(catId);
-    }
+    };
+
+    // Run once on mount
+    handlePopState();
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
   // إضافة مستمع لزر Backspace للرجوع للخلف
@@ -288,20 +295,16 @@ export default function RankOverview() {
 
   const handleCategoryClick = (categoryId: string) => {
     setSelectedCategory(String(categoryId));
-    router.get(route('rank-overview', { category: categoryId }), {}, {
-      preserveScroll: true,
-      preserveState: true,
-      replace: true
-    });
+    const newUrl = new URL(window.location.href);
+    newUrl.searchParams.set('category', categoryId);
+    window.history.pushState({}, '', newUrl.toString());
   };
 
   const handleBackToCategories = () => {
     setSelectedCategory(null);
-    router.get(route('rank-overview'), {}, {
-      preserveScroll: true,
-      preserveState: true,
-      replace: true
-    });
+    const newUrl = new URL(window.location.href);
+    newUrl.searchParams.delete('category');
+    window.history.pushState({}, '', newUrl.toString());
   };
 
   const currentCategory = RANK_CATEGORIES.find((cat: any) => String(cat.id) === String(selectedCategory));

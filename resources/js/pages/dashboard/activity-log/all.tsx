@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Activity, Eye, Filter, RefreshCw, X } from 'lucide-react';
+import { Activity, Eye, Filter, FilterX, RefreshCw, X } from 'lucide-react';
 import { route } from 'ziggy-js';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { ReactSelect as Select } from '@/components/ui/react-select-wrapper';
@@ -13,6 +13,7 @@ import axios from 'axios';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ShieldAlert } from 'lucide-react';
 import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
+import MyAsyncSelect from '@/components/ui/myComponent/myAsyncSelect';
 
 interface ActivityLog {
   id: number;
@@ -35,111 +36,118 @@ export default function ActivityLogPage() {
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   // Filter states
-  const [logNames, setLogNames] = useState<{ value: string; label: string }[]>([]);
-  const [selectedLogName, setSelectedLogName] = useState<string>('');
-  const [eventTypes, setEventTypes] = useState<{ value: string; label: string }[]>([]);
-  const [selectedEventType, setSelectedEventType] = useState<string>('');
-  const [subjectTypes, setSubjectTypes] = useState<{ value: string; label: string }[]>([]);
-  const [selectedSubjectType, setSelectedSubjectType] = useState<string>('');
+  const [selectedPersonnel, setSelectedPersonnel] = useState<any>(null);
+  const [ledgers, setLedgers] = useState<{ value: string; label: string }[]>([]);
+  const [selectedLedger, setSelectedLedger] = useState<any>(null);
   const [fromDate, setFromDate] = useState<string>('');
   const [toDate, setToDate] = useState<string>('');
+  const [users, setUsers] = useState<{ value: string; label: string }[]>([]);
+  const [selectedUser, setSelectedUser] = useState<any>(null);
+  const [isFiltering, setIsFiltering] = useState(false);
 
   // Refs to store current filter values for DataTable ajax callback
   const filtersRef = useRef({
+    personnel_id: '',
+    ledger_id: '',
     logName: '',
     eventType: '',
     subjectType: '',
     fromDate: '',
     toDate: '',
+    causer_id: '',
   });
 
   // Handler functions that update both state and ref immediately
-  const handleLogNameChange = (value: string) => {
-    setSelectedLogName(value);
-    filtersRef.current.logName = value;
-  };
+  // Handler functions now only update state, useEffect handles reload
+  const handlePersonnelChange = (option: any) => setSelectedPersonnel(option);
+  const handleLedgerChange = (option: any) => setSelectedLedger(option);
+  const handleFromDateChange = (value: string) => setFromDate(value);
+  const handleToDateChange = (value: string) => setToDate(value);
+  const handleUserChange = (option: any) => setSelectedUser(option);
 
-  const handleEventTypeChange = (value: string) => {
-    setSelectedEventType(value);
-    filtersRef.current.eventType = value;
-  };
 
-  const handleSubjectTypeChange = (value: string) => {
-    setSelectedSubjectType(value);
-    filtersRef.current.subjectType = value;
-  };
-
-  const handleFromDateChange = (value: string) => {
-    setFromDate(value);
-    filtersRef.current.fromDate = value;
-  };
-
-  const handleToDateChange = (value: string) => {
-    setToDate(value);
-    filtersRef.current.toDate = value;
-  };
-
-  // Fetch filter options on mount
+  // Fetch ledgers on mount
   useEffect(() => {
-    const fetchLogNames = async () => {
+    const fetchLedgers = async () => {
       try {
-        const response = await axios.get(route('activity-log.log-names'));
-        const names = response.data.log_names || [];
-        setLogNames(names.map((name: string) => ({ value: name, label: name })));
+        const response = await axios.get(route('activity-log.ledgers'));
+        setLedgers(response.data.ledgers || []);
       } catch (error) {
-        console.error('Failed to fetch log names:', error);
+        console.error('Failed to fetch ledgers:', error);
       }
     };
 
-    const fetchEventTypes = async () => {
+    const fetchUsers = async () => {
       try {
-        const response = await axios.get(route('activity-log.event-types'));
-        const types = response.data.event_types || [];
-        setEventTypes(types);
+        const response = await axios.get(route('activity-log.users'));
+        setUsers(response.data.users || []);
       } catch (error) {
-        console.error('Failed to fetch event types:', error);
+        console.error('Failed to fetch users:', error);
       }
     };
 
-    const fetchSubjectTypes = async () => {
-      try {
-        const response = await axios.get(route('activity-log.subject-types'));
-        const types = response.data.subject_types || [];
-        setSubjectTypes(types);
-      } catch (error) {
-        console.error('Failed to fetch subject types:', error);
-      }
-    };
-
-    fetchLogNames();
-    fetchEventTypes();
-    fetchSubjectTypes();
+    fetchLedgers();
+    fetchUsers();
   }, []);
+
+  // Sync state with filtersRef and trigger table reload
+  useEffect(() => {
+    // Note: selectedPersonnel is an object (from MyAsyncSelect)
+    // while selectedLedger and selectedUser are just flat values (from ReactSelect wrapper)
+    filtersRef.current = {
+      ...filtersRef.current,
+      personnel_id: selectedPersonnel?.value || '',
+      ledger_id: selectedLedger || '',
+      fromDate: fromDate,
+      toDate: toDate,
+      causer_id: selectedUser || '',
+    };
+
+    if (tableRef.current) {
+      const api = tableRef.current.getApi();
+      if (api) {
+        api.ajax.reload();
+      }
+    }
+  }, [selectedPersonnel, selectedLedger, selectedUser, fromDate, toDate]);
 
   // Apply filters to DataTable
   const applyFilters = () => {
     if (tableRef.current) {
-      tableRef.current.reload();
+      setIsFiltering(true);
+      tableRef.current.getApi()?.ajax.reload(null, false);
     }
   };
 
   // Reset all filters
   const resetFilters = () => {
-    setSelectedLogName('');
-    setSelectedEventType('');
-    setSelectedSubjectType('');
+    setSelectedPersonnel(null);
+    setSelectedUser(null);
+    setSelectedLedger(null);
     setFromDate('');
     setToDate('');
-    // Reset ref values immediately
-    filtersRef.current = {
-      logName: '',
-      eventType: '',
-      subjectType: '',
-      fromDate: '',
-      toDate: '',
-    };
-    if (tableRef.current) {
-      tableRef.current.reload();
+  };
+
+  const loadPersonnelOptions = async (inputValue: string, callback: (options: any[]) => void) => {
+    if (!inputValue || inputValue.length < 2) {
+      callback([]);
+      return;
+    }
+
+    try {
+      const response = await axios.get(route('personnel.search'), {
+        params: { search: inputValue }
+      });
+      const data = response.data.data || [];
+      const options = data.map((person: any) => ({
+        value: person.id,
+        label: `${person.rank || ''} / ${person.name} (${person.police_number || person.excel_m || ''})`,
+        ...person
+      }));
+      callback(options);
+    } catch (error) {
+      console.error('Failed to fetch personnel:', error);
+      callback([]);
     }
   };
 
@@ -295,6 +303,9 @@ export default function ActivityLogPage() {
     'general-periodic-training-category-one-ledger': 'دفتر الفرق الدورية العامة - الفئة الأولى',
     'general-periodic-training-category-two-ledger': 'دفتر الفرق الدورية العامة - الفئة الثانية',
     'general-periodic-training-category-three-ledger': 'دفتر الفرق الدورية العامة - الفئة الثالثة',
+    'disease-reporting-ledger': 'دفتر قيد الإبلاغ بالمرضى للأفراد',
+    'annual-leave-ledger': 'دفتر الأجازات الدورية',
+    'cultural-parade-ledger': 'دفتر طابور الثقافة',
   };
 
   const formatValue = (key: string, value: any) => {
@@ -433,13 +444,13 @@ export default function ActivityLogPage() {
     url: route('activity-log.list'),
     type: 'GET',
     data: (d: any) => {
-      d.log_name = filtersRef.current.logName;
-      d.event_type = filtersRef.current.eventType;
-      d.subject_type = filtersRef.current.subjectType;
+      d.personnel_id = filtersRef.current.personnel_id;
+      d.ledger_id = filtersRef.current.ledger_id;
       d.from_date = filtersRef.current.fromDate;
       d.to_date = filtersRef.current.toDate;
+      d.causer_id = filtersRef.current.causer_id;
       return d;
-    },
+    }
   }), []);
 
   const tableOptions = useMemo(() => ({
@@ -490,102 +501,166 @@ export default function ActivityLogPage() {
           </div>
         </div>
 
-        {/* Filters Card */}
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Filter className="w-5 h-5" />
-              فلاتر البحث
+        {/* Main Card containing Filters and Table */}
+        <Card className="border-none shadow-xl overflow-hidden">
+          <CardHeader className="bg-gradient-to-br from-white to-gray-50/50 dark:from-slate-900 dark:to-slate-800 border-b pb-4">
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-blue-900 dark:text-blue-400">
+                <Filter className="w-5 h-5" />
+                فلاتر البحث
+              </div>
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap gap-4 items-end pb-4">
-              {/* Log Name Filter */}
-              <div className="flex-1 min-w-[180px]">
-                <label className="text-sm font-medium mb-2 block">نوع السجل</label>
-                <Select
-                  isClearable
-                  placeholder="جميع الأنواع"
-                  options={logNames}
-                  value={selectedLogName}
-                  onChange={(value) => handleLogNameChange(value)}
-                />
-              </div>
+          <CardContent className="p-0">
+            {/* Action Bar (Filter Toggle & Active Filters) */}
+            <div className="p-6 pb-2">
 
-              {/* Event Type Filter */}
-              <div className="flex-1 min-w-[150px]">
-                <label className="text-sm font-medium mb-2 block">نوع الحدث</label>
-                <Select
-                  isClearable
-                  placeholder="جميع الأحداث"
-                  options={eventTypes}
-                  value={selectedEventType}
-                  onChange={(value) => handleEventTypeChange(value)}
-                />
-              </div>
+              {/* Active filters badges */}
+              {(selectedPersonnel || selectedLedger || selectedUser || fromDate || toDate) && (
+                <div className="flex flex-wrap items-center gap-2 p-3 bg-blue-50/60 dark:bg-blue-900/10 rounded-xl border border-blue-100 dark:border-blue-900/30 animate-in fade-in duration-200 mb-4">
+                  <div className="flex items-center gap-1.5 ml-2">
+                    <Filter className="w-3.5 h-3.5 text-blue-500 dark:text-blue-400" />
+                    <span className="text-xs font-bold text-blue-600 dark:text-blue-400">الفلاتر النشطة:</span>
+                  </div>
+                  {selectedPersonnel && (
+                    <span className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 hover:border-red-300 dark:hover:border-red-700 transition-all duration-200 cursor-default">
+                      <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400" />
+                      الاسم: {selectedPersonnel.label}
+                      <button type="button" onClick={() => handlePersonnelChange(null)} className="w-4 h-4 rounded-md bg-indigo-200/80 group-hover:bg-red-200 dark:bg-indigo-800 dark:group-hover:bg-red-900 text-indigo-600 group-hover:text-red-600 dark:text-indigo-400 dark:group-hover:text-red-400 flex items-center justify-center transition-all duration-150 mr-0.5">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  )}
+                  {selectedLedger && (
+                    <span className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300 border border-purple-200/80 dark:border-purple-800 hover:border-red-300 dark:hover:border-red-700 transition-all duration-200 cursor-default">
+                      <span className="w-1.5 h-1.5 rounded-full bg-purple-500 dark:bg-purple-400" />
+                      الدفتر: {ledgers.find(l => String(l.value) === String(selectedLedger))?.label || selectedLedger}
+                      <button type="button" onClick={() => handleLedgerChange(null)} className="w-4 h-4 rounded-md bg-purple-200/80 group-hover:bg-red-200 dark:bg-purple-800 dark:group-hover:bg-red-900 text-purple-600 group-hover:text-red-600 dark:text-purple-400 dark:group-hover:text-red-400 flex items-center justify-center transition-all duration-150 mr-0.5">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  )}
+                  {selectedUser && (
+                    <span className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800 hover:border-red-300 dark:hover:border-red-700 transition-all duration-200 cursor-default">
+                      <span className="w-1.5 h-1.5 rounded-full bg-teal-500 dark:bg-teal-400" />
+                      المستخدم: {users.find(u => String(u.value) === String(selectedUser))?.label || selectedUser}
+                      <button type="button" onClick={() => handleUserChange(null)} className="w-4 h-4 rounded-md bg-teal-200/80 group-hover:bg-red-200 dark:bg-teal-800 dark:group-hover:bg-red-900 text-teal-600 group-hover:text-red-600 dark:text-teal-400 dark:group-hover:text-red-400 flex items-center justify-center transition-all duration-150 mr-0.5">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  )}
+                  {fromDate && (
+                    <span className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800 hover:border-red-300 dark:hover:border-red-700 transition-all duration-200 cursor-default">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400" />
+                      من: {fromDate}
+                      <button type="button" onClick={() => handleFromDateChange('')} className="w-4 h-4 rounded-md bg-amber-200/80 group-hover:bg-red-200 dark:bg-amber-800 dark:group-hover:bg-red-900 text-amber-600 group-hover:text-red-600 dark:text-amber-400 dark:group-hover:text-red-400 flex items-center justify-center transition-all duration-150 mr-0.5">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  )}
+                  {toDate && (
+                    <span className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-200/80 dark:border-rose-800 hover:border-red-300 dark:hover:border-red-700 transition-all duration-200 cursor-default">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 dark:bg-rose-400" />
+                      إلى: {toDate}
+                      <button type="button" onClick={() => handleToDateChange('')} className="w-4 h-4 rounded-md bg-rose-200/80 group-hover:bg-red-200 dark:bg-rose-800 dark:group-hover:bg-red-900 text-rose-600 group-hover:text-red-600 dark:text-rose-400 dark:group-hover:text-red-400 flex items-center justify-center transition-all duration-150 mr-0.5">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  )}
 
-              {/* Subject Type Filter */}
-              <div className="flex-1 min-w-[180px]">
-                <label className="text-sm font-medium mb-2 block">نوع الهدف</label>
-                <Select
-                  isClearable
-                  placeholder="جميع الأنواع"
-                  options={subjectTypes}
-                  value={selectedSubjectType}
-                  onChange={(value) => handleSubjectTypeChange(value)}
-                />
-              </div>
+                  <div className="w-px h-5 bg-blue-200 dark:bg-blue-800 mx-0.5" />
 
-              {/* From Date */}
-              <div className="flex-1 min-w-[150px]">
-                <label className="text-sm font-medium mb-2 block">من تاريخ</label>
-                <MyDatePicker
-                  value={fromDate}
-                  onChange={(date) => handleFromDateChange(date)}
-                />
-              </div>
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-red-100 text-red-600 hover:bg-red-200 dark:bg-red-900/30 dark:text-red-400 dark:hover:bg-red-900/50 border border-red-200/80 dark:border-red-800 transition-all duration-200 cursor-pointer hover:scale-[1.03] active:scale-[0.97]"
+                  >
+                    <FilterX className="w-3.5 h-3.5" />
+                    مسح الكل
+                  </button>
+                </div>
+              )}
 
-              {/* To Date */}
-              <div className="flex-1 min-w-[150px]">
-                <label className="text-sm font-medium mb-2 block">إلى تاريخ</label>
-                <MyDatePicker
-                  value={toDate}
-                  onChange={(date) => handleToDateChange(date)}
-                />
-              </div>
+              {/* Collapsible Filters Section */}
+              <div className="p-5 bg-gradient-to-b from-slate-50 to-white dark:from-slate-700 dark:to-slate-800 rounded-xl border border-slate-200 dark:border-slate-600 shadow-sm mb-4">
+                <div className="flex flex-wrap items-end gap-6">
+                  {/* Personnel Search Filter */}
+                  <div className="flex-1 min-w-[250px]">
+                    <label className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5 block">بحث بالاسم أو الرقم الشرطي</label>
+                    <MyAsyncSelect
+                      placeholder="ابحث عن فرد..."
+                      loadOptions={loadPersonnelOptions}
+                      value={selectedPersonnel}
+                      onChange={handlePersonnelChange}
+                    />
+                  </div>
 
-              {/* Action Buttons */}
-              <div className="flex gap-2">
-                <Button onClick={applyFilters} className="gap-2">
-                  <RefreshCw className="w-4 h-4" />
-                  تطبيق
-                </Button>
-                <Button onClick={resetFilters} variant="outline" className="gap-2">
-                  <X className="w-4 h-4" />
-                  إعادة تعيين
-                </Button>
+                  {/* Ledger Filter */}
+                  <div className="flex-1 min-w-[200px]">
+                    <label className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5 block">تصفية حسب اسم الدفتر</label>
+                    <Select
+                      isClearable
+                      placeholder="اختر الدفتر..."
+                      options={ledgers}
+                      value={selectedLedger}
+                      onChange={handleLedgerChange}
+                      className="react-select-container"
+                      classNamePrefix="react-select"
+                    />
+                  </div>
+
+                  {/* User Filter */}
+                  <div className="flex-1 min-w-[200px]">
+                    <label className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5 block">تصفية حسب المستخدم</label>
+                    <Select
+                      isClearable
+                      placeholder="اختر المستخدم..."
+                      options={users}
+                      value={selectedUser}
+                      onChange={handleUserChange}
+                      className="react-select-container"
+                      classNamePrefix="react-select"
+                    />
+                  </div>
+
+                  {/* From Date */}
+                  <div className="min-w-[150px]">
+                    <label className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5 block">من تاريخ</label>
+                    <MyDatePicker
+                      value={fromDate}
+                      onChange={(date) => handleFromDateChange(date)}
+                      placeholder="YYYY/MM/DD"
+                    />
+                  </div>
+
+                  {/* To Date */}
+                  <div className="min-w-[150px]">
+                    <label className="text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5 block">إلى تاريخ</label>
+                    <MyDatePicker
+                      value={toDate}
+                      onChange={(date) => handleToDateChange(date)}
+                      placeholder="YYYY/MM/DD"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
-          </CardContent>
-        </Card>
 
-        {/* Activity Table */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Activity className="w-5 h-5" />
-              جميع الأنشطة
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6" onClick={handleTableClick}>
-            <div className="custom-datatable-wrapper rounded-xl overflow-hidden shadow-lg">
-              <CustomDataTable
-                ref={tableRef}
-                className="display"
-                columns={columns}
-                ajax={ajaxOptions}
-                options={tableOptions}
-              />
+            {/* Activity Table Section */}
+            <div className="p-6" onClick={handleTableClick}>
+              <div className="flex items-center gap-2 text-lg font-bold text-gray-800 dark:text-gray-100 mb-6">
+                <Activity className="w-5 h-5 text-blue-600" />
+                جميع الأنشطة
+              </div>
+              <div className="custom-datatable-wrapper rounded-xl overflow-hidden shadow-md border border-gray-100 dark:border-gray-800">
+                <CustomDataTable
+                  ref={tableRef}
+                  ajax={ajaxOptions}
+                  columns={columns}
+                  options={tableOptions}
+                  onDraw={() => setIsFiltering(false)}
+                />
+              </div>
             </div>
           </CardContent>
         </Card>

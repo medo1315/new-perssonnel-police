@@ -276,9 +276,17 @@ class LedgersController extends Controller
                         $subQuery = "(SELECT {$valCol} FROM ledger_entry_values WHERE entry_id = ledger_entries.id AND field_id = {$field->id} LIMIT 1)";
 
                         if ($value === 'IS_EMPTY') {
-                            $query->whereRaw("({$subQuery} IS NULL OR {$subQuery} = '')");
+                            if ($valCol === 'value_string') {
+                                $query->whereRaw("({$subQuery} IS NULL OR {$subQuery} = '')");
+                            } else {
+                                $query->whereRaw("({$subQuery} IS NULL)");
+                            }
                         } elseif ($value === 'IS_NOT_EMPTY') {
-                            $query->whereRaw("({$subQuery} IS NOT NULL AND {$subQuery} != '')");
+                            if ($valCol === 'value_string') {
+                                $query->whereRaw("({$subQuery} IS NOT NULL AND {$subQuery} != '')");
+                            } else {
+                                $query->whereRaw("({$subQuery} IS NOT NULL)");
+                            }
                         } else {
                             if (in_array($field->type, ['string', 'text', 'select'])) {
                                 \App\Helpers\ArabicHelper::wrapSearchQuery($query, DB::raw($subQuery), $value);
@@ -1134,13 +1142,24 @@ class LedgersController extends Controller
                     $data[$field->key] = $value ? $this->getFieldValue($value, $field) : null;
                 }
 
+                // Fallback for legacy DB schema: use announcementDate if lastDecisionDate is missing
+                if (empty($data['lastDecisionDate']) && !empty($data['announcementDate'])) {
+                    $data['lastDecisionDate'] = $data['announcementDate'];
+                }
+                
+                // Fallback for legacy DB schema: default duration to 6 months
+                if (empty($data['decisionDuration'])) {
+                    $data['decisionDuration'] = 6;
+                }
+
                 // Auto-calculate renewalDate if renewalDate is null/empty but we have lastDecisionDate and duration
                 if (empty($data['renewalDate']) && !empty($data['lastDecisionDate']) && !empty($data['decisionDuration'])) {
                     try {
                         $startDate = new \DateTime($data['lastDecisionDate']);
                         $duration = (int)$data['decisionDuration'];
                         $startDate->modify("+{$duration} months");
-                        $data['renewalDate'] = $startDate->format('Y-m-d');
+                        $data['renewalDate'] = $startDate->format('d-m-Y');
+                        $data['lastDecisionDate'] = $startDate->format('d-m-Y');
                     } catch (\Exception $e) {
                         // Keep as null if calculation fails
                     }

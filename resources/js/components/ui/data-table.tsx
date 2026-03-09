@@ -58,6 +58,7 @@ export interface ReusableDataTableProps {
   onSelect?: (e: any, dt: Api, type: string, indexes: any[]) => void;
   onDeselect?: (e: any, dt: Api, type: string, indexes: any[]) => void;
   search?: string;
+  bordered?: boolean;
 }
 
 /**
@@ -134,6 +135,7 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
       onLength,
       onSelect,
       onDeselect,
+      bordered = true,
     },
     ref
   ) => {
@@ -159,6 +161,9 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
       dom: options?.dom ?? 'lrtip',
       pageLength,
       lengthMenu: [[25, 50, 100, 500, 1000, -1], [toArabicNumerals(25), toArabicNumerals(50), toArabicNumerals(100), toArabicNumerals(500), toArabicNumerals(1000), "الكل"]],
+      // تفعيل السكرول الرأسي الافتراضي لكل الجداول (مثل الإكسيل)
+      scrollY: (options as any).disableScrollY ? undefined : 'calc(100vh - 425px)',
+      scrollCollapse: true,
       ...options,
     };
 
@@ -331,7 +336,7 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
       ajax,
       columns: processedColumns,
       options: finalOptions,
-      className,
+      className: `${className} ${bordered ? 'cell-bordered' : ''}`,
       slots,
     };
 
@@ -356,7 +361,7 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
 
     return (
       <div className="custom-datatable-wrapper">
-        <DataTable className={className} {...dataTableProps}>
+        <DataTable {...dataTableProps}>
           <thead>
             <tr>
               {columns?.map((column: any, index: number) => {
