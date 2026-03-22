@@ -203,6 +203,7 @@ const PERMISSION_CATEGORIES = {
     icon: Settings,
     permissions: [
       'system-settings',
+      'manage-settings',
       'manage-backup',
     ]
   },

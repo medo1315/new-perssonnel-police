@@ -77,7 +77,7 @@ export function ViewMembersDialog({
         // Prepare data for Excel
         const exportData = filteredMembers.map((member: any, index: number) => ({
             'م': index + 1,
-            'الرتبة': member.rank?.title || '',
+            'الدرجة': member.rank?.title || '',
             'الاسم': member.name,
             'الجهة': member.sub_department?.name || 'غير محدد',
             'النتيجة': member.result || 'لم ترصد النتيجة',
@@ -100,7 +100,7 @@ export function ViewMembersDialog({
     };
 
     const handlePrint = () => {
-        const headers = ['م', 'الرتبة', 'الاسم', 'الجهة', 'النتيجة', 'رقم الشرطة'];
+        const headers = ['م', 'الدرجة', 'الاسم', 'الجهة', 'النتيجة', 'رقم الشرطة'];
         const headerRow = headers.map(h => `<th style="border:1px solid #ccc;padding:8px;background:#f0f0f0;font-weight:bold">${h}</th>`).join('');
         const bodyRows = filteredMembers.map((member: any, idx: number) =>
             `<tr>
@@ -126,7 +126,7 @@ export function ViewMembersDialog({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="w-[95vw] sm:max-w-4xl xl:max-w-6xl rounded-[2rem] border-none shadow-2xl p-0 flex flex-col max-h-[90vh] overflow-hidden bg-slate-50 dark:bg-slate-900">
+            <DialogContent className="w-[70vw] sm:max-w-4xl xl:max-w-6xl rounded-[2rem] border-none shadow-2xl p-0 flex flex-col max-h-[90vh] overflow-hidden bg-slate-50 dark:bg-slate-900">
                 <div className={`bg-gradient-to-l ${getThemeClasses()} p-8 text-white text-right shrink-0 relative overflow-hidden`}>
                     <div className="absolute top-0 right-0 w-84 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
                     <div className="absolute bottom-0 left-0 w-48 h-48 bg-black/10 rounded-full blur-2xl translate-y-1/3 -translate-x-1/4 pointer-events-none"></div>
@@ -153,14 +153,12 @@ export function ViewMembersDialog({
                     <div className="flex flex-col md:flex-row gap-4 mx-1">
                         <div className="relative flex-1">
                             <Input
-                                placeholder="ابحث بالاسم، الرتبة، أو رقم الشرطة..."
+                                placeholder="ابحث بالاسم، الدرجة، أو رقم الشرطة..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="text-right h-14 rounded-2xl border-slate-200/60 dark:border-slate-800/60 bg-white/80 dark:bg-slate-950/50 backdrop-blur-md focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 shadow-sm pr-14 pl-6 text-base font-medium transition-all hover:bg-white dark:hover:bg-slate-900"
                             />
-                            <div className="absolute right-4 top-1/2 -translate-y-1/2 p-2 bg-slate-100 dark:bg-slate-800 rounded-xl pointer-events-none text-slate-500">
-                                <Search className="w-5 h-5" />
-                            </div>
+
                         </div>
 
                         {(uniqueResults.length > 0 || uniqueDepartments.length > 0) && (
@@ -233,7 +231,7 @@ export function ViewMembersDialog({
                             <thead className="bg-slate-50/95 dark:bg-slate-900/95 sticky top-0 z-10 backdrop-blur-xl">
                                 <tr>
                                     <th className="p-4 font-bold text-slate-700 dark:text-slate-300 w-16 text-center border-b border-slate-200/60 dark:border-slate-800/60 rounded-tr-xl">م</th>
-                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60">الرتبة / الاسم</th>
+                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60">الدرجة / الاسم</th>
                                     <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center">الجهة</th>
                                     <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center">النتيجة</th>
                                     <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center">رقم الشرطة</th>

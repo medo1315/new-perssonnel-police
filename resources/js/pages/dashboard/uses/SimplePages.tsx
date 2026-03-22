@@ -23,7 +23,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { ReactSelect } from '../../../components/ui/react-select-wrapper';
 import { toast } from 'sonner';
 import type { Personnel } from '@/types';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { DATA_FIELDS, PERSONNEL_DATA_CATEGORIES } from '@/pages/dashboard/utils/personnelDataFields';
 import { calculateDetailedService, formatDetailedAge, formatDetailedService } from '@/pages/dashboard/contexts/AppContext';
 import { arabicIncludes } from '@/pages/dashboard/utils/arabicSearch';
@@ -234,7 +234,7 @@ export function EvaluationsPage() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `تقييمات_${new Date().toLocaleDateString('ar-EG').replace(/\//g, '-')}.csv`;
+    link.download = `تقييمات_${formatDateArabic(new Date()).replace(/\//g, '-')}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -372,13 +372,13 @@ export function EvaluationsPage() {
 
       <div className="flex flex-wrap items-center justify-end gap-2 text-right">
         <Badge variant="secondary" className="px-3 py-1 text-sm">
-          إجمالي المستحقين: {totalEligible}
+          إجمالي المستحقين: {toArabicNumerals(totalEligible)}
         </Badge>
         <Badge variant="outline" className="px-3 py-1 text-sm">
-          تم تقييمهم: {completedCount}
+          تم تقييمهم: {toArabicNumerals(completedCount)}
         </Badge>
         <Badge className="px-3 py-1 text-sm">
-          متبقٍ للتقييم: {pendingCount}
+          متبقٍ للتقييم: {toArabicNumerals(pendingCount)}
         </Badge>
       </div>
 
@@ -439,12 +439,12 @@ export function EvaluationsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-col">
                       <span className="font-semibold text-slate-800">{person.name}</span>
-                      <span className="text-slate-500 text-xs">رقم الشرطة: {person.policeNumber || '-'}</span>
+                      <span className="text-slate-500 text-xs">رقم الشرطة: {toArabicNumerals(person.policeNumber || '-')}</span>
                     </div>
                     <div className="flex items-center gap-3 text-xs">
                       <Badge variant="outline">القرار: {record.decision}</Badge>
                       <Badge variant="outline">التقييم: {record.rating}</Badge>
-                      <span className="text-slate-500">تم في {new Date(record.evaluatedAt).toLocaleString('ar-EG')}</span>
+                      <span className="text-slate-500">تم في {formatDateArabic(record.evaluatedAt)}</span>
                     </div>
                   </div>
                   {record.notes && (
@@ -481,7 +481,7 @@ export function EvaluationsPage() {
                 </div>
                 <div>
                   <span className="text-slate-600">رقم الشرطة: </span>
-                  <span className="font-medium">{selectedPerson.policeNumber}</span>
+                  <span className="font-medium">{toArabicNumerals(selectedPerson.policeNumber)}</span>
                 </div>
                 <div>
                   <span className="text-slate-600">فترة الخدمة: </span>
@@ -650,9 +650,7 @@ export function ObservationsPage() {
       subDepartment: record.subDepartment || '-',
       decisionNumber: record.decisionNumber || '-',
       decisionYear: record.decisionYear || '-',
-      placementDate: record.placementDate
-        ? new Date(record.placementDate).toLocaleDateString('ar-EG')
-        : '-',
+      placementDate: formatDateArabic(record.placementDate),
       placementReason: record.placementReason || '-',
       lastReportDate: record.lastReportDate || '-',
       notes: record.notes || '-',
@@ -710,7 +708,7 @@ export function ObservationsPage() {
         title: 'تاريخ الوضع',
         data: 'placementDate',
         className: 'text-right',
-        render: (data: any) => `<span class="font-mono text-sm">${toArabicNumerals(data)}</span>`
+        render: (data: any) => `<span class="font-mono text-sm">${formatDateArabic(data)}</span>`
       },
       {
         title: 'تاريخ آخر تقرير',
@@ -813,7 +811,7 @@ export function ObservationsPage() {
       'الجهة الفرعية': record.subDepartment || '-',
       'رقم القرار': record.decisionNumber,
       'سنة القرار': record.decisionYear,
-      'تاريخ الوضع': new Date(record.placementDate).toLocaleDateString('ar-EG'),
+      'تاريخ الوضع': formatDateArabic(record.placementDate),
       'تاريخ آخر تقرير': record.lastReportDate || '-',
       'سبب الوضع': record.placementReason,
       'ملاحظات': record.notes || '-',
@@ -1046,16 +1044,10 @@ export function DriversPage() {
         subDepartment: person.subDepartment || '-',
         governorate: person.governorate || '-',
         appointment: driver.appointment || '-',
-        appointmentDate: driver.appointmentDate
-          ? new Date(driver.appointmentDate).toLocaleDateString('ar-EG')
-          : '-',
+        appointmentDate: formatDateArabic(driver.appointmentDate),
         licenseCategory: driver.licenseCategory || '-',
-        licenseIssueDate: driver.licenseIssueDate
-          ? new Date(driver.licenseIssueDate).toLocaleDateString('ar-EG')
-          : '-',
-        licenseExpiryDate: driver.licenseExpiryDate
-          ? new Date(driver.licenseExpiryDate).toLocaleDateString('ar-EG')
-          : '-',
+        licenseIssueDate: formatDateArabic(driver.licenseIssueDate),
+        licenseExpiryDate: formatDateArabic(driver.licenseExpiryDate),
         licenseImage: driver.licenseImage || null,
         forceStatus: driver.forceStatus || '-',
         liftReason: driver.liftReason || '-',
@@ -1103,7 +1095,7 @@ export function DriversPage() {
     }
 
     exportToCsv(
-      `السائقين_${new Date().toLocaleDateString('ar-EG').replace(/\//g, '-')}.csv`,
+      `السائقين_${formatDateArabic(new Date()).replace(/\//g, '-')}.csv`,
       tableData.map((row) => ({
         'الاسم': row.name,
         'رقم الشرطة': row.policeNumber,
@@ -1160,13 +1152,13 @@ export function DriversPage() {
         title: 'تاريخ إصدار الرخصة',
         data: 'licenseIssueDate',
         className: 'text-right whitespace-nowrap',
-        render: (data: any) => `<span class="font-mono text-xs">${toArabicNumerals(data)}</span>`
+        render: (data: any) => `<span class="font-mono text-xs">${formatDateArabic(data)}</span>`
       },
       {
         title: 'تاريخ انتهاء الرخصة',
         data: 'licenseExpiryDate',
         className: 'text-right whitespace-nowrap',
-        render: (data: any) => `<span class="font-mono text-xs font-semibold text-red-600 dark:text-red-400">${toArabicNumerals(data)}</span>`
+        render: (data: any) => `<span class="font-mono text-xs font-semibold text-red-600 dark:text-red-400">${formatDateArabic(data)}</span>`
       },
       {
         title: 'مرفق الرخصة',
@@ -1620,7 +1612,7 @@ export function ReportsPage() {
         : 'تقرير_الدرجات';
 
     exportToCsv(
-      `${baseFileName}_${new Date().toLocaleDateString('ar-EG').replace(/\//g, '-')}.csv`,
+      `${baseFileName}_${formatDateArabic(new Date()).replace(/\//g, '-')}.csv`,
       dataToExport
     );
   }, [activeTab, personnelTableData, reportTableData, selectedReportCategoryLabel, showResults]);

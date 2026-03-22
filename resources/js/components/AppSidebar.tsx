@@ -39,6 +39,14 @@ import {
     EyeOff,
     TrendingUp,
     Clock,
+    AlertTriangle,
+    ShieldAlert,
+    Award,
+    Banknote,
+    Stethoscope,
+    MessageSquareWarning,
+    Gavel,
+    Printer,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { Badge } from './ui/badge';
@@ -72,6 +80,7 @@ export function AppSidebar() {
     // State for collapsible sections
     const [mainMenuOpen, setMainMenuOpen] = useState(true);
     const [dataMenuOpen, setDataMenuOpen] = useState(true);
+    const [inquiryMenuOpen, setInquiryMenuOpen] = useState(true);
     const [infoMenuOpen, setInfoMenuOpen] = useState(true);
     const [settingsMenuOpen, setSettingsMenuOpen] = useState(true);
     const mainMenuItems = [
@@ -81,7 +90,10 @@ export function AppSidebar() {
         { routeName: 'departments.default-sub-departments', href: route('departments.default-sub-departments'), label: 'الأقسام الفرعية', icon: Database, permission: 'view-department-overview' },
         { routeName: 'persons.add', href: route('persons.add'), label: 'إضافة فرد', icon: UserPlus, permission: 'add-personnel' },
         { routeName: 'persons.index', href: route('persons.index'), label: 'إدارة الأفراد', icon: Users, permission: 'view-personnel' },
+    ];
 
+    const inquiryMenuItems = [
+        { routeName: 'personnel.inquiry', href: route('personnel.inquiry'), label: 'الإستعلامات', icon: FileSearch, permission: 'view-personnel' },
     ];
 
     const dataMenuItems = [
@@ -104,12 +116,14 @@ export function AppSidebar() {
         { routeName: 'users.index', href: route('users.index'), label: 'إدارة المستخدمين', icon: UserCog, permission: 'view-users' },
         { routeName: 'reminders.index', href: route('reminders.index'), label: 'التنبيهات والمتابعة', icon: Clock, permission: 'view-reminders' },
         { routeName: 'notifications.settings', href: route('notifications.settings'), label: 'إدارة الإشعارات', icon: Bell, permission: 'manage-notification-settings' },
+        { routeName: 'settings.print', href: route('settings.print'), label: 'إعدادات الطباعة والنظام', icon: Printer, permission: 'manage-settings' },
         { routeName: 'backup.index', href: route('backup.index'), label: 'النسخ الاحتياطي', icon: HardDrive, permission: 'manage-backup' },
         { routeName: 'activity-log.*', href: route('activity-log.index'), label: 'سجل النشاط', icon: Activity, permission: 'view-activity-logs' },
     ];
 
     // Filter menu items based on permissions
     const visibleMainItems = mainMenuItems.filter(item => !item.permission || can(item.permission));
+    const visibleInquiryItems = inquiryMenuItems.filter(item => !item.permission || can(item.permission));
     const visibleDataItems = dataMenuItems.filter(item => !item.permission || can(item.permission));
     const visibleInfoItems = infoMenuItems.filter(item => !item.permission || can(item.permission));
     const visibleSettingsItems = settingsItems.filter(item => !item.permission || can(item.permission));
@@ -172,11 +186,11 @@ export function AppSidebar() {
                         />
                     </div>
                     <div className="flex-1 overflow-hidden group-data-[collapsible=icon]:hidden">
-                        <p className="truncate text-base font-bold text-slate-900 dark:text-slate-100">
-                            شئون الأفراد
+                        <p className="truncate text-base font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
+                            {page.props.defaultDepartment?.name || ''}
                         </p>
                         <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
-                            إدارة تدريب قوات الأمن
+                            {page.props.defaultDepartment?.header_center_text?.split('\n')[0] || ''}
                         </p>
                     </div>
                     <SidebarTrigger className="mr-auto flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-200 group-data-[collapsible=icon]:mr-0 hover:bg-slate-200/60 dark:hover:bg-slate-800">
@@ -191,11 +205,11 @@ export function AppSidebar() {
                             <div className="flex cursor-pointer flex-col items-center justify-center gap-3 group-data-[collapsible=icon]:gap-0">
                                 {/* الصورة */}
                                 <Avatar className="h-24 w-24 border-3 border-blue-300 shadow-xl ring-4 ring-blue-100 transition-all duration-300 group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:w-9 group-data-[collapsible=icon]:border-2 group-data-[collapsible=icon]:border-blue-400 group-data-[collapsible=icon]:ring-1">
-                                    <AvatarFallback className="bg-gradient-to-br from-blue-600 to-blue-700 p-4 text-white group-data-[collapsible=icon]:p-1">
+                                    <AvatarFallback className="bg-gradient-to-br from-blue-600 to-blue-700 text-white group-data-[collapsible=icon]:p-1">
                                         <img
-                                            src={LogoIcon}
+                                            src={page.props.defaultDepartment?.logo ? `/storage/${page.props.defaultDepartment.logo}` : (page.props.systemLogo ? `/storage/${page.props.systemLogo}` : LogoIcon)}
                                             alt="User Logo"
-                                            className="h-full w-full object-contain"
+                                            className="h-full w-full object-cover"
                                         />
                                     </AvatarFallback>
                                 </Avatar>
@@ -275,6 +289,43 @@ export function AppSidebar() {
                                 <SidebarGroupContent>
                                     <SidebarMenu className="mt-1 space-y-1.5 group-data-[collapsible=icon]:space-y-2">
                                         {visibleMainItems.map(renderMenuItem)}
+                                    </SidebarMenu>
+                                </SidebarGroupContent>
+                            </CollapsibleContent>
+                        </SidebarGroup>
+                    </Collapsible>
+                )}
+
+                {/* الاستعلامات */}
+                {visibleInquiryItems.length > 0 && (
+                    <Collapsible
+                        open={inquiryMenuOpen}
+                        onOpenChange={setInquiryMenuOpen}
+                        className="border-b border-slate-200/60 dark:border-slate-700"
+                    >
+                        <SidebarGroup className="group-data-[collapsible=icon]:p-0">
+                            <CollapsibleTrigger className="w-full group-data-[collapsible=icon]:hidden">
+                                <SidebarGroupLabel className="group flex cursor-pointer items-center justify-between rounded-lg px-4 py-2 text-right text-xs font-bold tracking-wide text-slate-500 uppercase transition-all duration-200 hover:bg-orange-50/50 hover:text-orange-600 dark:text-slate-400 dark:hover:bg-orange-900/10 dark:hover:text-orange-400">
+                                    <span className="flex-1 text-right text-sm">
+                                        الاستعلامات
+                                    </span>
+                                    <div
+                                        className="ml-2 transition-transform duration-300 ease-in-out"
+                                        style={{
+                                            transform: inquiryMenuOpen
+                                                ? 'rotate(0deg)'
+                                                : 'rotate(90deg)',
+                                        }}
+                                    >
+                                        <ChevronDown className="h-4 w-4" />
+                                    </div>
+                                </SidebarGroupLabel>
+                            </CollapsibleTrigger>
+                            <div className="mx-2 mb-2 hidden h-1 rounded-full bg-orange-500/20 group-data-[collapsible=icon]:block" />
+                            <CollapsibleContent className="transition-all duration-300 ease-in-out">
+                                <SidebarGroupContent>
+                                    <SidebarMenu className="mt-1 space-y-1.5 group-data-[collapsible=icon]:space-y-2">
+                                        {visibleInquiryItems.map(renderMenuItem)}
                                     </SidebarMenu>
                                 </SidebarGroupContent>
                             </CollapsibleContent>

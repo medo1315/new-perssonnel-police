@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { route } from 'ziggy-js';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -197,11 +197,11 @@ export default function RemindersPage({ reminders }: Props) {
                                                 }`}>
                                                 <Calendar className="w-6 h-6 opacity-60" />
                                                 <div className="text-xl font-black">
-                                                    {new Date(reminder.remind_at).toLocaleDateString('ar-EG-u-nu-arab', { day: 'numeric', month: 'short' })}
+                                                    {formatDateArabic(reminder.remind_at)}
                                                 </div>
                                                 <div className="text-sm font-bold flex items-center gap-1">
                                                     <Clock className="w-3 h-3" />
-                                                    {new Date(reminder.remind_at).toLocaleTimeString('ar-EG-u-nu-arab', { hour: '2-digit', minute: '2-digit' })}
+                                                    {toArabicNumerals(new Date(reminder.remind_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }))}
                                                 </div>
                                                 {isExpired(reminder.remind_at) && reminder.is_active && (
                                                     <Badge variant="destructive" className="mt-2 animate-pulse">متأخر</Badge>

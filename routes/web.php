@@ -19,6 +19,7 @@ use App\Http\Controllers\TeamController;
 use App\Http\Controllers\VacationController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\CourseTypeController;
+use App\Http\Controllers\SettingsController;
 
 Route::get('/', function () {
     return redirect()->route('dashboard');
@@ -60,6 +61,8 @@ Route::middleware(['auth'])->group(function () {
         // Secret Monitoring
         Route::get('secret-monitoring', [\App\Http\Controllers\SecretMonitoringController::class, 'index'])->name('secret-monitoring.index')->middleware('permission:view-secret-monitoring');
         Route::post('secret-monitoring/store', [\App\Http\Controllers\SecretMonitoringController::class, 'store'])->name('secret-monitoring.store')->middleware('permission:add-secret-monitoring');
+        Route::post('secret-monitoring/update/{id}', [\App\Http\Controllers\SecretMonitoringController::class, 'update'])->name('secret-monitoring.update')->middleware('permission:add-secret-monitoring');
+        Route::delete('secret-monitoring/destroy/{id}', [\App\Http\Controllers\SecretMonitoringController::class, 'destroy'])->name('secret-monitoring.destroy')->middleware('permission:add-secret-monitoring');
 
         // Cultural Parade
         Route::get('cultural-parade', function() {
@@ -108,6 +111,9 @@ Route::middleware(['auth'])->group(function () {
             Route::get('personnel/stats','stats')->name('persons.stats');
             Route::get('api/personnel', 'search')->name('personnel.search');
             Route::get('personnel/export-pdf', 'exportPdf')->name('personnel.export-pdf');
+            Route::get('personnel/print-preview', 'printPreview')->name('personnel.print-preview');
+            Route::get('personnel/inquiry', 'inquiry')->name('personnel.inquiry');
+            Route::get('api/personnel/inquiry-data', 'inquiryData')->name('personnel.inquiry.data');
             Route::post('personnel/export-custom-pdf', 'exportCustomPdf')->name('personnel.export-custom-pdf');
         });
         
@@ -115,6 +121,7 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware('permission:view-personnel-details')->group(function(){
             Route::get('personnel/view/{id}', 'view')->name('personnel.view');
             Route::get('api/personnel/{id}', 'show')->name('personnel.show');
+            Route::get('api/personnel/{id}/raw', 'getRaw')->name('personnel.raw');
             Route::get('api/personnel/{id}/ledger-entries', 'getPersonLedgerEntries')->name('personnel.ledger-entries');
             Route::get('api/personnel/{id}/records', 'getPersonRecords')->name('personnel.records');
             Route::get('api/personnel/{id}/record-counts', 'getPersonRecordCounts')->name('personnel.record-counts');
@@ -133,6 +140,10 @@ Route::middleware(['auth'])->group(function () {
         
         // Delete personnel
         Route::delete('personnel/{id}', 'destroy')->name('personnel.destroy')->middleware('permission:delete-personnel');
+        
+        // Remove driver status (without deleting the person)
+        Route::put('personnel/{id}/remove-driver', 'removeDriver')->name('personnel.remove-driver')->middleware('permission:edit-personnel');
+
     });
     
     // Department Management
@@ -156,20 +167,33 @@ Route::middleware(['auth'])->group(function () {
         Route::middleware('permission:view-ledgers')->group(function(){
             Route::get('ledgers','index')->name('ledgers.index');
             Route::get('ledgers/all','all')->name('ledgers.all');
-            Route::get('ledgers/alimony-report','alimonyReport')->name('ledgers.alimony-report');
-            Route::get('api/ledgers/alimony-report-data','alimonyReportData')->name('ledgers.alimony-report-data');
-            Route::get('ledgers/disease-reporting-report','diseaseReportingReport')->name('ledgers.disease-reporting-report');
-            Route::get('api/ledgers/disease-reporting-report-data','diseaseReportingReportData')->name('ledgers.disease-reporting-report-data');
-            Route::get('ledgers/medical-active-report','medicalActiveReport')->name('ledgers.medical-active-report');
-            Route::get('api/ledgers/medical-active-report-data','medicalActiveReportData')->name('ledgers.medical-active-report-data');
             Route::get('ledgers/category/{category}','categoryView')->name('ledgers.category');
             Route::get('ledgers/{id}','viewLedger')->name('ledgers.view');
+        });
+
+        // Specialized Reports (Moved out of ledgers. prefix to have separate identity)
+        Route::middleware('permission:view-ledgers')->group(function() {
+            Route::prefix('specialized-reports')->group(function() {
+                Route::get('alimony',[LedgersController::class, 'alimonyReport'])->name('reports.alimony');
+                Route::get('disease-reporting',[LedgersController::class, 'diseaseReportingReport'])->name('reports.disease');
+                Route::get('incentive-bonuses',[LedgersController::class, 'incentiveBonusesReport'])->name('reports.incentive');
+                Route::get('medical-active', [LedgersController::class, 'medicalActiveReport'])->name('reports.medical');
+                Route::get('complaints', [LedgersController::class, 'viewLedger'])->defaults('id', 'complaints-ledger')->name('reports.complaints');
+                Route::get('judicial-follow-up', [LedgersController::class, 'viewLedger'])->defaults('id', 'judicial-follow-up-ledger')->name('reports.judicial');
+            });
+
+            Route::prefix('api/specialized-reports')->group(function() {
+                Route::get('alimony-data', [LedgersController::class, 'alimonyReportData'])->name('reports.alimony.data');
+                Route::get('disease-reporting-data', [LedgersController::class, 'diseaseReportingReportData'])->name('reports.disease.data');
+                Route::get('incentive-bonuses-data', [LedgersController::class, 'incentiveBonusesReportData'])->name('reports.incentive.data');
+                Route::get('medical-active-data', [LedgersController::class, 'medicalActiveReportData'])->name('reports.medical.data');
+            });
         });
         
         // View ledger entries
         Route::middleware('permission:view-ledger-entries')->group(function(){
             Route::get('api/ledgers/{id}/entries/count', 'getEntriesCount')->name('ledgers.entries.count');
-            Route::get('api/ledgers/{id}/weapons-ban-counts', 'getWeaponsBanCounts')->name('ledgers.weapons-ban-counts');
+            Route::get('api/ledgers/{id}/status-counts', 'getLedgerStatusCounts')->name('ledgers.status-counts');
             Route::get('api/ledgers/{id}/entries', 'getEntries')->name('ledgers.entries.index');
             Route::get('api/ledgers/{id}/definition', 'getDefinition')->name('ledgers.definition');
             Route::get('api/ledgers/{id}/entries/{entryId}', 'getEntry')->name('ledgers.entries.show');
@@ -347,6 +371,12 @@ Route::middleware(['auth'])->group(function () {
         Route::post('api/course-types', 'store')->name('course-types.store');
         Route::patch('api/course-types/{courseType}', 'update')->name('course-types.update');
         Route::delete('api/course-types/{courseType}', 'destroy')->name('course-types.destroy');
+    });
+    // Settings Management
+    Route::controller(SettingsController::class)->group(function () {
+        Route::get('settings/print', 'printSettings')->name('settings.print')->middleware('permission:manage-settings');
+        Route::put('api/settings/department/{id}/print', 'updateDepartmentPrintSettings')->name('api.settings.department.print')->middleware('permission:manage-settings');
+        Route::post('api/settings/system-logo', 'updateSystemLogo')->name('api.settings.system-logo')->middleware('permission:manage-settings');
     });
 });
 

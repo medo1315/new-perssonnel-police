@@ -5,7 +5,7 @@ import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { CustomDataTable } from '@/components/ui/data-table';
-import { Calendar, ClipboardList, AlertCircle, Search, Download, ShieldAlert, Filter } from 'lucide-react';
+import { ClipboardList, Search, Download, ShieldAlert, Filter, Printer } from 'lucide-react';
 import { usePermissions } from '@/hooks/usePermissions';
 import { type SharedData } from '@/types';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
@@ -141,17 +141,117 @@ export default function Evaluation() {
   const currentYear = new Date().getFullYear() - 1;
   const lastThreeYears = Array.from({ length: 3 }, (_, i) => currentYear - i);
 
-  const exportToPDF = () => {
-    const params = new URLSearchParams();
-    if (filtersRef.current.rank) params.append('rank_id', filtersRef.current.rank);
-    if (filtersRef.current.department) params.append('department_id', filtersRef.current.department);
-    if (filtersRef.current.sub_department) params.append('sub_department_id', filtersRef.current.sub_department);
-    if (filtersRef.current.search) params.append('search', filtersRef.current.search);
+  const [isPrinting, setIsPrinting] = useState(false);
 
-    const queryString = params.toString();
-    const url = queryString ? `${route('dashboard.evaluation.report')}?${queryString}` : route('dashboard.evaluation.report');
-    router.visit(url);
+  const handlePrint = async () => {
+    setIsPrinting(true);
+    try {
+      const params = new URLSearchParams();
+      if (filtersRef.current.rank) params.append('rank_id', filtersRef.current.rank);
+      if (filtersRef.current.department) params.append('department_id', filtersRef.current.department);
+      if (filtersRef.current.sub_department) params.append('sub_department_id', filtersRef.current.sub_department);
+      if (filtersRef.current.search) params.append('search', filtersRef.current.search);
+
+      const queryString = params.toString();
+      const url = queryString
+        ? `${route('dashboard.evaluation.report')}?${queryString}&format=json`
+        : `${route('dashboard.evaluation.report')}?format=json`;
+
+      const response = await fetch(url, {
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'include',
+      });
+
+      if (!response.ok) throw new Error('فشل جلب البيانات');
+      const data = await response.json();
+      const personnel: any[] = data.personnel || [];
+      const fetchedYears: number[] = data.lastThreeYears || lastThreeYears;
+
+      const tableRows = personnel.map((p, index) => `
+        <tr>
+          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(index + 1)}</td>
+          <td style="border:1px solid #000; padding:6px 4px; text-align:right; font-weight:900; font-size:13px; padding-right:8px; white-space:nowrap">${p.name}</td>
+          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${p.rank || '-'}</td>
+          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(p.police_number || '-')}</td>
+          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${p.sub_department || '-'}</td>
+          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:11px">${p.hire_date ? formatDateArabic(p.hire_date) : '-'}</td>
+          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:11px">${toArabicNumerals(p.actual_years_of_service || '-')}</td>
+          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:11px">${toArabicNumerals(p.years_of_service_30_6 || '-')}</td>
+          ${fetchedYears.map(year => `<td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(p['eval_' + year] || '-')}</td>`).join('')}
+          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${p.decision || '-'}</td>
+          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-size:11px">${p.notes || '-'}</td>
+        </tr>
+      `).join('');
+
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) return;
+
+      printWindow.document.write(`
+        <html dir="rtl">
+        <head>
+          <title>قائمة الأفراد المستحقين للتقييم</title>
+          <style>
+            @page { size: A4 landscape; margin: 10mm; }
+            @media print {
+              .no-print { display: none !important; }
+            }
+            body { font-family: 'Arial', sans-serif; margin: 0; padding: 10px; direction: rtl; }
+            h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 900; }
+            table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 12px; }
+            th { border: 1px solid #000; background: #f0f0f0; padding: 7px 4px; font-weight: bold; font-size: 12px; text-align: center; }
+            td { border: 1px solid #000; padding: 5px 4px; }
+            .no-print-btn {
+              position: fixed;
+              top: 20px;
+              left: 20px;
+              padding: 10px 20px;
+              background: #ef4444;
+              color: white;
+              border: none;
+              border-radius: 8px;
+              cursor: pointer;
+              font-weight: bold;
+              z-index: 9999;
+            }
+          </style>
+        </head>
+        <body>
+          <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
+          <h2>قائمة الأفراد المستحقين للتقييم السنوي لعام ${toArabicNumerals(new Date().getFullYear())}</h2>
+          <table dir="rtl">
+            <thead>
+              <tr>
+                <th style="width:30px">م</th>
+                <th>الاسم</th>
+                <th style="width:80px">الدرجة</th>
+                <th style="width:80px">رقم الشرطة</th>
+                <th>الجهة</th>
+                <th style="width:90px">تاريخ التعيين</th>
+                <th style="width:110px">المدة الفعلية</th>
+                <th style="width:110px">المدة حتى ٣٠-٦</th>
+                ${fetchedYears.map(year => `<th style="width:55px">تقييم ${toArabicNumerals(year)}</th>`).join('')}
+                <th style="width:80px">القرار</th>
+                <th>ملاحظات</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRows}
+            </tbody>
+          </table>
+        </body>
+        </html>
+      `);
+      printWindow.document.close();
+      printWindow.focus();
+      setTimeout(() => { printWindow.print(); }, 500);
+    } catch (error) {
+      console.error('Print error:', error);
+      alert('حدث خطأ أثناء تجهيز الطباعة');
+    } finally {
+      setIsPrinting(false);
+    }
   };
+
 
   if (!can('view-ledgers')) {
     return (
@@ -231,12 +331,13 @@ export default function Evaluation() {
                 <Download className="w-4 h-4" />
               </Button>
               <Button
-                className="bg-red-600 hover:bg-red-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base"
-                onClick={exportToPDF}
+                className="bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base shadow-sm shadow-blue-500/20 hover:shadow-md hover:shadow-blue-500/30 transition-all duration-200 disabled:opacity-60"
+                onClick={handlePrint}
+                disabled={isPrinting}
               >
-                <span className="hidden sm:inline">تصدير إلى PDF</span>
-                <span className="sm:hidden">PDF</span>
-                <Download className="w-4 h-4" />
+                <Printer className="w-4 h-4" />
+                <span className="hidden sm:inline">{isPrinting ? 'جاري التجهيز...' : 'طباعة الكشف'}</span>
+                <span className="sm:hidden">طباعة</span>
               </Button>
             </div>
 

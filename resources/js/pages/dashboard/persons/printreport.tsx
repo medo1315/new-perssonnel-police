@@ -1,5 +1,5 @@
 import { DashboardLayout } from '@/layouts/dashboard-layout';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 
 import React, { useMemo, useRef } from 'react';
 import './PrintStyles.css';
@@ -28,11 +28,7 @@ export default function PrintReport() {
 
     const contentRef = useRef<HTMLDivElement>(null);
     const todayDate = useMemo(
-        () => new Date().toLocaleDateString('ar-EG-u-nu-arab', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }),
+        () => formatDateArabic(new Date()),
         [],
     );
 
@@ -85,7 +81,7 @@ export default function PrintReport() {
                     <div ref={contentRef} className="a4-page-container">
 
                         <div className="flex flex-row items-center justify-between header-container">
-                            <h1 className="text-xl text-center w-40 leading-relaxed">الإدارة العامة لتدريب قوات الأمن</h1>
+                            <h1 className="text-xl text-center w-40 leading-relaxed">{/* Removed hardcoded department */}</h1>
                             <div className="flex flex-col items-center justify-center">
                                 <h1 className="text-2xl font-bold text-center mb-2">مذكرة معلومات الموظفين</h1>
                                 <h2 className="text-xl text-center">تاريخ المذكرة : {todayDate}</h2>
@@ -138,7 +134,7 @@ export default function PrintReport() {
                             <div className="p-4 flex flex-col gap-4 ">
                                 <div className="flex flex-col items-start justify-center">
                                     <h1 className="text-[15px] font-bold text-right">الجهة</h1>
-                                    <h1 className="text-[15px] text-right">الإدارة العامة لتدريب قوات الأمن</h1>
+                                    <h1 className="text-[15px] text-right"></h1>
                                 </div>
 
 

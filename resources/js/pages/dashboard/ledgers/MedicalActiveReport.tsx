@@ -8,8 +8,10 @@ import { CustomDataTable } from '@/components/ui/data-table';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
-    Activity, ClipboardList, Printer, Plus, Eye, ArrowRight, User, Pencil, Trash2
+    Activity, ClipboardList, Printer, Plus, Eye, ArrowRight, User, Pencil, Trash2, Archive, History, RotateCcw, CheckCircle, Search, FileText, Stethoscope, X
 } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import axios from 'axios';
@@ -32,6 +34,10 @@ interface Props {
 export default function MedicalActiveReport({ ledger }: Props) {
     const [data, setData] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
+    const [currentTab, setCurrentTab] = useState('active');
+    const [counts, setCounts] = useState({ active: 0, archive: 0, total: 0 });
+    const [selectedPerson, setSelectedPerson] = useState<any>(null);
+    const [detailsOpen, setDetailsOpen] = useState(false);
 
     // Edit states
     const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -41,12 +47,22 @@ export default function MedicalActiveReport({ ledger }: Props) {
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [entryIdToDelete, setEntryIdToDelete] = useState<number | null>(null);
 
-    const fetchData = async () => {
+    // Search states
+    const [searchTerm, setSearchTerm] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
+
+    const fetchData = async (status = currentTab, search = searchQuery) => {
         setLoading(true);
         try {
-            const response = await axios.get(route('ledgers.medical-active-report-data'));
+            const response = await axios.get(route('reports.medical.data'), {
+                params: { status, search }
+            });
             if (response.data.success) {
                 setData(response.data.data || []);
+                if (response.data.counts) {
+                    setCounts(response.data.counts);
+                }
+                return response.data.data || [];
             }
         } catch (err) {
             console.error('Error fetching medical report:', err);
@@ -57,22 +73,52 @@ export default function MedicalActiveReport({ ledger }: Props) {
     };
 
     useEffect(() => {
-        fetchData();
-    }, []);
+        const timer = setTimeout(() => {
+            setSearchQuery(searchTerm);
+        }, 500);
+        return () => clearTimeout(timer);
+    }, [searchTerm]);
+
+    useEffect(() => {
+        fetchData(currentTab, searchQuery);
+    }, [currentTab, searchQuery]);
 
     const handleDelete = async () => {
         if (!entryIdToDelete) return;
         try {
-            const response = await axios.delete(`/api/ledgers/medical-decisions-ledger/entries/${entryIdToDelete}`);
+            const response = await axios.delete(route('ledgers.entries.delete', { id: 'medical-decisions-ledger', entryIndex: entryIdToDelete }));
             if (response.data.success) {
                 toast.success('تم حذف القيد بنجاح');
-                fetchData();
+                const newData = await fetchData();
+                if (selectedPerson) {
+                    const updated = newData.find((p: any) => p.person_id_real === selectedPerson.person_id_real);
+                    if (updated) setSelectedPerson(updated);
+                    else setDetailsOpen(false);
+                }
             }
         } catch (error) {
             toast.error('حدث خطأ أثناء الحذف');
         } finally {
             setDeleteDialogOpen(false);
             setEntryIdToDelete(null);
+        }
+    };
+
+    const handleArchiveToggle = async (entryId: number, archive: boolean) => {
+        try {
+            const response = await axios.put(route('ledgers.entries.update', { id: 'medical-decisions-ledger', entryIndex: entryId }), {
+                is_archived: archive
+            });
+            if (response.data.success) {
+                toast.success(archive ? 'تم نقل القيد للأرشيف' : 'تم استعادة القيد');
+                const newData = await fetchData();
+                if (selectedPerson) {
+                    const updated = newData.find((p: any) => p.person_id_real === selectedPerson.person_id_real);
+                    if (updated) setSelectedPerson(updated);
+                }
+            }
+        } catch (error) {
+            toast.error('حدث خطأ أثناء العملية');
         }
     };
 
@@ -96,20 +142,23 @@ export default function MedicalActiveReport({ ledger }: Props) {
             'تاريخ التجديد': 'width: 100px;'
         };
 
-        const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:10px;background:#f8f9fa;font-weight:bold;font-size:14px;text-align:center;${columnStyles[h] || ''}">${h}</th>`).join('');
+        const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:6px 2px;background:#f1f5f9;font-weight:900;font-size:11pt;text-align:center;${columnStyles[h] || ''}">${h}</th>`).join('');
 
         const bodyRows = data.map((row: any, idx: number) => {
+            const rank = row.rank?.title || row.person_rank || '-';
+            const name = row.name || row.person_name || '-';
+            const subDept = row.sub_department?.name || row.person_sub_dept || '-';
             const durationArr = row.decisionDuration ? toArabicNumerals(String(row.decisionDuration)) + ' شهور' : 'ساري';
 
             return `<tr>
-                <td style="border:1px solid #000;padding:8px;text-align:center;font-weight:bold;">${toArabicNumerals(idx + 1)}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;">${row.person_rank || '-'}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:right;font-weight:bold;padding-right:10px;">${row.person_name || '-'}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;">${row.person_sub_dept || row.workUnit || '-'}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;">${row.commissionResult || '-'}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;">${formatDateArabic(row.lastDecisionDate) || '-'}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;">${durationArr}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;">${formatDateArabic(row.renewalDate) || 'قرار ساري'}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${toArabicNumerals(idx + 1)}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${rank}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:right;font-weight:bold;font-size:15px;padding-right:6px;white-space:nowrap">${name}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${subDept}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${row.commissionResult || '-'}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${row.lastDecisionDate ? formatDateArabic(row.lastDecisionDate) : '-'}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${durationArr}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${row.renewalDate ? formatDateArabic(row.renewalDate) : 'قرار ساري'}</td>
             </tr>`;
         }).join('');
 
@@ -120,34 +169,54 @@ export default function MedicalActiveReport({ ledger }: Props) {
                     <head>
                         <title>${reportTitle}</title>
                         <style>
-                            @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');
-                            body { font-family: 'Amiri', serif; padding: 20px; margin: 0; background-color: #fff; }
-                            .header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 15px; }
-                            .header h1 { margin: 0; font-size: 24px; font-weight: bold; }
-                            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-                            th, td { border: 1px solid #000; font-size: 13px; }
+                            @page { size: landscape; margin: 8mm; }
                             @media print {
-                                @page { size: A4 landscape; margin: 1cm; }
-                                body { padding: 0; }
-                                .no-print { display: none; }
+                                .no-print { display: none !important; }
+                                body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                                table { border: 2px solid #000 !important; }
+                                th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; }
+                            }
+                            body { font-family: 'Arial', 'Cairo', sans-serif; padding: 15px; background: white; color: black; }
+                            .header { text-align: center; margin-bottom: 20px; }
+                            .header h1 { margin: 0; font-size: 18pt; font-weight: 900; }
+                            table { width: 100%; border-collapse: collapse; border: 2px solid #000; table-layout: fixed; }
+                            th { border: 1px solid #000; background: #f1f5f9; padding: 6px 2px; font-weight: 900; font-size: 11pt; text-align: center; }
+                            td { border: 1px solid #000; padding: 4px 2px; vertical-align: middle; word-wrap: break-word; overflow-wrap: break-word; }
+                            p { margin: 0; }
+                            .no-print-btn {
+                                position: fixed;
+                                top: 20px;
+                                left: 20px;
+                                padding: 10px 20px;
+                                background: #ef4444;
+                                color: white;
+                                border: none;
+                                border-radius: 8px;
+                                cursor: pointer;
+                                font-weight: bold;
+                                z-index: 9999;
                             }
                         </style>
                     </head>
                     <body>
+                        <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
                         <div class="header">
-                            <h1>${reportTitle}</h1>
+                            <div style="display: flex; justify-content: center; align-items: center; direction: rtl;">
+                                <h1 style="text-decoration: none;">${reportTitle}</h1>
+                            </div>
                         </div>
                         <table>
                             <thead><tr>${headerRow}</tr></thead>
                             <tbody>${bodyRows}</tbody>
                         </table>
                         <div style="margin-top: 30px; text-align: right; font-weight: bold;">
-                            تحريراً في: ${formatDateArabic(new Date().toISOString().split('T')[0])}
+                            تحريراً في: ${formatDateArabic(new Date())}
                         </div>
                     </body>
                 </html>
             `);
             printWindow.document.close();
+            printWindow.focus();
             setTimeout(() => {
                 printWindow.print();
             }, 500);
@@ -160,52 +229,58 @@ export default function MedicalActiveReport({ ledger }: Props) {
             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1), orderable: false,
         },
         {
-            title: 'الدرجة', data: 'person_rank', className: 'font-bold text-slate-700 dark:text-slate-300',
+            title: 'الدرجة', data: 'rank', className: 'font-bold text-slate-700 dark:text-slate-300',
+            render: (val: any) => val?.title || '-'
         },
         {
-            title: 'الاسم', data: 'person_name', className: 'font-bold min-w-[200px]',
+            title: 'الاسم', data: 'name', className: 'font-bold min-w-[200px]',
             render: (data: string, _type: any, row: any) => `
                 <div class="flex flex-col">
-                    <span class="text-blue-600 hover:text-blue-800 cursor-pointer transition-colors font-bold" data-person-id="${row.person_id}">${data}</span>
-                    <span class="text-[10px] text-slate-400 font-normal">رقم الشرطة: ${toArabicNumerals(row.person_police_number)}</span>
+                    <span class="text-blue-600 hover:text-blue-800 cursor-pointer transition-colors font-bold" data-person-id="${row.person_id_real}">${data}</span>
+                    <span class="text-[10px] text-slate-400 font-normal">رقم الشرطة: ${toArabicNumerals(row.police_number)}</span>
                 </div>`
         },
         {
-            title: 'جهة العمل', data: 'person_sub_dept', className: 'text-center',
-            render: (val: any, _type: any, row: any) => val || row.workUnit || '-'
+            title: 'جهة العمل', data: 'sub_department', className: 'text-center',
+            render: (val: any) => val?.name || '-'
         },
         {
-            title: 'التشخيص الطبي', data: 'commissionResult', className: 'text-right min-w-[150px]',
+            title: 'التشخيص', data: 'commissionResult', className: 'text-right min-w-[150px]',
         },
         {
             title: 'تاريخ القرار', data: 'lastDecisionDate', className: 'text-center',
-            render: (val: any) => val ? `<span dir="rtl" class="inline-block">${toArabicNumerals(val)}</span>` : '-'
-        },
-        {
-            title: 'المدة', data: 'decisionDuration', className: 'text-center',
-            render: (val: any) => val ? `${toArabicNumerals(val)} شهر` : 'قرار ساري'
+            render: (val: any) => formatDateArabic(val)
         },
         {
             title: 'تجديد القرار', data: 'renewalDate', className: 'text-center font-bold',
-            render: (val: any) => val ? `<span dir="rtl" class="text-blue-600 inline-block">${toArabicNumerals(val)}</span>` : '<span class="text-green-600">قرار ساري</span>'
+            render: (val: any) => val ? `<span class="text-blue-600 inline-block font-bold">${formatDateArabic(val)}</span>` : '<span class="text-green-600">قرار ساري</span>'
+        },
+        {
+            title: 'السجل',
+            data: 'entries_count',
+            className: 'text-center',
+            render: (data: number, _type: any, row: any) => `
+                <button class="history-count-btn px-3 py-1 bg-purple-50 text-purple-700 border border-purple-100 rounded-full font-bold hover:bg-purple-100 transition-all cursor-pointer" data-person-id="${row.person_id_real}">
+                    ${toArabicNumerals(data)} قيد
+                </button>
+            `
         },
         {
             title: 'الإجراءات', data: null, orderable: false, className: 'text-center',
             render: (_: any, __: any, row: any) => {
-                const rowStr = JSON.stringify(row).replace(/"/g, '&quot;');
                 return `
                 <div class="flex items-center justify-center gap-1">
-                    <button class="edit-entry-btn p-1.5 rounded-lg hover:bg-blue-50 text-blue-600 transition-colors" data-entry-row="${rowStr}">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                    ${row.is_archived_actual ? `
+                    <button class="unarchive-entry-btn p-1.5 rounded-lg hover:bg-green-50 text-green-600 transition-colors" data-entry-id="${row.latest_entry_id}" title="استعادة">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
                     </button>
-                    <button class="delete-entry-btn p-1.5 rounded-lg hover:bg-red-50 text-red-600 transition-colors" data-entry-id="${row.id}">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                    ` : `
+                    <button class="archive-entry-btn p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 transition-colors" data-entry-id="${row.latest_entry_id}" title="أرشفة">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
                     </button>
-                    <button class="view-person-btn p-1.5 rounded-lg hover:bg-slate-50 text-slate-600 transition-colors" data-person-id="${row.person_id}">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                    </button>
+                    `}
                 </div>
-            `;
+                `;
             }
         }
     ];
@@ -231,11 +306,54 @@ export default function MedicalActiveReport({ ledger }: Props) {
                 return;
             }
 
+            // Archive
+            const archiveBtn = target.closest('.archive-entry-btn');
+            if (archiveBtn) {
+                handleArchiveToggle(Number(archiveBtn.getAttribute('data-entry-id')), true);
+                return;
+            }
+
+            // Unarchive
+            const unarchiveBtn = target.closest('.unarchive-entry-btn');
+            if (unarchiveBtn) {
+                handleArchiveToggle(Number(unarchiveBtn.getAttribute('data-entry-id')), false);
+                return;
+            }
+
             // View Profile
             const viewBtn = target.closest('.view-person-btn');
             if (viewBtn) {
                 const personId = viewBtn.getAttribute('data-person-id');
                 router.visit(`/personnel/view/${personId}`);
+                return;
+            }
+
+            // History Count Click
+            const countBtn = target.closest('.history-count-btn');
+            if (countBtn) {
+                const personId = countBtn.getAttribute('data-person-id');
+                const person = data.find(p => String(p.person_id_real) === personId);
+                if (person) {
+                    setSelectedPerson(person);
+                    setDetailsOpen(true);
+                }
+                return;
+            }
+
+            // History Edit from modal
+            const historyEditBtn = target.closest('.history-edit-btn');
+            if (historyEditBtn) {
+                const entryData = JSON.parse(historyEditBtn.getAttribute('data-entry') || '{}');
+                setSelectedEntry(entryData);
+                setEditDialogOpen(true);
+                return;
+            }
+
+            // History Delete from modal
+            const historyDeleteBtn = target.closest('.history-delete-btn');
+            if (historyDeleteBtn) {
+                setEntryIdToDelete(Number(historyDeleteBtn.getAttribute('data-entry-id')));
+                setDeleteDialogOpen(true);
                 return;
             }
 
@@ -247,7 +365,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
         };
         document.addEventListener('click', handleActionClick);
         return () => document.removeEventListener('click', handleActionClick);
-    }, []);
+    }, [data, selectedPerson]);
 
     return (
         <DashboardLayout>
@@ -289,19 +407,204 @@ export default function MedicalActiveReport({ ledger }: Props) {
                         </div>
                     </CardHeader>
                     <CardContent className="pt-6">
-                        <div className="rounded-xl overflow-hidden border border-slate-100 dark:border-slate-800">
-                            <CustomDataTable
-                                columns={tableColumns}
-                                data={data}
-                                options={{
-                                    pageLength: 25,
-                                    order: [[7, 'asc']] // Order by renewal date
-                                }}
-                            />
-                        </div>
+                        <Tabs defaultValue="active" onValueChange={setCurrentTab} className="w-full">
+                            <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
+                                <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl h-auto">
+                                    <TabsTrigger
+                                        value="active"
+                                        className="rounded-xl px-6 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-blue-600 data-[state=active]:shadow-sm transition-all flex items-center gap-2"
+                                    >
+                                        <CheckCircle className="w-4 h-4" />
+                                        ساري
+                                        <Badge variant="secondary" className="mr-2 bg-blue-50 text-blue-600 border-none px-2 h-5">
+                                            {toArabicNumerals(counts.active)}
+                                        </Badge>
+                                    </TabsTrigger>
+                                    <TabsTrigger
+                                        value="archive"
+                                        className="rounded-xl px-6 py-2.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm transition-all flex items-center gap-2"
+                                    >
+                                        <Archive className="w-4 h-4" />
+                                        الأرشيف
+                                        <Badge variant="secondary" className="mr-2 bg-amber-50 text-amber-600 border-none px-2 h-5">
+                                            {toArabicNumerals(counts.archive)}
+                                        </Badge>
+                                    </TabsTrigger>
+                                </TabsList>
+
+                                <div className="relative w-full md:w-80">
+                                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                                    <input
+                                        type="text"
+                                        className="w-full h-11 pr-10 pl-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-700 focus:ring-2 focus:ring-blue-500/20 transition-all outline-none text-sm"
+                                        placeholder="ابحث بالاسم أو رقم الشرطة..."
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                    />
+                                    {searchTerm && (
+                                        <button
+                                            onClick={() => setSearchTerm('')}
+                                            className="absolute left-3 top-1/2 -translate-y-1/2 p-1 hover:bg-slate-200 dark:hover:bg-slate-600 rounded-lg transition-colors"
+                                        >
+                                            <X className="w-3.5 h-3.5 text-slate-400" />
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+
+                            <TabsContent value="active" className="mt-0">
+                                <div className="rounded-xl overflow-hidden border border-slate-100 dark:border-slate-800">
+                                    <CustomDataTable
+                                        columns={tableColumns}
+                                        data={data}
+                                        options={{
+                                            pageLength: 25,
+                                            searching: false,
+                                            order: [[7, 'asc']], // Order by renewal date
+                                            drawCallback: function (settings: any) {
+                                                const api = this.api();
+                                                api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
+                                                    cell.innerHTML = toArabicNumerals(i + 1);
+                                                });
+                                            }
+                                        }}
+                                    />
+                                </div>
+                            </TabsContent>
+
+                            <TabsContent value="archive" className="mt-0">
+                                <div className="rounded-xl overflow-hidden border border-slate-100 dark:border-slate-800">
+                                    <CustomDataTable
+                                        columns={tableColumns}
+                                        data={data}
+                                        options={{
+                                            pageLength: 25,
+                                            searching: false,
+                                            order: [[7, 'desc']], // Order by renewal date
+                                            drawCallback: function (settings: any) {
+                                                const api = this.api();
+                                                api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
+                                                    cell.innerHTML = toArabicNumerals(i + 1);
+                                                });
+                                            }
+                                        }}
+                                    />
+                                </div>
+                            </TabsContent>
+                        </Tabs>
                     </CardContent>
                 </Card>
             </div>
+
+            {/* History Details Modal */}
+            <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+                <DialogContent
+                    className="w-full max-h-[96vh] overflow-hidden flex flex-col p-0 rounded-3xl shadow-2xl border-none"
+                    style={{ maxWidth: '85vw', width: '85vw' }}
+                    dir="rtl"
+                >
+                    <DialogHeader className="p-8 pb-5 border-b bg-white dark:bg-slate-900 sticky top-0 z-20">
+                        <DialogTitle className="text-xl font-bold flex items-center gap-3 text-blue-800 dark:text-blue-400">
+                            <Activity className="w-6 h-6" />
+                            سجل القرارات الطبية: {selectedPerson?.rank?.title} / {selectedPerson?.name}
+                        </DialogTitle>
+                        <DialogDescription className="sr-only">
+                            تفاصيل القرارات الطبية السابقة للفرد
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {selectedPerson && (
+                        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50/50 dark:bg-slate-950/50">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <Card className="p-4 flex items-center gap-4 bg-white dark:bg-slate-900 border-none shadow-sm">
+                                    <div className="p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-600 rounded-2xl">
+                                        <User className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] text-slate-400 font-bold uppercase">الرقم العسكري</p>
+                                        <p className="font-bold text-slate-700 dark:text-slate-200">{toArabicNumerals(selectedPerson.police_number)}</p>
+                                    </div>
+                                </Card>
+                                <Card className="p-4 flex items-center gap-4 bg-white dark:bg-slate-900 border-none shadow-sm">
+                                    <div className="p-3 bg-amber-50 dark:bg-amber-900/20 text-amber-600 rounded-2xl">
+                                        <ArrowRight className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] text-slate-400 font-bold uppercase">جهة العمل</p>
+                                        <p className="font-bold text-slate-700 dark:text-slate-200">{selectedPerson.sub_department?.name || '-'}</p>
+                                    </div>
+                                </Card>
+                                <Card className="p-4 flex items-center gap-4 bg-white dark:bg-slate-900 border-none shadow-sm">
+                                    <div className="p-3 bg-purple-50 dark:bg-purple-900/20 text-purple-600 rounded-2xl">
+                                        <ClipboardList className="w-5 h-5" />
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] text-slate-400 font-bold uppercase">إجمالي الحالات</p>
+                                        <p className="font-bold text-slate-700 dark:text-slate-200">{toArabicNumerals(selectedPerson.entries_count)} قرار مسجل</p>
+                                    </div>
+                                </Card>
+                            </div>
+
+                            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 overflow-hidden shadow-xl">
+                                <CustomDataTable
+                                    data={selectedPerson.all_entries || []}
+                                    columns={[
+                                        {
+                                            title: 'م', data: null, className: 'text-center font-bold w-12',
+                                            render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(selectedPerson.entries_count - meta.row),
+                                        },
+                                        {
+                                            title: 'التشخيص / نتيجة القومسيون', data: 'commissionResult', className: 'text-right min-w-[200px]',
+                                        },
+                                        {
+                                            title: 'تاريخ القرار', data: 'lastDecisionDate', className: 'text-center',
+                                            render: (val: any) => formatDateArabic(val)
+                                        },
+                                        {
+                                            title: 'المدة', data: 'decisionDuration', className: 'text-center',
+                                            render: (val: any) => val ? `${toArabicNumerals(val)} شهر` : 'قرار ساري'
+                                        },
+                                        {
+                                            title: 'تجديد القرار', data: 'renewalDate', className: 'text-center font-bold',
+                                            render: (val: any) => val ? `<span class="text-blue-600">${formatDateArabic(val)}</span>` : '<span class="text-green-600">قرار ساري</span>'
+                                        },
+                                        {
+                                            title: 'الرقم الصادر', data: 'serialNumber', className: 'text-center',
+                                        },
+                                        {
+                                            title: 'الحالة', data: null, className: 'text-center',
+                                            render: (_: any, __: any, row: any) => {
+                                                const isExp = row.renewalDate && row.renewalDate < new Date().toISOString().split('T')[0];
+                                                if (row.is_archived || isExp) return '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold">مؤرشف</span>';
+                                                return '<span class="px-2 py-0.5 bg-green-100 text-green-700 rounded text-[10px] font-bold">ساري</span>';
+                                            }
+                                        },
+                                        {
+                                            title: 'الإجراءات', data: null, orderable: false, className: 'text-center',
+                                            render: (_: any, __: any, row: any) => `
+                                                <div class="flex items-center justify-center gap-1">
+                                                    <button class="history-edit-btn p-1.5 rounded-lg hover:bg-blue-50 text-blue-600 transition-colors" data-entry='${JSON.stringify(row)}'>
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                                                    </button>
+                                                    <button class="history-delete-btn p-1.5 rounded-lg hover:bg-red-50 text-red-600 transition-colors" data-entry-id="${row.id}">
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                                                    </button>
+                                                </div>
+                                            `
+                                        }
+                                    ]}
+                                    options={{
+                                        pageLength: 5,
+                                        searching: false,
+                                        lengthChange: false,
+                                        ordering: false,
+                                    } as any}
+                                />
+                            </div>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
 
             {/* Edit Dialog */}
             {ledger && (
@@ -310,8 +613,17 @@ export default function MedicalActiveReport({ ledger }: Props) {
                     ledger={ledger}
                     entry={selectedEntry}
                     entryIndex={selectedEntry?.id}
-                    onClose={() => setEditDialogOpen(false)}
-                    onRefresh={fetchData}
+                    onClose={() => {
+                        setEditDialogOpen(false);
+                        setSelectedEntry(null);
+                    }}
+                    onRefresh={async () => {
+                        const newData = await fetchData();
+                        if (selectedPerson) {
+                            const updated = newData.find((p: any) => p.person_id_real === selectedPerson.person_id_real);
+                            if (updated) setSelectedPerson(updated);
+                        }
+                    }}
                 />
             )}
 
@@ -321,12 +633,12 @@ export default function MedicalActiveReport({ ledger }: Props) {
                     <AlertDialogHeader>
                         <AlertDialogTitle>هل أنت متأكد من الحذف؟</AlertDialogTitle>
                         <AlertDialogDescription>
-                            هذا الإجراء سيقوم بحذف القيد من الدفتر نهائياً.
+                            هذا الإجراء سيقوم بحذف القرار من سجل الفرد نهائياً.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="flex-row-reverse gap-2">
-                        <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700">تأكيد الحذف</AlertDialogAction>
-                        <AlertDialogCancel>إلغاء</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDelete} className="bg-red-600 hover:bg-red-700 text-white">تأكيد الحذف</AlertDialogAction>
+                        <AlertDialogCancel onClick={() => setEntryIdToDelete(null)}>إلغاء</AlertDialogCancel>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

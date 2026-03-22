@@ -66,6 +66,7 @@ class Personnel extends Model
         'license_image',
         'license_start_date',
         'license_expiry_date',
+        'is_driver',
         'excel_m',
     ];
 
@@ -88,6 +89,7 @@ class Personnel extends Model
         'trustees_seniority_graduation_year' => 'integer',
         'license_start_date' => 'date',
         'license_expiry_date' => 'date',
+        'is_driver' => 'boolean',
         'last_promotion_date' => 'date',
     ];
 
@@ -121,5 +123,10 @@ class Personnel extends Model
     public function teams()
     {
         return $this->belongsToMany(Team::class, 'team_personnel', 'personnel_id', 'team_id')->withPivot('result')->withTimestamps();
+    }
+
+    public function ledgerEntries()
+    {
+        return $this->hasMany(LedgerEntry::class, 'person_id');
     }
 }

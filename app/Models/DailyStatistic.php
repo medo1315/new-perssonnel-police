@@ -6,5 +6,5 @@ use Illuminate\Database\Eloquent\Model;
 
 class DailyStatistic extends Model
 {
-    protected $fillable = ['date', 'type', 'value'];
+    protected $fillable = ['date', 'type', 'value', 'department_id'];
 }

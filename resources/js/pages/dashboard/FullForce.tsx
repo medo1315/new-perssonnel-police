@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
-import { Users, UserPlus, Filter, Download, ShieldAlert, ArrowRight, Loader2, X, FilterX, Search } from 'lucide-react';
+import { Users, UserPlus, Filter, Download, ShieldAlert, ArrowRight, Loader2, X, FilterX, Search, Printer } from 'lucide-react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,6 +31,7 @@ interface Props {
     subdepartments: any[];
     governates: any[];
     personnel_count: number;
+    print_settings?: Partial<import('@/types').Department>;
 }
 
 export default function FullForce({
@@ -39,6 +40,7 @@ export default function FullForce({
     subdepartments,
     governates,
     personnel_count: initialCount,
+    print_settings,
 }: Props) {
     const { can } = usePermissions();
     const tableRef = useRef<any>(null);
@@ -246,15 +248,202 @@ export default function FullForce({
         return () => document.removeEventListener('click', handleClick);
     }, []);
 
-    const handleExportPdf = () => {
-        const params = new URLSearchParams();
-        if (rankFilter) params.append('rank_id', rankFilter);
-        if (subDepartmentFilter) params.append('sub_department_id', subDepartmentFilter);
-        if (DepartmentFilter) params.append('department_id', DepartmentFilter);
-        if (governorateFilter) params.append('governorate_id', governorateFilter);
-        if (search) params.append('search', search);
-        if (statusFilter) params.append('status', statusFilter);
-        router.visit(`/personnel/export-pdf?${params.toString()}`);
+    const handlePrint = () => {
+        const api = tableRef.current?.getApi?.();
+        if (!api) return;
+
+        toast.promise(
+            (async () => {
+                const params = new URLSearchParams();
+                if (rankFilter) params.append('rank_id', rankFilter);
+                if (subDepartmentFilter) params.append('sub_department_id', subDepartmentFilter);
+                if (DepartmentFilter) params.append('department_id', DepartmentFilter);
+                if (governorateFilter) params.append('governorate_id', governorateFilter);
+                if (search) params.append('search[value]', search);
+                if (statusFilter) params.append('status', statusFilter);
+                params.append('length', '-1');
+                params.append('order_by_rank', 'true');
+
+                const response = await fetch(`/personnel/all?${params.toString()}`, {
+                    headers: { 'Accept': 'application/json' }
+                });
+                
+                if (!response.ok) throw new Error('فشل جلب البيانات');
+                
+                const result = await response.json();
+                const data = result.data || [];
+
+                const printWindow = window.open('', '_blank');
+                if (!printWindow) throw new Error('يرجى السماح بالنوافذ المنبثقة للطباعة');
+
+                const todayDateFormatted = toArabicNumerals(formatDateArabic(new Date()));
+                
+                // --- 1. Header Construction ---
+                let headerHtml = `
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 2px solid #000; padding-bottom: 10px; direction: rtl;">
+                        <div style="text-align: right; width: 33%;">
+                            <h3 style="margin: 0; font-size: 11pt; font-weight: 500;">وزارة الداخلية</h3>
+                            <h3 style="margin: 2px 0; font-size: 11pt; font-weight: 500;">قطاع التدريب</h3>
+                            <h4 style="margin: 0; font-size: 10pt; font-weight: 500;">قسم الأفراد</h4>
+                        </div>
+                        <div style="text-align: center; flex: 1;">
+                            <h1 style="font-size: 22pt; font-weight: bold; margin: 0; text-decoration: underline;">كشف تمام القوة الكاملة</h1>
+                            <div style="font-size: 10pt; margin-top: 8px;">بتاريخ: ${todayDateFormatted}</div>
+                        </div>
+                        <div style="width: 33%; text-align: left; font-size: 10pt;">
+                            <p style="margin: 0; font-weight: bold;">يومية الأفراد</p>
+                            <p style="margin: 5px 0;">تاريخ الطباعة: ${todayDateFormatted}</p>
+                        </div>
+                    </div>
+                `;
+
+                if (print_settings) {
+                    const leftPart = print_settings.header_left_type === 'text'
+                        ? `<div style="font-weight:500;font-size:11pt">${print_settings.header_left_content || ''}</div>`
+                        : (print_settings.header_left_content ? `<img src="/storage/${print_settings.header_left_content}" style="height:80px;object-fit:contain" />` : '');
+                    
+                    const rightPart = print_settings.header_right_type === 'text'
+                        ? `<div style="font-weight:500;font-size:11pt">${print_settings.header_right_content || ''}</div>`
+                        : (print_settings.header_right_content ? `<img src="/storage/${print_settings.header_right_content}" style="height:80px;object-fit:contain" />` : '');
+                    
+                    headerHtml = `
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid #000; direction: rtl;">
+                            <div style="width:30%;text-align:right">${rightPart}</div>
+                            <div style="flex:1;text-align:center">
+                                <div style="font-size:14pt;font-weight:500;margin-bottom:10px">${print_settings.header_center_text || ''}</div>
+                                <h2 style="font-size: 24pt; font-weight: bold; margin: 0; text-decoration: underline;">بيان القوة الكاملة</h2>
+                                <p style="font-size: 10pt; margin-top: 8px;">بتاريخ: ${todayDateFormatted}</p>
+                            </div>
+                            <div style="width:30%;text-align:left">${leftPart}</div>
+                        </div>
+                    `;
+                }
+
+                // --- 2. Table Construction ---
+                const tableRows = data.map((row: any, index: number) => {
+                    const statusLabel = row.status?.label || '-';
+                    const statusUntil = row.status?.until ? ` (حتى ${toArabicNumerals(formatDateArabic(new Date(row.status.until)))})` : '';
+                    
+                    return `
+                        <tr>
+                            <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(index + 1)}</td>
+                            <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:13px">${row.rank || '-'}</td>
+                            <td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold; font-size:14px; padding-right:8px; white-space:nowrap">${row.name}</td>
+                            <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:13px">${toArabicNumerals(row.police_number || '-')}</td>
+                            <td style="border:1px solid #000; padding:6px; text-align:center; font-size:12px">${row.sub_department || '-'}</td>
+                            <td style="border:1px solid #000; padding:6px; text-align:center; font-size:12px">${row.governorate || '-'}</td>
+                            <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:12px">${statusLabel}${statusUntil}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                // --- 3. Footer Construction ---
+                let signaturesHtml = `
+                    <div style="display:flex;justify-content:space-between;flex-direction:row-reverse;width:100%;margin-top:40px;padding: 0 40px; direction: rtl;">
+                        <div style="text-align:center">
+                            <div style="font-weight:900;font-size:14pt;margin-bottom:60px">مدير الإدارة</div>
+                            <div style="font-size:12pt;font-weight:bold">اللواء / ..............................</div>
+                        </div>
+                        <div style="text-align:center">
+                            <div style="font-weight:900;font-size:14pt;margin-bottom:60px">رئيس القسم</div>
+                            <div style="font-size:12pt;font-weight:bold">العميد / ..............................</div>
+                        </div>
+                    </div>
+                `;
+
+                if (print_settings && print_settings.signatures) {
+                    const sigs = print_settings.signatures;
+                    signaturesHtml = `
+                        <div style="display:flex;justify-content:space-between;flex-direction:row-reverse;width:100%;margin-top:40px;padding: 0 40px; direction: rtl;">
+                            ${sigs.right?.name ? `
+                                <div style="text-align:center">
+                                    <div style="font-weight:900;font-size:15pt;margin-bottom:60px">${sigs.right.name}</div>
+                                    <div style="font-size:12pt;font-weight:bold">${sigs.right.label}</div>
+                                </div>
+                            ` : ''}
+                            ${sigs.left?.name ? `
+                                <div style="text-align:center">
+                                    <div style="font-weight:900;font-size:15pt;margin-bottom:60px">${sigs.left.name}</div>
+                                    <div style="font-size:12pt;font-weight:bold">${sigs.left.label}</div>
+                                </div>
+                            ` : ''}
+                        </div>
+                    `;
+                }
+
+                const footerHtml = `
+                    <div style="margin-top:30px;font-weight:bold; direction: rtl;">
+                        ${print_settings?.footer_text ? `<div style="text-align:center;font-size:12pt;margin-bottom:20px;color:#333">${print_settings.footer_text}</div>` : ''}
+                        ${signaturesHtml}
+                    </div>
+                `;
+
+                // --- 4. Final Document ---
+                printWindow.document.write(`
+                    <html dir="rtl">
+                    <head>
+                        <title>تقرير القوة الكاملة</title>
+                        <style>
+                            @page { size: landscape; margin: 8mm; }
+                            @media print {
+                                .no-print { display: none !important; }
+                                body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                                table { border: 2px solid #000 !important; }
+                                th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; }
+                            }
+                            body { font-family: 'Arial', 'Cairo', sans-serif; padding: 15px; background: white; color: black; }
+                            table { width: 100%; border-collapse: collapse; border: 2px solid #000; table-layout: fixed; }
+                            th { border: 1px solid #000; background: #f1f5f9; padding: 8px 4px; font-weight: bold; font-size: 12pt; text-align: center; }
+                            td { border: 1px solid #000; padding: 5px 4px; vertical-align: middle; word-wrap: break-word; overflow-wrap: break-word; }
+                            p { margin: 0; }
+                            .no-print-btn {
+                                position: fixed;
+                                top: 20px;
+                                left: 20px;
+                                padding: 10px 20px;
+                                background: #ef4444;
+                                color: white;
+                                border: none;
+                                border-radius: 8px;
+                                cursor: pointer;
+                                font-weight: bold;
+                                z-index: 9999;
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
+                        ${headerHtml}
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="width:30px">م</th>
+                                    <th style="width:80px">الدرجة</th>
+                                    <th style="width:250px">الاسم</th>
+                                    <th style="width:100px">رقم الشرطة</th>
+                                    <th style="width:150px">الجهة</th>
+                                    <th style="width:110px">المحافظة</th>
+                                    <th style="width:140px">الحالة</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${tableRows}
+                            </tbody>
+                        </table>
+                        ${footerHtml}
+                    </body>
+                    </html>
+                `);
+                printWindow.document.close();
+                printWindow.focus();
+                setTimeout(() => { printWindow.print(); }, 700);
+            })(),
+            {
+                loading: 'جاري إنشاء تقرير القوة الكاملة...',
+                success: 'تم تجهيز التقرير بنجاح',
+                error: 'فشل في إنشاء التقرير'
+            }
+        );
     };
 
     const handleDelete = () => {
@@ -486,13 +675,13 @@ export default function FullForce({
 
                                     <div className="w-px h-6 bg-slate-200 dark:bg-slate-600 hidden sm:block mx-1" />
 
-                                    <Button
+                                     <Button
                                         size="sm"
-                                        className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 gap-1.5 h-9 text-xs font-bold whitespace-nowrap rounded-lg shadow-sm shadow-red-500/20 hover:shadow-md hover:shadow-red-500/30 transition-all duration-200"
-                                        onClick={handleExportPdf}
+                                        className="bg-gradient-to-r from-blue-600 to-indigo-500 hover:from-blue-700 hover:to-indigo-600 gap-1.5 h-9 text-xs font-bold whitespace-nowrap rounded-lg shadow-sm shadow-blue-500/20 hover:shadow-md hover:shadow-blue-500/30 transition-all duration-200"
+                                        onClick={handlePrint}
                                     >
-                                        <Download className="w-3.5 h-3.5" />
-                                        تصدير PDF
+                                        <Printer className="w-3.5 h-3.5" />
+                                        معاينة وطباعة
                                     </Button>
                                 </div>
                             )}
@@ -666,8 +855,6 @@ export default function FullForce({
                                         'copy',
                                         'csv',
                                         'excel',
-                                        'pdf',
-                                        'print',
                                         'colvis',
                                     ],
                                 } as any}

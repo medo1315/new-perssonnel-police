@@ -17,7 +17,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { UserPlus, Download, User, Filter, ShieldAlert, FileText, X, Loader2, FilterX } from 'lucide-react';
+import { UserPlus, Download, User, Filter, ShieldAlert, FileText, X, Loader2, FilterX, Printer, Trash2, Plus, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { useMemo } from 'react';
 import { type SharedData } from '@/types';
@@ -31,9 +31,12 @@ import type { SelectOption } from '@/components/ui/react-select-wrapper';
 
 import { usePermissions } from '@/hooks/usePermissions';
 
+
 export default function PersonnelManagement() {
     const { can } = usePermissions();
-    const { ranks = [], subdepartments = [], departments = [], governates = [], personnel_count } = usePage<SharedData>().props;
+    const props = usePage<SharedData>().props;
+    const { ranks = [], subdepartments = [], departments = [], governates = [], personnel_count } = props;
+    const print_settings = props.print_settings as any;
 
     // الحصول على معاملات URL
     const urlParams = new URLSearchParams(window.location.search);
@@ -52,12 +55,6 @@ export default function PersonnelManagement() {
     const [inputValue, setInputValue] = useState(search);
     const [showFilter, setShowFilter] = useRemember(false, 'personnel-show-filter');
 
-    // Custom PDF Export Modal State
-    const [customPdfOpen, setCustomPdfOpen] = useState(false);
-    const [customPdfTitle, setCustomPdfTitle] = useState('');
-    const [customPdfSheetName, setCustomPdfSheetName] = useState('');
-    const [customPdfSelectedPersons, setCustomPdfSelectedPersons] = useState<any[]>([]);
-    const [customPdfSubmitting, setCustomPdfSubmitting] = useState(false);
 
     // Filter states - initialize from URL params if available, and use remember to persist
     const [rankFilter, setRankFilter] = useRemember<string>(rankParam || '', 'perons-rank-filter');
@@ -69,6 +66,8 @@ export default function PersonnelManagement() {
     const [policeNumberFilter, setPoliceNumberFilter] = useRemember<string>('', 'personnel-police-number-filter');
 
     const exportByRankRef = useRef(false);
+
+
 
     // Use ref to store current filter values for ajax data function
     const filtersRef = useRef<{
@@ -357,10 +356,8 @@ export default function PersonnelManagement() {
         return () => document.removeEventListener('click', handleClick);
     }, []);
 
-    const handleExportPdf = (orderByRank: boolean = false) => {
-        // Build query params from current filters
+    const handleOpenPreview = () => {
         const params = new URLSearchParams();
-
         if (rankFilter) params.append('rank_id', rankFilter);
         if (subDepartmentFilter) params.append('sub_department_id', subDepartmentFilter);
         if (DepartmentFilter) params.append('department_id', DepartmentFilter);
@@ -369,56 +366,9 @@ export default function PersonnelManagement() {
         if (statusFilter) params.append('status', statusFilter);
         if (nameFilter) params.append('name', nameFilter);
         if (policeNumberFilter) params.append('police_number', policeNumberFilter);
-        if (search) params.append('search', search);
-        if (orderByRank) params.append('order_by_rank', 'true');
+        if (search) params.append('search[value]', search);
 
-        const queryString = params.toString();
-        const url = queryString ? `/personnel/export-pdf?${queryString}` : '/personnel/export-pdf';
-
-        router.visit(url);
-    };
-
-    // Custom PDF - loadOptions for AsyncSelect
-    const loadPersonnelOptions = (inputValue: string, callback: (options: any[]) => void) => {
-        if (!inputValue) {
-            callback([]);
-            return;
-        }
-        fetch(`/api/personnel?search=${encodeURIComponent(inputValue)}`)
-            .then(response => response.json())
-            .then((data: any) => {
-                const options = (data.data || []).map((person: any) => ({
-                    value: person.id,
-                    label: `${person.name} - ${toArabicNumerals(person.police_number)}`,
-                    person: person,
-                }));
-                callback(options);
-            })
-            .catch(() => callback([]));
-    };
-
-    // Custom PDF - Submit
-    const handleCustomPdfSubmit = () => {
-        if (customPdfSelectedPersons.length === 0) {
-            toast.error('يجب اختيار فرد واحد على الأقل');
-            return;
-        }
-        setCustomPdfSubmitting(true);
-        router.post(route('personnel.export-custom-pdf'), {
-            person_ids: customPdfSelectedPersons.map((p: any) => p.value),
-            custom_title: customPdfTitle || 'قائمة الأفراد',
-            sheet_name: customPdfSheetName || '',
-        }, {
-            onFinish: () => setCustomPdfSubmitting(false),
-        });
-    };
-
-    // Reset custom PDF modal on close
-    const resetCustomPdfModal = () => {
-        setCustomPdfOpen(false);
-        setCustomPdfTitle('');
-        setCustomPdfSheetName('');
-        setCustomPdfSelectedPersons([]);
+        window.open(`${route('personnel.print-preview')}?${params.toString()}`, '_blank');
     };
 
     const handleDelete = () => {
@@ -464,7 +414,7 @@ export default function PersonnelManagement() {
             className: 'text-center font-bold w-12',
             render: (data: any) => toArabicNumerals(data),
             searchable: false,
-            orderable: false,
+            orderable: true,
         },
         {
             title: 'الاسم',
@@ -481,7 +431,7 @@ export default function PersonnelManagement() {
             searchable: false,
         },
         {
-            title: 'الدرجات',
+            title: 'الدرجة',
             data: 'rank',
             className: 'min-w-[90px]',
             searchable: false,
@@ -788,7 +738,7 @@ export default function PersonnelManagement() {
                                     </div>
                                     <Input
                                         type="text"
-                                        placeholder="ابحث بالاسم، الرتبة، رقم الشرطة، المحافظة..."
+                                        placeholder="ابحث بالاسم، الدرجة، رقم الشرطة، المحافظة..."
                                         value={inputValue}
                                         onChange={(e) => setInputValue(e.target.value)}
                                         className="h-12 text-base pr-10 pl-10 rounded-xl border-slate-200 dark:border-slate-600 bg-slate-50/50 dark:bg-slate-700/50 focus:bg-white dark:focus:bg-slate-700 transition-colors shadow-sm"
@@ -861,34 +811,19 @@ export default function PersonnelManagement() {
                                         </Button>
                                     </div>
 
+
                                     {/* Separator */}
                                     <div className="w-px h-6 bg-slate-200 dark:bg-slate-600 mx-1" />
 
-                                    {/* PDF group */}
-                                    <div className="flex items-center gap-1.5">
+                                    {/* Print Selection Group */}
+                                    <div className="flex items-center gap-2">
                                         <Button
                                             size="sm"
-                                            className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 gap-1.5 h-9 text-xs font-bold whitespace-nowrap rounded-lg shadow-sm shadow-red-500/20 hover:shadow-md hover:shadow-red-500/30 transition-all duration-200"
-                                            onClick={() => handleExportPdf(false)}
+                                            className="bg-gradient-to-r from-blue-700 to-blue-600 hover:from-blue-800 hover:to-blue-700 gap-1.5 h-9 text-xs font-bold whitespace-nowrap rounded-lg shadow-sm shadow-blue-500/20 hover:shadow-md hover:shadow-blue-500/30 transition-all duration-200"
+                                            onClick={handleOpenPreview}
                                         >
-                                            <Download className="w-3.5 h-3.5" />
-                                            تصدير PDF
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            className="bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-700 hover:to-indigo-600 gap-1.5 h-9 text-xs font-bold whitespace-nowrap rounded-lg shadow-sm shadow-indigo-500/20 hover:shadow-md hover:shadow-indigo-500/30 transition-all duration-200"
-                                            onClick={() => handleExportPdf(true)}
-                                        >
-                                            <Download className="w-3.5 h-3.5" />
-                                            PDF بترتيب الدرجة
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            className="bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-700 hover:to-purple-600 gap-1.5 h-9 text-xs font-bold whitespace-nowrap rounded-lg shadow-sm shadow-purple-500/20 hover:shadow-md hover:shadow-purple-500/30 transition-all duration-200"
-                                            onClick={() => setCustomPdfOpen(true)}
-                                        >
-                                            <FileText className="w-3.5 h-3.5" />
-                                            PDF مخصص
+                                            <Printer className="w-3.5 h-3.5" />
+                                            معاينة و طباعة الكشف
                                         </Button>
                                     </div>
                                 </div>
@@ -1100,137 +1035,8 @@ export default function PersonnelManagement() {
                     </AlertDialogContent>
                 </AlertDialog>
 
-                {/* نافذة PDF مخصص */}
-                <AlertDialog open={customPdfOpen} onOpenChange={(open) => { if (!open) resetCustomPdfModal(); }}>
-                    <AlertDialogContent dir="rtl" className="bg-white dark:bg-slate-800 border-0 shadow-xl max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
-                        <AlertDialogHeader className="text-right">
-                            <AlertDialogTitle className="text-xl text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                                <FileText className="w-5 h-5 text-purple-600" />
-                                تصدير PDF مخصص
-                            </AlertDialogTitle>
-                            <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">
-                                اختر الأفراد المطلوبين وحدد عنوان واسم مخصص للشيت
-                            </AlertDialogDescription>
-                        </AlertDialogHeader>
 
-                        <div className="flex-1 overflow-y-auto space-y-4 py-2 px-1">
-                            {/* العنوان المخصص */}
-                            <div className="space-y-2">
-                                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">العنوان المخصص</label>
-                                <Input
-                                    placeholder="مثال: كشف أفراد الحراسة"
-                                    value={customPdfTitle}
-                                    onChange={(e) => setCustomPdfTitle(e.target.value)}
-                                    className="h-10"
-                                />
-                            </div>
-
-                            {/* اسم الشيت */}
-                            <div className="space-y-2">
-                                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">اسم الشيت</label>
-                                <Input
-                                    placeholder="مثال: حراسة يوم السبت"
-                                    value={customPdfSheetName}
-                                    onChange={(e) => setCustomPdfSheetName(e.target.value)}
-                                    className="h-10"
-                                />
-                            </div>
-
-                            {/* بحث الأفراد */}
-                            <div className="space-y-2">
-                                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">اختر الأفراد</label>
-                                <AsyncSelect
-                                    placeholder="ابحث عن أفراد..."
-                                    value={customPdfSelectedPersons}
-                                    isMulti={true}
-                                    cacheOptions
-                                    defaultOptions
-                                    loadOptions={loadPersonnelOptions}
-                                    onChange={(newOptions) => {
-                                        setCustomPdfSelectedPersons([...(newOptions || [])]);
-                                    }}
-                                    menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
-                                    menuPosition="fixed"
-                                    isRtl={true}
-                                    styles={{
-                                        menuPortal: (base) => ({ ...base, zIndex: 99999, pointerEvents: 'auto' as const }),
-                                        control: (base) => ({
-                                            ...base,
-                                            minHeight: '42px',
-                                            borderRadius: '0.5rem',
-                                            borderColor: '#e2e8f0',
-                                            textAlign: 'right' as const,
-                                        }),
-                                        menu: (base) => ({ ...base, textAlign: 'right' as const, zIndex: 99999 }),
-                                        option: (base, state) => ({
-                                            ...base,
-                                            textAlign: 'right' as const,
-                                            backgroundColor: state.isSelected ? '#3b82f6' : state.isFocused ? '#f3f4f6' : '#ffffff',
-                                            color: state.isSelected ? '#ffffff' : '#0f172a',
-                                            cursor: 'pointer',
-                                            '&:active': {
-                                                backgroundColor: '#3b82f6',
-                                                color: '#ffffff',
-                                            },
-                                            '&:hover': {
-                                                backgroundColor: state.isSelected ? '#3b82f6' : '#f3f4f6',
-                                                color: state.isSelected ? '#ffffff' : '#0f172a',
-                                            }
-                                        }),
-                                    }}
-                                    className="text-right"
-                                    classNamePrefix="react-select"
-                                    formatOptionLabel={(option: any, { inputValue }) =>
-                                        highlightOptionLabel(option.label, inputValue || '')
-                                    }
-                                />
-                            </div>
-
-                            {/* الأفراد المختارين */}
-                            {customPdfSelectedPersons.length > 0 && (
-                                <div className="space-y-2">
-                                    <label className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                                        الأفراد المختارين ({toArabicNumerals(customPdfSelectedPersons.length)} فرد)
-                                    </label>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[200px] overflow-y-auto p-2 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700">
-                                        {customPdfSelectedPersons.map((option: any) => (
-                                            <div key={option.value} className="flex items-center justify-between p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm group">
-                                                <div className="flex flex-col text-right">
-                                                    <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{option.label}</span>
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setCustomPdfSelectedPersons(prev => prev.filter((o: any) => o.value !== option.value));
-                                                    }}
-                                                    className="w-8 h-8 rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-all flex items-center justify-center"
-                                                >
-                                                    <X className="w-4 h-4" />
-                                                </button>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-
-                        <AlertDialogFooter className="flex-row-reverse gap-3 pt-4 border-t border-slate-200 dark:border-slate-600">
-                            <AlertDialogAction
-                                onClick={handleCustomPdfSubmit}
-                                disabled={customPdfSelectedPersons.length === 0 || customPdfSubmitting}
-                                className="bg-gradient-to-r from-purple-600 to-purple-500 hover:from-purple-700 hover:to-purple-600 text-white shadow-lg shadow-purple-500/30 disabled:opacity-50"
-                            >
-                                {customPdfSubmitting ? (
-                                    <><Loader2 className="w-4 h-4 animate-spin ml-2" /> جاري التصدير...</>
-                                ) : (
-                                    <><FileText className="w-4 h-4 ml-2" /> تصدير PDF</>
-                                )}
-                            </AlertDialogAction>
-                            <AlertDialogCancel className="hover:bg-slate-100" onClick={resetCustomPdfModal}>إلغاء</AlertDialogCancel>
-                        </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
-            </div>
+        </div>
         </DashboardLayout>
     );
 }

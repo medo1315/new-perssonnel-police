@@ -171,6 +171,7 @@ export default function AddPersonnel() {
         trusteesSecondExtension: false,
         trusteesConfirmationAfterExtension: '',
         jobNotes: '',
+        isDriver: false,
     });
 
     // خيارات الأقسام الفرعية - يجب أن تكون بعد تعريف jobInfo
@@ -271,6 +272,7 @@ export default function AddPersonnel() {
         trustees_seniority_order: 'job',
         trustees_seniority_graduation_year: 'job',
         trustees_seniority_additional_field: 'job',
+        is_driver: 'job',
         job_notes: 'job',
         national_id: 'personal',
         mother_name: 'personal',
@@ -465,6 +467,7 @@ export default function AddPersonnel() {
                             >
                                 <div className="space-y-6">
                                     <ImageInput
+                                        id="personal-image"
                                         existingImage={basicInfo.image}
                                         editable={true}
                                         label="الصورة الشخصية"
@@ -989,6 +992,27 @@ export default function AddPersonnel() {
 
                                                 <div className="space-y-2">
                                                     <Label
+                                                        htmlFor="isDriver"
+                                                        className="text-base text-slate-700 dark:text-slate-200"
+                                                    >
+                                                        سائق
+                                                    </Label>
+                                                    <Select
+                                                        value={jobInfo.isDriver ? 'yes' : 'no'}
+                                                        options={yesNoOptions}
+                                                        onChange={(value: string) =>
+                                                            setJobInfo((prev) => ({
+                                                                ...prev,
+                                                                isDriver:
+                                                                    value === 'yes',
+                                                            }))
+                                                        }
+                                                        placeholder="اختر"
+                                                    />
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label
                                                         htmlFor="firstExtension"
                                                         className="text-base text-slate-700 dark:text-slate-200"
                                                     >
@@ -1389,6 +1413,8 @@ export default function AddPersonnel() {
                             >
                                 <div className="space-y-6">
                                     <ImageInput
+                                        id="id-card-image"
+                                        isRectangular={true}
                                         existingImage={personalInfo.idCardImage}
                                         editable={true}
                                         label="صورة البطاقة الشخصية"
@@ -1765,9 +1791,11 @@ export default function AddPersonnel() {
                                                 صورة الرخصة
                                             </Label>
                                             <ImageInput
+                                                id="license-image"
+                                                isRectangular={true}
                                                 existingImage={personalInfo.licenseImage}
                                                 editable={true}
-                                                label="صورة الرخصة"
+                                                label="أضف صورة الرخصة"
                                                 onImageChange={(_file: File, base64: string) =>
                                                     setPersonalInfo({
                                                         ...personalInfo,

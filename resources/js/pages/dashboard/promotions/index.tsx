@@ -188,7 +188,7 @@ export default function PromotionsPage() {
             render: (data: string) => toArabicNumerals(data)
         },
         {
-            title: 'الرتبة الحالية',
+            title: 'الدرجة الحالية',
             data: 'current_rank.title',
             className: 'text-center',
             searchable: false,
@@ -268,12 +268,15 @@ export default function PromotionsPage() {
             searchable: false,
             orderable: true,
             render: (data: string) => {
-                if (!data) return '-';
-                if (/^\d{4}-\d{2}-\d{2}$/.test(data)) {
-                    const [y, m, d] = data.split('-');
-                    return toArabicNumerals(`${d}-${m}-${y}`);
+                if (!data || data === '-') return '/';
+                const parts = data.split(/[-/]/);
+                if (parts.length === 3) {
+                    const y = parts[0].length === 4 ? parts[0] : parts[2];
+                    const d = parts[0].length === 4 ? parts[2] : parts[0];
+                    const m = parts[1];
+                    return `<span dir="ltr" class="inline-block">${toArabicNumerals(`${y}/${m}/${d}`)}</span>`;
                 }
-                return toArabicNumerals(data);
+                return `<span dir="ltr" class="inline-block">${toArabicNumerals(data.replace(/-/g, '/'))}</span>`;
             }
         },
         {
@@ -283,16 +286,19 @@ export default function PromotionsPage() {
             searchable: false,
             orderable: true,
             render: (data: string) => {
-                if (!data || data === '-') return '<span class="text-slate-400">-</span>';
-                if (/^\d{4}-\d{2}-\d{2}$/.test(data)) {
-                    const [y, m, d] = data.split('-');
-                    return toArabicNumerals(`${d}-${m}-${y}`);
+                if (!data || data === '-') return '<span class="text-slate-400">/</span>';
+                const parts = data.split(/[-/]/);
+                if (parts.length === 3) {
+                    const y = parts[0].length === 4 ? parts[0] : parts[2];
+                    const d = parts[0].length === 4 ? parts[2] : parts[0];
+                    const m = parts[1];
+                    return `<span dir="ltr" class="inline-block">${toArabicNumerals(`${y}/${m}/${d}`)}</span>`;
                 }
-                return toArabicNumerals(data);
+                return `<span dir="ltr" class="inline-block">${toArabicNumerals(data.replace(/-/g, '/'))}</span>`;
             }
         },
         {
-            title: 'الرتبة القادمة',
+            title: 'الدرجة القادمة',
             data: 'next_rank.title',
             className: 'text-center',
             searchable: false,
@@ -825,7 +831,7 @@ export default function PromotionsPage() {
                             <div className="max-h-[60vh] overflow-y-auto px-1 mt-4">
                                 <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-2">
                                     <div className="flex justify-between items-center">
-                                        <span className="text-sm">الرتبة الحالية:</span>
+                                        <span className="text-sm">الدرجة الحالية:</span>
                                         <Badge variant="outline">{selectedForPromotion?.current_rank?.title}</Badge>
                                     </div>
                                     <div className="flex justify-between items-center">
@@ -836,7 +842,7 @@ export default function PromotionsPage() {
                                         <ArrowRight className="w-4 h-4 text-slate-400 rotate-180" />
                                     </div>
                                     <div className="flex justify-between items-center text-green-600 font-bold">
-                                        <span className="text-sm">الرتبة الجديدة:</span>
+                                        <span className="text-sm">الدرجة الجديدة:</span>
                                         <Badge className="bg-green-600">{selectedForPromotion?.next_rank?.title}</Badge>
                                     </div>
 

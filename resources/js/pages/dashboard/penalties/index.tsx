@@ -9,8 +9,9 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { PenaltiesManagement } from './components/PenaltiesManagement';
+import { Department } from '@/types';
 
-export default function Penalties() {
+export default function Penalties({ print_settings }: { print_settings?: Department }) {
     const { can } = usePermissions();
     const [counts, setCounts] = useState({ minor: 0, major: 0 });
     const [activeTab, setActiveTab] = useRemember('minor', 'penalties-active-tab');
@@ -91,10 +92,10 @@ export default function Penalties() {
                     </TabsList>
 
                     <TabsContent value="minor" className="mt-0 space-y-4">
-                        <PenaltiesManagement type="minor" />
+                        <PenaltiesManagement type="minor" print_settings={print_settings} />
                     </TabsContent>
                     <TabsContent value="major" className="mt-0 space-y-4">
-                        <PenaltiesManagement type="major" />
+                        <PenaltiesManagement type="major" print_settings={print_settings} />
                     </TabsContent>
                 </Tabs>
             </div>

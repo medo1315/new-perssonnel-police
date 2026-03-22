@@ -11,116 +11,115 @@ class LedgersSeeder extends Seeder
 {
     /**
      * Run the database seeds.
-     */
-public function run(): void
+     */    public function run(): void
     {
         $ledgers = [
 
             // 1) دفتر قيد الأفراد الممنوعين من حمل السلاح (جنائي)
             [
-                'id'          => 'weapons-ban-criminal-ledger',
-                'name'        => 'دفتر قيد الأفراد الممنوعين من حمل السلاح (جنائي)',
+                'id' => 'weapons-ban-criminal-ledger',
+                'name' => 'دفتر قيد الأفراد الممنوعين من حمل السلاح (جنائي)',
                 'description' => 'تسجيل ومتابعة الأفراد الممنوعين من حمل السلاح لأسباب جنائية.',
-                'category'    => 'دفاتر شئون المنحرفين',
+                'category' => 'دفاتر شئون المنحرفين',
 
                 'fields' => [
-                    ['id' => 'serialNumber', 'label' => 'م',                          'type' => 'number',   'required' => true],
-                    ['id' => 'fullName',     'label' => 'أســــم رباعيــًا',         'type' => 'text'],
-                    ['id' => 'rank',         'label' => 'الدرجة',                    'type' => 'text'],
-                    ['id' => 'policeNumber', 'label' => 'رقم الشرطة',               'type' => 'text'],
-                    ['id' => 'unit',         'label' => 'جهة العمل',                'type' => 'text'],
-                    ['id' => 'banReason',    'label' => 'سبب المنع',                'type' => 'textarea'],
-                    ['id' => 'banDate',      'label' => 'تاريخ المنع',              'type' => 'date'],
-                    ['id' => 'liftDate',     'label' => 'تاريخ رفعه من المنع',      'type' => 'date'],
+                    ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
+                    ['id' => 'fullName', 'label' => 'أســــم رباعيــًا', 'type' => 'text'],
+                    ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
+                    ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+                    ['id' => 'unit', 'label' => 'جهة العمل', 'type' => 'text'],
+                    ['id' => 'banReason', 'label' => 'سبب المنع', 'type' => 'textarea'],
+                    ['id' => 'banDate', 'label' => 'تاريخ المنع', 'type' => 'date'],
+                    ['id' => 'liftDate', 'label' => 'تاريخ رفعه من المنع', 'type' => 'date'],
                 ],
             ],
 
             // 2) دفتر قيد الأفراد الممنوعين من حمل السلاح (سياسي)
             [
-                'id'          => 'weapons-ban-political-ledger',
-                'name'        => 'دفتر قيد الأفراد الممنوعين من حمل السلاح (سياسي)',
+                'id' => 'weapons-ban-political-ledger',
+                'name' => 'دفتر قيد الأفراد الممنوعين من حمل السلاح (سياسي)',
                 'description' => 'تسجيل ومتابعة الأفراد الممنوعين من حمل السلاح لأسباب سياسية.',
-                'category'    => 'دفاتر شئون المنحرفين',
+                'category' => 'دفاتر شئون المنحرفين',
 
                 'fields' => [
-                    ['id' => 'serialNumber', 'label' => 'م',                          'type' => 'number',   'required' => true],
-                    ['id' => 'fullName',     'label' => 'أســــم رباعيــًا',         'type' => 'text'],
-                    ['id' => 'rank',         'label' => 'الدرجة',                    'type' => 'text'],
-                    ['id' => 'policeNumber', 'label' => 'رقم الشرطة',               'type' => 'text'],
-                    ['id' => 'unit',         'label' => 'جهة العمل',                'type' => 'text'],
-                    ['id' => 'banReason',    'label' => 'سبب المنع',                'type' => 'textarea'],
-                    ['id' => 'banDate',      'label' => 'تاريخ المنع',              'type' => 'date'],
-                    ['id' => 'liftDate',     'label' => 'تاريخ رفعه من المنع',      'type' => 'date'],
+                    ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
+                    ['id' => 'fullName', 'label' => 'أســــم رباعيــًا', 'type' => 'text'],
+                    ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
+                    ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+                    ['id' => 'unit', 'label' => 'جهة العمل', 'type' => 'text'],
+                    ['id' => 'banReason', 'label' => 'سبب المنع', 'type' => 'textarea'],
+                    ['id' => 'banDate', 'label' => 'تاريخ المنع', 'type' => 'date'],
+                    ['id' => 'liftDate', 'label' => 'تاريخ رفعه من المنع', 'type' => 'date'],
                 ],
             ],
 
             // 3) دفتر قيد الأفراد الممنوعين من حمل السلاح (طبي)
             [
-                'id'          => 'weapons-ban-medical-ledger',
-                'name'        => 'دفتر قيد الأفراد الممنوعين من حمل السلاح (طبي)',
+                'id' => 'weapons-ban-medical-ledger',
+                'name' => 'دفتر قيد الأفراد الممنوعين من حمل السلاح (طبي)',
                 'description' => 'تسجيل ومتابعة الأفراد الممنوعين من حمل السلاح لأسباب طبية.',
-                'category'    => 'دفاتر شئون المنحرفين',
+                'category' => 'دفاتر شئون المنحرفين',
 
                 'fields' => [
-                    ['id' => 'serialNumber', 'label' => 'م',                          'type' => 'number',   'required' => true],
-                    ['id' => 'fullName',     'label' => 'أســــم رباعيــًا',         'type' => 'text'],
-                    ['id' => 'rank',         'label' => 'الدرجة',                    'type' => 'text'],
-                    ['id' => 'policeNumber', 'label' => 'رقم الشرطة',               'type' => 'text'],
-                    ['id' => 'unit',         'label' => 'جهة العمل',                'type' => 'text'],
-                    ['id' => 'banReason',    'label' => 'سبب المنع',                'type' => 'textarea'],
-                    ['id' => 'banDate',      'label' => 'تاريخ المنع',              'type' => 'date'],
-                    ['id' => 'liftDate',     'label' => 'تاريخ رفعه من المنع',      'type' => 'date'],
+                    ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
+                    ['id' => 'fullName', 'label' => 'أســــم رباعيــًا', 'type' => 'text'],
+                    ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
+                    ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+                    ['id' => 'unit', 'label' => 'جهة العمل', 'type' => 'text'],
+                    ['id' => 'banReason', 'label' => 'سبب المنع', 'type' => 'textarea'],
+                    ['id' => 'banDate', 'label' => 'تاريخ المنع', 'type' => 'date'],
+                    ['id' => 'liftDate', 'label' => 'تاريخ رفعه من المنع', 'type' => 'date'],
                 ],
             ],
 
             // 4) دفتر النقل للاحتياط
             [
-                'id'          => 'reserve-transfer-ledger',
-                'name'        => 'دفتر النقل للاحتياط',
+                'id' => 'reserve-transfer-ledger',
+                'name' => 'دفتر النقل للاحتياط',
                 'description' => 'تسجيل ومتابعة قرارات النقل للاحتياط مع بيانات الأفراد والإجراءات.',
-                'category'    => 'عام',
+                'category' => 'عام',
 
                 'fields' => [
-                    ['id' => 'serialNumber',            'label' => 'م',                'type' => 'number', 'required' => true],
-                    ['id' => 'fullName',                'label' => 'الاسم',            'type' => 'text'],
-                    ['id' => 'rank',                    'label' => 'الدرجة',           'type' => 'text'],
-                    ['id' => 'policeNumber',            'label' => 'رقم الشرطة',       'type' => 'text'],
-                    ['id' => 'unit',                    'label' => 'جهة العمل',        'type' => 'text'],
-                    ['id' => 'birthDate',               'label' => 'تاريخ الميلاد',    'type' => 'date'],
-                    ['id' => 'hireDate',         'label' => 'تاريخ التعيين',    'type' => 'date'],
-                    ['id' => 'transferDecisionNumber',  'label' => 'رقم قرار النقل',   'type' => 'text'],
-                    ['id' => 'transferDecisionDate',    'label' => 'تاريخ قرار النقل', 'type' => 'date'],
-                    ['id' => 'transferDate',            'label' => 'تاريخ النقل الفعلي', 'type' => 'date'],
+                    ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
+                    ['id' => 'fullName', 'label' => 'الاسم', 'type' => 'text'],
+                    ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
+                    ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+                    ['id' => 'unit', 'label' => 'جهة العمل', 'type' => 'text'],
+                    ['id' => 'birthDate', 'label' => 'تاريخ الميلاد', 'type' => 'date'],
+                    ['id' => 'hireDate', 'label' => 'تاريخ التعيين', 'type' => 'date'],
+                    ['id' => 'transferDecisionNumber', 'label' => 'رقم قرار النقل', 'type' => 'text'],
+                    ['id' => 'transferDecisionDate', 'label' => 'تاريخ قرار النقل', 'type' => 'date'],
+                    ['id' => 'transferDate', 'label' => 'تاريخ النقل الفعلي', 'type' => 'date'],
                 ],
             ],
 
             // 5) دفتر النفقة الشرعية
             [
-                'id'          => 'alimony-ledger',
-                'name'        => 'دفتر النفقة الشرعية',
+                'id' => 'alimony-ledger',
+                'name' => 'دفتر النفقة الشرعية',
                 'description' => 'تسجيل ومتابعة النفقات الشرعية الصادرة للأفراد مع بيانات الأحكام والمستحقين.',
-                'category'    => 'دفاتر شئون المنحرفين',
+                'category' => 'دفاتر شئون المنحرفين',
 
                 'fields' => [
-                    ['id' => 'serialNumber',   'label' => 'م',            'type' => 'number', 'required' => true],
-                    ['id' => 'fullName',       'label' => 'الاسم',        'type' => 'text'],
-                    ['id' => 'rank',           'label' => 'الدرجة',       'type' => 'text'],
-                    ['id' => 'policeNumber',   'label' => 'رقم الشرطة',   'type' => 'text'],
-                    ['id' => 'courtName',      'label' => 'اسم المحكمة',  'type' => 'text'],
-                    ['id' => 'caseNumber',     'label' => 'رقم القضية',   'type' => 'text'],
-                    ['id' => 'judgmentDate',   'label' => 'تاريخ الحكم',  'type' => 'date'],
-                    ['id' => 'monthlyAmount',  'label' => 'المبلغ الشهري','type' => 'number'],
-                    ['id' => 'beneficiaries',  'label' => 'أسماء المستحقين', 'type' => 'textarea'],
+                    ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
+                    ['id' => 'fullName', 'label' => 'الاسم', 'type' => 'text'],
+                    ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
+                    ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+                    ['id' => 'courtName', 'label' => 'اسم المحكمة', 'type' => 'text'],
+                    ['id' => 'caseNumber', 'label' => 'رقم القضية', 'type' => 'text'],
+                    ['id' => 'judgmentDate', 'label' => 'تاريخ الحكم', 'type' => 'date'],
+                    ['id' => 'monthlyAmount', 'label' => 'المبلغ الشهري', 'type' => 'number'],
+                    ['id' => 'beneficiaries', 'label' => 'أسماء المستحقين', 'type' => 'textarea'],
                 ],
             ],
 
 
             // 7) دفتـــر قيد الافراد العاملين بالقرارات الطبية (عمل خفيف - المرضى النفسيين - قرار 259- مادة 51)
             [
-                'id'          => 'medical-decisions-ledger',
-                'name'        => 'دفتـــر قيد الافراد العاملين بالقرارات الطبية (عمل خفيف - المرضى النفسيين - قرار 259- مادة 51)',
+                'id' => 'medical-decisions-ledger',
+                'name' => 'دفتـــر قيد الافراد العاملين بالقرارات الطبية (عمل خفيف - المرضى النفسيين - قرار 259- مادة 51)',
                 'description' => 'تسجيل ومتابعة الأفراد العاملين بالقرارات الطبية لعمل خفيف والمرضى النفسيين طبقاً لقرار 259 مادة 51.',
-                'category'    => 'الشئون الطبية',
+                'category' => 'الشئون الطبية',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -142,10 +141,10 @@ public function run(): void
 
             // 8) دفتر الافراد الحاصلين علي مؤهلات عليا
             [
-                'id'          => 'high-qualifications-ledger',
-                'name'        => 'دفتر الافراد الحاصلين علي مؤهلات عليا',
+                'id' => 'high-qualifications-ledger',
+                'name' => 'دفتر الافراد الحاصلين علي مؤهلات عليا',
                 'description' => 'تسجيل ومتابعة الأفراد الحاصلين على مؤهلات عليا دراسية.',
-                'category'    => 'دفاتر الانتساب',
+                'category' => 'دفاتر الانتساب',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -162,10 +161,10 @@ public function run(): void
 
             // 9) دفتــــــــــر العـــلاوات التشجيعيــــة
             [
-                'id'          => 'incentive-bonuses-ledger',
-                'name'        => 'دفتــــــــــر العـــلاوات التشجيعيــــة',
+                'id' => 'incentive-bonuses-ledger',
+                'name' => 'دفتــــــــــر العـــلاوات التشجيعيــــة',
                 'description' => 'تسجيل ومتابعة العلاوات التشجيعية الممنوحة للأفراد.',
-                'category'    => 'دفاتر قيد العلاوات',
+                'category' => 'دفاتر قيد العلاوات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -182,10 +181,10 @@ public function run(): void
 
             // 10) دفــــتر قيد العلاوات
             [
-                'id'          => 'bonuses-register-ledger',
-                'name'        => 'دفــــتر قيد العلاوات',
+                'id' => 'bonuses-register-ledger',
+                'name' => 'دفــــتر قيد العلاوات',
                 'description' => 'تسجيل ومتابعة قيد العلاوات الممنوحة للأفراد.',
-                'category'    => 'دفاتر قيد العلاوات',
+                'category' => 'دفاتر قيد العلاوات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -202,10 +201,10 @@ public function run(): void
 
             // 11) دفــــتر قيد الموقوفين عن العمل (احترازي - عقابي - بقوة القانون)
             [
-                'id'          => 'suspended-personnel-ledger',
-                'name'        => 'دفــــتر قيد الموقوفين عن العمل (احترازي - عقابي - بقوة القانون)',
+                'id' => 'suspended-personnel-ledger',
+                'name' => 'دفــــتر قيد الموقوفين عن العمل (احترازي - عقابي - بقوة القانون)',
                 'description' => 'تسجيل ومتابعة الأفراد الموقوفين عن العمل (احترازي - عقابي - بقوة القانون).',
-                'category'    => 'دفاتر شئون المنحرفين',
+                'category' => 'دفاتر شئون المنحرفين',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -227,10 +226,10 @@ public function run(): void
 
             // 12) دفتر قيد الأفــــــراد المنقطعين عن العمل
             [
-                'id'          => 'absent-personnel-ledger',
-                'name'        => 'دفتر قيد الأفــــــراد المنقطعين عن العمل',
+                'id' => 'absent-personnel-ledger',
+                'name' => 'دفتر قيد الأفــــــراد المنقطعين عن العمل',
                 'description' => 'تسجيل ومتابعة الأفراد المنقطعين عن العمل.',
-                'category'    => 'دفاتر شئون المنحرفين',
+                'category' => 'دفاتر شئون المنحرفين',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -246,10 +245,10 @@ public function run(): void
 
             // 13) دفتر محـــو الجزاءات الإدارية
             [
-                'id'          => 'penalties-clearance-ledger',
-                'name'        => 'دفتر محـــو الجزاءات الإدارية',
+                'id' => 'penalties-clearance-ledger',
+                'name' => 'دفتر محـــو الجزاءات الإدارية',
                 'description' => 'تسجيل ومتابعة محو الجزاءات الإدارية للأفراد.',
-                'category'    => 'دفاتر الجزاءات ومحوها',
+                'category' => 'دفاتر الجزاءات ومحوها',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -270,10 +269,10 @@ public function run(): void
 
             // 14) دفتـــر الجــــزاءات صغــــري
             [
-                'id'          => 'minor-penalties-ledger',
-                'name'        => 'دفتـــر الجــــزاءات صغــــري',
+                'id' => 'minor-penalties-ledger',
+                'name' => 'دفتـــر الجــــزاءات صغــــري',
                 'description' => 'تسجيل ومتابعة الجزاءات الصغرى للأفراد.',
-                'category'    => 'دفاتر الجزاءات ومحوها',
+                'category' => 'دفاتر الجزاءات ومحوها',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -292,10 +291,10 @@ public function run(): void
 
             // 15) دفتـــر حصر المذكـــــرات
             [
-                'id'          => 'memorandum-census-ledger',
-                'name'        => 'دفتـــر حصر المذكـــــرات',
+                'id' => 'memorandum-census-ledger',
+                'name' => 'دفتـــر حصر المذكـــــرات',
                 'description' => 'تسجيل ومتابعة حصر المذكرات.',
-                'category'    => 'دفاتر الجزاءات ومحوها',
+                'category' => 'دفاتر الجزاءات ومحوها',
 
                 'fields' => [
                     ['id' => 'workUnit', 'label' => 'الجهة', 'type' => 'searchable-select'],
@@ -313,10 +312,10 @@ public function run(): void
 
             // 16) دفتـــــــر الاقـــــســـــــاط الشهــــــــرية
             [
-                'id'          => 'monthly-installments-ledger',
-                'name'        => 'دفتـــــــر الاقـــــســـــــاط الشهــــــــرية',
+                'id' => 'monthly-installments-ledger',
+                'name' => 'دفتـــــــر الاقـــــســـــــاط الشهــــــــرية',
                 'description' => 'تسجيل ومتابعة الأقساط الشهرية للأفراد.',
-                'category'    => 'دفاتر شئون المنحرفين',
+                'category' => 'دفاتر شئون المنحرفين',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -344,10 +343,10 @@ public function run(): void
 
             // 17) دفتــــر قيد الترقيات (تحديث الرتب التلقائي)
             [
-                'id'          => 'promotions-ledger',
-                'name'        => 'سجل الترقيات (تحديث الرتب)',
+                'id' => 'promotions-ledger',
+                'name' => 'سجل الترقيات (تحديث الرتب)',
                 'description' => 'سجل لمتابعة ترقيات الأفراد وتحديث رتبهم في النظام تلقائياً.',
-                'category'    => 'دفاتر الترقيات',
+                'category' => 'دفاتر الترقيات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -361,10 +360,10 @@ public function run(): void
 
             // 18) دفتر قيد الأمناء المسند اليهم بعض أعمال السادة الضباط
             [
-                'id'          => 'officers-delegated-work-ledger',
-                'name'        => 'دفتر قيد الأمناء المسند اليهم بعض أعمال السادة الضباط',
+                'id' => 'officers-delegated-work-ledger',
+                'name' => 'دفتر قيد الأمناء المسند اليهم بعض أعمال السادة الضباط',
                 'description' => 'تسجيل ومتابعة الأمناء المسند إليهم أعمال الضباط.',
-                'category'    => 'العمل المسند',
+                'category' => 'العمل المسند',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -386,10 +385,10 @@ public function run(): void
 
             // 19) دفتر الندب الخارجي
             [
-                'id'          => 'external-delegation-ledger',
-                'name'        => 'دفتر الندب الخارجي',
+                'id' => 'external-delegation-ledger',
+                'name' => 'دفتر الندب الخارجي',
                 'description' => 'تسجيل ومتابعة الندب الخارجي للأفراد.',
-                'category'    => 'دفاتر التنقلات والندب',
+                'category' => 'دفاتر التنقلات والندب',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -410,10 +409,10 @@ public function run(): void
 
             // 20) دفتر الموضوعين تحت الأختبار والمرجأ تثبيتهم
             [
-                'id'          => 'probation-period-ledger',
-                'name'        => 'دفتر الموضوعين تحت الأختبار والمرجأ تثبيتهم',
+                'id' => 'probation-period-ledger',
+                'name' => 'دفتر الموضوعين تحت الأختبار والمرجأ تثبيتهم',
                 'description' => 'تسجيل ومتابعة الموضوعين تحت الاختبار والمرجأ تثبيتهم.',
-                'category'    => 'دفاتر التعيين والتثبيت والإحلال',
+                'category' => 'دفاتر التعيين والتثبيت والإحلال',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -428,10 +427,10 @@ public function run(): void
 
             // 21) دفتر الندب الداخلي
             [
-                'id'          => 'internal-delegation-ledger',
-                'name'        => 'دفتر الندب الداخلي',
+                'id' => 'internal-delegation-ledger',
+                'name' => 'دفتر الندب الداخلي',
                 'description' => 'تسجيل ومتابعة الندب الداخلي للأفراد.',
-                'category'    => 'دفاتر التنقلات والندب',
+                'category' => 'دفاتر التنقلات والندب',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -452,10 +451,10 @@ public function run(): void
 
             // 22) دفتر قيــــد الشكـــــاوي
             [
-                'id'          => 'complaints-ledger',
-                'name'        => 'دفتر قيــــد الشكـــــاوي',
+                'id' => 'complaints-ledger',
+                'name' => 'دفتر قيــــد الشكـــــاوي',
                 'description' => 'تسجيل ومتابعة الشكاوي.',
-                'category'    => 'الشكاوي',
+                'category' => 'الشكاوي',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -466,10 +465,10 @@ public function run(): void
 
             // 23) دفتر التقييم و التثبيت
             [
-                'id'          => 'evaluation-confirmation-ledger',
-                'name'        => 'دفتر التقييم و التثبيت',
+                'id' => 'evaluation-confirmation-ledger',
+                'name' => 'دفتر التقييم و التثبيت',
                 'description' => 'تسجيل ومتابعة التقييم والتثبيت للأفراد.',
-                'category'    => 'عام',
+                'category' => 'عام',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -487,10 +486,10 @@ public function run(): void
 
             // 24) دفتر الترقيات (عادية / استثنائية) (معاونين)
             [
-                'id'          => 'promotions-assistants-ledger',
-                'name'        => 'دفتر الترقيات (عادية / استثنائية) (معاونين)',
+                'id' => 'promotions-assistants-ledger',
+                'name' => 'دفتر الترقيات (عادية / استثنائية) (معاونين)',
                 'description' => 'تسجيل ومتابعة ترقيات المعاونين.',
-                'category'    => 'دفاتر الترقيات',
+                'category' => 'دفاتر الترقيات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -509,10 +508,10 @@ public function run(): void
 
             // 25) دفتر الترقيات (عادية / استثنائية) (مساعدين)
             [
-                'id'          => 'promotions-deputies-ledger',
-                'name'        => 'دفتر الترقيات (عادية / استثنائية) (مساعدين)',
+                'id' => 'promotions-deputies-ledger',
+                'name' => 'دفتر الترقيات (عادية / استثنائية) (مساعدين)',
                 'description' => 'تسجيل ومتابعة ترقيات المساعدين.',
-                'category'    => 'دفاتر الترقيات',
+                'category' => 'دفاتر الترقيات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -531,10 +530,10 @@ public function run(): void
 
             // 26) دفتر فرق التأهيل للترقي
             [
-                'id'          => 'promotion-training-groups-ledger',
-                'name'        => 'دفتر فرق التأهيل للترقي',
+                'id' => 'promotion-training-groups-ledger',
+                'name' => 'دفتر فرق التأهيل للترقي',
                 'description' => 'تسجيل ومتابعة فرق التأهيل للترقي.',
-                'category'    => 'دفاتر التأهيل للترقي للدرجة الأعلى',
+                'category' => 'دفاتر التأهيل للترقي للدرجة الأعلى',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -550,10 +549,10 @@ public function run(): void
 
             // 27) دفتر التنقلات الداخلية
             [
-                'id'          => 'internal-transfers-ledger',
-                'name'        => 'دفتر التنقلات الداخلية',
+                'id' => 'internal-transfers-ledger',
+                'name' => 'دفتر التنقلات الداخلية',
                 'description' => 'تسجيل ومتابعة التنقلات الداخلية للأفراد.',
-                'category'    => 'دفاتر التنقلات والندب',
+                'category' => 'دفاتر التنقلات والندب',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -575,10 +574,10 @@ public function run(): void
 
             // 28) دفتر التظلم من التقارير السرية
             [
-                'id'          => 'secret-reports-appeal-ledger',
-                'name'        => 'دفتر التظلم من التقارير السرية',
+                'id' => 'secret-reports-appeal-ledger',
+                'name' => 'دفتر التظلم من التقارير السرية',
                 'description' => 'تسجيل ومتابعة التظلمات من التقارير السرية.',
-                'category'    => 'دفاتر التقارير السرية',
+                'category' => 'دفاتر التقارير السرية',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -594,10 +593,10 @@ public function run(): void
 
             // 29) دفتر التنقلات الخارجية
             [
-                'id'          => 'external-departments-transfers-ledger',
-                'name'        => 'دفتر التنقلات الخارجية',
+                'id' => 'external-departments-transfers-ledger',
+                'name' => 'دفتر التنقلات الخارجية',
                 'description' => 'تسجيل ومتابعة تنقلات الأفراد خارج الإدارة.',
-                'category'    => 'دفاتر التنقلات والندب',
+                'category' => 'دفاتر التنقلات والندب',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -613,10 +612,10 @@ public function run(): void
 
             // 30) دفــــتر قيد الافراد المؤجلة ترقيتهم
             [
-                'id'          => 'postponed-promotions-ledger',
-                'name'        => 'دفــــتر قيد الافراد المؤجلة ترقيتهم',
+                'id' => 'postponed-promotions-ledger',
+                'name' => 'دفــــتر قيد الافراد المؤجلة ترقيتهم',
                 'description' => 'تسجيل ومتابعة الأفراد المؤجلة ترقيتهم.',
-                'category'    => 'دفاتر الترقيات',
+                'category' => 'دفاتر الترقيات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -634,10 +633,10 @@ public function run(): void
 
             // 31) دفـــــتر قيد الامناء المرشحين لكادر الضباط (ليســــانس - شـــرف)
             [
-                'id'          => 'officers-candidates-ledger',
-                'name'        => 'دفـــــتر قيد الامناء المرشحين لكادر الضباط (ليســــانس - شـــرف)',
+                'id' => 'officers-candidates-ledger',
+                'name' => 'دفـــــتر قيد الامناء المرشحين لكادر الضباط (ليســــانس - شـــرف)',
                 'description' => 'تسجيل ومتابعة الأمناء المرشحين لكادر الضباط.',
-                'category'    => 'دفاتر التأهيل للترقي للدرجة الأعلى',
+                'category' => 'دفاتر التأهيل للترقي للدرجة الأعلى',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -654,10 +653,10 @@ public function run(): void
 
             // 32) دفـــــتر قيد الأفراد المرشحين لكادر الأمناء
             [
-                'id'          => 'assistants-candidates-ledger',
-                'name'        => 'دفـــــتر قيد الأفراد المرشحين لكادر الأمناء',
+                'id' => 'assistants-candidates-ledger',
+                'name' => 'دفـــــتر قيد الأفراد المرشحين لكادر الأمناء',
                 'description' => 'تسجيل ومتابعة الأفراد المرشحين لكادر الأمناء.',
-                'category'    => 'دفاتر التأهيل للترقي للدرجة الأعلى',
+                'category' => 'دفاتر التأهيل للترقي للدرجة الأعلى',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -671,10 +670,10 @@ public function run(): void
 
             // 33) دفتـــــــر التقاريــــــــــر السريــــــــــــية
             [
-                'id'          => 'secret-reports-ledger',
-                'name'        => 'دفتـــــــر التقاريــــــــــر السريــــــــــــية',
+                'id' => 'secret-reports-ledger',
+                'name' => 'دفتـــــــر التقاريــــــــــر السريــــــــــــية',
                 'description' => 'تسجيل ومتابعة التقارير السرية.',
-                'category'    => 'دفاتر التقارير السرية',
+                'category' => 'دفاتر التقارير السرية',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -687,10 +686,10 @@ public function run(): void
 
             // 34) حصر الفرق التعليمية (صف)
             [
-                'id'          => 'educational-teams-officers-ledger',
-                'name'        => 'حصر الفرق التعليمية (صف)',
+                'id' => 'educational-teams-officers-ledger',
+                'name' => 'حصر الفرق التعليمية (صف)',
                 'description' => 'تسجيل ومتابعة الفرق التعليمية للصف.',
-                'category'    => 'عام',
+                'category' => 'عام',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -707,10 +706,10 @@ public function run(): void
 
             // 35) حصر الفرق التعليمية (جنود)
             [
-                'id'          => 'educational-teams-soldiers-ledger',
-                'name'        => 'حصر الفرق التعليمية (جنود)',
+                'id' => 'educational-teams-soldiers-ledger',
+                'name' => 'حصر الفرق التعليمية (جنود)',
                 'description' => 'تسجيل ومتابعة الفرق التعليمية للجنود.',
-                'category'    => 'عام',
+                'category' => 'عام',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -727,10 +726,10 @@ public function run(): void
 
             // 36) حصر الفرق التعليمية (أمناء ومساعدين)
             [
-                'id'          => 'educational-teams-assistants-ledger',
-                'name'        => 'حصر الفرق التعليمية (أمناء ومساعدين)',
+                'id' => 'educational-teams-assistants-ledger',
+                'name' => 'حصر الفرق التعليمية (أمناء ومساعدين)',
                 'description' => 'تسجيل ومتابعة الفرق التعليمية للأمناء والمساعدين.',
-                'category'    => 'عام',
+                'category' => 'عام',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -747,10 +746,10 @@ public function run(): void
 
             // 37) دفتر ترقيات المساعدين و المعاونين
             [
-                'id'          => 'assistants-officers-promotions-ledger',
-                'name'        => 'دفتر ترقيات المساعدين و المعاونين',
+                'id' => 'assistants-officers-promotions-ledger',
+                'name' => 'دفتر ترقيات المساعدين و المعاونين',
                 'description' => 'تسجيل ومتابعة ترقيات المساعدين والمعاونين.',
-                'category'    => 'دفاتر الترقيات',
+                'category' => 'دفاتر الترقيات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -769,10 +768,10 @@ public function run(): void
 
             // 38) دفتــــر المجندين الراغبين للعمل بهيئة الشرطة (جندي اول سائق)
             [
-                'id'          => 'conscripts-police-applications-ledger',
-                'name'        => 'دفتــــر المجندين الراغبين للعمل بهيئة الشرطة (جندي اول سائق)',
+                'id' => 'conscripts-police-applications-ledger',
+                'name' => 'دفتــــر المجندين الراغبين للعمل بهيئة الشرطة (جندي اول سائق)',
                 'description' => 'تسجيل ومتابعة طلبات المجندين الراغبين للعمل بهيئة الشرطة.',
-                'category'    => 'الطلبات',
+                'category' => 'الطلبات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -789,10 +788,10 @@ public function run(): void
 
             // 39) دفتــــر الأفــــــــــــراد الســــــائقين
             [
-                'id'          => 'drivers-ledger',
-                'name'        => 'دفتــــر الأفــــــــــــراد الســــــائقين',
+                'id' => 'drivers-ledger',
+                'name' => 'دفتــــر الأفــــــــــــراد الســــــائقين',
                 'description' => 'تسجيل ومتابعة بيانات الأفراد السائقين.',
-                'category'    => 'دفاتر الميزانية',
+                'category' => 'دفاتر الميزانية',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -819,10 +818,10 @@ public function run(): void
 
             // 40) دفتر الأجازات الطارئة
             [
-                'id'          => 'emergency-leave-ledger',
-                'name'        => 'دفتر الأجازات الطارئة',
+                'id' => 'emergency-leave-ledger',
+                'name' => 'دفتر الأجازات الطارئة',
                 'description' => 'تسجيل ومتابعة الأجازات الطارئة.',
-                'category'    => 'الأجازات',
+                'category' => 'الأجازات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -835,10 +834,10 @@ public function run(): void
 
             // 41) دفتر الأجازات المرضية
             [
-                'id'          => 'sick-leave-ledger',
-                'name'        => 'دفتر الأجازات المرضية',
+                'id' => 'sick-leave-ledger',
+                'name' => 'دفتر الأجازات المرضية',
                 'description' => 'تسجيل ومتابعة الأجازات المرضية.',
-                'category'    => 'الأجازات',
+                'category' => 'الأجازات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -851,10 +850,10 @@ public function run(): void
 
             // 42) دفتر الأجازات الدورية
             [
-                'id'          => 'annual-leave-ledger',
-                'name'        => 'دفتر الأجازات الدورية',
+                'id' => 'annual-leave-ledger',
+                'name' => 'دفتر الأجازات الدورية',
                 'description' => 'تسجيل ومتابعة الأجازات الدورية.',
-                'category'    => 'الأجازات',
+                'category' => 'الأجازات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -867,10 +866,10 @@ public function run(): void
 
             // 43) دفتــــر الصــــــــــادر
             [
-                'id'          => 'outgoing-mail-ledger',
-                'name'        => 'دفتــــر الصــــــــــادر',
+                'id' => 'outgoing-mail-ledger',
+                'name' => 'دفتــــر الصــــــــــادر',
                 'description' => 'تسجيل ومتابعة الخطابات الصادرة.',
-                'category'    => 'المكاتبات',
+                'category' => 'المكاتبات',
 
                 'fields' => [
                     ['id' => 'letterSubject', 'label' => 'الخطاب الصادر', 'type' => 'text'],
@@ -889,10 +888,10 @@ public function run(): void
 
             // 44) دفتر سجل حصر الأفراد الذين أتموا التدريب الدوري العام والتكراري
             [
-                'id'          => 'periodic-training-completion-ledger',
-                'name'        => 'دفتر سجل حصر الأفراد الذين أتموا التدريب الدوري العام والتكراري',
+                'id' => 'periodic-training-completion-ledger',
+                'name' => 'دفتر سجل حصر الأفراد الذين أتموا التدريب الدوري العام والتكراري',
                 'description' => 'تسجيل ومتابعة الأفراد الذين أتموا التدريب الدوري العام والتكراري.',
-                'category'    => 'عام',
+                'category' => 'عام',
 
                 'fields' => [
                     ['id' => 'rank', 'label' => 'الدرجات', 'type' => 'text'],
@@ -917,10 +916,10 @@ public function run(): void
 
             // 45) دفتر تسليم كراسات السائقين افراد
             [
-                'id'          => 'drivers-booklets-delivery-ledger',
-                'name'        => 'دفتر تسليم كراسات السائقين افراد',
+                'id' => 'drivers-booklets-delivery-ledger',
+                'name' => 'دفتر تسليم كراسات السائقين افراد',
                 'description' => 'تسجيل ومتابعة تسليم كراسات السائقين الأفراد.',
-                'category'    => 'السائقين',
+                'category' => 'السائقين',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -938,10 +937,10 @@ public function run(): void
 
             // 46) اعتماد وفر رصيد الاجازات
             [
-                'id'          => 'leave-balance-ledger',
-                'name'        => 'دفتر رصيد الاجازات',
+                'id' => 'leave-balance-ledger',
+                'name' => 'دفتر رصيد الاجازات',
                 'description' => 'تسجيل ومتابعة رصيد الأجازات للأفراد.',
-                'category'    => 'دفاتر إنهاء الخدمة',
+                'category' => 'دفاتر إنهاء الخدمة',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -963,10 +962,10 @@ public function run(): void
 
             // 47) دفتر قيد الرواتب الإضافية
             [
-                'id'          => 'additional-salaries-ledger',
-                'name'        => 'دفتر قيد الرواتب الإضافية',
+                'id' => 'additional-salaries-ledger',
+                'name' => 'دفتر قيد الرواتب الإضافية',
                 'description' => 'تسجيل ومتابعة الرواتب الإضافية للأفراد.',
-                'category'    => 'دفاتر الميزانية',
+                'category' => 'دفاتر الميزانية',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -982,10 +981,10 @@ public function run(): void
 
             // 48) دفتر الرواتب الإضافية للمهنيين
             [
-                'id'          => 'professionals-additional-salaries-ledger',
-                'name'        => 'دفتر الرواتب الإضافية للمهنيين',
+                'id' => 'professionals-additional-salaries-ledger',
+                'name' => 'دفتر الرواتب الإضافية للمهنيين',
                 'description' => 'تسجيل ومتابعة الرواتب الإضافية للمهنيين.',
-                'category'    => 'دفاتر الميزانية',
+                'category' => 'دفاتر الميزانية',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1000,12 +999,12 @@ public function run(): void
                 ],
             ],
 
-            // 49) دفــــتر الإعارة لوزارة الخارجية ومأموريات قوات حفظ السلام
+            // 49) دفتر ندب وزارة الخارجية
             [
-                'id'          => 'foreign-ministry-secondment-ledger',
-                'name'        => 'دفــــتر الإعارة لوزارة الخارجية ومأموريات قوات حفظ السلام',
-                'description' => 'تسجيل ومتابعة الإعارات لوزارة الخارجية ومأموريات قوات حفظ السلام.',
-                'category'    => 'الإعارات',
+                'id' => 'foreign-ministry-secondment-ledger',
+                'name' => 'دفتر ندب وزارة الخارجية',
+                'description' => 'تسجيل ومتابعة ندب وزارة الخارجية .',
+                'category' => 'الإعارات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1015,17 +1014,19 @@ public function run(): void
                     ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
                     ['id' => 'decisionNumber', 'label' => 'رقم القرار', 'type' => 'text'],
                     ['id' => 'decisionDate', 'label' => 'تاريخ القرار', 'type' => 'date'],
-                    ['id' => 'secondmentStartDate', 'label' => 'قيام', 'type' => 'date'],
-                    ['id' => 'secondmentEndDate', 'label' => 'العودة', 'type' => 'date'],
+                    ['id' => 'secondmentStartDate', 'label' => 'من', 'type' => 'date'],
+                    ['id' => 'secondmentEndDate', 'label' => 'إلى', 'type' => 'date'],
+                    ['id' => 'delegatedUnit', 'label' => 'الجهة المنتدب إليها', 'type' => 'text'],
+                    ['id' => 'notes', 'label' => 'ملاحظات', 'type' => 'textarea'],
                 ],
             ],
 
             // 50) دفتر الحج والعمرة
             [
-                'id'          => 'hajj-umrah-ledger',
-                'name'        => 'دفتر الحج والعمرة',
+                'id' => 'hajj-umrah-ledger',
+                'name' => 'دفتر الحج والعمرة',
                 'description' => 'تسجيل ومتابعة الحج والعمرة للأفراد.',
-                'category'    => 'دفاتر الحج والعمرة',
+                'category' => 'دفاتر الحج والعمرة',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1043,10 +1044,10 @@ public function run(): void
 
             // 51) دفتــر المتابعة القضائية
             [
-                'id'          => 'judicial-follow-up-ledger',
-                'name'        => 'دفتــر المتابعة القضائية',
+                'id' => 'judicial-follow-up-ledger',
+                'name' => 'دفتــر المتابعة القضائية',
                 'description' => 'تسجيل ومتابعة القضايا والأمور القضائية.',
-                'category'    => 'دفاتر شئون المنحرفين',
+                'category' => 'دفاتر شئون المنحرفين',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1067,10 +1068,10 @@ public function run(): void
 
             // 52) دفتــــر الأفراد المنتسبين للجامعات والمعاهد العليا
             [
-                'id'          => 'university-enrollment-ledger',
-                'name'        => 'دفتــــر الأفراد المنتسبين للجامعات والمعاهد العليا',
+                'id' => 'university-enrollment-ledger',
+                'name' => 'دفتــــر الأفراد المنتسبين للجامعات والمعاهد العليا',
                 'description' => 'تسجيل ومتابعة الأفراد المنتسبين للجامعات والمعاهد العليا.',
-                'category'    => 'دفاتر الانتساب',
+                'category' => 'دفاتر الانتساب',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1082,11 +1083,11 @@ public function run(): void
                     ['id' => 'approvalDate', 'label' => 'تاريخ الموافقة علي الأنتساب', 'type' => 'date'],
                     ['id' => 'enrollmentInstitution', 'label' => 'جهة الانتساب', 'type' => 'text'],
                     ['id' => 'academicYear', 'label' => 'السنة الدراسية', 'type' => 'select', 'options' => [
-                        ['value' => 'الأولي', 'label' => 'الأولي'],
-                        ['value' => 'الثانية', 'label' => 'الثانية'],
-                        ['value' => 'الثالثة', 'label' => 'الثالثة'],
-                        ['value' => 'الرابعة', 'label' => 'الرابعة']
-                    ]],
+                            ['value' => 'الأولي', 'label' => 'الأولي'],
+                            ['value' => 'الثانية', 'label' => 'الثانية'],
+                            ['value' => 'الثالثة', 'label' => 'الثالثة'],
+                            ['value' => 'الرابعة', 'label' => 'الرابعة']
+                        ]],
                     ['id' => 'sector', 'label' => 'القطاع', 'type' => 'text'],
                     ['id' => 'healthInquiryNumber', 'label' => 'الرقم الوارد باستعلام صحة الشهادة من الجامعة', 'type' => 'text'],
                 ],
@@ -1094,10 +1095,10 @@ public function run(): void
 
             // 53) دفتر الترقيات (عادية / استثنائية) (الصف والجنود)
             [
-                'id'          => 'promotions-soldiers-ledger',
-                'name'        => 'دفتر الترقيات (عادية / استثنائية) (الصف والجنود)',
+                'id' => 'promotions-soldiers-ledger',
+                'name' => 'دفتر الترقيات (عادية / استثنائية) (الصف والجنود)',
                 'description' => 'تسجيل ومتابعة ترقيات الصف والجنود.',
-                'category'    => 'دفاتر الترقيات',
+                'category' => 'دفاتر الترقيات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1116,10 +1117,10 @@ public function run(): void
 
             // 54) دفــــتر إنهاء الخدمة (النقل لوظيفه مدنيه - عدم اللياقه الطبيه)
             [
-                'id'          => 'service-termination-ledger',
-                'name'        => 'دفــــتر إنهاء الخدمة (النقل لوظيفه مدنيه - عدم اللياقه الطبيه)',
+                'id' => 'service-termination-ledger',
+                'name' => 'دفــــتر إنهاء الخدمة (النقل لوظيفه مدنيه - عدم اللياقه الطبيه)',
                 'description' => 'تسجيل ومتابعة إنهاء خدمة الأفراد.',
-                'category'    => 'دفاتر إنهاء الخدمة',
+                'category' => 'دفاتر إنهاء الخدمة',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1137,10 +1138,10 @@ public function run(): void
 
             // 55) دفتــــر إنهاء الخدمة (لبلوغ السن القانوني - أسباب أخري)
             [
-                'id'          => 'service-termination-retirement-ledger',
-                'name'        => 'دفتــــر إنهاء الخدمة (لبلوغ السن القانوني - أسباب أخري)',
+                'id' => 'service-termination-retirement-ledger',
+                'name' => 'دفتــــر إنهاء الخدمة (لبلوغ السن القانوني - أسباب أخري)',
                 'description' => 'تسجيل ومتابعة إنهاء الخدمة لبلوغ السن القانوني وأسباب أخرى.',
-                'category'    => 'دفاتر إنهاء الخدمة',
+                'category' => 'دفاتر إنهاء الخدمة',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1158,10 +1159,10 @@ public function run(): void
 
             // 56) دفتــــر إنهاء الخدمة (للوفاء - للوفاء اصابه - الاستشهاد)
             [
-                'id'          => 'service-termination-death-ledger',
-                'name'        => 'دفتــــر إنهاء الخدمة (للوفاء - للوفاء اصابه - الاستشهاد)',
+                'id' => 'service-termination-death-ledger',
+                'name' => 'دفتــــر إنهاء الخدمة (للوفاء - للوفاء اصابه - الاستشهاد)',
                 'description' => 'تسجيل ومتابعة إنهاء الخدمة للوفاء والوفاء اصابة والاستشهاد.',
-                'category'    => 'دفاتر إنهاء الخدمة',
+                'category' => 'دفاتر إنهاء الخدمة',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1179,10 +1180,10 @@ public function run(): void
 
             // 57) دفتــــر إنهاء الخدمة ( للانقطاع عن العمل)
             [
-                'id'          => 'service-termination-absence-ledger',
-                'name'        => 'دفتــــر إنهاء الخدمة ( للانقطاع عن العمل)',
+                'id' => 'service-termination-absence-ledger',
+                'name' => 'دفتــــر إنهاء الخدمة ( للانقطاع عن العمل)',
                 'description' => 'تسجيل ومتابعة إنهاء الخدمة للانقطاع عن العمل.',
-                'category'    => 'دفاتر إنهاء الخدمة',
+                'category' => 'دفاتر إنهاء الخدمة',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1206,10 +1207,10 @@ public function run(): void
 
             // 58) دفتر إنهاء الخدمة (( بالاستقالة ))
             [
-                'id'          => 'service-termination-resignation-ledger',
-                'name'        => 'دفتر إنهاء الخدمة (( بالاستقالة ))',
+                'id' => 'service-termination-resignation-ledger',
+                'name' => 'دفتر إنهاء الخدمة (( بالاستقالة ))',
                 'description' => 'تسجيل ومتابعة إنهاء خدمة الأفراد بالاستقالة والإجراءات المتعلقة بها.',
-                'category'    => 'دفاتر إنهاء الخدمة',
+                'category' => 'دفاتر إنهاء الخدمة',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1237,10 +1238,10 @@ public function run(): void
 
             // 59) دفتر قيد أفراد المعاشات و المنهي خدمتهم
             [
-                'id'          => 'pensions-register-ledger',
-                'name'        => 'دفتر قيد أفراد المعاشات و المنهي خدمتهم',
+                'id' => 'pensions-register-ledger',
+                'name' => 'دفتر قيد أفراد المعاشات و المنهي خدمتهم',
                 'description' => 'تسجيل قيد أفراد المعاشات والمنهي خدمتهم.',
-                'category'    => 'المعاشات',
+                'category' => 'المعاشات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1255,10 +1256,10 @@ public function run(): void
 
             // 60) دفتر التقييمات
             [
-                'id'          => 'evaluations-ledger',
-                'name'        => 'دفتر التقييمات',
+                'id' => 'evaluations-ledger',
+                'name' => 'دفتر التقييمات',
                 'description' => 'تسجيل تقييمات الأفراد الذين تجاوزت خدمتهم 20 سنة مع القرارات وتواريخ صدورها.',
-                'category'    => 'دفاتر إنهاء الخدمة',
+                'category' => 'دفاتر إنهاء الخدمة',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1274,10 +1275,10 @@ public function run(): void
 
             // 61) دفتر الطابور الثقافي
             [
-                'id'          => 'cultural-parade-ledger',
-                'name'        => 'دفتر الطابور الثقافي للأفراد',
+                'id' => 'cultural-parade-ledger',
+                'name' => 'دفتر الطابور الثقافي للأفراد',
                 'description' => 'السجل الموحد لتسجيل حضور ومواضيع الطابور الثقافي والأنشطة التوعوية.',
-                'category'    => 'دفاتر الطابور الثقافي',
+                'category' => 'دفاتر الطابور الثقافي',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1291,10 +1292,10 @@ public function run(): void
 
             // 62) دفتــــر الافراد المحالين للاحتياط
             [
-                'id'          => 'personnel-referred-to-reserve-ledger',
-                'name'        => 'دفتــــر الافراد المحالين للاحتياط',
+                'id' => 'personnel-referred-to-reserve-ledger',
+                'name' => 'دفتــــر الافراد المحالين للاحتياط',
                 'description' => 'تسجيل ومتابعة الأفراد المحالين للاحتياط وحالة إصاباتهم.',
-                'category'    => 'دفاتر شئون المنحرفين',
+                'category' => 'دفاتر شئون المنحرفين',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1310,10 +1311,10 @@ public function run(): void
             ],
             // 63) دفتر قيد المحرومين من العلاوات الدورية
             [
-                'id'          => 'deprived-periodic-bonuses-ledger',
-                'name'        => 'دفتر قيد المحرومين من العلاوات الدورية',
+                'id' => 'deprived-periodic-bonuses-ledger',
+                'name' => 'دفتر قيد المحرومين من العلاوات الدورية',
                 'description' => 'تسجيل ومتابعة الأفراد المحرومين من العلاوات الدورية.',
-                'category'    => 'دفاتر قيد العلاوات',
+                'category' => 'دفاتر قيد العلاوات',
 
                 'fields' => [
                     ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
@@ -1333,12 +1334,12 @@ public function run(): void
         foreach ($ledgers as $ledgerDef) {
             // ندخل تعريف الدفتر
             $ledger = LedgerDefinition::updateOrCreate(
-                ['id' => $ledgerDef['id']],
-                [
-                    'name'        => $ledgerDef['name'],
-                    'description' => $ledgerDef['description'] ?? null,
-                    'category'    => $ledgerDef['category'] ?? null,
-                ]
+            ['id' => $ledgerDef['id']],
+            [
+                'name' => $ledgerDef['name'],
+                'description' => $ledgerDef['description'] ?? null,
+                'category' => $ledgerDef['category'] ?? null,
+            ]
             );
 
             // احصل على مفاتيح الحقول الموجودة في التعريف الجديد
@@ -1351,16 +1352,16 @@ public function run(): void
             foreach ($ledgerDef['fields'] as $index => $field) {
                 $meta = $field['meta'] ?? [];
 
-                if (isset($field['placeholder']) && ! isset($meta['placeholder'])) {
+                if (isset($field['placeholder']) && !isset($meta['placeholder'])) {
                     $meta['placeholder'] = $field['placeholder'];
                 }
-                if (isset($field['disabled']) && ! isset($meta['disabled'])) {
-                    $meta['disabled'] = (bool) $field['disabled'];
+                if (isset($field['disabled']) && !isset($meta['disabled'])) {
+                    $meta['disabled'] = (bool)$field['disabled'];
                 }
-                if (isset($field['conditional']) && ! isset($meta['conditional'])) {
+                if (isset($field['conditional']) && !isset($meta['conditional'])) {
                     $meta['conditional'] = $field['conditional'];
                 }
-                
+
                 $options = $field['options'] ?? null;
                 if ($options) {
                     $meta['options'] = $options;
@@ -1369,17 +1370,17 @@ public function run(): void
                 // استخدم updateOrCreate بناءً على الـ key والـ ledger_id
                 // للحفاظ على الـ ID القديم وبالتالي الحفاظ على ارتباط البيانات
                 LedgerField::updateOrCreate(
-                    [
-                        'ledger_id' => $ledger->id,
-                        'key'       => $field['id'],
-                    ],
-                    [
-                        'label'      => $field['label'],
-                        'type'       => $field['type'],
-                        'required'   => $field['required'] ?? false,
-                        'sort_order' => $index,
-                        'options'    => $options, // options stored directly or in meta depending on your model
-                    ]
+                [
+                    'ledger_id' => $ledger->id,
+                    'key' => $field['id'],
+                ],
+                [
+                    'label' => $field['label'],
+                    'type' => $field['type'],
+                    'required' => $field['required'] ?? false,
+                    'sort_order' => $index,
+                    'options' => $options, // options stored directly or in meta depending on your model
+                ]
                 );
             }
         }

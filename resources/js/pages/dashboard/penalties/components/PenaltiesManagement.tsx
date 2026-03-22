@@ -4,7 +4,7 @@ import { CustomDataTable } from '@/components/ui/data-table';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Plus, Printer, FileSpreadsheet } from 'lucide-react';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { router } from '@inertiajs/react';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -26,9 +26,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 
 interface PenaltiesManagementProps {
     type: 'minor' | 'major';
+    print_settings?: Partial<import('@/types').Department>;
 }
 
-export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
+export function PenaltiesManagement({ type, print_settings }: PenaltiesManagementProps) {
     const { can } = usePermissions();
     const canAdd = can('add-ledger-entries');
     const canEdit = can('edit-ledger-entries');
@@ -94,8 +95,168 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
     }, []);
 
     const handlePrint = () => {
-        tableRef.current?.getApi?.().button('.buttons-print').trigger();
+        const api = tableRef.current?.getApi?.();
+        if (!api) return;
+
+        // Get filtered data
+        const data = api.rows({ search: 'applied' }).data().toArray();
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            toast.error('يرجى السماح بالنوافذ المنبثقة للطباعة');
+            return;
+        }
+
+        const todayDateFormatted = toArabicNumerals(formatDateArabic(new Date()));
+        
+        // --- 1. Header Construction ---
+        let headerHtml = `
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 2px solid #000; padding-bottom: 10px;">
+                <div style="text-align: right; width: 33%;">
+                    <h3 style="margin: 0; font-size: 11pt; font-weight: 500;">وزارة الداخلية</h3>
+                    <h3 style="margin: 2px 0; font-size: 11pt; font-weight: 500;">قطاع التدريب</h3>
+                    <h4 style="margin: 0; font-size: 10pt; font-weight: 500;">قسم الأفراد</h4>
+                </div>
+                <div style="text-align: center; flex: 1;">
+                    <h1 style="font-size: 20pt; font-weight: bold; margin: 0; text-decoration: underline;">${ledgerName}</h1>
+                    <div style="font-size: 10pt; margin-top: 5px;">كشف مستخرج في: ${todayDateFormatted}</div>
+                </div>
+                <div style="width: 33%; text-align: left; font-size: 9pt;">
+                    <p style="margin: 0;">يومية الأفراد</p>
+                    <p style="margin: 5px 0;">تاريخ: ${todayDateFormatted}</p>
+                </div>
+            </div>
+        `;
+
+        if (print_settings) {
+            const leftPart = print_settings.header_left_type === 'text'
+                ? `<div style="font-weight:500;font-size:11pt">${print_settings.header_left_content || ''}</div>`
+                : (print_settings.header_left_content ? `<img src="/storage/${print_settings.header_left_content}" style="height:90px;object-fit:contain" />` : '');
+            
+            const rightPart = print_settings.header_right_type === 'text'
+                ? `<div style="font-weight:500;font-size:11pt">${print_settings.header_right_content || ''}</div>`
+                : (print_settings.header_right_content ? `<img src="/storage/${print_settings.header_right_content}" style="height:80px;object-fit:contain" />` : '');
+            
+            headerHtml = `
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid #000">
+                    <div style="width:30%;text-align:right">${rightPart}</div>
+                    <div style="flex:1;text-align:center">
+                        <div style="font-size:14pt;font-weight:500;margin-bottom:10px">${print_settings.header_center_text || ''}</div>
+                        <h2 style="font-size: 20pt; font-weight: bold; margin: 0; text-decoration: underline;">${ledgerName}</h2>
+                        <p style="font-size: 10pt; margin-top: 5px;">كشف مستخرج في: ${todayDateFormatted}</p>
+                    </div>
+                    <div style="width:30%;text-align:left">${leftPart}</div>
+                </div>
+            `;
+        }
+
+        // --- 2. Table Construction ---
+        const tableRows = data.map((row: any, index: number) => `
+            <tr>
+                <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:13px">${toArabicNumerals(index + 1)}</td>
+                <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:13px">${row.person_rank_title || '-'}</td>
+                <td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold; font-size:14px; padding-right:8px; white-space:nowrap">${row.fullName}</td>
+                <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:12px">${row.workUnit || '-'}</td>
+                <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:12px">${type === 'minor' ? 'صغرى' : 'كبرى'}</td>
+                <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:13px">${row.penalty || '-'}</td>
+                <td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold; font-size:12px; line-height:1.3">${type === 'minor' ? (row.penaltySignature || '-') : (row.violationDescription || '-')}</td>
+                <td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold; font-size:12px; line-height:1.3">${row.notes || '-'}</td>
+            </tr>
+        `).join('');
+
+        // --- 3. Footer Construction ---
+        let footerHtml = `
+            <div style="margin-top: 40px; display: flex; justify-content: space-between; padding: 0 40px; flex-direction: row-reverse;">
+                <div style="text-align: center;">
+                    <p style="font-weight: 900; margin-bottom: 60px; font-size: 16pt;">مدير الإدارة</p>
+                    <p style="font-size: 14pt; font-weight: 900;">...........................................</p>
+                </div>
+                <div style="text-align: center;">
+                    <p style="font-weight: 900; margin-bottom: 60px; font-size: 16pt;">رئيس القسم</p>
+                    <p style="font-size: 14pt; font-weight: 900;">...........................................</p>
+                </div>
+                <div style="text-align: center;">
+                    <p style="font-weight: 900; margin-bottom: 60px; font-size: 16pt;">المراجع</p>
+                    <p style="font-size: 14pt; font-weight: 900;">...........................................</p>
+                </div>
+            </div>
+        `;
+
+        if (print_settings) {
+            let sigsHtml = '';
+            if (print_settings.signatures) {
+                const sigs = print_settings.signatures;
+                sigsHtml = `
+                    <div style="display:flex;justify-content:space-between;flex-direction:row-reverse;width:100%;margin-top:40px;padding: 0 40px;">
+                        ${sigs.right?.name ? `
+                            <div style="text-align:center">
+                                <div style="font-weight:900;font-size:16pt;margin-bottom:60px">${sigs.right.name}</div>
+                                <div style="font-size:14pt;font-weight:bold">${sigs.right.label}</div>
+                            </div>
+                        ` : ''}
+                        ${sigs.left?.name ? `
+                            <div style="text-align:center">
+                                <div style="font-weight:900;font-size:16pt;margin-bottom:60px">${sigs.left.name}</div>
+                                <div style="font-size:14pt;font-weight:bold">${sigs.left.label}</div>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            }
+            footerHtml = `
+                <div style="margin-top:30px;font-weight:bold">
+                    ${print_settings.footer_text ? `<div style="text-align:center;font-size:14pt;margin-bottom:20px;color:#333">${print_settings.footer_text}</div>` : ''}
+                    ${sigsHtml}
+                </div>
+            `;
+        }
+
+        // --- 4. Final Document ---
+        printWindow.document.write(`
+            <html dir="rtl">
+            <head>
+                <title>${ledgerName}</title>
+                <style>
+                    @page { size: landscape; margin: 8mm; }
+                    @media print {
+                        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                        table { border: 2px solid #000 !important; }
+                        th { background: #f8fafc !important; -webkit-print-color-adjust: exact; }
+                    }
+                    body { font-family: 'Arial', 'Cairo', sans-serif; padding: 15px; background: white; color: black; }
+                    table { width: 100%; border-collapse: collapse; border: 2px solid #000; table-layout: fixed; }
+                    th { border: 1px solid #000; background: #f1f5f9; padding: 10px 4px; font-weight: 900; font-size: 14pt; text-align: center; }
+                    td { border: 1px solid #000; padding: 6px 4px; vertical-align: middle; word-wrap: break-word; overflow-wrap: break-word; }
+                    p { margin: 0; }
+                </style>
+            </head>
+            <body>
+                ${headerHtml}
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:30px">م</th>
+                            <th style="width:70px">الدرجة</th>
+                            <th style="width:220px">الاسم</th>
+                            <th style="width:110px">الجهة</th>
+                            <th style="width:70px">النوع</th>
+                            <th style="width:100px">الجزاء</th>
+                            <th style="width:180px">${type === 'minor' ? 'توقيع الجزاء' : 'وصف المخالفة'}</th>
+                            <th>ملاحظات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${tableRows}
+                    </tbody>
+                </table>
+                ${footerHtml}
+            </body>
+            </html>
+        `);
+        printWindow.document.close();
+        printWindow.focus();
+        setTimeout(() => { printWindow.print(); }, 600);
     };
+
 
     const handleExportExcel = () => {
         tableRef.current?.getApi?.().button('.buttons-excel').trigger();
@@ -170,159 +331,6 @@ export function PenaltiesManagement({ type }: PenaltiesManagementProps) {
                                 buttons: [
                                     'excel',
                                     'pdf',
-                                    {
-                                        extend: 'print',
-                                        text: 'طباعة',
-                                        title: '',
-                                        autoPrint: true,
-                                        orientation: 'landscape',
-                                        pageSize: 'A4',
-                                        exportOptions: {
-                                            columns: ':not(:last-child)', // Exclude Actions column
-                                            orthogonal: 'export'
-                                        },
-                                        customize: function (win: any) {
-                                            const $body = $(win.document.body);
-
-                                            // Set RTL and general body styles
-                                            $body.attr('dir', 'rtl').css({
-                                                'text-align': 'right',
-                                                'font-family': 'Cairo, DejaVu Sans, sans-serif',
-                                                'margin': '0',
-                                                'padding': '5px'
-                                            });
-
-                                            // Add Print CSS for A4 Landscape and Clean Borders
-                                            const style = document.createElement('style');
-                                            style.innerHTML = `
-                                                @page { border: none; size: landscape; margin: 0; }
-                                                @media print {
-                                                    @page { size: A4 landscape !important; margin: 8mm !important; }
-                                                    html, body {
-                                                        height: auto;
-                                                        width: 100%;
-                                                        margin: 0 !important;
-                                                        padding: 0 !important;
-                                                        background-color: white !important;
-                                                        -webkit-print-color-adjust: exact !important;
-                                                        print-color-adjust: exact !important;
-                                                    }
-                                                    table { 
-                                                        border-collapse: collapse !important; 
-                                                        width: 100% !important; 
-                                                        border: 2.5px solid #000 !important; 
-                                                        table-layout: fixed !important;
-                                                        margin-bottom: 20px !important;
-                                                    }
-                                                    th, td { 
-                                                        border: 1.5px solid #000 !important; 
-                                                        padding: 8px 4px !important; 
-                                                        vertical-align: top !important; 
-                                                        word-wrap: break-word !important; 
-                                                        overflow-wrap: break-word !important; 
-                                                    }
-                                                    th { 
-                                                        background-color: #f2f2f2 !important; 
-                                                        font-weight: 900 !important; 
-                                                        font-size: 15px !important; 
-                                                        color: #000 !important; 
-                                                        text-align: center !important; 
-                                                        -webkit-print-color-adjust: exact;
-                                                    }
-                                                    td { 
-                                                        font-size: 13.5px !important; 
-                                                        font-weight: 700 !important; 
-                                                        color: #000 !important; 
-                                                        line-height: 1.4 !important; 
-                                                        vertical-align: middle !important;
-                                                    }
-                                                    .text-right { text-align: right !important; padding-right: 10px !important; white-space: pre-wrap !important; }
-                                                    .text-center { text-align: center !important; }
-                                                    .notes-cell { 
-                                                        font-size: 12px !important; 
-                                                        line-height: 1.3 !important; 
-                                                        vertical-align: top !important;
-                                                        padding-top: 8px !important;
-                                                    }
-                                                }
-                                            `;
-                                            win.document.head.appendChild(style);
-
-                                            // Official Heading (Ministry style)
-                                            $body.prepend(`
-                                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 3px double #000; padding-bottom: 10px;">
-                                                    <div style="text-align: center; width: 250px;">
-                                                        <h3 style="margin: 0; font-size: 14pt; font-weight: bold;">وزارة الداخلية</h3>
-                                                        <h3 style="margin: 5px 0; font-size: 14pt; font-weight: bold;">قطاع التدريب</h3>
-                                                        <h4 style="margin: 0; font-size: 12pt; font-weight: bold;">قسم الأفراد</h4>
-                                                    </div>
-                                                    <div style="text-align: center; flex: 1;">
-                                                        <h1 style="font-size: 26pt; font-weight: 900; margin: 10px 0; text-decoration: underline;">${ledgerName}</h1>
-                                                        <p style="font-size: 11pt; margin-top: 5px;">كشف مستخرج بتاريخ: ${new Date().toLocaleDateString('ar-EG')}</p>
-                                                    </div>
-                                                    <div style="width: 250px; text-align: left; font-weight: bold;">
-                                                        <p style="margin: 0;">الرقم المسلسل: ${Math.floor(Math.random() * 10000)}</p>
-                                                    </div>
-                                                </div>
-                                            `);
-
-                                            // Professional Table Adjustments
-                                            const $table = $(win.document.body).find('table');
-
-                                            // Set balanced widths for Landscape A4 (total ~1000px active area)
-                                            const headerCells = $table.find('thead th');
-                                            headerCells.each(function (this: HTMLElement) {
-                                                const $th = $(this);
-                                                const text = $th.text().trim();
-                                                $th.addClass('text-center');
-
-                                                if (text === 'م') $th.css('width', '35px');
-                                                else if (text === 'الدرجة') $th.css('width', '80px');
-                                                else if (text === 'الاسم') $th.css('width', '200px');
-                                                else if (text === 'الجهة') $th.css('width', '90px');
-                                                else if (text === 'نوع الجزاء') $th.css('width', '90px');
-                                                else if (text === 'الجزاء') $th.css('width', '100px');
-                                                else if (text === 'توقيع الجزاء') $th.css('width', '140px');
-                                                else if (text === 'وصف المخالفة') $th.css('width', '200px');
-                                                else if (text === 'ملاحظات') $th.css('width', '350px');
-                                            });
-
-                                            $table.find('tbody tr').each(function (this: HTMLElement) {
-                                                $(this).find('td').each(function (this: HTMLElement, index: number) {
-                                                    const headerText = $table.find('thead th').eq(index).text().trim();
-                                                    if (headerText === 'الاسم' || headerText === 'ملاحظات' || headerText === 'وصف المخالفة' || headerText === 'توقيع الجزاء') {
-                                                        $(this).addClass('text-right');
-                                                        if (headerText === 'ملاحظات' || headerText === 'وصف المخالفة') {
-                                                            $(this).addClass('notes-cell');
-                                                        }
-                                                    } else {
-                                                        $(this).addClass('text-center');
-                                                    }
-                                                });
-                                            });
-
-                                            // Official Footer
-                                            $body.append(`
-                                                <div style="margin-top: 40px; display: flex; justify-content: space-between; padding: 0 40px;">
-                                                    <div style="text-align: center;">
-                                                        <p style="font-weight: bold; margin-bottom: 50px; text-decoration: underline; font-size: 13pt;">يعتمد مدير الإدارة</p>
-                                                        <p style="font-size: 12pt; font-weight: bold;">...........................................</p>
-                                                    </div>
-                                                    <div style="text-align: center;">
-                                                        <p style="font-weight: bold; margin-bottom: 50px; text-decoration: underline; font-size: 13pt;">توقيع رئيس القسم</p>
-                                                        <p style="font-size: 12pt; font-weight: bold;">...........................................</p>
-                                                    </div>
-                                                    <div style="text-align: center;">
-                                                        <p style="font-weight: bold; margin-bottom: 50px; text-decoration: underline; font-size: 13pt;">المراجع</p>
-                                                        <p style="font-size: 12pt; font-weight: bold;">...........................................</p>
-                                                    </div>
-                                                </div>
-                                                <div style="position: fixed; bottom: 10px; left: 0; right: 0; text-align: center; font-size: 9pt; border-top: 1px solid #000; padding-top: 5px;">
-                                                    نظام إدارة شؤون الأفراد والجزاءات - صفحة (1) من (1)
-                                                </div>
-                                            `);
-                                        }
-                                    }
                                 ],
                                 drawCallback: function () {
                                     // Connect Name View links

@@ -38,15 +38,43 @@ export function fromArabicNumerals(text: string | undefined | null): string {
     return text.replace(/[٠-٩]/g, (w) => arabicNumerals.indexOf(w).toString());
 }
 
-export function formatDateArabic(dateStr: string | undefined | null): string {
+export function formatDateArabic(dateStr: string | Date | undefined | null): string {
     if (!dateStr || dateStr === '-') return '-';
-    // Match YYYY-MM-DD
-    const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (match) {
-        const [_, y, m, d] = match;
-        return toArabicNumerals(`${d}-${m}-${y}`);
+
+    let year, month, day;
+
+    if (dateStr instanceof Date) {
+        year = dateStr.getFullYear();
+        month = String(dateStr.getMonth() + 1).padStart(2, '0');
+        day = String(dateStr.getDate()).padStart(2, '0');
+    } else {
+        const dateValue = String(dateStr).trim();
+        // Match YYYY-MM-DD or YYYY/MM/DD
+        let match = dateValue.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (match) {
+            year = match[1];
+            month = match[2].padStart(2, '0');
+            day = match[3].padStart(2, '0');
+        } else {
+            // Match DD-MM-YYYY or DD/MM/YYYY
+            match = dateValue.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+            if (match) {
+                day = match[1].padStart(2, '0');
+                month = match[2].padStart(2, '0');
+                year = match[3];
+            } else {
+                // Fallback to Date object
+                const date = new Date(dateValue);
+                if (isNaN(date.getTime())) return toArabicNumerals(dateValue);
+                year = date.getFullYear();
+                month = String(date.getMonth() + 1).padStart(2, '0');
+                day = String(date.getDate()).padStart(2, '0');
+            }
+        }
     }
-    return toArabicNumerals(dateStr);
+
+    // Use LTR mark (\u200E) to prevent RTL flipping and ensure Year/Month/Day order
+    return toArabicNumerals(`\u200E${year}/${month}/${day}`);
 }
 
 export function formatDateTimeArabic(dateTimeStr: string | undefined | null): string {
@@ -60,7 +88,8 @@ export function formatDateTimeArabic(dateTimeStr: string | undefined | null): st
     const h = String(date.getHours()).padStart(2, '0');
     const min = String(date.getMinutes()).padStart(2, '0');
 
-    return toArabicNumerals(`${d}-${m}-${y} ${h}:${min}`);
+    // Use LTR mark (\u200E) to force Year/Month/Day Time visual order
+    return toArabicNumerals(`\u200E${y}/${m}/${d} ${h}:${min}`);
 }
 
 /**
@@ -78,4 +107,36 @@ export function formatDateForInput(dateStr: string | Date | undefined | null): s
     const d = String(date.getDate()).padStart(2, '0');
 
     return `${y}-${m}-${d}`;
+}
+export function calculateDetailedAgeArabic(birthDateStr: string | Date | undefined | null, targetDateStr: string | Date | undefined | null = new Date()): string {
+    if (!birthDateStr || birthDateStr === '-') return '-';
+    
+    const birthDate = birthDateStr instanceof Date ? birthDateStr : new Date(birthDateStr as string);
+    const target = targetDateStr || new Date();
+    const targetDate = target instanceof Date ? target : new Date(target as string);
+    
+    if (isNaN(birthDate.getTime()) || isNaN(targetDate.getTime())) return '-';
+
+    let years = targetDate.getFullYear() - birthDate.getFullYear();
+    let months = targetDate.getMonth() - birthDate.getMonth();
+    let days = targetDate.getDate() - birthDate.getDate();
+
+    if (days < 0) {
+        months -= 1;
+        // Approximation: get days in previous month
+        const prevMonth = new Date(targetDate.getFullYear(), targetDate.getMonth(), 0);
+        days += prevMonth.getDate();
+    }
+
+    if (months < 0) {
+        years -= 1;
+        months += 12;
+    }
+
+    const labels = [];
+    if (years > 0) labels.push(`${toArabicNumerals(years)} ${years >= 3 && years <= 10 ? 'سنوات' : 'سنة'}`);
+    if (months > 0) labels.push(`${toArabicNumerals(months)} ${months >= 3 && months <= 10 ? 'شهور' : 'شهر'}`);
+    if (days > 0) labels.push(`${toArabicNumerals(days)} ${days >= 3 && days <= 10 ? 'أيام' : 'يوم'}`);
+
+    return labels.length > 0 ? labels.join(' و ') : 'أقل من يوم';
 }

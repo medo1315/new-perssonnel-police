@@ -2,8 +2,8 @@
 
 return [
     'id'          => 'foreign-ministry-secondment-ledger',
-    'name'        => 'دفــــتر الإعارة لوزارة الخارجية ومأموريات قوات حفظ السلام',
-    'description' => 'تسجيل ومتابعة الإعارات لوزارة الخارجية ومأموريات قوات حفظ السلام.',
+    'name'        => 'دفتر ندب وزارة الخارجية',
+    'description' => 'تسجيل ومتابعة ندب وزارة الخارجية ومأموريات قوات حفظ السلام.',
     'category'    => 'دفاتر الحج والعمرة والإعارة',
 
     'fields' => [
@@ -14,7 +14,10 @@ return [
         ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'decisionNumber', 'label' => 'رقم القرار', 'type' => 'text'],
         ['id' => 'decisionDate', 'label' => 'تاريخ القرار', 'type' => 'date'],
-        ['id' => 'secondmentStartDate', 'label' => 'قيام', 'type' => 'date'],
-        ['id' => 'secondmentEndDate', 'label' => 'العودة', 'type' => 'date'],
-],
+        ['id' => 'secondmentStartDate', 'label' => 'من', 'type' => 'date'],
+        ['id' => 'secondmentEndDate', 'label' => 'إلى', 'type' => 'date'],
+        ['id' => 'delegatedUnit', 'label' => 'الجهة المنتدب إليها', 'type' => 'text'],
+        ['id' => 'notes', 'label' => 'ملاحظات', 'type' => 'textarea'],
+    ],
+
 ];

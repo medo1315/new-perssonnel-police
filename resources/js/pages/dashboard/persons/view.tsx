@@ -497,8 +497,8 @@ export default function PersonnelView() {
               onClick={() => window.open(route('personnel.ledgers-report', person.id), '_blank')}
               className="bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 gap-2"
             >
-              <FileDown className="w-4 h-4" />
-              تصدير سجل الدفاتر (PDF)
+              <Printer className="w-4 h-4" />
+              طباعة سجل الدفاتر
             </Button>
           )}
           {can('view-person-records') && (
@@ -506,8 +506,8 @@ export default function PersonnelView() {
               onClick={() => window.open(route('personnel.records-report', person.id), '_blank')}
               className="bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 gap-2"
             >
-              <FileDown className="w-4 h-4" />
-              تصدير السجلات (PDF)
+              <Printer className="w-4 h-4" />
+              طباعة السجلات
             </Button>
           )}
         </div>

@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { toast } from 'sonner';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ShieldAlert } from 'lucide-react';
 import {
@@ -47,9 +47,11 @@ interface PaginationData {
 }
 
 export default function NotificationsPage() {
-    const { notifications: paginatedNotifications, unreadCount: initialUnreadCount } = usePage<{
+    const { notifications: paginatedNotifications, unreadCount, allCount, readCount } = usePage<{
         notifications: PaginationData;
         unreadCount: number;
+        allCount: number;
+        readCount: number;
     }>().props;
     const { can } = usePermissions();
 
@@ -157,9 +159,9 @@ export default function NotificationsPage() {
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-4">
-                                        {initialUnreadCount > 0 && (
+                                        {unreadCount > 0 && (
                                             <Badge className="bg-white text-blue-700 hover:bg-white/90 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700 px-4 py-2 text-base font-mono font-semibold">
-                                                {toArabicNumerals(initialUnreadCount)} إشعار جديد
+                                                {toArabicNumerals(unreadCount)} إشعار جديد
                                             </Badge>
                                         )}
                                         <Button
@@ -186,7 +188,7 @@ export default function NotificationsPage() {
                                             >
                                                 <span>الكل</span>
                                                 <Badge variant="secondary" className="text-xs dark:bg-slate-700 dark:text-slate-100 font-mono font-semibold">
-                                                    {toArabicNumerals(paginatedNotifications.total)}
+                                                    {toArabicNumerals(allCount)}
                                                 </Badge>
                                             </TabsTrigger>
                                             <TabsTrigger
@@ -194,21 +196,22 @@ export default function NotificationsPage() {
                                                 className="gap-2 dark:text-slate-300 dark:data-[state=active]:bg-slate-200/10 dark:data-[state=active]:text-white"
                                             >
                                                 <span>غير مقروء</span>
-                                                {initialUnreadCount > 0 && (
-                                                    <Badge className="bg-blue-600 text-xs dark:bg-blue-500 dark:text-white font-mono font-semibold">
-                                                        {toArabicNumerals(initialUnreadCount)}
-                                                    </Badge>
-                                                )}
+                                                <Badge className="bg-blue-600 text-xs dark:bg-blue-500 dark:text-white font-mono font-semibold">
+                                                    {toArabicNumerals(unreadCount)}
+                                                </Badge>
                                             </TabsTrigger>
                                             <TabsTrigger
                                                 value="read"
-                                                className="dark:text-slate-300 dark:data-[state=active]:bg-slate-200/10 dark:data-[state=active]:text-white"
+                                                className="gap-2 dark:text-slate-300 dark:data-[state=active]:bg-slate-200/10 dark:data-[state=active]:text-white"
                                             >
-                                                مقروء
+                                                <span>مقروء</span>
+                                                <Badge variant="secondary" className="text-xs dark:bg-slate-700 dark:text-slate-100 font-mono font-semibold">
+                                                    {toArabicNumerals(readCount)}
+                                                </Badge>
                                             </TabsTrigger>
                                         </TabsList>
                                     </Tabs>
-                                    {initialUnreadCount > 0 && can('manage-notifications') && (
+                                    {unreadCount > 0 && can('manage-notifications') && (
                                         <Button
                                             variant="outline"
                                             onClick={handleMarkAllAsRead}
@@ -276,11 +279,11 @@ export default function NotificationsPage() {
                                                         <div className="flex items-center justify-between">
                                                             <div className="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                                                                 <span>
-                                                                    {new Date(notification.created_at).toLocaleDateString('ar-EG-u-nu-arab')}
+                                                                    {formatDateArabic(notification.created_at)}
                                                                 </span>
                                                                 <span>•</span>
                                                                 <span>
-                                                                    {new Date(notification.created_at).toLocaleTimeString('ar-EG-u-nu-arab', { hour: '2-digit', minute: '2-digit' })}
+                                                                    {toArabicNumerals(new Date(notification.created_at).toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }))}
                                                                 </span>
                                                             </div>
                                                             <div className="flex items-center gap-2">

@@ -1,10 +1,10 @@
-import { toArabicNumerals, normalizeArabic } from '@/lib/utils';
+import { toArabicNumerals, normalizeArabic, formatDateArabic } from '@/lib/utils';
 import React, { useMemo, useRef } from 'react';
 import { Head } from '@inertiajs/react';
 import './PrintStyles.css';
 import logoP from '../../../assets/logoP.png';
 import Picture2 from '../../../assets/Picture2.jpg';
-import { Loader2 } from 'lucide-react';
+import { Plus, Printer, Trash2, Upload, ArrowRight, Loader2, X } from 'lucide-react';
 
 interface Field {
     key: string;
@@ -27,6 +27,8 @@ interface Ledger {
     entries: Entry[];
 }
 
+import { Department } from '@/types';
+
 interface PageProps {
     person: {
         id: number;
@@ -43,20 +45,22 @@ interface PageProps {
         image?: string;
     };
     ledgers: Ledger[];
+    print_settings?: Department;
 }
 
-export default function LedgersReport({ person, ledgers }: PageProps) {
+export default function LedgersReport({ person, ledgers, print_settings }: PageProps) {
+    const reportTitle = "سجل الدفاتر";
     const contentRef = useRef<HTMLDivElement>(null);
     const todayDate = useMemo(
-        () => new Date().toLocaleDateString('ar-EG-u-nu-arab', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }),
+        () => formatDateArabic(new Date()),
         [],
     );
 
     const [isGenerating, setIsGenerating] = React.useState(false);
+    const [placedImages, setPlacedImages] = React.useState<any[]>([]);
+    const [selectedId, setSelectedId] = React.useState<number | null>(null);
+    const dragInfo = useRef<any>(null);
+    const previewRef = useRef<HTMLDivElement>(null);
 
     // Cache for textToImage to avoid repeated canvas operations
     const textImageCache = useRef<Record<string, Uint8Array>>({});
@@ -106,494 +110,345 @@ export default function LedgersReport({ person, ledgers }: PageProps) {
         return result;
     };
 
-    const handleExportPdf = async () => {
-        setIsGenerating(true);
-        try {
-            const { PDFDocument, rgb } = await import('pdf-lib');
-            const finalPdf = await PDFDocument.create();
-
-            // Load Logos
-            let logoImg: any;
-            let pict2Img: any;
-            try {
-                const logoBytes = await fetch(logoP).then(res => res.arrayBuffer());
-                logoImg = await finalPdf.embedPng(logoBytes);
-                const pict2Bytes = await fetch(Picture2).then(res => res.arrayBuffer());
-                pict2Img = await finalPdf.embedJpg(pict2Bytes);
-            } catch (e) { console.error('Logo error', e); }
-
-            const addNewPage = () => {
-                const page = finalPdf.addPage([595.28, 841.89]);
-                const { width, height } = page.getSize();
-
-                // Watermark removed
-
-
-                // Draw Header Logos
-                if (pict2Img) {
-                    const p2dims = pict2Img.scale(0.3);
-                    page.drawImage(pict2Img, {
-                        x: width - 50 - p2dims.width,
-                        y: height - 120,
-                        width: p2dims.width,
-                        height: p2dims.height,
-                    });
-                }
-                if (logoImg) {
-                    const ldims = logoImg.scale(0.25);
-                    page.drawImage(logoImg, {
-                        x: 50,
-                        y: height - 120,
-                        width: ldims.width,
-                        height: ldims.height,
-                    });
-                }
-
-                // Header Line
-                page.drawLine({
-                    start: { x: 50, y: height - 130 },
-                    end: { x: width - 50, y: height - 130 },
-                    thickness: 2,
-                    color: rgb(0, 0, 0),
-                });
-
-                return page;
+    const handleAddImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const newImg = {
+                id: Date.now(),
+                src: ev.target?.result as string,
+                x: 10, y: 10, w: 15, h: 10
             };
+            setPlacedImages([...placedImages, newImg]);
+            setSelectedId(newImg.id);
+        };
+        reader.readAsDataURL(file);
+    };
 
-            let currentPage = addNewPage();
-            let { width, height } = currentPage.getSize();
-            let currentY = height - 170;
+    const deleteImage = (id: number) => {
+        setPlacedImages(placedImages.filter(img => img.id !== id));
+        if (selectedId === id) setSelectedId(null);
+    };
 
-            // --- 1. Main Title ---
-            const titleBytes = await textToImage('سجل الدفاتر', 36, '900');
-            const titleImg = await finalPdf.embedPng(titleBytes);
-            const titleDims = titleImg.scale(0.7);
-            currentPage.drawImage(titleImg, {
-                x: (width - titleDims.width) / 2,
-                y: currentY,
-                width: titleDims.width,
-                height: titleDims.height,
-            });
-            currentY -= 60;
+    const startDrag = (e: React.MouseEvent, id: number, type: string) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setSelectedId(id);
+        dragInfo.current = {
+            id,
+            type,
+            startX: e.clientX,
+            startY: e.clientY,
+            original: { ...placedImages.find(img => img.id === id) }
+        };
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp);
+    };
 
-            // --- 2. Personnel Info Box ---
-            // Draw Box
-            currentPage.drawRectangle({
-                x: 50,
-                y: currentY - 100,
-                width: width - 100,
-                height: 120,
-                borderColor: rgb(0, 0, 0),
-                borderWidth: 1.5,
-                color: rgb(0.98, 0.98, 0.98),
-            });
+    const handleMouseMove = (e: MouseEvent) => {
+        if (!dragInfo.current || !previewRef.current) return;
+        const { id, type, startX, startY, original } = dragInfo.current;
+        const rect = previewRef.current.getBoundingClientRect();
+        const dx = ((e.clientX - startX) / rect.width) * 100;
+        const dy = ((e.clientY - startY) / rect.height) * 100;
 
-            // Draw Info Text
-            const drawInfoRow = async (label1: string, val1: string, label2: string, val2: string, yPos: number) => {
-                // Right side
-                const rText = `${label1} : ${val1}`;
-                const rBytes = await textToImage(rText, 18, 'bold');
-                const rImg = await finalPdf.embedPng(rBytes);
-                const rDims = rImg.scale(0.7);
-                currentPage.drawImage(rImg, {
-                    x: width - 100 - rDims.width,
-                    y: yPos,
-                    width: rDims.width,
-                    height: rDims.height,
-                });
-
-                // Left side
-                const lText = `${label2} : ${val2}`;
-                const lBytes = await textToImage(lText, 18, 'bold');
-                const lImg = await finalPdf.embedPng(lBytes);
-                const lDims = lImg.scale(0.7);
-                currentPage.drawImage(lImg, {
-                    x: 100,
-                    y: yPos,
-                    width: lDims.width,
-                    height: lDims.height,
-                });
-            };
-
-            await drawInfoRow('الاســـــم', person.name, 'رقم الشرطة', toArabicNumerals(person.police_number), currentY + 5);
-            await drawInfoRow('الدرجــــة', person.rank || '-', 'جهة العمل', person.sub_department || '-', currentY - 35);
-
-            currentY -= 150;
-
-            // --- 3. Ledgers Tables ---
-            for (const ledger of ledgers) {
-                const filteredFields = ledger.fields.filter(field => {
-                    const label = field.label.trim();
-                    const normalizedLabel = normalizeArabic(label);
-
-                    // Exact match for Serial Number "م"
-                    if (normalizedLabel === 'م' || label === 'م' || label === 'م.') return false;
-
-                    // Keywords that should be avoided because they are already in the header
-                    // We use normalizeArabic to handle variations like الدرجة/الدرجه
-                    const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات"];
-
-                    return !forbiddenKeywords.some(key => {
-                        const normalizedKey = normalizeArabic(key);
-                        return normalizedLabel.includes(normalizedKey);
-                    });
-                });
-
-                if (currentY < 150) { currentPage = addNewPage(); currentY = height - 170; }
-
-                // Ledger Title Bar
-                currentPage.drawRectangle({
-                    x: 50,
-                    y: currentY,
-                    width: width - 100,
-                    height: 40,
-                    color: rgb(0.95, 0.96, 0.97),
-                    borderColor: rgb(0, 0, 0),
-                    borderWidth: 1,
-                });
-
-                const lTitleBytes = await textToImage(ledger.name, 22, '900');
-                const lTitleImg = await finalPdf.embedPng(lTitleBytes);
-                const lTitleDims = lTitleImg.scale(0.7);
-                currentPage.drawImage(lTitleImg, {
-                    x: (width - lTitleDims.width) / 2,
-                    y: currentY + 5,
-                    width: lTitleDims.width,
-                    height: lTitleDims.height,
-                });
-                currentY -= 50;
-
-                // Table Logic
-                const colWidth = (width - 100) / filteredFields.length;
-
-                // Header
-                currentPage.drawRectangle({
-                    x: 50,
-                    y: currentY,
-                    width: width - 100,
-                    height: 30,
-                    color: rgb(0.9, 0.9, 0.9),
-                    borderColor: rgb(0, 0, 0),
-                    borderWidth: 1,
-                });
-
-                for (let i = 0; i < filteredFields.length; i++) {
-                    const field = filteredFields[i];
-                    const hTextBytes = await textToImage(field.label, 14, 'bold');
-                    const hTextImg = await finalPdf.embedPng(hTextBytes);
-                    const hTextDims = hTextImg.scale(0.7);
-
-                    // RTL columns: first field is on the far right
-                    const xPos = width - 50 - (i + 1) * colWidth;
-
-                    currentPage.drawImage(hTextImg, {
-                        x: xPos + (colWidth - hTextDims.width) / 2,
-                        y: currentY + 5,
-                        width: hTextDims.width,
-                        height: hTextDims.height,
-                    });
-
-                    // Vert line
-                    if (i < filteredFields.length - 1) {
-                        currentPage.drawLine({
-                            start: { x: xPos, y: currentY },
-                            end: { x: xPos, y: currentY + 30 },
-                            thickness: 1, color: rgb(0, 0, 0)
-                        });
-                    }
-                }
-                currentY -= 30;
-
-                // Rows
-                for (const entry of ledger.entries) {
-                    if (currentY < 80) { currentPage = addNewPage(); currentY = height - 170; }
-
-                    currentPage.drawRectangle({
-                        x: 50, y: currentY, width: width - 100, height: 25,
-                        borderColor: rgb(0, 0, 0), borderWidth: 1
-                    });
-
-                    for (let i = 0; i < filteredFields.length; i++) {
-                        const field = filteredFields[i];
-                        let val = entry.values[field.key];
-
-                        // Format date if type is date or looks like an ISO date string
-                        const isDateString = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(val);
-                        if ((field.type === 'date' || isDateString) && val) {
-                            try {
-                                const date = new Date(val);
-                                if (!isNaN(date.getTime())) {
-                                    const day = date.getDate().toString().padStart(2, '0');
-                                    const month = (date.getMonth() + 1).toString().padStart(2, '0');
-                                    const year = date.getFullYear();
-                                    val = `${day}-${month}-${year}`;
-                                }
-                            } catch (e) { }
-                        }
-
-                        const displayVal = toArabicNumerals(val) || '-';
-                        const vTextBytes = await textToImage(displayVal, 14, 'normal');
-                        const vTextImg = await finalPdf.embedPng(vTextBytes);
-                        const vTextDims = vTextImg.scale(0.7);
-
-                        const xPos = width - 50 - (i + 1) * colWidth;
-                        currentPage.drawImage(vTextImg, {
-                            x: xPos + (colWidth - vTextDims.width) / 2,
-                            y: currentY + 5,
-                            width: vTextDims.width,
-                            height: vTextDims.height,
-                        });
-
-                        if (i < filteredFields.length - 1) {
-                            currentPage.drawLine({
-                                start: { x: xPos, y: currentY },
-                                end: { x: xPos, y: currentY + 25 },
-                                thickness: 1, color: rgb(0, 0, 0)
-                            });
-                        }
-                    }
-                    currentY -= 25;
-                }
-                currentY -= 40; // Space between ledgers
+        setPlacedImages(prev => prev.map(img => {
+            if (img.id !== id) return img;
+            if (type === 'drag') {
+                return { ...img, x: original.x + dx, y: original.y + dy };
             }
+            if (type === 'resize-br') {
+                return { ...img, w: Math.max(2, original.w + dx), h: Math.max(2, original.h + dy) };
+            }
+            if (type === 'resize-tr') {
+                return { ...img, w: Math.max(2, original.w + dx), h: Math.max(2, original.h - dy), y: original.y + dy };
+            }
+            if (type === 'resize-bl') {
+                return { ...img, w: Math.max(2, original.w - dx), h: Math.max(2, original.h + dy), x: original.x + dx };
+            }
+            if (type === 'resize-tl') {
+                return { ...img, w: Math.max(2, original.w - dx), h: Math.max(2, original.h - dy), x: original.x + dx, y: original.y + dy };
+            }
+            return img;
+        }));
+    };
 
-            // --- 4. Footer ---
-            if (currentY < 150) { currentPage = addNewPage(); currentY = height - 170; }
+    const handleMouseUp = () => {
+        dragInfo.current = null;
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+    };
 
-            // Date line
-            const dateStr = `تحريراً في : ${toArabicNumerals(todayDate)}`;
-            const dateBytes = await textToImage(dateStr, 18, 'bold');
-            const dateImg = await finalPdf.embedPng(dateBytes);
-            const dateDims = dateImg.scale(0.7);
-            currentPage.drawImage(dateImg, {
-                x: width - 50 - dateDims.width,
-                y: currentY,
-                width: dateDims.width,
-                height: dateDims.height,
+    const handlePrint = () => {
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '100%';
+        iframe.style.bottom = '100%';
+        document.body.appendChild(iframe);
+        const doc = iframe.contentWindow?.document;
+        if (!doc) return;
+
+        const imagesHtml = placedImages.map(img =>
+            `<img src="${img.src}" style="position: absolute; left: ${img.x}%; top: ${img.y}%; width: ${img.w}%; height: ${img.h}%; object-fit: contain;">`
+        ).join('');
+
+        doc.write(`
+            <html dir="rtl">
+            <head>
+                <title>سجل الدفاتر - ${person.name}</title>
+                <style>
+                    @page { 
+                        size: A4 portrait; 
+                        margin-top: 12mm; 
+                        margin-bottom: 15mm; 
+                        margin-left: 0; 
+                        margin-right: 0; 
+                    }
+                    @page:first { 
+                        margin-top: 0; 
+                    }
+                    body { font-family: 'Arial', sans-serif; margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; width: 210mm; }
+                    .report-content { width: 210mm; min-height: 297mm; position: relative; padding: 40mm 15mm 15mm; box-sizing: border-box; }
+                    table { width: 100%; border-collapse: collapse; border: 2.5px solid #000; table-layout: fixed; }
+                    th { border: 1.2px solid #000; background: #edf2f7 !important; padding: 14px 8px; font-weight: bold; font-size: 16px; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                    td { border: 1.2px solid #000; padding: 12px 8px; text-align: center; font-weight: bold; font-size: 14px; word-wrap: break-word; color: #000; }
+                    img { max-width: none !important; }
+                    .header-box { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 15px; }
+                    .info-box { border: 2px solid #000; padding: 15px; margin-bottom: 30px; background: #f8fafc; border-radius: 8px; }
+                    .info-grid { display: grid; grid-template-cols: 1fr 1fr; gap: 15px; }
+                    .info-item { display: flex; gap: 10px; font-size: 18px; font-weight: bold; }
+                    .ledger-section { margin-bottom: 20px; }
+                    .ledger-title { background: #f1f5f9; border-bottom: 2px solid #000; padding: 6px; text-align: center; font-size: 18px; font-weight: 900; margin-bottom: 10px; }
+                    .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2.5px solid #000; font-weight: bold; }
+                </style>
+            </head>
+            <body>
+                <div class="report-content">
+                    <div class="header-box">
+                        <h2 style="display: inline-block; border-bottom: 2.5px solid #000; padding: 5px 20px; margin-top: 10px;">سجل الدفاتر</h2>
+                    </div>
+
+                    <div class="info-box">
+                        <div class="info-grid">
+                            <div class="info-item"><span>الاســــــم:</span> <span>${person.name}</span></div>
+                            <div class="info-item"><span>رقم الشرطة:</span> <span>${toArabicNumerals(person.police_number)}</span></div>
+                            <div class="info-item"><span>الدرجـــــة:</span> <span>${person.rank || '-'}</span></div>
+                            <div class="info-item"><span>جهة العمل:</span> <span>${person.sub_department || '-'}</span></div>
+                        </div>
+                    </div>
+
+                    <div class="ledgers-container">
+                        ${ledgers.map(ledger => {
+            const filteredFields = ledger.fields.filter(field => {
+                const label = field.label.trim();
+                const normalizedLabel = normalizeArabic(label);
+                if (normalizedLabel === 'م' || label === 'م' || label === 'م.') return false;
+                const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات"];
+                return !forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)));
             });
-            currentY -= 60;
 
-            // Signatures
-            const drawSig = async (title: string, name: string, xPos: number) => {
-                const nBytes = await textToImage(name, 18, '900');
-                const nImg = await finalPdf.embedPng(nBytes);
-                const nDims = nImg.scale(0.7);
-                currentPage.drawImage(nImg, {
-                    x: xPos - (nDims.width / 2),
-                    y: currentY,
-                    width: nDims.width,
-                    height: nDims.height,
-                });
+            return `
+                                <div class="ledger-section">
+                                    <div class="ledger-title">${ledger.name}</div>
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                ${filteredFields.map(f => `<th>${f.label}</th>`).join('')}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${ledger.entries.map(entry => `
+                                                <tr>
+                                                    ${filteredFields.map(field => {
+                let val = entry.values[field.key];
+                const isDateString = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(val);
+                if ((field.type === 'date' || isDateString) && val) val = formatDateArabic(val);
+                return `<td>${toArabicNumerals(val) || '-'}</td>`;
+            }).join('')}
+                                                </tr>
+                                            `).join('')}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            `;
+        }).join('')}
+                    </div>
 
-                const tBytes = await textToImage(title, 18, 'normal');
-                const tImg = await finalPdf.embedPng(tBytes);
-                const tDims = tImg.scale(0.7);
-                currentPage.drawImage(tImg, {
-                    x: xPos - (tDims.width / 2),
-                    y: currentY - 30,
-                    width: tDims.width,
-                    height: tDims.height,
-                });
-            };
+                    <div class="footer-section">
+                        ${print_settings?.footer_text ? `<div style="text-align: center; margin-bottom: 20px;">${print_settings.footer_text}</div>` : ''}
+                    </div>
+                    ${imagesHtml}
+                </div>
+            </body>
+            </html>
+        `);
+        doc.close();
 
-            await drawSig('رئيس قسم شئون الأفراد', 'عقيد / أحمد ابراهيم', width * 0.75);
-            await drawSig('مدير إدارة الشئون الإدارية', 'عميد / محمد ممدوح الكفراوي', width * 0.25);
-
-            const pdfBytes = await finalPdf.save();
-            const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = `سجل_دفاتر_${person.name}.pdf`;
-            link.click();
-
-        } catch (error) {
-            console.error('PDF Error:', error);
-            alert('حدث خطأ أثناء إنشاء ملف PDF.');
-        } finally {
-            setIsGenerating(false);
-        }
+        setTimeout(() => {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+            setTimeout(() => document.body.removeChild(iframe), 1000);
+        }, 600);
     };
 
     return (
         <div className="min-h-screen bg-slate-100 p-8 no-print-bg" dir="rtl">
             <Head title={`سجل - ${person.name}`} />
 
-            {/* Print & PDF Buttons */}
-            <div className="no-print flex justify-center gap-6 mb-10">
-                <button
-                    onClick={() => window.print()}
-                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-10 py-4 rounded-xl shadow-lg font-bold transition-all transform active:scale-95 cursor-pointer"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256"><path d="M240,72H216V40a16,16,0,0,0-16-16H56A16,16,0,0,0,40,40V72H16a16,16,0,0,0-16,16v88a16,16,0,0,0,16,16H40v40a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V192h24a16,16,0,0,0,16-16V88A16,16,0,0,0,240,72ZM56,40H200V72H56ZM200,232H56V176H200v56Zm40-56H216V168a8,8,0,0,0-8-8H48a8,8,0,0,0-8,8v8H16V88H240v88Z"></path></svg>
-                    <span>بدء الطباعة المباشرة</span>
-                </button>
+            {/* Toolbar - Same as PrintPreview */}
+            <div className="no-print bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 flex items-center justify-between sticky top-6 z-50 max-w-[1400px] mx-auto">
+                <div className="flex items-center gap-4">
+                    <button onClick={() => window.history.back()} className="p-2 hover:bg-slate-100 rounded-lg transition-colors" title="العودة">
+                        <ArrowRight className="w-5 h-5" />
+                    </button>
+                    <button onClick={() => window.close()} className="p-2 hover:bg-red-50 rounded-lg transition-colors text-red-600" title="إغلاق">
+                        <X className="w-5 h-5" />
+                    </button>
+                    <h1 className="text-xl font-bold text-slate-800">معاينة سجل الدفاتر - {person.name}</h1>
+                </div>
 
-                <button
-                    onClick={() => window.close()}
-                    className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-10 py-4 rounded-xl shadow-lg font-bold transition-all transform active:scale-95 cursor-pointer"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                    <span>إغلاق النافذة</span>
-                </button>
+                <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 bg-blue-50 text-blue-600 px-4 py-2 rounded-lg cursor-pointer hover:bg-blue-100 transition-colors font-bold">
+                        <Plus className="w-5 h-5" />
+                        <span>إضافة صورة</span>
+                        <input type="file" hidden accept="image/*" onChange={handleAddImage} />
+                    </label>
+                    <button onClick={handlePrint} className="flex items-center gap-2 bg-slate-800 text-white px-6 py-2 rounded-lg hover:bg-slate-900 transition-colors font-bold shadow-lg shadow-slate-200">
+                        <Printer className="w-5 h-5" />
+                        <span>طباعة السجل</span>
+                    </button>
+                </div>
             </div>
 
-            {/* The Actual Report Area - Styled to look like a real A4 paper */}
-            <div className={`printable-wrapper active-report mx-auto shadow-2xl bg-white my-10 ${isGenerating ? 'is-generating' : ''}`}
-                style={{ width: '210mm', minHeight: '297mm', position: 'relative' }}>
+            <div className="flex gap-6 max-w-[1500px] mx-auto overflow-visible">
+                {/* Sidebar */}
+                <div className="w-80 flex-shrink-0 no-print">
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5 sticky top-32">
+                        <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <Upload className="w-5 h-5 text-blue-500" />
+                            تخصيص الصور
+                        </h3>
 
-                {/* Watermark removed */}
-
-
-                <div ref={contentRef} className="report-content"
-                    style={{
-                        padding: '5mm 15mm 15mm 15mm',
-                        boxSizing: 'border-box',
-                        width: '210mm',
-                        minHeight: '297mm',
-                        backgroundColor: '#ffffff'
-                    }}>
-
-                    {/* Header */}
-                    <div className="report-header flex justify-between items-center mb-4 border-b-2 border-black pb-2">
-                        <div className="text-right w-1/4">
-                            <img src={Picture2} alt="right logo" className="h-28 w-auto object-contain print-logo-sharp" />
-                        </div>
-                        <div className="text-center flex-1">
-                            {/* Title and Name removed as requested */}
-                        </div>
-                        <div className="text-left w-1/4 flex justify-end">
-                            <img src={logoP} alt="left logo" className="h-28 w-28 object-contain print-logo-sharp" />
-                        </div>
-                    </div>
-
-                    {/* Report Title */}
-                    <div className="flex justify-center mb-6 w-full">
-                        <h1 className="text-3xl font-black m-0">سجل الدفاتر</h1>
-                    </div>
-
-                    {/* Personnel Info Section */}
-                    <div className="mb-8 text-black border-2 border-black p-4 rounded-lg bg-gray-50/50">
-                        <div className="grid grid-cols-2 gap-y-3">
-                            <div className="flex gap-2">
-                                <span className="font-black text-lg">الاســــــــم:</span>
-                                <span className="text-lg font-bold">{person.name}</span>
+                        {placedImages.length === 0 ? (
+                            <div className="text-center py-8 px-4 border-2 border-dashed border-slate-200 rounded-xl">
+                                <p className="text-sm text-slate-500">لا توجد صور مضافة. يمكنك إضافة شعار أو ختم.</p>
                             </div>
-                            <div className="flex gap-2">
-                                <span className="font-black text-lg">رقم الشرطة :</span>
-                                <span className="text-lg font-bold">{toArabicNumerals(person.police_number)}</span>
-                            </div>
-                            <div className="flex gap-2">
-                                <span className="font-black text-lg">الدرجــــــة :</span>
-                                <span className="text-lg font-bold">{person.rank || '-'}</span>
-                            </div>
-                            <div className="flex gap-2">
-                                <span className="font-black text-lg">جهة العمل :</span>
-                                <span className="text-lg font-bold">{person.sub_department || '-'}</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Ledgers Sections */}
-                    <div className="space-y-12">
-                        {ledgers.length > 0 ? (
-                            ledgers.map((ledger) => {
-                                // Filter out columns that are already shown in the Personnel Info section
-                                // also filter out index/serial "م" or "رقم القيد" if they appear
-                                const filteredFields = ledger.fields.filter(field => {
-                                    const label = field.label.trim();
-                                    const normalizedLabel = normalizeArabic(label);
-
-                                    // Exact match for Serial Number "م"
-                                    if (normalizedLabel === 'م' || label === 'م' || label === 'م.') return false;
-
-                                    // Keywords that should be avoided because they are already in the header
-                                    const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات"];
-
-                                    return !forbiddenKeywords.some(key => {
-                                        const normalizedKey = normalizeArabic(key);
-                                        return normalizedLabel.includes(normalizedKey);
-                                    });
-                                });
-
-                                return (
-                                    <div key={ledger.id} className="ledger-entry-item break-inside-avoid">
-                                        <div className="flex justify-center items-center mb-4 border-b-2 border-black bg-gray-50/50 py-2">
-                                            <h4 className="text-xl font-black m-0 text-center">
-                                                {ledger.name}
-                                            </h4>
+                        ) : (
+                            <div className="space-y-3">
+                                {placedImages.map((img, i) => (
+                                    <div key={img.id} onClick={(e) => { e.stopPropagation(); setSelectedId(img.id); }} className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all ${selectedId === img.id ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-slate-300'}`}>
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-10 h-10 bg-white rounded border border-slate-200 p-1">
+                                                <img src={img.src} alt="" className="w-full h-full object-contain" />
+                                            </div>
+                                            <span className="text-sm font-medium text-slate-700">صورة #{i + 1}</span>
                                         </div>
+                                        <button onClick={(e) => { e.stopPropagation(); deleteImage(img.id); }} className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors">
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
 
-                                        <div className="w-full">
+                {/* Preview Area */}
+                <div className="flex-1 overflow-visible flex flex-col items-center" onClick={() => setSelectedId(null)}>
+                    <div style={{ position: 'relative' }}>
+                        <div ref={previewRef} className="printable-wrapper active-report shadow-2xl bg-white"
+                            style={{ width: '210mm', minHeight: '297mm', position: 'relative', padding: '40mm 15mm 15mm', boxSizing: 'border-box' }}>
+
+                            {/* Header */}
+                            <div className="report-header text-center mb-10 border-b-2 border-black pb-4">
+                                <h2 className="text-2xl font-bold inline-block border-b-2 border-black pb-1 px-8">سجل الدفاتر</h2>
+                            </div>
+
+                            {/* Personnel Info Section */}
+                            <div className="mb-8 text-black border-2 border-black p-4 rounded-lg bg-slate-50">
+                                <div className="grid grid-cols-2 gap-y-4">
+                                    <div className="flex gap-2"><span className="font-black text-xl">الاســــــــم:</span><span className="text-2xl font-black">{person.name}</span></div>
+                                    <div className="flex gap-2"><span className="font-black text-xl">رقم الشرطة :</span><span className="text-2xl font-black">{toArabicNumerals(person.police_number)}</span></div>
+                                    <div className="flex gap-2"><span className="font-black text-xl">الدرجــــــة :</span><span className="text-2xl font-black">{person.rank || '-'}</span></div>
+                                    <div className="flex gap-2"><span className="font-black text-xl">جهة العمل :</span><span className="text-2xl font-black">{person.sub_department || '-'}</span></div>
+                                </div>
+                            </div>
+
+                            {/* Ledgers Sections */}
+                            <div className="space-y-6">
+                                {ledgers.map((ledger) => {
+                                    const filteredFields = ledger.fields.filter(field => {
+                                        const label = field.label.trim();
+                                        const normalizedLabel = normalizeArabic(label);
+                                        if (normalizedLabel === 'م' || label === 'م' || label === 'م.') return false;
+                                        const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات"];
+                                        return !forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)));
+                                    });
+
+                                    return (
+                                        <div key={ledger.id} className="ledger-entry-item">
+                                            <div className="flex justify-center items-center mb-3 border-b-2 border-black bg-slate-100 py-1">
+                                                <h4 className="text-xl font-black m-0 text-center">{ledger.name}</h4>
+                                            </div>
                                             <table className="master-print-table">
                                                 <thead>
                                                     <tr>
                                                         {filteredFields.map((field) => (
-                                                            <th key={field.key} className="bg-gray-100 text-black font-black">
-                                                                {field.label}
-                                                            </th>
+                                                            <th key={field.key}>{field.label}</th>
                                                         ))}
                                                     </tr>
                                                 </thead>
                                                 <tbody>
                                                     {ledger.entries.map((entry, idx) => (
-                                                        <tr key={entry.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                                                        <tr key={entry.id}>
                                                             {filteredFields.map((field) => {
                                                                 let val = entry.values[field.key];
-                                                                // Format date if type is date or looks like an ISO date string
                                                                 const isDateString = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(val);
-                                                                if ((field.type === 'date' || isDateString) && val) {
-                                                                    try {
-                                                                        const date = new Date(val);
-                                                                        if (!isNaN(date.getTime())) {
-                                                                            const day = date.getDate().toString().padStart(2, '0');
-                                                                            const month = (date.getMonth() + 1).toString().padStart(2, '0');
-                                                                            const year = date.getFullYear();
-                                                                            val = `${day}-${month}-${year}`;
-                                                                        }
-                                                                    } catch (e) { }
-                                                                }
-                                                                return (
-                                                                    <td key={field.key} className="text-black font-bold">
-                                                                        {toArabicNumerals(val) || '-'}
-                                                                    </td>
-                                                                );
+                                                                if ((field.type === 'date' || isDateString) && val) val = formatDateArabic(val);
+                                                                return <td key={field.key}>{toArabicNumerals(val) || '-'}</td>;
                                                             })}
                                                         </tr>
                                                     ))}
                                                 </tbody>
                                             </table>
                                         </div>
-                                    </div>
-                                );
-                            })
-                        ) : (
-                            <div className="flex items-center justify-center text-center py-32 border-4 border-dashed border-gray-100 rounded-3xl">
-                                <p className="text-gray-300 font-black text-2xl tracking-widest">لا توجد بيانات قيد مسجلة حالياً</p>
+                                    );
+                                })}
                             </div>
-                        )}
-                    </div>
 
-                    {/* Footer Authority Section */}
-                    <div className="report-footer mt-12 pt-10 border-t-4 border-black text-black break-inside-avoid page-break-inside-avoid">
-                        <div className="text-right  text-base mb-8">
-                            <p> تحريراً في : {toArabicNumerals(todayDate)}</p>
-                        </div>
-                        <div className="flex justify-between items-start">
-                            <div className="text-center font-bold">
-                                <p className="text-base font-black mb-2">عقيد / أحمد ابراهيم</p>
-                                <p className="text-lg font-medium">رئيس قسم شئون الأفراد</p>
+                            {/* Footer */}
+                            <div className="report-footer mt-12 pt-10 border-t-4 border-black text-black">
+                                {print_settings?.footer_text && (
+                                    <p className="text-center text-lg text-gray-600 mb-6 font-bold">{print_settings.footer_text}</p>
+                                )}
                             </div>
-                            <div className="text-center font-bold">
-                                <p className="text-base font-black mb-2">عميد / محمد ممدوح الكفراوي</p>
-                                <p className="text-lg font-medium">مدير إدارة الشئون الإدارية</p>
-                            </div>
-                        </div>
-                    </div>
 
-                    {/* Page Number Placeholder for Printing */}
-                    <div className="page-footer-number"></div>
+                            {/* Placed Images (Hidden handles in print) */}
+                            {placedImages.map(img => (
+                                <img key={img.id} src={img.src} alt="" style={{ position: 'absolute', left: `${img.x}%`, top: `${img.y}%`, width: `${img.w}%`, height: `${img.h}%`, objectFit: 'contain', pointerEvents: 'none' }} />
+                            ))}
+                        </div>
+
+                        {/* Interactive Handles (No-Print) */}
+                        {placedImages.map(img => {
+                            const isSelected = selectedId === img.id;
+                            const hStyle: React.CSSProperties = { position: 'absolute', width: 10, height: 10, backgroundColor: '#2563eb', border: '1px solid white', borderRadius: 2, zIndex: 10 };
+                            return (
+                                <div key={img.id} className="no-print" style={{ position: 'absolute', left: `${img.x}%`, top: `${img.y}%`, width: `${img.w}%`, height: `${img.h}%`, border: isSelected ? '2px dashed #2563eb' : 'none', cursor: 'move', zIndex: 5 }} onMouseDown={e => startDrag(e, img.id, 'drag')} onClick={e => { e.stopPropagation(); setSelectedId(img.id); }}>
+                                    {isSelected && (
+                                        <>
+                                            <div style={{ ...hStyle, top: -5, left: -5, cursor: 'nwse-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-tl')} />
+                                            <div style={{ ...hStyle, top: -5, right: -5, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-tr')} />
+                                            <div style={{ ...hStyle, bottom: -5, left: -5, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-bl')} />
+                                            <div style={{ ...hStyle, bottom: -5, right: -5, cursor: 'nwse-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-br')} />
+                                            <div style={{ position: 'absolute', top: -25, left: '50%', transform: 'translateX(-50%)', backgroundColor: '#ef4444', color: 'white', padding: '2px 8px', borderRadius: 4, fontSize: 10, fontWeight: 'bold', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); deleteImage(img.id); }}>حذف</div>
+                                        </>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
                 </div>
             </div>
             <style dangerouslySetInnerHTML={{
@@ -602,7 +457,13 @@ export default function LedgersReport({ person, ledgers }: PageProps) {
                 @media print {
                     @page {
                         size: A4 portrait;
-                        margin: 0;
+                        margin-top: 12mm;
+                        margin-bottom: 15mm;
+                        margin-left: 0;
+                        margin-right: 0;
+                    }
+                    @page:first {
+                        margin-top: 0;
                     }
                     body * {
                         visibility: hidden !important;
@@ -630,14 +491,14 @@ export default function LedgersReport({ person, ledgers }: PageProps) {
                     }
                     /* Reset Tailwind Modern Colors for Browser Compatibility - FORCE EXACT HEX */
                     .bg-gray-100, .master-print-table th { 
-                        background-color: #e5e7eb !important; 
-                        box-shadow: inset 0 0 0 1000px #e5e7eb !important;
+                        background-color: #edf2f7 !important; 
+                        box-shadow: inset 0 0 0 1000px #edf2f7 !important;
                         -webkit-print-color-adjust: exact !important;
                         print-color-adjust: exact !important;
                     }
                     .bg-gray-50, .master-print-table tr.bg-gray-50 { 
-                        background-color: #f3f4f6 !important; 
-                        box-shadow: inset 0 0 0 1000px #f3f4f6 !important;
+                        background-color: #f8fafc !important; 
+                        box-shadow: inset 0 0 0 1000px #f8fafc !important;
                         -webkit-print-color-adjust: exact !important;
                         print-color-adjust: exact !important;
                     }
@@ -654,7 +515,7 @@ export default function LedgersReport({ person, ledgers }: PageProps) {
 
                 @media print {
                     .ledger-entry-item {
-                        page-break-inside: avoid !important;
+                        page-break-inside: auto !important;
                     }
                 }
 
@@ -667,14 +528,15 @@ export default function LedgersReport({ person, ledgers }: PageProps) {
                 }
 
                 .master-print-table th, .master-print-table td {
-                    border: 1px solid #000;
-                    padding: 10px 8px;
+                    border: 1.2px solid #000;
+                    padding: 12px 8px;
                     font-size: 14px;
                     text-align: center !important;
                     vertical-align: middle;
                     word-break: break-word;
                     line-height: 1.4;
                     color: #000 !important;
+                    font-weight: bold;
                 }
 
                 .master-print-table th {

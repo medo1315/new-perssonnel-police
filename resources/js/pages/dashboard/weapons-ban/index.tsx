@@ -9,18 +9,18 @@ import { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { WeaponsBanManagement } from './components/WeaponsBanManagement';
+import { Department } from '@/types';
 
-export default function WeaponsBan() {
+export default function WeaponsBan({ print_settings }: { print_settings?: Department }) {
     const { can } = usePermissions();
     const [counts, setCounts] = useState({ medical: 0, criminal: 0, political: 0 });
     const [activeTab, setActiveTab] = useRemember('medical', 'weapons-ban-active-tab');
 
     const fetchCounts = useCallback(() => {
-        // Fetch counts for all three ledgers using the specialized counts endpoint
         Promise.all([
-            axios.get('/api/ledgers/weapons-ban-medical-ledger/weapons-ban-counts'),
-            axios.get('/api/ledgers/weapons-ban-criminal-ledger/weapons-ban-counts'),
-            axios.get('/api/ledgers/weapons-ban-political-ledger/weapons-ban-counts')
+            axios.get('/api/ledgers/weapons-ban-medical-ledger/status-counts'),
+            axios.get('/api/ledgers/weapons-ban-criminal-ledger/status-counts'),
+            axios.get('/api/ledgers/weapons-ban-political-ledger/status-counts')
         ]).then(([medicalRes, criminalRes, politicalRes]) => {
             setCounts({
                 medical: medicalRes.data.active || 0,
@@ -107,13 +107,13 @@ export default function WeaponsBan() {
                     </TabsList>
 
                     <TabsContent value="medical" className="mt-0 space-y-4">
-                        <WeaponsBanManagement type="medical" onRefreshCounts={fetchCounts} />
+                        <WeaponsBanManagement type="medical" onRefreshCounts={fetchCounts} print_settings={print_settings} />
                     </TabsContent>
                     <TabsContent value="criminal" className="mt-0 space-y-4">
-                        <WeaponsBanManagement type="criminal" onRefreshCounts={fetchCounts} />
+                        <WeaponsBanManagement type="criminal" onRefreshCounts={fetchCounts} print_settings={print_settings} />
                     </TabsContent>
                     <TabsContent value="political" className="mt-0 space-y-4">
-                        <WeaponsBanManagement type="political" onRefreshCounts={fetchCounts} />
+                        <WeaponsBanManagement type="political" onRefreshCounts={fetchCounts} print_settings={print_settings} />
                     </TabsContent>
                 </Tabs>
             </div>

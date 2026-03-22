@@ -122,6 +122,11 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
             className: 'text-center font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap min-w-[140px]',
         },
         {
+            title: 'الجهة',
+            data: 'work_unit',
+            className: 'text-center font-medium text-slate-600 dark:text-slate-400',
+        },
+        {
             title: 'تاريخ القرار',
             data: 'decision_date',
             render: (data: any) => `<span class="text-sm font-medium text-blue-600 dark:text-blue-400">${data ? formatDateArabic(data) : '-'}</span>`,
@@ -286,20 +291,20 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
 
         document.addEventListener('click', handleClick);
         return () => document.removeEventListener('click', handleClick);
-    }, []);
+    }, [entries]);
 
     return (
         <DashboardLayout>
             <Head title="الملاحظة السرية" />
             <div className="flex flex-col gap-8 p-6" dir="rtl">
                 <PageGradientHeader
-                    title="الملاحظة السرية"
+                    title={ledgerName}
                     description="إدارة ومتابعة الأفراد الموضوعين تحت المتابعة الأمنية والرقابة السرية"
                 >
                     <div className="flex w-full items-center justify-between gap-6 text-right">
                         <div className="flex-1 text-right space-y-3">
                             <div>
-                                <h1 className="text-3xl text-white font-bold leading-tight">الملاحظة السرية</h1>
+                                <h1 className="text-3xl text-white font-bold leading-tight">{ledgerName}</h1>
                                 <p className="text-lg text-blue-100 dark:text-blue-200 mt-2 font-medium">إدارة ومتابعة الأفراد الموضوعين تحت الرقابة والمتابعة الأمنية</p>
                             </div>
                         </div>
@@ -328,7 +333,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                             )}
                             <span className="text-right font-mono font-semibold flex items-center gap-2">
                                 <div className="w-2 h-2 rounded-full bg-blue-600"></div>
-                                كشف الملاحظة السرية - {toArabicNumerals(totalCount)} فرد
+                                {ledgerName} - {toArabicNumerals(totalCount)} فرد
                             </span>
                         </CardTitle>
                     </CardHeader>
@@ -521,6 +526,21 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                                                     >
                                                         <Edit className="w-3 h-3" />
                                                         تعديل هذا السجل
+                                                    </button>
+                                                    <button
+                                                        onClick={() => {
+                                                            if (!selectedEntry) return;
+                                                            setSelectedEntry({
+                                                                ...selectedEntry,
+                                                                id: item.id,
+                                                            });
+                                                            setIsHistoryOpen(false);
+                                                            setIsDeleteDialogOpen(true);
+                                                        }}
+                                                        className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-900/20 dark:text-rose-400 dark:hover:bg-rose-900/30 transition-all shadow-sm flex items-center gap-1 text-[10px] font-bold"
+                                                    >
+                                                        <Trash2 className="w-3 h-3" />
+                                                        حذف
                                                     </button>
                                                 </div>
                                                 <div className="text-slate-400 text-xs">

@@ -27,17 +27,28 @@ class PersonController extends Controller
 {
     public function index()
     {
+        $defaultDept = Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
         $ranks = Rank::all();
         $departments = Department::all();
         $subdepartments = SubDepartment::all();
         $governates = Governate::all();
-        $personnel_count = Personnel::count();
+        
+        $personnelQuery = Personnel::query();
+        if ($defaultDeptId) {
+            $personnelQuery->where('department_id', $defaultDeptId);
+        }
+        $personnel_count = $personnelQuery->count();
+
         return Inertia::render('dashboard/persons/all', [
             'ranks' => $ranks,
             'departments' => $departments,
             'subdepartments' => $subdepartments,
             'governates' => $governates,
-            'personnel_count' => $personnel_count
+            'personnel_count' => $personnel_count,
+            'default_department' => $defaultDept ? ['id' => $defaultDept->id, 'name' => $defaultDept->name] : null,
+            'print_settings' => $defaultDept,
         ]);
     }
 
@@ -333,12 +344,27 @@ class PersonController extends Controller
             END
         ";
 
+        // Determine which department to filter by
+        $requestedDeptId = $request->input('department_id');
+        $defaultDept = Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+        
+        // Final filter ID: request param > default dept
+        $filterDeptId = $requestedDeptId ?: $defaultDeptId;
+
         $query = Personnel::query()
             ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
             ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
             ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
             ->leftJoin('governates', 'personnel.governorate_id', '=', 'governates.id')
-            ->select('personnel.id', 'personnel.name', 'personnel.police_number', 'personnel.excel_m', 'personnel.birth_date', 'personnel.hire_date', 'personnel.rank_id', 'personnel.sub_department_id', 'personnel.department_id', 'personnel.governorate_id')
+            ->select(
+                'personnel.*',
+                'ranks.title as rank_title',
+                'sub_departments.name as sub_department_name',
+                'departments.name as department_name',
+                'governates.governate_name',
+                DB::raw("TIMESTAMPDIFF(YEAR, personnel.birth_date, CURDATE()) as age")
+            )
             ->selectRaw("({$statusLabelSql}) as status_label")
             ->selectRaw("({$statusLedgerSql}) as status_ledger_id")
             ->selectRaw("({$statusUntilSql}) as status_until")
@@ -355,6 +381,10 @@ class PersonController extends Controller
                 ) as is_weapons_banned
             ");
         
+        if ($filterDeptId) {
+            $query->where('personnel.department_id', $filterDeptId);
+        }
+        
         if ($request->filled('search.value')) {
             $searchTerm = $request->input('search.value');
             $pattern = \App\Helpers\ArabicHelper::getRegexPattern($searchTerm);
@@ -369,6 +399,7 @@ class PersonController extends Controller
                   ->orWhereRaw("departments.name REGEXP ?", [$pattern])
                   ->orWhereRaw("governates.governate_name REGEXP ?", [$pattern]);
             });
+            
         }
 
         if ($request->filled('name')) {
@@ -385,7 +416,12 @@ class PersonController extends Controller
             else $query->whereRaw("ranks.title REGEXP ?", [\App\Helpers\ArabicHelper::getRegexPattern($rankInput)]);
         }
         if ($request->filled('governorate_id')) $query->where('personnel.governorate_id', $request->input('governorate_id'));
-        if ($request->input('has_license') == '1') $query->whereNotNull('personnel.license_expiry_date');
+        if ($request->input('has_license') == '1') {
+            $query->where(function ($q) {
+                $q->where('personnel.is_driver', true)
+                  ->orWhereNotNull('personnel.license_expiry_date');
+            });
+        }
         if ($request->filled('status')) {
             $status = $request->input('status');
             if ($status === 'مأمورية') {
@@ -400,6 +436,8 @@ class PersonController extends Controller
             $query->orderBy('personnel.rank_id', 'asc')
                   ->orderBy('personnel.police_number', 'asc')
                   ->orderBy('personnel.seniority_order', 'asc');
+        } else if (!$request->has('order')) {
+            $query->orderByRaw('CAST(personnel.excel_m AS UNSIGNED) asc');
         }
 
         return DataTables::of($query)
@@ -469,6 +507,229 @@ class PersonController extends Controller
             })
             ->editColumn('hire_date', function ($row) { return Carbon::parse($row->hire_date)->format('Y-m-d'); })
             ->orderColumn('status', function ($query, $order) { $query->orderBy('status_priority', $order); })
+            ->make(true);
+    }
+
+    public function printPreview(Request $request)
+    {
+        $defaultDept = Department::where('default', true)->first();
+        return Inertia::render('dashboard/persons/PrintPreview', [
+            'print_settings' => $defaultDept,
+            'filters' => $request->all(),
+        ]);
+    }
+
+    public function inquiry()
+    {
+        $ranks = Rank::all();
+        $rankCategories = \App\Models\RankCategory::all();
+        $governates = Governate::all();
+        
+        return Inertia::render('dashboard/persons/Inquiry', [
+            'ranks' => $ranks,
+            'rankCategories' => $rankCategories,
+            'governates' => $governates,
+        ]);
+    }
+
+    public function inquiryData(Request $request)
+    {
+        $targetDate = $request->input('target_date', \Carbon\Carbon::now()->format('Y-m-d'));
+
+        $query = Personnel::query()
+            ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
+            ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
+            ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
+            ->leftJoin('governates', 'personnel.governorate_id', '=', 'governates.id')
+            ->select(
+                'personnel.*',
+                'ranks.title as rank_title',
+                'sub_departments.name as sub_department_name',
+                'departments.name as department_name',
+                'governates.governate_name'
+            )
+            ->selectRaw("TIMESTAMPDIFF(YEAR, personnel.birth_date, ?) as age", [$targetDate])
+            ->selectRaw("TIMESTAMPDIFF(YEAR, personnel.hire_date, ?) as service_duration", [$targetDate]);
+
+        if ($request->filled('order_by_rank') && $request->input('order_by_rank') == 'true') {
+            $query->orderBy('personnel.rank_id', 'asc')
+                  ->orderBy('personnel.police_number', 'asc');
+        } else if (!$request->has('order')) {
+            // Default to rank sort as it was originally
+            $query->orderBy('personnel.rank_id', 'asc')
+                  ->orderBy('personnel.police_number', 'asc');
+        }
+
+        // Filter by default department
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        if ($defaultDept) {
+            $query->where('personnel.department_id', $defaultDept->id);
+        }
+
+        // Basic Search
+        if ($request->filled('search.value')) {
+            $searchTerm = $request->input('search.value');
+            $pattern = \App\Helpers\ArabicHelper::getRegexPattern($searchTerm);
+            
+            $query->where(function ($q) use ($searchTerm, $pattern) {
+                $q->whereRaw("personnel.name REGEXP ?", [$pattern])
+                  ->orWhere('personnel.police_number', 'like', '%' . $searchTerm . '%')
+                  ->orWhere('personnel.excel_m', 'like', '%' . $searchTerm . '%')
+                  ->orWhereRaw("ranks.title REGEXP ?", [$pattern])
+                  ->orWhereRaw("departments.name REGEXP ?", [$pattern])
+                  ->orWhereRaw("governates.governate_name REGEXP ?", [$pattern]);
+            });
+        }
+
+        // Advanced Filters
+        if ($request->filled('rank_ids')) {
+            $rankIds = is_array($request->input('rank_ids')) ? $request->input('rank_ids') : explode(',', $request->input('rank_ids'));
+            $query->whereIn('personnel.rank_id', $rankIds);
+        }
+
+        if ($request->filled('rank_category_id')) {
+            $query->where('ranks.rank_category_id', $request->input('rank_category_id'));
+        }
+
+        if ($request->filled('governorate_id')) {
+            $query->where('personnel.governorate_id', $request->input('governorate_id'));
+        }
+
+        if ($request->filled('age')) {
+            $age = (int)$request->input('age');
+            $query->where('personnel.birth_date', '>=', \DB::raw("DATE_SUB('{$targetDate}', INTERVAL {$age} YEAR)"));
+        }
+
+        if ($request->filled('age_range')) {
+            $range = $request->input('age_range');
+            if ($range === 'under_30') $query->whereRaw("TIMESTAMPDIFF(MONTH, personnel.birth_date, ?) <= 360", [$targetDate]);
+            elseif ($range === 'under_40') $query->whereRaw("TIMESTAMPDIFF(MONTH, personnel.birth_date, ?) <= 480", [$targetDate]);
+            elseif ($range === 'exactly_40') $query->whereRaw("TIMESTAMPDIFF(MONTH, personnel.birth_date, ?) = 480", [$targetDate]);
+            elseif ($range === 'under_50') $query->whereRaw("TIMESTAMPDIFF(MONTH, personnel.birth_date, ?) <= 600", [$targetDate]);
+            elseif ($range === 'above_50') $query->whereRaw("TIMESTAMPDIFF(MONTH, personnel.birth_date, ?) > 600", [$targetDate]);
+        }
+
+        if ($request->filled('service_range')) {
+            $range = $request->input('service_range');
+            if (is_numeric($range)) {
+                $years = (int)$range;
+                $query->whereRaw("TIMESTAMPDIFF(YEAR, personnel.hire_date, ?) >= ?", [$targetDate, $years]);
+            } elseif (strpos($range, 'under_') === 0) {
+                $years = (int)str_replace('under_', '', $range);
+                $query->whereRaw("TIMESTAMPDIFF(YEAR, personnel.hire_date, ?) <= ?", [$targetDate, $years]);
+            } elseif ($range === 'above_20' || $range === 'above_30') {
+                $years = $range === 'above_30' ? 30 : 20;
+                $query->whereRaw("TIMESTAMPDIFF(YEAR, personnel.hire_date, ?) > ?", [$targetDate, $years]);
+            }
+        }
+
+        // Exclusion Filters (Switches)
+
+        if ($request->boolean('exclude_weapons_ban')) {
+            $query->whereNotExists(function ($q) {
+                $q->select(\DB::raw(1))
+                  ->from('ledger_entries')
+                  ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                  ->whereIn('ledger_entries.ledger_id', [
+                      'weapons-ban-criminal-ledger',
+                      'weapons-ban-political-ledger',
+                      'weapons-ban-medical-ledger'
+                  ])
+                  ->where('ledger_entries.is_archived', false);
+            });
+        }
+
+        if ($request->boolean('exclude_medical_decisions')) {
+            $query->whereNotExists(function ($q) {
+                $q->select(\DB::raw(1))
+                  ->from('ledger_entries')
+                  ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                  ->where('ledger_entries.ledger_id', 'medical-decisions-ledger')
+                  ->where('ledger_entries.is_archived', false);
+            });
+        }
+
+        if ($request->boolean('exclude_suspended')) {
+            $query->whereNotExists(function ($q) {
+                $q->select(\DB::raw(1))
+                  ->from('ledger_entries')
+                  ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                  ->where('ledger_entries.ledger_id', 'suspended-personnel-ledger')
+                  ->where('ledger_entries.is_archived', false);
+            });
+        }
+
+        if ($request->boolean('exclude_absent')) {
+            $query->whereNotExists(function ($q) {
+                $q->select(\DB::raw(1))
+                  ->from('ledger_entries')
+                  ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                  ->where('ledger_entries.ledger_id', 'absent-personnel-ledger')
+                  ->where('ledger_entries.is_archived', false);
+            });
+        }
+
+        if ($request->boolean('exclude_peacekeeping')) {
+            $query->whereNotExists(function ($q) {
+                $q->select(\DB::raw(1))
+                  ->from('ledger_entries')
+                  ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                  ->where('ledger_entries.ledger_id', 'peacekeeping-mission-ledger')
+                  ->where('ledger_entries.is_archived', false);
+            });
+        }
+
+        if ($request->boolean('exclude_university_enrollment')) {
+            $query->whereNotExists(function ($q) {
+                $q->select(\DB::raw(1))
+                  ->from('ledger_entries')
+                  ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                  ->where('ledger_entries.ledger_id', 'university-enrollment-ledger')
+                  ->where('ledger_entries.is_archived', false);
+            });
+        }
+
+        if ($request->boolean('exclude_foreign_ministry')) {
+            $query->whereNotExists(function ($q) {
+                $q->select(\DB::raw(1))
+                  ->from('ledger_entries')
+                  ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                  ->where('ledger_entries.ledger_id', 'foreign-ministry-secondment-ledger')
+                  ->where('ledger_entries.is_archived', false);
+            });
+        }
+
+        if ($request->boolean('exclude_judicial_and_reserve')) {
+            $query->whereNotExists(function ($q) {
+                $q->select(\DB::raw(1))
+                  ->from('ledger_entries')
+                  ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                  ->whereIn('ledger_id', ['judicial-follow-up-ledger', 'reserve-transfer-ledger'])
+                  ->where('is_archived', false);
+            });
+        }
+
+        if ($request->boolean('exclude_secret_observation')) {
+            $query->whereNotExists(function ($q) {
+                $q->select(\DB::raw(1))
+                  ->from('ledger_entries')
+                  ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                  ->where('ledger_id', 'secret-observation-ledger')
+                  ->where('is_archived', false);
+            });
+        }
+
+        return DataTables::of($query)
+            ->filter(function ($query) {
+                // We handle our own filtering above
+            }, true)
+            ->addIndexColumn()
+            ->editColumn('birth_date', function($row) {
+                return $row->birth_date ? (is_string($row->birth_date) ? str_replace('-', '/', $row->birth_date) : $row->birth_date->format('Y/m/d')) : '-';
+            })
+            ->editColumn('hire_date', function($row) {
+                return $row->hire_date ? (is_string($row->hire_date) ? str_replace('-', '/', $row->hire_date) : $row->hire_date->format('Y/m/d')) : '-';
+            })
             ->make(true);
     }
 
@@ -585,12 +846,19 @@ class PersonController extends Controller
             END
         ";
 
+        $defaultDept = Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
         $query = Personnel::query()
             ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
             ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
             ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
             ->leftJoin('governates', 'personnel.governorate_id', '=', 'governates.id')
             ->selectRaw("({$statusLabelSql}) as label");
+        
+        if ($defaultDeptId) {
+            $query->where('personnel.department_id', $defaultDeptId);
+        }
         
         // Exact same filters using Joins
         if ($request->filled('search.value')) {
@@ -621,7 +889,12 @@ class PersonController extends Controller
             else $query->whereRaw("ranks.title REGEXP ?", [\App\Helpers\ArabicHelper::getRegexPattern($rankInput)]);
         }
         if ($request->filled('governorate_id')) $query->where('personnel.governorate_id', $request->input('governorate_id'));
-        if ($request->input('has_license') == '1') $query->whereNotNull('personnel.license_expiry_date');
+        if ($request->input('has_license') == '1') {
+            $query->where(function ($q) {
+                $q->where('personnel.is_driver', true)
+                  ->orWhereNotNull('personnel.license_expiry_date');
+            });
+        }
 
         // Direct Group By for much better performance than fromSub
         $statsRaw = $query->groupBy('label')
@@ -686,7 +959,14 @@ class PersonController extends Controller
             'hireDate' => $person->hire_date,
             'assignedWork' => $person->assigned_work,
             'excel_m' => $person->excel_m,
+            'license_start_date' => $person->license_start_date,
+            'license_expiry_date' => $person->license_expiry_date,
         ]]);
+    }
+
+    public function getRaw($id)
+    {
+        return response()->json(['data' => Personnel::findOrFail($id)]);
     }
 
     public function search(Request $request)
@@ -697,8 +977,15 @@ class PersonController extends Controller
             return response()->json(['data' => []]);
         }
 
+        $defaultDept = Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
         $query = Personnel::with('rank', 'department', 'subDepartment');
         
+        if ($defaultDeptId) {
+            $query->where('department_id', $defaultDeptId);
+        }
+
         $query->where(function($q) use ($search) {
             \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'name', $search);
             $q->orWhere('police_number', 'like', "%{$search}%")
@@ -846,6 +1133,7 @@ class PersonController extends Controller
                 'image' => $person->image,
             ],
             'ledgers' => $formattedLedgers,
+            'print_settings' => $person->department,
         ]);
     }
 
@@ -889,6 +1177,7 @@ class PersonController extends Controller
                 'sub_department' => $person->subDepartment?->name,
             ],
             'records' => $records,
+            'print_settings' => $person->department,
         ]);
     }
 
@@ -941,7 +1230,8 @@ class PersonController extends Controller
                 'image' => $person->image,
                 'license_expiry_date' => $person->license_expiry_date?->format('Y/m/d'),
                 'is_weapons_banned' => $this->checkWeaponsBan($id),
-            ]
+            ],
+            'print_settings' => $person->department,
         ]);
     }
 
@@ -1035,6 +1325,7 @@ class PersonController extends Controller
                 'trustees_confirmation_after_extension' => 'nullable|date',
                 'license_start_date' => 'nullable|date',
                 'license_expiry_date' => 'nullable|date',
+                'is_driver' => 'nullable|boolean',
                 'job_notes' => 'nullable|string',
             ], [
                 'name.required' => 'الاسم مطلوب',
@@ -1073,7 +1364,14 @@ class PersonController extends Controller
                 unset($data['license_image']);
             }
 
+            // Auto-set is_driver if any license date is provided
+            if (!empty($data['license_expiry_date']) || !empty($data['license_start_date'])) {
+                $data['is_driver'] = true;
+            }
+
+
             $person->update($data);
+
 
             event(new PersonnelUpdated($person, auth()->user()));
 
@@ -1090,6 +1388,24 @@ class PersonController extends Controller
 
             // Return back with error for Inertia
             return redirect()->back()->withErrors(['error' => 'حدث خطأ: ' . $e->getMessage()]);
+        }
+    }
+
+    public function removeDriver($id)
+    {
+        try {
+            $person = Personnel::findOrFail($id);
+            $person->update([
+                'is_driver' => false,
+                'license_start_date' => null,
+                'license_expiry_date' => null,
+            ]);
+
+            event(new PersonnelUpdated($person, auth()->user()));
+
+            return response()->json(['success' => true, 'message' => 'تم إزالة الفرد من قائمة السائقين']);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }
     }
 
@@ -1353,7 +1669,16 @@ class PersonController extends Controller
 
     public function exportPdf(Request $request)
     {
+        $requestedDeptId = $request->input('department_id');
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+        
+        $filterDeptId = $requestedDeptId ?: $defaultDeptId;
+
         $query = Personnel::query();
+        if ($filterDeptId) {
+            $query->where('department_id', $filterDeptId);
+        }
         
         // Apply filters
         if ($request->filled('name')) {
@@ -1417,6 +1742,7 @@ class PersonController extends Controller
         return Inertia::render('dashboard/persons/PersonnelExportPdf', [
             'personnel' => $personnel,
             'filters' => $request->only(['rank_id', 'sub_department_id', 'department_id', 'governorate_id', 'search', 'name', 'police_number']),
+            'print_settings' => \App\Models\Department::find($filterDeptId),
         ]);
     }
 
@@ -1446,11 +1772,15 @@ class PersonController extends Controller
                 ];
             });
 
+        $departmentId = Personnel::whereIn('id', $request->input('person_ids'))->value('department_id');
+        $department = $departmentId ? \App\Models\Department::find($departmentId) : \App\Models\Department::where('default', true)->first();
+
         return Inertia::render('dashboard/persons/PersonnelExportPdf', [
             'personnel' => $personnel,
             'filters' => [],
             'custom_title' => $request->input('custom_title', 'قائمة الأفراد'),
             'sheet_name' => $request->input('sheet_name', ''),
+            'print_settings' => $department,
         ]);
     }
 

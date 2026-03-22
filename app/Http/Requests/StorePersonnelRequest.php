@@ -76,6 +76,7 @@ class StorePersonnelRequest extends FormRequest
             'license_image' => 'nullable|string',
             'license_start_date' => 'nullable|date',
             'license_expiry_date' => 'nullable|date',
+            'is_driver' => 'boolean',
         ];
     }
 

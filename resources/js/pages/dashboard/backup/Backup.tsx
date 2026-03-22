@@ -28,6 +28,7 @@ import {
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { usePage, router } from '@inertiajs/react';
+import { formatDateArabic } from '@/lib/utils';
 import { type SharedData } from '@/types';
 import { route } from 'ziggy-js';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -213,7 +214,7 @@ export default function Backup() {
                                 <div className="flex-1 flex flex-col items-start text-right gap-1">
                                     <p className="text-slate-500 dark:text-slate-400 text-sm">آخر نسخة</p>
                                     <p className="text-lg text-slate-900 dark:text-slate-100">
-                                        {backups.length > 0 ? new Date(backups[0].date).toLocaleDateString('ar-EG') : '-'}
+                                        {backups.length > 0 ? formatDateArabic(backups[0].date) : '-'}
                                     </p>
                                 </div>
                                 <div className="w-14 h-14 rounded-2xl bg-blue-600 dark:bg-blue-500 flex items-center justify-center">
@@ -294,7 +295,7 @@ export default function Backup() {
                                             <div className="flex items-center gap-6 text-sm text-slate-600 dark:text-slate-400">
                                                 <div className="flex items-center gap-2">
                                                     <Calendar className="w-4 h-4" />
-                                                    <span>{new Date(backup.date).toLocaleDateString('ar-EG')}</span>
+                                                    <span>{formatDateArabic(backup.date)}</span>
                                                 </div>
                                                 <div className="flex items-center gap-2">
                                                     <Clock className="w-4 h-4" />

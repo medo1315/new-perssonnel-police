@@ -202,6 +202,12 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         }
     };
 
+    // Use a ref to always have the latest data in the persistent click listener
+    const entriesRef = useRef(activeEntries);
+    useEffect(() => {
+        entriesRef.current = activeEntries;
+    }, [activeEntries]);
+
     useEffect(() => {
         const handleClick = (e: MouseEvent) => {
             const target = e.target as HTMLElement;
@@ -217,7 +223,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
             const editEl = target.closest('[data-action="edit-vacation"]');
             if (editEl) {
                 const vacId = Number(editEl.getAttribute('data-vacation-id'));
-                const vac = activeEntries.find(v => v.id === vacId);
+                const vac = entriesRef.current.find(v => v.id == vacId);
                 if (vac) {
                     setEditingVacation(vac);
                     setIsEditDialogOpen(true);
@@ -227,7 +233,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
             const deleteEl = target.closest('[data-action="delete-vacation"]');
             if (deleteEl) {
                 const vacId = Number(deleteEl.getAttribute('data-vacation-id'));
-                const vac = activeEntries.find(v => v.id === vacId);
+                const vac = entriesRef.current.find(v => v.id == vacId);
                 if (vac) {
                     setDeleteTarget(vac);
                 }
@@ -236,7 +242,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
 
         document.addEventListener('click', handleClick);
         return () => document.removeEventListener('click', handleClick);
-    }, []);
+    }, []); // Listener attached once, uses Ref for dynamic data
 
     const updateFilter = (newFrom: string | null, newTo: string | null) => {
         if (newFrom && newTo && new Date(newTo) < new Date(newFrom)) {

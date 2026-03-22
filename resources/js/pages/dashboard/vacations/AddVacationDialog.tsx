@@ -32,8 +32,8 @@ export function AddVacationDialog({ open, onClose, onSuccess, ledgerNames }: Add
     const [formData, setFormData] = useState({
         personId: '',
         type: 'annual',
-        fromDate: formatDateForInput(new Date()),
-        toDate: formatDateForInput(new Date()),
+        fromDate: '',
+        toDate: '',
         notes: '',
     });
 
@@ -72,7 +72,7 @@ export function AddVacationDialog({ open, onClose, onSuccess, ledgerNames }: Add
             return;
         }
 
-        if (new Date(formData.toDate) < new Date(formData.fromDate)) {
+        if (formData.fromDate && formData.toDate && new Date(formData.toDate) < new Date(formData.fromDate)) {
             toast.error('تاريخ العودة لا يمكن أن يكون قبل تاريخ البداية');
             return;
         }
@@ -94,8 +94,8 @@ export function AddVacationDialog({ open, onClose, onSuccess, ledgerNames }: Add
                 setFormData({
                     personId: '',
                     type: 'annual',
-                    fromDate: formatDateForInput(new Date()),
-                    toDate: formatDateForInput(new Date()),
+                    fromDate: '',
+                    toDate: '',
                     notes: '',
                 });
                 setEnableReminder(false);

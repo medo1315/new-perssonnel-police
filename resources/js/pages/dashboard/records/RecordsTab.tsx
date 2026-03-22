@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import { AttachmentsDialog } from './AttachmentsDialog';
 import { AddAttachmentDialog, FileWithDescription } from './AddAttachmentDialog';
 import type { PersonnelRecord, RecordAttachment } from '@/types/records.types';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { route } from 'ziggy-js';
 import { router } from '@inertiajs/react';
 
@@ -81,8 +81,7 @@ export function RecordsTab({
   };
 
   const formatDate = (dateString: string | undefined) => {
-    if (!dateString) return '-';
-    return new Date(dateString).toLocaleDateString('ar-EG-u-nu-arab');
+    return formatDateArabic(dateString);
   };
 
   return (

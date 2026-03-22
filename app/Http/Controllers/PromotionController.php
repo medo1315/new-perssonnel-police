@@ -92,12 +92,20 @@ class PromotionController extends Controller
         $promotionsLedgerId = 'promotions-ledger';
         $promotionDateField = LedgerField::where('ledger_id', $promotionsLedgerId)->where('key', 'promotion_date')->first();
 
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
         // 3. Build the query
         $query = Personnel::query()
             ->join('ranks', 'personnel.rank_id', '=', 'ranks.id')
             ->join('rank_categories', 'ranks.rank_category_id', '=', 'rank_categories.id')
-            ->whereNotNull('rank_categories.promotion_interval_years')
-            ->where(function($q) use ($promotionDateField, $cutoffDate) {
+            ->whereNotNull('rank_categories.promotion_interval_years');
+
+        if ($defaultDeptId) {
+            $query->where('personnel.department_id', $defaultDeptId);
+        }
+
+        $query->where(function($q) use ($promotionDateField, $cutoffDate) {
                 // Use promotion date from ledger OR from personnel table
                 // effective_date = COALESCE(ledger_promotion_date, last_promotion_date)
                 

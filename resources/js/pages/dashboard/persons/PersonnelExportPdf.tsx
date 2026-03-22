@@ -18,6 +18,8 @@ interface Personnel {
     hire_date?: string;
 }
 
+import { Department } from '@/types';
+
 interface PageProps {
     personnel: Personnel[];
     filters: {
@@ -29,19 +31,16 @@ interface PageProps {
     };
     custom_title?: string;
     sheet_name?: string;
+    print_settings?: Department;
 }
 
-export default function PersonnelExportPdf({ personnel, custom_title, sheet_name }: PageProps) {
+export default function PersonnelExportPdf({ personnel, custom_title, sheet_name, print_settings }: PageProps) {
     const reportTitle = custom_title || 'قائمة الأفراد';
     const [isGenerating, setIsGenerating] = useState(false);
     const textImageCache = useRef<Record<string, Uint8Array>>({});
 
     const todayDate = useMemo(
-        () => new Date().toLocaleDateString('ar-EG-u-nu-arab', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }),
+        () => formatDateArabic(new Date()),
         [],
     );
 
@@ -139,32 +138,86 @@ export default function PersonnelExportPdf({ personnel, custom_title, sheet_name
             const logoImg = await loadImage(logoP);
             const pict2Img = await loadImage(Picture2);
 
-            const addNewPage = (withHeader = false) => {
+            const addNewPage = async (withHeader = false) => {
                 const page = finalPdf.addPage([595.28, 841.89]);
                 const { width, height } = page.getSize();
 
                 // Draw Header only if requested
                 if (withHeader) {
-                    // Draw Header Logos
-                    const drawLogo = (img: any, xPos: number, isRight: boolean) => {
-                        if (!img) return;
-                        const maxHeight = 80;
-                        const scale = maxHeight / img.height;
-                        const dims = img.scale(scale);
+                    const drawHeaderPart = async (type: string, content: string | null, xPos: number, isRight: boolean, defaultImg: any) => {
+                        if (type === 'image') {
+                            let img;
+                            if (content) {
+                                try {
+                                    const bytes = await fetch(`/storage/${content}`).then(res => res.arrayBuffer());
+                                    if (content.toLowerCase().endsWith('.png')) {
+                                        img = await finalPdf.embedPng(bytes);
+                                    } else {
+                                        img = await finalPdf.embedJpg(bytes);
+                                    }
+                                } catch (e) {
+                                    console.error('Failed to load custom header image', e);
+                                    img = defaultImg;
+                                }
+                            } else {
+                                img = defaultImg;
+                            }
 
+                            if (img) {
+                                const maxHeight = 80;
+                                const scale = maxHeight / img.height;
+                                const dims = img.scale(scale);
+
+                                page.drawImage(img, {
+                                    x: isRight ? xPos - dims.width : xPos,
+                                    y: height - 120,
+                                    width: dims.width,
+                                    height: dims.height,
+                                });
+                            }
+                        } else if (type === 'text' && content) {
+                            const bytes = await textToImage(content, 18, 'bold');
+                            const img = await finalPdf.embedPng(bytes);
+                            const dims = img.scale(0.7);
+                            page.drawImage(img, {
+                                x: isRight ? xPos - dims.width : xPos,
+                                y: height - 100,
+                                width: dims.width,
+                                height: dims.height,
+                            });
+                        }
+                    };
+
+                    // Right Side
+                    await drawHeaderPart(
+                        print_settings?.header_right_type || 'image',
+                        print_settings?.header_right_content || null,
+                        width - 50,
+                        true,
+                        pict2Img
+                    );
+
+                    // Left Side
+                    await drawHeaderPart(
+                        print_settings?.header_left_type || 'image',
+                        print_settings?.header_left_content || null,
+                        50,
+                        false,
+                        logoImg
+                    );
+
+                    // Center Text
+                    if (print_settings?.header_center_text) {
+                        const bytes = await textToImage(print_settings.header_center_text, 20, '900');
+                        const img = await finalPdf.embedPng(bytes);
+                        const dims = img.scale(0.7);
                         page.drawImage(img, {
-                            x: isRight ? xPos - dims.width : xPos,
-                            y: height - 120,
+                            x: (width - dims.width) / 2,
+                            y: height - 100,
                             width: dims.width,
                             height: dims.height,
                         });
-                    };
-
-                    // Picture2 (Right)
-                    drawLogo(pict2Img, width - 50, true);
-
-                    // logoP (Left)
-                    drawLogo(logoImg, 50, false);
+                    }
 
                     // Header line
                     page.drawLine({
@@ -178,7 +231,7 @@ export default function PersonnelExportPdf({ personnel, custom_title, sheet_name
                 return page;
             };
 
-            let currentPage = addNewPage(true);
+            let currentPage = await addNewPage(true);
             let { width, height } = currentPage.getSize();
             let currentY = height - 170;
 
@@ -245,7 +298,7 @@ export default function PersonnelExportPdf({ personnel, custom_title, sheet_name
             });
 
             // Start Data Pages
-            currentPage = addNewPage();
+            currentPage = await addNewPage();
             currentY = height - 150;
 
             // Table Columns
@@ -294,7 +347,7 @@ export default function PersonnelExportPdf({ personnel, custom_title, sheet_name
             for (let i = 0; i < personnel.length; i++) {
                 const person = personnel[i];
                 if (currentY < 100) {
-                    currentPage = addNewPage();
+                    currentPage = await addNewPage();
                     currentY = height - 150;
 
                     // Repeat Header
@@ -366,7 +419,7 @@ export default function PersonnelExportPdf({ personnel, custom_title, sheet_name
             }
 
             // Footer
-            if (currentY < 150) { currentPage = addNewPage(); currentY = height - 170; }
+            if (currentY < 150) { currentPage = await addNewPage(); currentY = height - 170; }
             currentY -= 40;
 
             const dateStr = `تحريراً في : ${toArabicNumerals(todayDate)}`;
@@ -378,21 +431,67 @@ export default function PersonnelExportPdf({ personnel, custom_title, sheet_name
                 width: dateImg.scale(0.7).width,
                 height: dateImg.scale(0.7).height
             });
+
+            if (print_settings?.footer_text) {
+                const fBytes = await textToImage(print_settings.footer_text, 14, 'normal', '#666666');
+                const fImg = await finalPdf.embedPng(fBytes);
+                const fDims = fImg.scale(0.7);
+                currentPage.drawImage(fImg, {
+                    x: (width - fDims.width) / 2,
+                    y: currentY - 20,
+                    width: fDims.width,
+                    height: fDims.height,
+                });
+            }
             currentY -= 60;
 
-            const drawSig = async (title: string, name: string, xPos: number) => {
-                const nImg = await finalPdf.embedPng(await textToImage(name, 18, '900'));
-                currentPage.drawImage(nImg, {
-                    x: xPos - (nImg.scale(0.7).width / 2),
-                    y: currentY,
-                    width: nImg.scale(0.7).width, height: nImg.scale(0.7).height
-                });
-                const tImg = await finalPdf.embedPng(await textToImage(title, 18, 'normal'));
-                currentPage.drawImage(tImg, {
-                    x: xPos - (tImg.scale(0.7).width / 2),
-                    y: currentY - 30,
-                    width: tImg.scale(0.7).width, height: tImg.scale(0.7).height
-                });
+            const drawSig = async (title: string, name: string, image: string | undefined, xPos: number) => {
+                if (!title && !name && !image) return;
+
+                // Draw Signature Image first if exists
+                if (image) {
+                    try {
+                        const bytes = image.startsWith('data:') 
+                            ? Uint8Array.from(atob(image.split(',')[1]), c => c.charCodeAt(0))
+                            : await fetch(`/storage/${image}`).then(res => res.arrayBuffer());
+                        
+                        let sigImg;
+                        if (image.toLowerCase().endsWith('.png') || image.startsWith('data:image/png')) {
+                            sigImg = await finalPdf.embedPng(bytes);
+                        } else {
+                            sigImg = await finalPdf.embedJpg(bytes);
+                        }
+
+                        if (sigImg) {
+                            const dims = sigImg.scale(0.4);
+                            currentPage.drawImage(sigImg, {
+                                x: xPos - (dims.width / 2),
+                                y: currentY - 5,
+                                width: dims.width, height: dims.height
+                            });
+                        }
+                    } catch (e) {
+                        console.error('Failed to load signature image', e);
+                    }
+                }
+
+                if (name) {
+                    const nImg = await finalPdf.embedPng(await textToImage(name, 18, '900'));
+                    currentPage.drawImage(nImg, {
+                        x: xPos - (nImg.scale(0.7).width / 2),
+                        y: currentY - 30,
+                        width: nImg.scale(0.7).width, height: nImg.scale(0.7).height
+                    });
+                }
+                
+                if (title) {
+                    const tImg = await finalPdf.embedPng(await textToImage(title, 18, 'normal'));
+                    currentPage.drawImage(tImg, {
+                        x: xPos - (tImg.scale(0.7).width / 2),
+                        y: currentY - 60,
+                        width: tImg.scale(0.7).width, height: tImg.scale(0.7).height
+                    });
+                }
             };
 
             // Sheet name in PDF
@@ -408,10 +507,22 @@ export default function PersonnelExportPdf({ personnel, custom_title, sheet_name
                 currentY -= 40;
             }
 
-            // Colonel (Right) - Name on Top
-            await drawSig('رئيس قسم شئون الأفراد', 'عقيد / أحمد ابراهيم', width * 0.75);
-            // Brigadier (Left) - Name on Top
-            await drawSig('مدير إدارة الشئون الإدارية', 'عميد / محمد ممدوح الكفراوي', width * 0.25);
+            // Signatures
+            if (print_settings?.signatures) {
+                const sigs = print_settings.signatures;
+                // Draw Right
+                if (sigs.right.label || sigs.right.name || sigs.right.image) {
+                    await drawSig(sigs.right.label, sigs.right.name, sigs.right.image, width * 0.75);
+                }
+                // Draw Left
+                if (sigs.left.label || sigs.left.name || sigs.left.image) {
+                    await drawSig(sigs.left.label, sigs.left.name, sigs.left.image, width * 0.25);
+                }
+            } else {
+                // Default fallback
+                await drawSig('رئيس قسم شئون الأفراد', 'عقيد / أحمد ابراهيم', undefined, width * 0.75);
+                await drawSig('مدير إدارة الشئون الإدارية', 'عميد / محمد ممدوح الكفراوي', undefined, width * 0.25);
+            }
 
             const pdfBytes = await finalPdf.save();
             const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' });
@@ -498,79 +609,41 @@ export default function PersonnelExportPdf({ personnel, custom_title, sheet_name
 
 
                 <div className="report-content"
-                    style={{ padding: '5mm 15mm 15mm 15mm', boxSizing: 'border-box', width: '210mm', minHeight: '297mm', backgroundColor: '#ffffff' }}>
+                    style={{ padding: '10mm', boxSizing: 'border-box', width: '210mm', minHeight: '297mm', backgroundColor: '#ffffff' }}>
 
                     {/* Header */}
-                    <div className="report-header flex justify-between items-center mb-4 border-b-2 border-black pb-2">
-                        <div className="text-right w-1/4">
-                            <img src={Picture2} alt="right logo" className="h-28 w-auto object-contain print-logo-sharp" />
-                        </div>
-                        <div className="text-center flex-1"></div>
-                        <div className="text-left w-1/4 flex justify-end">
-                            <img src={logoP} alt="left logo" className="h-28 w-28 object-contain print-logo-sharp" />
-                        </div>
+                    <div className="report-header text-center mb-8">
+                        <h1 className="text-2xl font-black mb-2">{print_settings?.name || ''}</h1>
+                        <h2 className="text-xl font-bold border-b-2 border-black pb-2 inline-block px-10">{reportTitle}</h2>
                     </div>
 
-                    {/* Cover Page */}
-                    <div className="first-page-cover flex flex-col justify-center items-center flex-1 page-break-after-always" style={{ minHeight: '600px' }}>
-                        <div className="w-full h-full border-4 border-double border-gray-800 p-8 flex flex-col items-center bg-white shadow-sm relative" style={{ minHeight: '950px' }}>
-                            {/* Empty top space to balance flex centering if needed, or just let flex-1 handle it */}
-                            <div className="flex-1 flex flex-col justify-center items-center w-full z-10 px-4">
-                                <div className="flex flex-col items-center gap-10 w-full max-w-3xl text-center">
-                                    <div className="w-full flex flex-col items-center mb-8">
-                                        <h1 className="text-6xl font-black text-black text-center m-0 leading-tight">{reportTitle}</h1>
-                                        {sheet_name && <p className="text-2xl font-bold text-gray-600 mt-4">{sheet_name}</p>}
-                                    </div>
-                                    <div className="w-full flex flex-col items-center">
-                                        <p className="text-gray-500 text-2xl mb-6 font-bold">إجمالي عدد الأفراد</p>
-                                        <p className="text-4xl font-black text-black pb-4 border-b-4 border-gray-200 leading-tight text-center">{toArabicNumerals(personnel.length)} فرد</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="mt-8 pt-8 opacity-70 mb-8 w-full text-center-im">
-                                <p className="text-xl font-bold border-t-2 border-black text-center-im pt-4">وزارة الداخلية - قطاع الأفراد</p>
-                            </div>
-                        </div>
-                    </div>
 
                     {/* Data Table Pages */}
-                    <div className="space-y-0 page-break-before-always">
-                        {/* Header for data pages (hidden on screen, shown in print) */}
-                        <div className="report-header flex justify-between items-center mb-6 border-b-2 border-black pb-2 print-only relative">
-                            <div className="text-right w-1/4 z-10">
-                                <img src={Picture2} alt="right logo" className="h-24 w-auto object-contain" />
-                            </div>
-                            <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center w-full pointer-events-none">
-                                <h2 className="text-xl font-black">{reportTitle}</h2>
-                            </div>
-                            <div className="text-left w-1/4 flex justify-end z-10">
-                                <img src={logoP} alt="left logo" className="h-24 w-24 object-contain" />
-                            </div>
-                        </div>
+                    <div className="space-y-0">
 
                         <div className="w-full">
                             <table className="master-print-table">
                                 <thead>
                                     <tr>
-                                        <th style={{ width: '35px' }}>م</th>
-                                        <th>الاسم</th>
-                                        <th>الدرجة</th>
-                                        <th style={{ width: '100px' }}>رقم الشرطة</th>
-                                        <th>الجهة</th>
-                                        <th>المحافظة</th>
-                                        <th style={{ width: '90px' }}>تاريخ التعيين</th>
+                                        <th style={{ width: '35px', fontSize: '20px' }}>م</th>
+                                        <th style={{ fontSize: '20px' }}>الاسم</th>
+                                        <th style={{ fontSize: '20px' }}>الدرجة</th>
+                                        <th style={{ width: '100px', fontSize: '20px' }}>رقم الشرطة</th>
+                                        <th style={{ fontSize: '20px' }}>الجهة</th>
+                                        <th style={{ fontSize: '20px' }}>المحافظة</th>
+                                        <th style={{ width: '90px', fontSize: '18px' }}>تاريخ التعيين</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {personnel.map((person, index) => (
                                         <tr key={person.id}>
-                                            <td>{toArabicNumerals(index + 1)}</td>
-                                            <td className="text-right font-black" style={{ textAlign: 'right', paddingRight: '10px' }}>{person.name}</td>
-                                            <td>{person.rank || '-'}</td>
-                                            <td className="font-black">{toArabicNumerals(person.police_number)}</td>
-                                            <td>{person.sub_department || '-'}</td>
-                                            <td>{person.governorate || '-'}</td>
-                                            <td className="text-xs">{formatDateArabic(person.hire_date)}</td>
+                                            <td style={{ fontSize: '18px' }}>{toArabicNumerals(index + 1)}</td>
+                                            <td className="text-right font-black" style={{ textAlign: 'right', paddingRight: '10px', fontSize: '18px' }}>{person.name}</td>
+                                            <td style={{ fontSize: '18px' }}>{person.rank || '-'}</td>
+                                            <td className="font-black" style={{ fontSize: '18px' }}>{toArabicNumerals(person.police_number)}</td>
+                                            <td style={{ fontSize: '18px' }}>{person.sub_department || '-'}</td>
+                                            <td style={{ fontSize: '18px' }}>{person.governorate || '-'}</td>
+                                            <td style={{ fontSize: '16px' }}>{formatDateArabic(person.hire_date)}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -580,18 +653,39 @@ export default function PersonnelExportPdf({ personnel, custom_title, sheet_name
 
                     {/* Footer Authority Section */}
                     <div className="report-footer mt-16 pt-10 border-t-4 border-black text-black break-inside-avoid">
-                        <div className="text-right text-base mb-8">
+                        <div className="text-right text-xl mb-8 font-bold">
                             <p> تحريراً في : {toArabicNumerals(todayDate)}</p>
                         </div>
-                        <div className="flex justify-between items-start">
-                            <div className="text-center">
-                                <p className="text-base font-black text-black mb-2">عقيد / أحمد ابراهيم</p>
-                                <p className="text-lg font-medium">رئيس قسم شئون الأفراد</p>
-                            </div>
-                            <div className="text-center">
-                                <p className="text-base font-black text-black mb-2">عميد / محمد ممدوح الكفراوي</p>
-                                <p className="text-lg font-medium">مدير إدارة الشئون الإدارية</p>
-                            </div>
+                        {print_settings?.footer_text && (
+                            <p className="text-center text-lg text-gray-600 mb-6 font-bold">{print_settings.footer_text}</p>
+                        )}
+                        <div className="flex justify-between items-start flex-row-reverse px-10">
+                            {print_settings?.signatures ? (
+                                <>
+                                    {/* Right Signature */}
+                                    <div className="text-center min-w-[150px]">
+                                        <p className="text-2xl font-black text-black mb-1">{print_settings.signatures.right.name}</p>
+                                        <p className="text-xl font-bold">{print_settings.signatures.right.label}</p>
+                                    </div>
+
+                                    {/* Left Signature */}
+                                    <div className="text-center min-w-[150px]">
+                                        <p className="text-2xl font-black text-black mb-1">{print_settings.signatures.left.name}</p>
+                                        <p className="text-xl font-bold">{print_settings.signatures.left.label}</p>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="text-center">
+                                        <p className="text-2xl font-black text-black mb-2">عقيد / أحمد ابراهيم</p>
+                                        <p className="text-xl font-bold">رئيس قسم شئون الأفراد</p>
+                                    </div>
+                                    <div className="text-center">
+                                        <p className="text-2xl font-black text-black mb-2">عميد / محمد ممدوح الكفراوي</p>
+                                        <p className="text-xl font-bold">مدير إدارة الشئون الإدارية</p>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </div>
 

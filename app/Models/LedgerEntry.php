@@ -12,7 +12,7 @@ class LedgerEntry extends Model
     use LogsActivity;
 
     protected $fillable = [
-        'ledger_id', 'person_id', 'serial_number', 'team_id', 'notes',
+        'ledger_id', 'person_id', 'serial_number', 'team_id', 'notes', 'is_archived'
     ];
 
     protected static function booted()

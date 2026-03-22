@@ -18,6 +18,8 @@ import { toArabicNumerals } from '@/lib/utils';
 
 import { usePermissions } from '@/hooks/usePermissions';
 
+
+
 export default function DepartmentOverview() {
   const { can } = usePermissions();
   const { departments = [] } = usePage<SharedData>().props;
@@ -52,7 +54,7 @@ export default function DepartmentOverview() {
 
   const { data, setData, post, processing, errors, reset } = useForm({
     name: '',
-    default: true,
+    default: false,
   });
 
   const {
@@ -126,6 +128,7 @@ export default function DepartmentOverview() {
   } = useForm({
     name: '',
     default: false,
+    _method: 'PUT', // For multipart form with PUT
   });
 
   const {
@@ -228,9 +231,12 @@ export default function DepartmentOverview() {
     setEditData({
       name: department.name,
       default: department.default || false,
+      _method: 'PUT',
     });
     setOpenEditDialog(true);
   };
+
+
 
   const handleDelete = (department: Department) => {
     setSelectedDepartment(department);
@@ -239,7 +245,7 @@ export default function DepartmentOverview() {
 
   const handleSubmitEdit = (e: React.FormEvent) => {
     e.preventDefault();
-    router.put(route('update-department', selectedDepartment?.id), editData, {
+    postEdit(route('update-department', selectedDepartment?.id), {
       onSuccess: () => {
         // Show success toast
         toast.success('تم تعديل الجهة بنجاح', {
@@ -330,7 +336,7 @@ export default function DepartmentOverview() {
   };
 
   const totalSubDepartments = departments.reduce(
-    (acc, department) => acc + (department.sub_departments?.length ?? 0),
+    (acc: number, department: Department) => acc + (department.sub_departments?.length ?? 0),
     0
   );
 
@@ -353,17 +359,6 @@ export default function DepartmentOverview() {
           <>
             <Card className="mb-8 border-blue-200 dark:border-blue-800">
               <CardContent className="p-6 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="flex items-center justify-center w-12 h-12 rounded-lg bg-blue-500 dark:bg-blue-600 text-white">
-                    <Users className="w-6 h-6" />
-                  </div>
-                  <div className="text-right">
-                    <p className="text-gray-600 dark:text-gray-400 text-sm">عدد الجهات</p>
-                    <p className="text-3xl text-blue-700 dark:text-blue-400 font-mono font-semibold">{toArabicNumerals(departments.length)}</p>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 font-mono font-semibold">عدد الأقسام الفرعية: {toArabicNumerals(totalSubDepartments)}</p>
-                  </div>
-                </div>
-
                 <div className="flex items-center gap-3">
                   <>
                     <Dialog open={openAddDialog} onOpenChange={handleDialogChange}>
@@ -391,7 +386,7 @@ export default function DepartmentOverview() {
                                 id="name"
                                 name="name"
                                 value={data.name}
-                                onChange={(e) => setData('name', e.target.value)}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setData('name', e.target.value)}
                                 placeholder="أدخل اسم الجهة"
                                 className="text-right"
                                 required
@@ -399,17 +394,28 @@ export default function DepartmentOverview() {
                               {errors.name && <p className="text-sm text-red-600 text-right">{errors.name}</p>}
                             </div>
 
-                            <div className="space-y-2 flex gap-4 items-center justify-end">
-                              <Checkbox
-                                id="default"
-                                checked={data.default}
-                                onCheckedChange={(checked) => setData('default', !!checked)}
-                              />
-                              <Label htmlFor="default" className="text-right block">
-                                تعيين كافتراضي
-                              </Label>
+                            <div className="space-y-2 flex flex-col items-end">
+                              <div className="flex gap-4 items-center justify-end">
+                                <Checkbox
+                                  id="default"
+                                  checked={data.default}
+                                  onCheckedChange={(checked: boolean) => setData('default', !!checked)}
+                                // Optional: Disable if there's already a default
+                                // disabled={departments.some(d => d.default)}
+                                />
+                                <Label htmlFor="default" className="text-right block">
+                                  تعيين كافتراضي
+                                </Label>
+                              </div>
+                              {departments.some(d => d.default) && (
+                                <p className="text-xs text-amber-600 text-right mt-1">
+                                  ملاحظة: يوجد بالفعل جهة افتراضية. لن يتم قبول تعيين جهة افتراضية أخرى هنا.
+                                </p>
+                              )}
                               {errors.default && <p className="text-sm text-red-600 text-right">{errors.default}</p>}
                             </div>
+
+
                           </div>
 
                           <DialogFooter className="gap-2">
@@ -457,7 +463,7 @@ export default function DepartmentOverview() {
                                 id="sub-name"
                                 name="name"
                                 value={subData.name}
-                                onChange={(e) => setSubData('name', e.target.value)}
+                                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSubData('name', e.target.value)}
                                 placeholder="أدخل اسم الجهة الفرعية"
                                 className="text-right"
                                 required
@@ -473,12 +479,12 @@ export default function DepartmentOverview() {
                                 id="department_id"
                                 name="department_id"
                                 value={subData.department_id}
-                                onChange={(e) => setSubData('department_id', e.target.value)}
+                                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSubData('department_id', e.target.value)}
                                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-right"
                                 required
                               >
                                 <option value="">اختر الجهة الرئيسية...</option>
-                                {departments.map((dept) => (
+                                {departments.map((dept: Department) => (
                                   <option key={dept.id} value={dept.id}>
                                     {dept.name}
                                   </option>
@@ -540,7 +546,7 @@ export default function DepartmentOverview() {
                           {/* Department Icon - Toggles Collapse */}
                           <div
                             className="flex items-center justify-center w-12 h-12 rounded-lg bg-blue-500 dark:bg-blue-600 text-white cursor-pointer hover:bg-blue-600 dark:hover:bg-blue-500 transition-colors"
-                            onClick={(e) => {
+                            onClick={(e: React.MouseEvent) => {
                               e.stopPropagation();
                               if (hasSubDepartments) {
                                 toggleDepartment(department.id);
@@ -567,7 +573,7 @@ export default function DepartmentOverview() {
                               >
                                 {department.name}
                               </h3>
-                              {department.default && (
+                              {!!department.default && (
                                 <div className="flex items-center gap-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-2 py-1 rounded-full text-xs font-semibold">
                                   <CheckCircle2 className="w-3 h-3" />
                                   <span>افتراضي</span>
@@ -583,7 +589,7 @@ export default function DepartmentOverview() {
                             {!department.default && (
                               <Button
                                 size="sm"
-                                onClick={(e) => {
+                                onClick={(e: React.MouseEvent) => {
                                   e.stopPropagation();
                                   handleSetDefault(department.id);
                                 }}
@@ -595,7 +601,7 @@ export default function DepartmentOverview() {
                             )}
                             <Button
                               size="sm"
-                              onClick={(e) => {
+                              onClick={(e: React.MouseEvent) => {
                                 e.stopPropagation();
                                 handleEdit(department);
                               }}
@@ -605,7 +611,7 @@ export default function DepartmentOverview() {
                             </Button>
                             <Button
                               size="sm"
-                              onClick={(e) => {
+                              onClick={(e: React.MouseEvent) => {
                                 e.stopPropagation();
                                 handleDelete(department);
                               }}
@@ -620,11 +626,13 @@ export default function DepartmentOverview() {
                         <div className="flex items-center gap-6">
                           {/* Counts Info */}
                           <div className="flex items-center gap-4 text-sm text-slate-600 dark:text-slate-400">
-                            <div className="flex items-center gap-1">
-                              <Users className="w-4 h-4" />
-                              <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">{toArabicNumerals(department.personnel_count)}</span>
-                              <span>فرد</span>
-                            </div>
+                            {(department.personnel_count ?? 0) > 0 && (
+                              <div className="flex items-center gap-1">
+                                <Users className="w-4 h-4" />
+                                <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">{toArabicNumerals(department.personnel_count)}</span>
+                                <span>فرد</span>
+                              </div>
+                            )}
                             {hasSubDepartments && (
                               <>
                                 <span className="text-slate-300 dark:text-slate-600">•</span>
@@ -640,7 +648,7 @@ export default function DepartmentOverview() {
                           {hasSubDepartments && (
                             <div
                               className="flex items-center justify-center w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 cursor-pointer hover:bg-blue-200 dark:hover:bg-blue-900/50 transition-colors"
-                              onClick={(e) => {
+                              onClick={(e: React.MouseEvent) => {
                                 e.stopPropagation();
                                 toggleDepartment(department.id);
                               }}
@@ -658,13 +666,14 @@ export default function DepartmentOverview() {
                       {/* Collapsible Sub Departments Section */}
                       {hasSubDepartments && isExpanded && (
                         <div className="border-t border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/30 p-6">
-                          <div className="mb-4 flex items-center justify-end gap-2">
-                            <span className="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-3 py-1 rounded-full text-sm font-mono font-bold">
-                              {toArabicNumerals(department.sub_departments?.length)}
-                            </span>
+                          <div className="mb-4 flex items-center justify-start gap-2">
                             <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                               الأقسام الفرعية:
                             </p>
+                            <span className="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-3 py-1 rounded-full text-sm font-mono font-bold">
+                              {toArabicNumerals(department.sub_departments?.length)}
+                            </span>
+
                           </div>
                           <div className="pl-2 -ml-2">
                             {(() => {
@@ -695,7 +704,7 @@ export default function DepartmentOverview() {
                                             <Button
                                               variant="outline"
                                               size="sm"
-                                              onClick={(e) => {
+                                              onClick={(e: React.MouseEvent) => {
                                                 e.stopPropagation();
                                                 handleSubEdit(sub);
                                               }}
@@ -706,7 +715,7 @@ export default function DepartmentOverview() {
                                             <Button
                                               variant="outline"
                                               size="sm"
-                                              onClick={(e) => {
+                                              onClick={(e: React.MouseEvent) => {
                                                 e.stopPropagation();
                                                 handleSubDelete(sub);
                                               }}
@@ -776,7 +785,7 @@ export default function DepartmentOverview() {
                     id="sub-edit-name"
                     name="name"
                     value={subEditData.name}
-                    onChange={(e) => setSubEditData('name', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSubEditData('name', e.target.value)}
                     placeholder="أدخل اسم الجهة الفرعي"
                     className="text-right"
                     required
@@ -842,7 +851,7 @@ export default function DepartmentOverview() {
               <DialogHeader className="text-right">
                 <DialogTitle className="mr-4 text-right text-xl">تعديل الجهة الرئيسية</DialogTitle>
                 <DialogDescription className="mr-4 text-right">
-                  قم بتعديل اسم الجهة الرئيسية.
+                  قم بتعديل بيانات الجهة وإعدادات الطباعة الخاصة بها.
                 </DialogDescription>
               </DialogHeader>
 
@@ -855,13 +864,34 @@ export default function DepartmentOverview() {
                     id="edit-name"
                     name="name"
                     value={editData.name}
-                    onChange={(e) => setEditData('name', e.target.value)}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEditData('name', e.target.value)}
                     placeholder="أدخل اسم الجهة"
                     className="text-right"
                     required
                   />
                   {editErrors.name && <p className="text-sm text-red-600 text-right">{editErrors.name}</p>}
                 </div>
+
+                <div className="space-y-2 flex flex-col items-end">
+                  <div className="flex gap-4 items-center justify-end">
+                    <Checkbox
+                      id="edit-default"
+                      checked={editData.default}
+                      onCheckedChange={(checked: boolean) => setEditData('default', !!checked)}
+                    />
+                    <Label htmlFor="edit-default" className="text-right block">
+                      تعيين كافتراضي
+                    </Label>
+                  </div>
+                  {departments.some(d => d.default && d.id !== selectedDepartment?.id) && (
+                    <p className="text-xs text-amber-600 text-right mt-1">
+                      ملاحظة: يوجد بالفعل جهة افتراضية أخرى. لن يتم قبول تعيين جهة افتراضية أخرى هنا.
+                    </p>
+                  )}
+                  {editErrors.default && <p className="text-sm text-red-600 text-right">{editErrors.default}</p>}
+                </div>
+
+
               </div>
 
               <DialogFooter className="gap-2">

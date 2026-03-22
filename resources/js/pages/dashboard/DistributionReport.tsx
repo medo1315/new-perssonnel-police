@@ -1,10 +1,11 @@
 import { toArabicNumerals } from '@/lib/utils';
-import React, { useMemo } from 'react';
+import React, { useMemo, useEffect, useRef } from 'react';
 import { Head } from '@inertiajs/react';
 import statheader from '../../assets/statheader.png';
 import statfoter from '../../assets/statfoter.png';
-import { Printer, ArrowRight } from 'lucide-react';
+import { Printer, ArrowRight, Upload, Image as ImageIcon, Trash2, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Department } from '@/types';
 
 interface Statistics {
     total: number;
@@ -29,9 +30,184 @@ interface Statistics {
 
 interface PageProps {
     statistics: Statistics;
+    print_settings?: Department;
 }
 
-export default function DistributionReport({ statistics }: PageProps) {
+interface PlacedImage {
+    id: string;
+    src: string;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+interface DragState {
+    active: boolean;
+    id: string;
+    mode: 'drag' | 'resize-br' | 'resize-bl' | 'resize-tr' | 'resize-tl';
+    startMouseX: number;
+    startMouseY: number;
+    startImgX: number;
+    startImgY: number;
+    startImgW: number;
+    startImgH: number;
+}
+
+export default function DistributionReport({ statistics, print_settings }: PageProps) {
+    const [isPreviewOpen, setIsPreviewOpen] = React.useState(false);
+    const [placedImages, setPlacedImages] = React.useState<PlacedImage[]>([]);
+    const [selectedId, setSelectedId] = React.useState<string | null>(null);
+
+    const dragRef = useRef<DragState | null>(null);
+    const previewRef = useRef<HTMLDivElement>(null);
+
+    // ── Drag & Resize logic with Percentage conversion ───────────────────────
+    useEffect(() => {
+        const onMove = (e: MouseEvent) => {
+            const d = dragRef.current;
+            if (!d || !d.active || !previewRef.current) return;
+
+            const rect = previewRef.current.getBoundingClientRect();
+            const dx = ((e.clientX - d.startMouseX) / rect.width) * 100;
+            const dy = ((e.clientY - d.startMouseY) / rect.height) * 100;
+
+            setPlacedImages(prev => prev.map(img => {
+                if (img.id !== d.id) return img;
+                if (d.mode === 'drag') {
+                    return { ...img, x: d.startImgX + dx, y: d.startImgY + dy };
+                }
+                if (d.mode === 'resize-br') {
+                    return { ...img, w: Math.max(5, d.startImgW + dx), h: Math.max(2, d.startImgH + dy) };
+                }
+                if (d.mode === 'resize-bl') {
+                    return { ...img, x: d.startImgX + dx, w: Math.max(5, d.startImgW - dx), h: Math.max(2, d.startImgH + dy) };
+                }
+                if (d.mode === 'resize-tr') {
+                    return { ...img, y: d.startImgY + dy, w: Math.max(5, d.startImgW + dx), h: Math.max(2, d.startImgH - dy) };
+                }
+                if (d.mode === 'resize-tl') {
+                    return { ...img, x: d.startImgX + dx, y: d.startImgY + dy, w: Math.max(5, d.startImgW - dx), h: Math.max(2, d.startImgH - dy) };
+                }
+                return img;
+            }));
+        };
+        const onUp = () => { if (dragRef.current) dragRef.current.active = false; };
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+        return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+    }, []);
+
+    const startDrag = (e: React.MouseEvent, id: string, mode: DragState['mode']) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const img = placedImages.find(i => i.id === id);
+        if (!img) return;
+        dragRef.current = {
+            active: true, id, mode,
+            startMouseX: e.clientX, startMouseY: e.clientY,
+            startImgX: img.x, startImgY: img.y,
+            startImgW: img.w, startImgH: img.h,
+        };
+        setSelectedId(id);
+    };
+
+    // ── Upload (Initial Size in % relative to A4) ─────────────────────────────
+    const handleAddImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+            const newImg: PlacedImage = {
+                id: Date.now().toString(),
+                src: reader.result as string,
+                x: 10, y: 10, w: 30, h: 15, // Default width 30% of page
+            };
+            setPlacedImages(prev => [...prev, newImg]);
+            setSelectedId(newImg.id);
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+    };
+
+    const deleteImage = (id: string) => {
+        setPlacedImages(prev => prev.filter(i => i.id !== id));
+        if (selectedId === id) setSelectedId(null);
+    };
+
+    // ── Print (hidden iframe - no new window) ─────────────────────────────────
+    const handlePrint = () => {
+        const content = previewRef.current;
+        if (!content) return;
+
+        // Clone and remove drag handles UI
+        const clone = content.cloneNode(true) as HTMLElement;
+        clone.querySelectorAll('.drag-handle-ui').forEach(el => el.remove());
+        clone.style.boxShadow = 'none';
+        clone.style.margin = '0';
+        clone.style.borderRadius = '0';
+
+        const styleSheets = Array.from(document.styleSheets)
+            .map(sheet => {
+                try { return Array.from(sheet.cssRules || []).map(r => r.cssText).join('\n'); }
+                catch { return ''; }
+            }).join('\n');
+
+        const linkTags = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+            .map(l => l.outerHTML).join('\n');
+
+        // Create hidden iframe
+        const iframe = document.createElement('iframe');
+        iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:none;visibility:hidden;';
+        document.body.appendChild(iframe);
+
+        const iframeDoc = iframe.contentWindow?.document;
+        if (!iframeDoc) { document.body.removeChild(iframe); return; }
+
+        iframeDoc.write(`
+            <!DOCTYPE html>
+            <html dir="rtl" lang="ar">
+            <head>
+                <meta charset="UTF-8" />
+                <style>
+                    @page { 
+                        size: A4 portrait; 
+                        margin: 0 !important; 
+                    }
+                    body { 
+                        margin: 0 !important; 
+                        padding: 0 !important; 
+                        background: white !important;
+                        -webkit-print-color-adjust: exact !important; 
+                        print-color-adjust: exact !important;
+                    }
+                    * { 
+                        box-sizing: border-box; 
+                        -webkit-print-color-adjust: exact !important; 
+                        print-color-adjust: exact !important;
+                    }
+                    img {
+                        max-width: none !important;
+                    }
+                </style>
+            </head>
+            <body>
+                <div style="width: 210mm; height: 297mm; position: relative; overflow: hidden; margin: 0 auto;">
+                    ${clone.outerHTML}
+                </div>
+            </body>
+            </html>
+        `);
+        iframeDoc.close();
+
+        setTimeout(() => {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+            setTimeout(() => document.body.removeChild(iframe), 1000);
+        }, 600);
+    };
+
+    // ── Date ──────────────────────────────────────────────────────────────────
     const today = new Date();
 
     const dayName = useMemo(() => {
@@ -51,143 +227,414 @@ export default function DistributionReport({ statistics }: PageProps) {
     const abroadCount = statistics.total - statistics.actual_present;
     const percentage = statistics.total > 0 ? Math.round((statistics.actual_present / statistics.total) * 100) : 0;
 
+    // ── Print Content (all inline styles for iframe print fidelity) ──────────
+    const renderPrintContent = () => {
+        const border2Black = '2px solid #000';
+        const cellBase: React.CSSProperties = { border: border2Black, padding: '6px', textAlign: 'center', fontWeight: 'bold', verticalAlign: 'middle', fontSize: 14, color: '#000' };
+        // زيادة درجة الرمادي لضمان الظهور في الطباعة (Gray 200/300)
+        const thBase: React.CSSProperties = { ...cellBase, backgroundColor: '#e2e8f0', color: '#000' };
+        const tdHighlight: React.CSSProperties = { ...cellBase, backgroundColor: '#f1f5f9', fontSize: 22, fontWeight: 900, color: '#000' };
+
+        return (
+            <div id="capture-area" style={{
+                position: 'relative', backgroundColor: 'white', margin: '0',
+                width: '210mm', height: '297mm',
+                paddingTop: '40mm', paddingLeft: '15mm', paddingRight: '15mm', paddingBottom: '15mm',
+                boxSizing: 'border-box', fontFamily: 'Arial, sans-serif', direction: 'rtl',
+                overflow: 'hidden'
+            }}>
+
+                {/* Header */}
+                <div style={{ width: '100%' }}>
+                    {print_settings && (
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12mm', borderBottom: border2Black, marginBottom: 12 }}>
+                            <div style={{ textAlign: 'right', width: '33%' }}>
+                                {print_settings.header_right_type === 'text' && (
+                                    <span style={{ fontWeight: 'bold', fontSize: 15 }}>{print_settings.header_right_content}</span>
+                                )}
+                            </div>
+                            <div style={{ textAlign: 'center', flex: 1 }}>
+                                {print_settings.header_center_text && <p style={{ fontSize: 14, fontWeight: 'bold', color: '#374151', margin: 0 }}>{print_settings.header_center_text}</p>}
+                            </div>
+                            <div style={{ textAlign: 'left', width: '33%', display: 'flex', justifyContent: 'flex-end' }}>
+                                {print_settings.header_left_type === 'text' && (
+                                    <span style={{ fontWeight: 'bold', fontSize: 15 }}>{print_settings.header_left_content}</span>
+                                )}
+                            </div>
+                        </div>
+                    )}
+                </div>
+
+                {/* Body padding */}
+                <div style={{ padding: '0 8mm' }}>
+
+                    {/* Title */}
+                    <div
+                        style={{ textAlign: 'center', margin: '20px 0 28px', cursor: 'pointer' }}
+                        onClick={() => setIsPreviewOpen(true)}
+                    >
+                        <h2 style={{ fontSize: 24, fontWeight: 'bold', margin: 0, lineHeight: 1.6 }}>
+                            يومية تشغيل أفراد قوة {print_settings?.name || ""} يوم {dayName} الموافق {formattedDate}م
+                        </h2>
+                    </div>
+
+                    {/* Table 1 */}
+                    <div style={{ width: '100%', marginBottom: 36 }}>
+                        <table style={{ width: '100%', borderCollapse: 'collapse', border: border2Black, tableLayout: 'fixed' }}>
+                            <thead>
+                                <tr style={{ backgroundColor: '#f8fafc' }}>
+                                    <th rowSpan={2} style={{ ...thBase, width: '9%', fontSize: 15, fontWeight: 'bold' }}>بيان القوة</th>
+                                    <th colSpan={3} style={{ ...thBase, fontSize: 16, fontWeight: 'bold' }}>الأجازات والراحات</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '7%', fontSize: 15, fontWeight: 'bold' }}>غياب</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '9%', fontSize: 15, fontWeight: 'bold' }}>مستشفى</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '7%', fontSize: 15, fontWeight: 'bold' }}>ايقاف</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '9%', fontSize: 15, fontWeight: 'bold' }}>مأمورية</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '8%', fontSize: 15, fontWeight: 'bold' }}>انتداب</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '7%', fontSize: 15, fontWeight: 'bold' }}>فرق</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '10%', fontSize: 15, fontWeight: 'bold' }}>الخارج</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '12%', fontSize: 15, fontWeight: 'bold' }}>الموجود فعلي</th>
+                                </tr>
+                                <tr style={{ backgroundColor: '#f8fafc' }}>
+                                    <th style={{ ...thBase, width: '8%', fontSize: 13 }}>د.ط</th>
+                                    <th style={{ ...thBase, width: '7%', fontSize: 13 }}>مرضى</th>
+                                    <th style={{ ...thBase, width: '7%', fontSize: 13 }}>راحات</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr style={{ height: 52 }}>
+                                    <td style={{ ...tdHighlight, fontSize: 24 }}>{toArabicNumerals(statistics.total)}</td>
+                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.annual_leave + statistics.emergency_leave + statistics.special_leave)}</td>
+                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.sick_leave)}</td>
+                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.rest)}</td>
+                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.absent)}</td>
+                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.hospital)}</td>
+                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.suspension)}</td>
+                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(totalMissions)}</td>
+                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(totalSecondments)}</td>
+                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.teams)}</td>
+                                    <td style={{ ...tdHighlight, fontSize: 24 }}>{toArabicNumerals(abroadCount)}</td>
+                                    <td style={{ ...tdHighlight, fontSize: 24 }}>{toArabicNumerals(statistics.actual_present)}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Table 2 title */}
+                    <div style={{ textAlign: 'center', marginBottom: 12, marginTop: 8 }}>
+                        <h3 style={{ fontSize: 24, fontWeight: 'bold', margin: 0 }}>قوة الافراد</h3>
+                    </div>
+
+                    {/* Table 2 */}
+                    <div style={{ width: '100%', marginBottom: 60 }}>
+                        <table style={{ width: '85%', borderCollapse: 'collapse', border: border2Black, tableLayout: 'fixed', margin: '0 auto' }}>
+                            <thead>
+                                <tr style={{ backgroundColor: '#f8fafc' }}>
+                                    <th style={{ ...thBase, padding: 12, width: '25%', fontSize: 18 }}>أصل القوة</th>
+                                    <th style={{ ...thBase, padding: 12, width: '25%', fontSize: 18 }}>الحضور</th>
+                                    <th style={{ ...thBase, padding: 12, width: '25%', fontSize: 18 }}>الخوارج</th>
+                                    <th style={{ ...thBase, padding: 12, width: '25%', fontSize: 18 }}>النسبة المئوية</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr style={{ height: 65 }}>
+                                    <td style={{ ...tdHighlight, fontSize: 28 }}>{toArabicNumerals(statistics.total)}</td>
+                                    <td style={{ ...tdHighlight, fontSize: 28 }}>{toArabicNumerals(statistics.actual_present)}</td>
+                                    <td style={{ ...tdHighlight, fontSize: 28 }}>{toArabicNumerals(abroadCount)}</td>
+                                    <td style={{ ...tdHighlight, fontSize: 28 }}>{toArabicNumerals(percentage)}%</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {/* Footer */}
+
+
+                {/* Placed images (absolutely positioned) */}
+                {placedImages.map(img => (
+                    <img key={img.id} src={img.src} alt="" style={{
+                        position: 'absolute',
+                        left: `${img.x}%`,
+                        top: `${img.y}%`,
+                        width: `${img.w}%`,
+                        height: `${img.h}%`,
+                        objectFit: 'contain', userSelect: 'none', pointerEvents: 'none',
+                        maxWidth: 'none', // Override tailwind preflight
+                    }} />
+                ))}
+            </div>
+        );
+    };
+
+    // ── Drag Handle Overlay (outside previewRef → not printed) ────────────────
+    const renderDragHandles = () => (
+        <>
+            {placedImages.map(img => {
+                const isSelected = selectedId === img.id;
+                const handleStyle: React.CSSProperties = {
+                    position: 'absolute',
+                    width: 12, height: 12,
+                    backgroundColor: '#2563eb',
+                    borderRadius: 2,
+                    border: '2px solid white',
+                    cursor: 'nwse-resize',
+                    zIndex: 10,
+                };
+                return (
+                    <div
+                        key={img.id}
+                        className="drag-handle-ui"
+                        style={{
+                            position: 'absolute',
+                            left: `${img.x}%`,
+                            top: `${img.y}%`,
+                            width: `${img.w}%`,
+                            height: `${img.h}%`,
+                            border: isSelected ? '2px dashed #2563eb' : '2px dashed #94a3b8',
+                            cursor: 'move',
+                            boxSizing: 'border-box',
+                            zIndex: 5,
+                        }}
+                        onMouseDown={(e) => startDrag(e, img.id, 'drag')}
+                        onClick={(e) => { e.stopPropagation(); setSelectedId(img.id); }}
+                    >
+                        {isSelected && (
+                            <>
+                                {/* Corner handles */}
+                                <div style={{ ...handleStyle, top: -6, right: -6, cursor: 'nwse-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-tl')} />
+                                <div style={{ ...handleStyle, top: -6, left: -6, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-tr')} />
+                                <div style={{ ...handleStyle, bottom: -6, right: -6, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-bl')} />
+                                <div style={{ ...handleStyle, bottom: -6, left: -6, cursor: 'nwse-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-br')} />
+                                {/* Delete button */}
+                                <div
+                                    style={{
+                                        position: 'absolute', top: -14, left: '50%',
+                                        transform: 'translateX(-50%)',
+                                        backgroundColor: '#ef4444', color: 'white',
+                                        borderRadius: 6, padding: '1px 6px',
+                                        fontSize: 10, fontWeight: 'bold',
+                                        cursor: 'pointer', whiteSpace: 'nowrap',
+                                        zIndex: 20,
+                                    }}
+                                    onMouseDown={e => e.stopPropagation()}
+                                    onClick={e => { e.stopPropagation(); deleteImage(img.id); }}
+                                >
+                                    ✕ حذف
+                                </div>
+                            </>
+                        )}
+                    </div>
+                );
+            })}
+        </>
+    );
+
+    // ── Render ────────────────────────────────────────────────────────────────
     return (
         <div className="min-h-screen bg-slate-100 p-8 no-print-bg" dir="rtl">
             <Head title="بيان يومية التشغيل" />
 
-            {/* Navigation & Controls */}
+            {/* Navigation */}
             <div className="no-print flex justify-between items-center max-w-[210mm] mx-auto mb-8 bg-white p-4 rounded-2xl shadow-md border border-slate-200">
+                <div className="flex items-center gap-2">
+                    <Button variant="ghost" size="icon" className="h-10 w-10 hover:bg-slate-100 rounded-lg transition-colors" onClick={() => window.history.back()} title="العودة">
+                        <ArrowRight className="w-5 h-5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-10 w-10 hover:bg-red-50 rounded-lg transition-colors text-red-600" onClick={() => window.close()} title="إغلاق">
+                        <X className="w-5 h-5" />
+                    </Button>
+                </div>
+                <div className="flex-1 text-center">
+                    <h1 className="text-lg font-black text-slate-800">بيان يومية التشغيل</h1>
+                </div>
                 <Button
-                    variant="ghost"
-                    className="gap-2"
-                    onClick={() => window.history.back()}
-                >
-                    <ArrowRight className="w-4 h-4" />
-                    <span>العودة للرئيسية</span>
-                </Button>
-
-                <Button
-                    onClick={() => window.print()}
-                    className="bg-blue-600 hover:bg-blue-700 text-white gap-2 font-bold px-8"
+                    onClick={() => setIsPreviewOpen(true)}
+                    className="bg-blue-600 hover:bg-blue-700 text-white gap-2 font-bold px-8 shadow-lg transform transition-all hover:scale-105"
                 >
                     <Printer className="w-5 h-5" />
-                    <span>طباعة التقرير</span>
+                    <span>معاينة للطباعة</span>
                 </Button>
             </div>
 
-            {/* Printable Report Wrapper */}
-            <div className="printable-wrapper mx-auto shadow-2xl bg-white relative"
-                style={{ width: '210mm', minHeight: '297mm', padding: '0' }}>
+            {/* ── Full Screen Preview Dialog ── */}
+            {isPreviewOpen && (
+                <div
+                    dir="rtl"
+                    style={{
+                        position: 'fixed', inset: 0, zIndex: 9999,
+                        backgroundColor: 'rgba(0,0,0,0.6)',
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        padding: '12px',
+                    }}
+                    onClick={e => { if (e.target === e.currentTarget) setIsPreviewOpen(false); }}
+                >
+                    <div style={{
+                        width: '100%', height: '100%', backgroundColor: 'white',
+                        borderRadius: '16px', overflow: 'hidden',
+                        display: 'flex', flexDirection: 'column',
+                        boxShadow: '0 25px 60px rgba(0,0,0,0.4)',
+                    }}>
 
-                {/* Header Image */}
-                <div className="w-full">
-                    <img src={statheader} alt="Header" className="w-full object-contain" />
+                        {/* Top Bar */}
+                        <div style={{
+                            padding: '12px 20px', borderBottom: '1px solid #e2e8f0',
+                            backgroundColor: 'white', display: 'flex', alignItems: 'center',
+                            justifyContent: 'space-between', flexShrink: 0,
+                        }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <div style={{ padding: '8px', backgroundColor: '#eff6ff', borderRadius: '10px', color: '#2563eb' }}>
+                                    <Printer size={20} />
+                                </div>
+                                <span style={{ fontSize: '18px', fontWeight: '900' }}>معاينة يومية التشغيل</span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <Button onClick={handlePrint} className="bg-blue-600 hover:bg-blue-700 gap-2 px-8 font-black">
+                                    <Printer className="w-5 h-5" />
+                                    تأكيد الطباعة
+                                </Button>
+                                <button
+                                    onClick={() => setIsPreviewOpen(false)}
+                                    style={{
+                                        width: 32, height: 32, borderRadius: 8,
+                                        border: '1px solid #e2e8f0', background: 'white',
+                                        cursor: 'pointer', fontSize: 18, color: '#64748b',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                    }}
+                                >✕</button>
+                            </div>
+                        </div>
+
+                        {/* Body */}
+                        <div style={{ flex: 1, overflow: 'hidden', display: 'flex' }}>
+
+                            {/* ── Control Panel ── */}
+                            <div style={{
+                                width: '240px', flexShrink: 0,
+                                borderLeft: '1px solid #e2e8f0',
+                                backgroundColor: 'white', overflowY: 'auto',
+                                padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px',
+                            }}>
+                                <div style={{ fontWeight: '900', fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
+                                    <Upload size={14} color="#2563eb" /> إضافة صور على الصفحة
+                                </div>
+
+                                {/* Upload button */}
+                                <label style={{
+                                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
+                                    padding: '10px', borderRadius: 10,
+                                    backgroundColor: '#eff6ff', border: '2px dashed #93c5fd',
+                                    cursor: 'pointer', fontWeight: 'bold', fontSize: 13, color: '#2563eb',
+                                }}>
+                                    <Plus size={16} />
+                                    رفع صورة جديدة
+                                    <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleAddImage} />
+                                </label>
+
+                                {/* Instructions */}
+                                <div style={{ padding: '10px', borderRadius: 10, backgroundColor: '#f0fdf4', border: '1px solid #bbf7d0', fontSize: 11, color: '#166534', lineHeight: 1.7, fontWeight: 'bold' }}>
+                                    <div style={{ fontWeight: 900, marginBottom: 4 }}>📌 تعليمات:</div>
+                                    <div>• اسحب الصورة لأي مكان</div>
+                                    <div>• اسحب الزوايا لتغيير الحجم</div>
+                                    <div>• اضغط "✕ حذف" لإزالتها</div>
+                                    <div>• الطباعة تعكس ما تراه</div>
+                                </div>
+
+                                {/* List of placed images */}
+                                {placedImages.length > 0 && (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                        <div style={{ fontWeight: 800, fontSize: 12, color: '#475569' }}>الصور المضافة ({placedImages.length})</div>
+                                        {placedImages.map((img, idx) => (
+                                            <div key={img.id} style={{
+                                                display: 'flex', alignItems: 'center', gap: 8,
+                                                padding: '8px', borderRadius: 8,
+                                                backgroundColor: selectedId === img.id ? '#eff6ff' : '#f8fafc',
+                                                border: selectedId === img.id ? '1px solid #93c5fd' : '1px solid #e2e8f0',
+                                                cursor: 'pointer',
+                                            }}
+                                                onClick={() => setSelectedId(img.id)}
+                                            >
+                                                <img src={img.src} style={{ width: 40, height: 28, objectFit: 'cover', borderRadius: 4, flexShrink: 0 }} />
+                                                <span style={{ flex: 1, fontSize: 11, fontWeight: 'bold', color: '#334155' }}>صورة {idx + 1}</span>
+                                                <button
+                                                    onClick={e => { e.stopPropagation(); deleteImage(img.id); }}
+                                                    style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#ef4444', padding: 2 }}
+                                                >
+                                                    <Trash2 size={14} />
+                                                </button>
+                                            </div>
+                                        ))}
+                                        <button
+                                            onClick={() => { setPlacedImages([]); setSelectedId(null); }}
+                                            style={{
+                                                padding: '6px', borderRadius: 8,
+                                                backgroundColor: '#fef2f2', border: '1px solid #fecaca',
+                                                color: '#dc2626', fontWeight: 'bold', fontSize: 11,
+                                                cursor: 'pointer',
+                                            }}
+                                        >
+                                            مسح جميع الصور
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* ── Preview Area ── */}
+                            <div
+                                style={{
+                                    flex: 1, overflowY: 'auto',
+                                    backgroundColor: '#e2e8f0',
+                                    display: 'flex', justifyContent: 'center',
+                                    alignItems: 'flex-start', padding: '24px',
+                                }}
+                                onClick={() => setSelectedId(null)}
+                            >
+                                {/* Wrapper: previewRef (printable) + drag handles overlay */}
+                                <div style={{ position: 'relative', flexShrink: 0, marginBottom: 24 }}>
+
+                                    {/* A4 page - this is what gets printed */}
+                                    <div
+                                        ref={previewRef}
+                                        style={{
+                                            width: '210mm', minHeight: '297mm',
+                                            backgroundColor: 'white',
+                                            boxShadow: '0 10px 40px rgba(0,0,0,0.2)',
+                                            position: 'relative',
+                                        }}
+                                    >
+                                        {renderPrintContent()}
+                                    </div>
+
+                                    {/* Drag handles - overlaid, NOT inside previewRef */}
+                                    <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+                                        <div style={{ position: 'relative', width: '100%', height: '100%', pointerEvents: 'none' }}>
+                                            <div style={{ pointerEvents: 'all' }}>
+                                                {renderDragHandles()}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
+            )}
 
-                <div className="px-[12mm] pt-4 pb-[10mm]">
-                    {/* Report Subtitle */}
-                    <div className="w-full flex justify-center mb-10 mt-6 text-center">
-                        <h2 className="text-[20px] font-bold text-center-im m-0 p-0">
-                            يومية تشغيل أفراد قوة الإدارة العامة لتدريب قوات الأمن يوم {dayName} الموافق {formattedDate}م
-                        </h2>
-                    </div>
-
-                    {/* Table 1: Detailed Distribution */}
-                    <div className="w-full mb-12">
-                        <table className="w-full border-collapse border-2 border-black text-center font-bold text-sm table-fixed mx-auto">
-                            <thead>
-                                <tr className="bg-white">
-                                    <th className="border-2 border-black p-1 bg-gray-50 text-[11px] w-[9%] align-middle">بيان القوة</th>
-                                    <th className="border-2 border-black p-1 text-[11px] w-[8%] align-middle">اجازات د.ط</th>
-                                    <th className="border-2 border-black p-1 text-[11px] w-[7%] align-middle">مرضى</th>
-                                    <th className="border-2 border-black p-1 text-[11px] w-[7%] align-middle">راحات</th>
-                                    <th className="border-2 border-black p-1 text-[11px] w-[7%] align-middle">غياب</th>
-                                    <th className="border-2 border-black p-1 text-[11px] w-[9%] align-middle leading-tight">مستشفى</th>
-                                    <th className="border-2 border-black p-1 text-[11px] w-[7%] align-middle">ايقاف</th>
-                                    <th className="border-2 border-black p-1 text-[11px] w-[9%] align-middle leading-tight">مأمورية</th>
-                                    <th className="border-2 border-black p-1 text-[11px] w-[8%] align-middle">انتداب</th>
-                                    <th className="border-2 border-black p-1 text-[11px] w-[7%] align-middle">فرق</th>
-                                    <th className="border-2 border-black p-1 bg-gray-50 text-[11px] w-[10%] align-middle">الخارج</th>
-                                    <th className="border-2 border-black p-1 bg-gray-50 text-[11px] w-[12%] align-middle leading-tight">الموجود فعلي</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr className="h-14">
-                                    <td className="border-2 border-black font-black text-lg bg-gray-50 align-middle text-center">{toArabicNumerals(statistics.total)}</td>
-                                    <td className="border-2 border-black align-middle text-center">{toArabicNumerals(statistics.annual_leave + statistics.emergency_leave + statistics.special_leave)}</td>
-                                    <td className="border-2 border-black align-middle text-center">{toArabicNumerals(statistics.sick_leave)}</td>
-                                    <td className="border-2 border-black align-middle text-center">{toArabicNumerals(statistics.rest)}</td>
-                                    <td className="border-2 border-black align-middle text-center">{toArabicNumerals(statistics.absent)}</td>
-                                    <td className="border-2 border-black align-middle text-center">{toArabicNumerals(statistics.hospital)}</td>
-                                    <td className="border-2 border-black align-middle text-center">{toArabicNumerals(statistics.suspension)}</td>
-                                    <td className="border-2 border-black align-middle text-center">{toArabicNumerals(totalMissions)}</td>
-                                    <td className="border-2 border-black align-middle text-center">{toArabicNumerals(totalSecondments)}</td>
-                                    <td className="border-2 border-black align-middle text-center">{toArabicNumerals(statistics.teams)}</td>
-                                    <td className="border-2 border-black font-black text-lg bg-gray-50 align-middle text-center">{toArabicNumerals(abroadCount)}</td>
-                                    <td className="border-2 border-black font-black text-lg bg-gray-50 align-middle text-center">{toArabicNumerals(statistics.actual_present)}</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* Personnel Power Summary Title */}
-                    <div className="w-full flex justify-center mb-8 mt-6 text-center">
-                        <h3 className="text-xl font-bold m-0 p-0">قوة الافراد</h3>
-                    </div>
-
-                    {/* Table 2: Summary Power */}
-                    <div className="w-full mb-20">
-                        <table className="w-[85%] border-collapse border-2 border-black text-center font-bold text-base table-fixed mx-auto">
-                            <thead>
-                                <tr className="bg-gray-50">
-                                    <th className="border-2 border-black p-3 w-1/4 align-middle">أصل القوة</th>
-                                    <th className="border-2 border-black p-3 w-1/4 align-middle">الحضور</th>
-                                    <th className="border-2 border-black p-3 w-1/4 align-middle">الخوارج</th>
-                                    <th className="border-2 border-black p-3 w-1/4 align-middle">النسبة المئوية</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr className="h-16">
-                                    <td className="border-2 border-black font-black text-xl align-middle text-center">{toArabicNumerals(statistics.total)}</td>
-                                    <td className="border-2 border-black font-black text-xl align-middle text-center">{toArabicNumerals(statistics.actual_present)}</td>
-                                    <td className="border-2 border-black font-black text-xl align-middle text-center">{toArabicNumerals(abroadCount)}</td>
-                                    <td className="border-2 border-black font-black text-xl align-middle text-center">{toArabicNumerals(percentage)}%</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-
-                </div>
-
-                {/* Footer Image - Centered, slightly smaller, and moved up */}
-                <div className="w-full mt-10 mb-8 flex justify-center no-print-footer-fix">
-                    <img src={statfoter} alt="Footer" className="w-[85%] object-contain" />
-                </div>
-
-                {/* Inline CSS for Printing */}
-                <style dangerouslySetInnerHTML={{
-                    __html: `
-                    @media print {
-                        body { 
-                            background-color: white !important; 
-                            color: black !important;
-                            -webkit-print-color-adjust: exact !important; 
-                            print-color-adjust: exact !important; 
-                        }
-                        * { color: black !important; -webkit-text-fill-color: black !important; }
-                        h2, h3, th, td, span, p { color: black !important; -webkit-text-fill-color: black !important; }
-                        .no-print { display: none !important; }
-                        .no-print-bg { background-color: transparent !important; padding: 0 !important; }
-                        .printable-wrapper { box-shadow: none !important; margin: 0 !important; padding: 0 !important; width: 100% !important; border: none !important; min-height: 297mm !important; }
-                        @page { margin: 0; size: portrait; }
-                        .no-print-footer-fix { margin-top: 20mm !important; margin-bottom: 20mm !important; }
-                    }
-                    .printable-wrapper {
-                        background-color: white;
-                    }
-                ` }} />
+            <div className="printable-wrapper mx-auto relative flex justify-center items-center">
+                {renderPrintContent()}
             </div>
+
+            <style dangerouslySetInnerHTML={{
+                __html: `
+                @media print {
+                    @page { size: A4 portrait; margin: 0 !important; }
+                    body { background-color: white !important; margin: 0 !important; padding: 0 !important; }
+                    .no-print { display: none !important; }
+                    .drag-handle-ui { display: none !important; }
+                    .printable-wrapper { width: 210mm !important; min-height: 297mm !important; margin: 0 auto !important; padding: 0 !important; box-shadow: none !important; }
+                    .printable-content { width: 210mm !important; min-height: 297mm !important; box-sizing: border-box !important; }
+                    th { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                }
+            ` }} />
         </div>
     );
 }

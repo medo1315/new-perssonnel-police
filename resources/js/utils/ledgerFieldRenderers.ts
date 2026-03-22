@@ -1,5 +1,5 @@
 import type { LedgerField, LedgerDefinition, LedgerEntry } from '../types';
-import { toArabicNumerals } from '../lib/utils';
+import { toArabicNumerals, formatDateArabic } from '../lib/utils';
 import type { CustomColumn } from '../components/ui/data-table';
 import { route } from 'ziggy-js';
 
@@ -20,11 +20,12 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
     if (f.key === 'notes') return false;
     // Hide non-essential columns for the medical ledger to save horizontal space
     if (ledger.id === 'medical-decisions-ledger') {
-      if (f.key === 'policeNumber' || f.key === 'appointmentDate') return false;
+      const excludedKeys = ['policeNumber', 'appointmentDate', 'decision259', 'lightWorkDecision', 'mentalPatientsDecision', 'removeFromWeaponsBan', 'announcementDate'];
+      if (excludedKeys.includes(f.key)) return false;
     }
     return true;
   });
-  const columns: CustomColumn[] = sortedFields.map((field: LedgerField) => {
+  let columns: CustomColumn[] = sortedFields.map((field: LedgerField) => {
     const column: CustomColumn = {
       title: field.label,
       data: field.key,
@@ -38,14 +39,15 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
       if (field.key === 'commissionPresentationDate') column.title = 'ت. القومسيون';
       if (field.key === 'commissionResult') column.title = 'النتيجة';
       if (field.key === 'medicalCommitteeDecision66') column.title = 'قرار م51/66';
-      if (field.key === 'announcementDate') column.title = 'ت. الإعلان';
+
       if (field.key === 'removeFromWeaponsBan') column.title = 'إضافة للممنوعين';
       if (field.key === 'fullName') column.title = 'الاسم';
       if (field.key === 'decision259') column.title = 'ق. 259';
       if (field.key === 'lightWorkDecision') column.title = 'عمل خفيف';
       if (field.key === 'mentalPatientsDecision') column.title = 'نفسيين';
       if (field.key === 'workUnit') column.title = 'الجهة';
-      if (field.key === 'rank') column.title = 'الرتبة';
+      if (field.key === 'rank') column.title = 'الدرجة';
+      if (field.key === 'lastDecisionDate') column.title = 'تاريخ القرار';
       if (field.key === 'serialNumber') column.title = 'م';
 
       // Render decision fields as clickable icons instead of raw text
@@ -75,6 +77,13 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
               </svg>
             </button>
           `;
+        };
+      }
+
+      if (field.key === 'decisionDuration') {
+        column.render = (data: any) => {
+          if (!data) return '-';
+          return toArabicNumerals(data);
         };
       }
     }
@@ -153,10 +162,21 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
     if (field.key === 'fullName') {
       column.className = 'text-center align-middle whitespace-nowrap text-blue-600 hover:text-blue-800 cursor-pointer';
       column.render = (_data: any, _type: any, row: any) => {
+        const isBanned = row.removeFromWeaponsBan || row.f_removeFromWeaponsBan;
+        const banIcon = (ledger?.id === 'medical-decisions-ledger' && (isBanned === true || isBanned === 1 || isBanned === '1'))
+          ? `<span class="inline-flex mr-1 text-red-500" title="ممنوع من السلاح"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-alert"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></span>`
+          : '';
+
         if (row.personId && row.fullName) {
-          return `<a href="${route('personnel.view', row.personId)}" class="text-blue-600 hover:text-blue-800 hover:underline">${row.fullName}</a>`;
+          return `<div class="flex flex-col items-center justify-center gap-1 py-1">
+            <a href="${route('personnel.view', row.personId)}" class="text-blue-600 hover:text-blue-800 hover:underline font-semibold leading-tight">${row.fullName}</a>
+            ${banIcon ? `<div class="text-red-500 scale-110" title="ممنوع من السلاح">${banIcon.replace('mr-1', '')}</div>` : ''}
+          </div>`;
         }
-        return row.fullName || '-';
+        return `<div class="flex flex-col items-center justify-center gap-1 py-1">
+          <span class="leading-tight">${row.fullName || '-'}</span>
+          ${banIcon ? `<div class="text-red-500 scale-110" title="ممنوع من السلاح">${banIcon.replace('mr-1', '')}</div>` : ''}
+        </div>`;
       };
     }
 
@@ -196,18 +216,9 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
     }
 
 
-    // Handle date field to DD-MM-YYYY
     if (field.type === 'date') {
       column.className = 'text-center align-middle whitespace-nowrap font-bold';
-      column.render = (data: any, _type: any, _row: any) => {
-        if (!data) return '-';
-        // If data is YYYY-MM-DD, reverse it
-        if (/^\d{4}-\d{2}-\d{2}$/.test(String(data))) {
-          const [y, m, d] = String(data).split('-');
-          return toArabicNumerals(`${d}-${m}-${y}`);
-        }
-        return toArabicNumerals(String(data));
-      };
+      column.render = (data: any) => formatDateArabic(data);
     }
 
     // Handle "Reason" fields as icons
@@ -317,6 +328,51 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
         }
       });
     }
+  }
+
+
+
+  // Aggregated view for incentive-bonuses-ledger
+  if (ledger.id === 'incentive-bonuses-ledger') {
+    // Hide original bonusGrantDate as it's now aggregated
+    columns = columns.filter(col => col.data !== 'bonusGrantDate');
+
+    const fullNameIndex = columns.findIndex(col => col.data === 'fullName');
+    const workUnitIndex = columns.findIndex(col => col.data === 'workUnit');
+    if (fullNameIndex !== -1 && workUnitIndex !== -1) {
+      const [workUnitCol] = columns.splice(workUnitIndex, 1);
+      const newFullNameIndex = columns.findIndex(col => col.data === 'fullName');
+      columns.splice(newFullNameIndex + 1, 0, workUnitCol);
+    }
+
+    // Add virtual history column before notes
+    const notesIdx = columns.findIndex(col => col.data === 'notes');
+    const insertIdx = notesIdx !== -1 ? notesIdx : (columns.length > 0 ? columns.length - 1 : 0);
+
+    columns.splice(insertIdx, 0, {
+      title: 'السجل',
+      data: 'bonus_history',
+      className: 'text-center align-middle font-bold text-blue-600',
+      render: (data: any, _type: any, row: any) => {
+        if (!data) return '-';
+        const count = row.bonus_count || 1;
+        const historyText = data.split(' - ').map((y: string) => toArabicNumerals(y)).join(' | ');
+
+        return `
+          <button 
+            type="button" 
+            class="view-bonus-history-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-100 hover:bg-blue-200 text-blue-800 font-bold text-sm transition-all cursor-pointer border border-blue-200 hover:border-blue-300 shadow-sm"
+            data-history="${encodeURIComponent(historyText)}"
+            data-person-id="${row.person_id || ''}"
+            data-entry-id="${row.id}"
+            data-person-name="${encodeURIComponent(row.person_name || row.fullName || '')}"
+            title="سجل السنوات: ${historyText}"
+          >
+            ${toArabicNumerals(count)} مرات
+          </button>
+        `;
+      }
+    });
   }
 
   return columns;

@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import axios from 'axios';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 
 interface Props {
     ledger: any;
@@ -49,7 +49,7 @@ export default function AlimonyReport({ ledger }: Props) {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const response = await fetch(route('ledgers.alimony-report-data'), {
+            const response = await fetch(route('reports.alimony.data'), {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 credentials: 'include'
             });
@@ -219,9 +219,44 @@ export default function AlimonyReport({ ledger }: Props) {
         ).join('');
         const printWindow = window.open('', '_blank');
         if (printWindow) {
-            printWindow.document.write(`<html dir="rtl"><head><title>تقرير نفقة الأفراد</title></head><body style="font-family:Arial,sans-serif"><h2 style="text-align:center">تقرير نفقة الأفراد</h2><table style="width:100%;border-collapse:collapse;margin-top:16px"><thead><tr>${headerRow}</tr></thead><tbody>${bodyRows}</tbody></table></body></html>`);
+            printWindow.document.write(`
+                <html dir="rtl">
+                <head>
+                    <title>تقرير نفقة الأفراد</title>
+                    <style>
+                        @media print { .no-print { display: none !important; } }
+                        body { font-family: Arial, sans-serif; padding: 20px; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 16px; border: 2px solid #000; }
+                        th { border: 1px solid #000; padding: 8px; background: #f0f0f0; font-weight: bold; }
+                        td { border: 1px solid #000; padding: 6px; text-align: center; }
+                        .no-print-btn {
+                            position: fixed;
+                            top: 20px;
+                            left: 20px;
+                            padding: 10px 20px;
+                            background: #ef4444;
+                            color: white;
+                            border: none;
+                            border-radius: 8px;
+                            cursor: pointer;
+                            font-weight: bold;
+                            z-index: 9999;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
+                    <h2 style="text-align:center">تقرير نفقة الأفراد</h2>
+                    <table>
+                        <thead><tr>${headerRow}</tr></thead>
+                        <tbody>${bodyRows}</tbody>
+                    </table>
+                </body>
+                </html>
+            `);
             printWindow.document.close();
-            printWindow.print();
+            printWindow.focus();
+            setTimeout(() => { printWindow.print(); }, 500);
         }
     };
 
@@ -316,7 +351,16 @@ export default function AlimonyReport({ ledger }: Props) {
                             <CustomDataTable
                                 data={personnel}
                                 columns={tableColumns}
-                                options={{ pageLength: 25, ordering: true } as any}
+                                options={{
+                                    pageLength: 25,
+                                    ordering: true,
+                                    drawCallback: function (settings: any) {
+                                        const api = this.api();
+                                        api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
+                                            cell.innerHTML = toArabicNumerals(i + 1);
+                                        });
+                                    }
+                                } as any}
                             />
                         ) : (
                             <div className="flex flex-col items-center justify-center py-20 text-slate-400">
@@ -360,7 +404,7 @@ export default function AlimonyReport({ ledger }: Props) {
                                                     </span>
                                                     {entry.created_at && (
                                                         <span className="text-[10px] text-slate-500 bg-white/50 px-2 py-0.5 rounded-full">
-                                                            تاريخ التسجيل: {new Date(entry.created_at).toLocaleDateString('ar-EG')}
+                                                            تاريخ التسجيل: {formatDateArabic(entry.created_at)}
                                                         </span>
                                                     )}
                                                 </div>
@@ -389,7 +433,7 @@ export default function AlimonyReport({ ledger }: Props) {
                                                         <span className="text-xs font-bold text-slate-500 min-w-[100px] shrink-0">{field.label}:</span>
                                                         <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
                                                             {field.type === 'date' && entry[field.key]
-                                                                ? new Date(entry[field.key]).toLocaleDateString('ar-EG')
+                                                                ? formatDateArabic(entry[field.key])
                                                                 : field.type === 'number' && entry[field.key] != null
                                                                     ? toArabicNumerals(entry[field.key])
                                                                     : entry[field.key] || '-'}

@@ -57,8 +57,8 @@ export function EditVacationDialog({ open, onClose, onSuccess, vacation, ledgerN
             setFormData({
                 personId: vacation.person_id?.toString() || '',
                 type: vacation.type_key || 'annual',
-                fromDate: vacation.fromDate || formatDateForInput(new Date()),
-                toDate: vacation.toDate || formatDateForInput(new Date()),
+                fromDate: vacation.fromDate || '',
+                toDate: vacation.toDate || '',
                 notes: vacation.notes || '',
             });
             // Reset reminder state when switching vacations
@@ -100,7 +100,7 @@ export function EditVacationDialog({ open, onClose, onSuccess, vacation, ledgerN
             return;
         }
 
-        if (new Date(formData.toDate) < new Date(formData.fromDate)) {
+        if (formData.fromDate && formData.toDate && new Date(formData.toDate) < new Date(formData.fromDate)) {
             toast.error('تاريخ العودة لا يمكن أن يكون قبل تاريخ البداية');
             return;
         }

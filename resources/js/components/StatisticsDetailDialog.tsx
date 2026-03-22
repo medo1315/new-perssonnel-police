@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Printer, Loader2, Users, Database, Plus } from "lucide-react";
 import axios from 'axios';
 import { route } from 'ziggy-js';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { router } from '@inertiajs/react';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { LedgerRegisterDialog } from '@/pages/dashboard/ledgers/components/LedgerRegisterDialog';
@@ -338,7 +338,7 @@ export function StatisticsDetailDialog({ isOpen, onClose, category, label }: Sta
                                                                     </div>
                                                                 </div>
                                                                 <div style="text-align: left; margin-top: 20px; font-size: 14px;">
-                                                                    تحريراً في : ${toArabicNumerals(new Date().toLocaleDateString('ar-EG'))}
+                                                                    تحريراً في : ${formatDateArabic(new Date())}
                                                                 </div>
                                                                 <div style="margin-top: 30px; text-align: center;">
                                                                     <img src="/build/assets/statfoter-PxrUBdG5.png" style="width: 100%; max-height: 80px; object-fit: contain;" />

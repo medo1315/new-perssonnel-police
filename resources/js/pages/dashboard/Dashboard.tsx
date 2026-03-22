@@ -32,12 +32,13 @@ import {
   Gavel,
   Activity,
   Stethoscope,
+  Award,
 } from 'lucide-react';
 import { router, usePage } from '@inertiajs/react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { type SharedData, type PersonnelStatistics } from '@/types';
 import { route } from 'ziggy-js';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
 
 import { StatisticsDetailDialog } from '@/components/StatisticsDetailDialog';
@@ -113,7 +114,7 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
 
   let currentAngle = -90;
 
-  const slices = data.map((item) => {
+  const slices = data.map((item: any) => {
     const percentage = total > 0 ? (item.value / total) * 100 : 0;
     const angle = (percentage / 100) * 360;
     const startAngle = currentAngle;
@@ -183,7 +184,7 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
                 strokeWidth={radius - innerRadius}
                 className="dark:stroke-slate-800"
               />
-              {slices.map((slice, index) => slice.value > 0 && (
+              {slices.map((slice: any, index: number) => slice.value > 0 && (
                 <path
                   key={index}
                   d={slice.pathData}
@@ -267,7 +268,7 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
 
           {/* باقي التصنيفات - شبكة */}
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-            {otherCategories.map((item, index) => (
+            {otherCategories.map((item: any, index: number) => (
               <div
                 key={index}
                 onClick={() => {
@@ -292,7 +293,7 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
                       variant="ghost"
                       size="icon"
                       className="h-4 w-4 bg-slate-100 dark:bg-slate-800 rounded-full"
-                      onClick={(e) => {
+                      onClick={(e: React.MouseEvent) => {
                         e.stopPropagation();
                         item.onEdit?.();
                       }}
@@ -332,7 +333,7 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
                 id="rest-count"
                 type="number"
                 value={restCount}
-                onChange={(e) => setRestCount(parseInt(e.target.value) || 0)}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRestCount(parseInt(e.target.value) || 0)}
                 className="col-span-3 text-right"
                 dir="ltr"
               />
@@ -406,22 +407,22 @@ export default function Dashboard() {
     },
   ].filter(card => !card.permission || can(card.permission));
 
-  const alerts = globalNotifications?.recent.map(n => ({
+  const alerts = globalNotifications?.recent.map((n: any) => ({
     id: n.id,
     type: n.type,
     message: n.message,
-    date: new Date(n.created_at).toLocaleDateString('ar-EG-u-nu-arab'),
+    date: formatDateArabic(n.created_at),
   })) || [];
 
   const quickLinks = [
     { label: 'الجزاءات', page: route('dashboard.penalties'), icon: AlertTriangle, color: 'text-red-600', bgColor: 'bg-red-50', darkBg: 'dark:bg-red-900/20', permission: 'view-dashboard' },
     { label: 'ممنوعين من السلاح', page: route('dashboard.weapons-ban'), icon: ShieldAlert, color: 'text-orange-600', bgColor: 'bg-orange-50', darkBg: 'dark:bg-orange-900/20', permission: 'view-dashboard' },
-    { label: 'المعاملين بقرارات طبية', page: route('ledgers.medical-active-report'), icon: Activity, color: 'text-blue-600', bgColor: 'bg-blue-50', darkBg: 'dark:bg-blue-900/20', permission: 'view-ledgers' },
-    { label: 'إضافة فرد', page: route('persons.add'), icon: Users, color: 'text-blue-600', bgColor: 'bg-blue-50', darkBg: 'dark:bg-blue-900/20', permission: 'add-personnel' },
-    { label: 'تقرير النفقة', page: route('ledgers.alimony-report'), icon: Banknote, color: 'text-amber-600', bgColor: 'bg-amber-50', darkBg: 'dark:bg-amber-900/20', permission: 'view-ledgers' },
-    { label: 'تقرير المرضى', page: route('ledgers.disease-reporting-report'), icon: Stethoscope, color: 'text-blue-600', bgColor: 'bg-blue-50', darkBg: 'dark:bg-blue-900/20', permission: 'view-ledgers' },
-    { label: 'الشكاوى', page: route('ledgers.view', { id: 'complaints-ledger' }), icon: MessageSquareWarning, color: 'text-rose-600', bgColor: 'bg-rose-50', darkBg: 'dark:bg-rose-900/20', permission: 'view-ledgers' },
-    { label: 'الأحكام القضائية', page: route('ledgers.view', { id: 'judicial-follow-up-ledger' }), icon: Gavel, color: 'text-cyan-600', bgColor: 'bg-cyan-50', darkBg: 'dark:bg-cyan-900/20', permission: 'view-ledgers' },
+    { label: 'المعاملين بقرارات طبية', page: route('reports.medical'), icon: Activity, color: 'text-blue-600', bgColor: 'bg-blue-50', darkBg: 'dark:bg-blue-900/20', permission: 'view-ledgers' },
+    { label: 'العلاوات التشجيعية', page: route('reports.incentive'), icon: Award, color: 'text-yellow-600', bgColor: 'bg-yellow-50', darkBg: 'dark:bg-yellow-900/20', permission: 'view-ledgers' },
+    { label: 'تقرير النفقة', page: route('reports.alimony'), icon: Banknote, color: 'text-amber-600', bgColor: 'bg-amber-50', darkBg: 'dark:bg-amber-900/20', permission: 'view-ledgers' },
+    { label: 'تقرير المرضى', page: route('reports.disease'), icon: Stethoscope, color: 'text-blue-600', bgColor: 'bg-blue-50', darkBg: 'dark:bg-blue-900/20', permission: 'view-ledgers' },
+    { label: 'الشكاوى', page: route('reports.complaints'), icon: MessageSquareWarning, color: 'text-rose-600', bgColor: 'bg-rose-50', darkBg: 'dark:bg-rose-900/20', permission: 'view-ledgers' },
+    { label: 'الأحكام القضائية', page: route('reports.judicial'), icon: Gavel, color: 'text-cyan-600', bgColor: 'bg-cyan-50', darkBg: 'dark:bg-cyan-900/20', permission: 'view-ledgers' },
     { label: 'توزيع القوة', page: route('departments.index'), icon: LayoutDashboard, color: 'text-emerald-600', bgColor: 'bg-emerald-50', darkBg: 'dark:bg-emerald-900/20', permission: 'view-department-overview' },
     { label: 'النسخ الاحتياطي', page: route('backup.index'), icon: Database, color: 'text-purple-600', bgColor: 'bg-purple-50', darkBg: 'dark:bg-purple-900/20', permission: 'manage-backup' },
   ].filter(link => !link.permission || can(link.permission));
@@ -437,7 +438,7 @@ export default function Dashboard() {
 
         {/* بطاقات الإحصائيات */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
-          {statCards.map((card, index) => (
+          {statCards.map((card: any, index: number) => (
             <Card
               key={index}
               className="cursor-pointer hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border-2 shadow-lg bg-white dark:bg-slate-800 pb-4"
@@ -472,7 +473,7 @@ export default function Dashboard() {
             </CardHeader>
             <CardContent className="p-4 sm:p-6">
               <div className="grid grid-cols-2 gap-3">
-                {quickLinks.map((link, index) => (
+                {quickLinks.map((link: any, index: number) => (
                   <button
                     key={index}
                     onClick={() => router.visit(link.page)}
@@ -501,7 +502,7 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent className="space-y-2 sm:space-y-3 pt-4 sm:pt-6">
                 {alerts.length > 0 ? (
-                  alerts.map((alert) => (
+                  alerts.map((alert: any) => (
                     <div
                       key={alert.id}
                       className="flex items-start gap-4 p-4 rounded-xl bg-gradient-to-l from-slate-50 to-white dark:from-slate-700 dark:to-slate-700 border border-slate-100 dark:border-slate-600 hover:shadow-md transition-all flex-row-reverse"
@@ -562,7 +563,7 @@ export default function Dashboard() {
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                 {[...sub_department_stats]
                   .sort((a, b) => (b.personnels_count || 0) - (a.personnels_count || 0))
-                  .map((sub) => (
+                  .map((sub: any) => (
                     <div
                       key={sub.id}
                       onClick={() => router.visit(route('sub-department.show', { id: sub.id }))}

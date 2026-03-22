@@ -14,6 +14,9 @@ class Department extends Model
 
     protected $guarded = [];
     protected $appends = ['personnel_count'];
+    protected $casts = [
+        'signatures' => 'array',
+    ];
 
     public function getActivitylogOptions(): LogOptions
     {

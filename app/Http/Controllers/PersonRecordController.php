@@ -26,7 +26,14 @@ class PersonRecordController extends Controller
         $recordType = $request->input('record_type');
         $search = $request->input('search.value', '');
 
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
         $query = Personnel::with('rank', 'department', 'subDepartment', 'governorate');
+
+        if ($defaultDeptId) {
+            $query->where('department_id', $defaultDeptId);
+        }
 
         // Apply search filter
         if (!empty($search)) {
@@ -143,11 +150,11 @@ class PersonRecordController extends Controller
         foreach ($files as $index => $file) {
             // Handle upload with compression and encryption
             $uploadResult = $attachmentService->handleUpload(
-                $file, 
-                $request->personnel_id, 
+                $file,
+                $request->personnel_id,
                 $request->record_type
             );
-            
+
             $attachment = PersonnelRecordAttachment::create([
                 'personnel_record_id' => $record->id,
                 'file_name' => $uploadResult['original_name'],
@@ -292,12 +299,16 @@ class PersonRecordController extends Controller
     public function exportPdf(Request $request)
     {
         ini_set('memory_limit', '1024M');
-        set_time_limit(600);
-        
-        $recordType = $request->input('record_type');
         $search = $request->input('search');
+        $recordType = $request->input('record_type');
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
         $query = Personnel::query();
+
+        if ($defaultDeptId) {
+            $query->where('department_id', $defaultDeptId);
+        }
 
         // Apply search filter (Same as allpersonswithrecords)
         if (!empty($search)) {

@@ -1,4 +1,4 @@
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import React, { useMemo, useRef } from 'react';
 import { Head } from '@inertiajs/react';
 import './PrintStyles.css';
@@ -41,19 +41,15 @@ interface Person {
     is_weapons_banned?: boolean;
 }
 
+import { Department } from '@/types';
+
 interface PageProps {
     person: Person;
+    print_settings?: Department;
 }
 
-export default function ProfileReport({ person }: PageProps) {
-    const todayDate = useMemo(
-        () => new Date().toLocaleDateString('ar-EG-u-nu-arab', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }),
-        [],
-    );
+export default function ProfileReport({ person, print_settings }: PageProps) {
+    const todayDate = useMemo(() => formatDateArabic(new Date()), []);
 
     const infoRows = [
         {
@@ -63,7 +59,7 @@ export default function ProfileReport({ person }: PageProps) {
                 { label: 'الدرجة الحالية', value: person.rank || '-' },
                 { label: 'مسلسل كشف الإدارة (م)', value: toArabicNumerals(person.excel_m) || '-' },
                 { label: 'رقم الشرطة', value: toArabicNumerals(person.police_number) },
-                { label: 'تاريخ الميلاد', value: toArabicNumerals(person.birth_date) || '-' },
+                { label: 'تاريخ الميلاد', value: formatDateArabic(person.birth_date) },
                 { label: 'السن الحالي', value: person.age_text },
             ]
         },
@@ -73,7 +69,7 @@ export default function ProfileReport({ person }: PageProps) {
                 { label: 'الجهة الأساسية', value: person.department || '-' },
                 { label: 'الجهة الفرعية', value: person.sub_department || '-' },
                 { label: 'العمل المكلف به', value: person.assigned_work || '-' },
-                { label: 'تاريخ التعيين', value: toArabicNumerals(person.hire_date) || '-' },
+                { label: 'تاريخ التعيين', value: formatDateArabic(person.hire_date) },
                 { label: 'مدة الخدمة', value: person.service_text },
                 { label: 'رقم الدفعة', value: toArabicNumerals(person.batch_number) || '-' },
                 { label: 'الرقم التأميني', value: toArabicNumerals(person.insurance_number) || '-' },
@@ -94,7 +90,7 @@ export default function ProfileReport({ person }: PageProps) {
                 { label: 'الحالة الاجتماعية', value: person.marital_status },
                 { label: 'عدد الأبناء', value: toArabicNumerals(person.children_count) || '٠' },
                 { label: 'فصيلة الدم', value: person.blood_type || '-' },
-                { label: 'انتهاء الرخصة', value: toArabicNumerals(person.license_expiry_date) || '-' },
+                { label: 'انتهاء الرخصة', value: formatDateArabic(person.license_expiry_date) },
             ]
         },
         {
@@ -142,31 +138,21 @@ export default function ProfileReport({ person }: PageProps) {
 
                 {/* Watermark removed */}
 
-                <div className="report-content" style={{ padding: '10mm 12mm', position: 'relative', zIndex: 1 }}>
+                <div className="report-content" style={{ padding: '10mm', position: 'relative', zIndex: 1 }}>
                     {/* Header: Matched with LedgersReport */}
-                    <div className="report-header flex justify-between items-center mb-4 border-b-2 border-black pb-2">
-                        <div className="text-right w-1/4">
-                            <img src={Picture2} alt="right logo" className="h-28 w-auto object-contain print-logo-sharp" />
-                        </div>
-                        <div className="text-center flex-1">
-                            {/* Empty Center like LedgersReport */}
-                        </div>
-                        <div className="text-left w-1/4 flex justify-end">
-                            <img src={logoP} alt="left logo" className="h-28 w-28 object-contain print-logo-sharp" />
-                        </div>
+                    <div className="report-header text-center mb-10 border-b-2 border-black pb-4" style={{ textAlign: 'center' }}>
+                        <h1 className="text-2xl font-black mb-2" style={{ fontSize: '26px', fontWeight: '900' }}>
+                            {print_settings?.name || ''}
+                        </h1>
+                        <h2 className="text-xl font-bold inline-block border-b-2 border-black pb-1 px-8" style={{ fontSize: '22px', fontWeight: '800' }}>
+                            بيان حالة فرد / {person.name}
+                        </h2>
                     </div>
-
-                    {/* Section Title under Header */}
-                    <div className="flex flex-col items-center mb-10">
-                        <div className="border-b-4 border-black pb-2 mb-2 px-10">
-                            <h1 className="text-4xl font-black tracking-widest text-slate-900">استمارة بيانات فرد</h1>
-                        </div>
                         {person.is_weapons_banned && (
-                            <div className="mt-2 bg-red-100 border-2 border-red-600 px-6 py-1 rounded-full">
+                            <div className="mt-2 bg-red-100 border-2 border-red-600 px-6 py-1 rounded-full text-center">
                                 <span className="text-red-700 font-black text-xl">ممنوع من حمل السلاح</span>
                             </div>
                         )}
-                    </div>
 
                     {/* Personal Segment & Photo Box */}
 
@@ -182,69 +168,17 @@ export default function ProfileReport({ person }: PageProps) {
                                     <div className="flex-1 h-px bg-slate-300"></div>
                                 </div>
 
-                                {/* Section Content - Special layout for first section with photo */}
-                                {idx === 0 ? (
-                                    <div className="flex gap-8 items-start">
-                                        {/* Data Fields */}
-                                        <div className="flex-1 grid grid-cols-2 gap-x-12 gap-y-5 px-4">
-                                            {section.fields.map((field, fIdx) => (
-                                                <div key={fIdx} className={`flex items-baseline justify-start gap-2 border-b border-slate-100 pb-2 ${field.fullWidth ? 'col-span-2' : ''}`}>
-                                                    <span className="text-slate-600 font-bold text-sm whitespace-nowrap">{field.label}:</span>
-                                                    <span className="font-bold text-slate-950 text-base">
-                                                        {field.value || '-'}
-                                                    </span>
-                                                </div>
-                                            ))}
+                                {/* Section Content */}
+                                <div className="grid grid-cols-2 gap-x-12 gap-y-5 px-4">
+                                    {section.fields.map((field, fIdx) => (
+                                        <div key={fIdx} className={`flex items-baseline justify-start gap-2 border-b border-slate-100 pb-2 ${field.fullWidth ? 'col-span-2' : ''}`}>
+                                            <span className="text-slate-600 font-bold text-lg whitespace-nowrap">{field.label}:</span>
+                                            <span className="font-black text-slate-950 text-xl">
+                                                {field.value || '-'}
+                                            </span>
                                         </div>
-
-                                        {/* Photo on the right */}
-                                        <div className="flex flex-col gap-4 shrink-0">
-                                            {/* Profile Photo */}
-                                            <div className="flex flex-col items-center gap-2">
-                                                <div className="relative border-2 border-slate-900 p-1 bg-white shadow-xl" style={{ width: '130px', height: '160px' }}>
-                                                    {person.image ? (
-                                                        <img src={`/storage/${person.image}`} alt={person.name} className="w-full h-full object-cover" />
-                                                    ) : (
-                                                        <div className="w-full h-full bg-slate-100 flex items-center justify-center text-slate-400 text-xs italic text-center px-2">
-                                                            يتم لصق الصورة الشخصية هنا
-                                                        </div>
-                                                    )}
-                                                    {/* Decorative photo corner markers */}
-                                                    <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-slate-400"></div>
-                                                    <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-slate-400"></div>
-                                                    <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-slate-400"></div>
-                                                    <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-slate-400"></div>
-                                                </div>
-                                                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">الصورة الشخصية</span>
-                                            </div>
-
-                                            {/* License Photo (If exists) */}
-                                            {person.license_image && (
-                                                <div className="flex flex-col items-center gap-2">
-                                                    <div className="relative border-2 border-slate-700 p-1 bg-white shadow-lg" style={{ width: '130px', height: '90px' }}>
-                                                        <img src={`/storage/${person.license_image}`} alt="License" className="w-full h-full object-cover" />
-                                                        <div className="absolute top-0 left-0 w-2 h-2 border-t border-l border-slate-300"></div>
-                                                        <div className="absolute top-0 right-0 w-2 h-2 border-t border-r border-slate-300"></div>
-                                                        <div className="absolute bottom-0 left-0 w-2 h-2 border-b border-l border-slate-300"></div>
-                                                        <div className="absolute bottom-0 right-0 w-2 h-2 border-b border-r border-slate-300"></div>
-                                                    </div>
-                                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">صورة الرخصة</span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <div className="grid grid-cols-2 gap-x-12 gap-y-5 px-4">
-                                        {section.fields.map((field, fIdx) => (
-                                            <div key={fIdx} className={`flex items-baseline justify-start gap-2 border-b border-slate-100 pb-2 ${field.fullWidth ? 'col-span-2' : ''}`}>
-                                                <span className="text-slate-600 font-bold text-sm whitespace-nowrap">{field.label}:</span>
-                                                <span className="font-bold text-slate-950 text-base">
-                                                    {field.value || '-'}
-                                                </span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
+                                    ))}
+                                </div>
                             </div>
                         ))}
                     </div>
@@ -254,23 +188,45 @@ export default function ProfileReport({ person }: PageProps) {
                         <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-4 text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em]">
                         </div>
 
-                        <div className="text-right text-sm font-bold text-slate-500 mb-12">
+                        <div className="text-right text-xl font-bold text-slate-500 mb-8">
                             <span>تحريراً في : </span>
                             <span className="text-slate-900 px-4">{toArabicNumerals(todayDate)}</span>
                         </div>
 
-                        <div className="flex justify-between items-start pt-8">
-                            <div className="text-center">
-                                <span className="text-lg font-black italic text-slate-900 block mb-2">عقيد / أحمد ابراهيم</span>
-                                <p className="text-base font-medium text-slate-800">رئيس قسم شئون الأفراد</p>
-                                <div className="w-56 h-px bg-slate-300 mt-2 mx-auto"></div>
-                            </div>
+                        {print_settings?.footer_text && (
+                            <p className="text-center text-lg text-gray-500 mb-6 font-bold">{print_settings.footer_text}</p>
+                        )}
 
-                            <div className="text-center">
-                                <span className="text-lg font-black italic text-slate-900 block mb-2">عميد / محمد ممدوح الكفراوي</span>
-                                <p className="text-base font-medium text-slate-800">مدير إدارة الشئون الإدارية</p>
-                                <div className="w-56 h-px bg-slate-300 mt-2 mx-auto"></div>
-                            </div>
+                        <div className="flex justify-between items-start pt-4 flex-row-reverse px-10">
+                            {print_settings?.signatures ? (
+                                <>
+                                    {/* Right Signature */}
+                                    <div className="text-center min-w-[200px]">
+                                        <span className="text-2xl font-black italic text-slate-900 block mb-1">{print_settings.signatures.right.name}</span>
+                                        <p className="text-xl font-bold text-slate-800">{print_settings.signatures.right.label}</p>
+                                    </div>
+
+                                    {/* Left Signature */}
+                                    <div className="text-center min-w-[200px]">
+                                        <span className="text-2xl font-black italic text-slate-900 block mb-1">{print_settings.signatures.left.name}</span>
+                                        <p className="text-xl font-bold text-slate-800">{print_settings.signatures.left.label}</p>
+                                    </div>
+                                </>
+                            ) : (
+                                <>
+                                    <div className="text-center">
+                                        <span className="text-2xl font-black italic text-slate-900 block mb-2">عقيد / أحمد ابراهيم</span>
+                                        <p className="text-xl font-bold text-slate-800">رئيس قسم شئون الأفراد</p>
+                                        <div className="w-56 h-px bg-slate-300 mt-2 mx-auto"></div>
+                                    </div>
+
+                                    <div className="text-center">
+                                        <span className="text-2xl font-black italic text-slate-900 block mb-2">عميد / محمد ممدوح الكفراوي</span>
+                                        <p className="text-xl font-bold text-slate-800">مدير إدارة الشئون الإدارية</p>
+                                        <div className="w-56 h-px bg-slate-300 mt-2 mx-auto"></div>
+                                    </div>
+                                </>
+                            )}
                         </div>
                     </div>
                 </div>

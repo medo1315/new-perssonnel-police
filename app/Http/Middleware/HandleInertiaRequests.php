@@ -40,6 +40,8 @@ class HandleInertiaRequests extends Middleware
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
 
         $user = $request->user();
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
         return [
             ...parent::share($request),
@@ -52,9 +54,11 @@ class HandleInertiaRequests extends Middleware
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'globalNotifications' => [
-                'unreadCount' => ($user && $user->can('view-notifications')) ? Notification::where('read', false)->count() : 0,
-                'recent' => ($user && $user->can('view-notifications')) ? Notification::orderBy('created_at', 'desc')->take(8)->get() : [],
+                'unreadCount' => ($user && $user->can('view-notifications')) ? Notification::where('read', false)->forDepartment($defaultDeptId)->count() : 0,
+                'recent' => ($user && $user->can('view-notifications')) ? Notification::orderBy('created_at', 'desc')->forDepartment($defaultDeptId)->take(8)->get() : [],
             ],
+            'systemLogo' => \App\Models\SystemSetting::get('system_logo'),
+            'defaultDepartment' => $defaultDept,
         ];
     }
 }

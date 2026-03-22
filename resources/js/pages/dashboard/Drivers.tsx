@@ -1,15 +1,18 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
-import { Users, UserPlus, Filter, Download, ShieldAlert, Car, ArrowRight } from 'lucide-react';
+import { Users, UserPlus, Filter, Download, ShieldAlert, Car, ArrowRight, Printer } from 'lucide-react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { router } from '@inertiajs/react';
 import { route } from 'ziggy-js';
-import { Rank } from '@/types';
+import axios from 'axios';
+import { Rank, Department } from '@/types';
 import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { CustomDataTable } from '@/components/ui/data-table';
+import { AddDriverDialog } from './AddDriverDialog';
+import { EditDriverDialog } from './EditDriverDialog';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -31,6 +34,7 @@ interface Props {
     subdepartments: any[];
     governates: any[];
     personnel_count: number;
+    print_settings?: Department;
 }
 
 export default function DriversOverview({
@@ -39,6 +43,7 @@ export default function DriversOverview({
     subdepartments,
     governates,
     personnel_count: initialCount,
+    print_settings,
 }: Props) {
     const { can } = usePermissions();
     const tableRef = useRef<any>(null);
@@ -46,8 +51,32 @@ export default function DriversOverview({
     const [showFilter, setShowFilter] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [selectedPersonnelId, setSelectedPersonnelId] = useState<string | null>(null);
+    const [addDriverOpen, setAddDriverOpen] = useState(false);
+    const [editDriverOpen, setEditDriverOpen] = useState(false);
     const [stats, setStats] = useState<{ total: number; stats: any[] } | null>(null);
     const [loadingStats, setLoadingStats] = useState(false);
+    const [personnelCount, setPersonnelCount] = useState(initialCount);
+
+    const fetchStats = async () => {
+        setLoadingStats(true);
+        try {
+            const params: any = { has_license: '1' };
+            if (filtersRef.current.department) params.department_id = filtersRef.current.department;
+            if (filtersRef.current.rank) params.rank_id = filtersRef.current.rank;
+            if (filtersRef.current.sub_department) params.sub_department_id = filtersRef.current.sub_department;
+            if (filtersRef.current.governorate) params.governorate_id = filtersRef.current.governorate;
+            if (filtersRef.current.search) params['search[value]'] = filtersRef.current.search;
+            if (filtersRef.current.status) params.status = filtersRef.current.status;
+
+            const response = await axios.get(route('persons.stats'), { params });
+            setStats(response.data);
+            // سنقوم بالتحديث من جدول البيانات فقط لضمان الدقة الكاملة
+        } catch (error) {
+            console.error('Error fetching stats:', error);
+        } finally {
+            setLoadingStats(false);
+        }
+    };
 
     // Filter states
     const [rankFilter, setRankFilter] = useState<string>('');
@@ -120,29 +149,7 @@ export default function DriversOverview({
         },
     ], [rankOptions, subDepartmentOptions, DepartmentOptions, governorateOptions, rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter]);
 
-    const fetchStats = async () => {
-        setLoadingStats(true);
-        try {
-            const params = new URLSearchParams();
-            if (filtersRef.current.department) params.append('department_id', filtersRef.current.department);
-            if (filtersRef.current.rank) params.append('rank_id', filtersRef.current.rank);
-            if (filtersRef.current.sub_department) params.append('sub_department_id', filtersRef.current.sub_department);
-            if (filtersRef.current.governorate) params.append('governorate_id', filtersRef.current.governorate);
-            if (filtersRef.current.search) params.append('search[value]', filtersRef.current.search);
-            if (filtersRef.current.status) params.append('status', filtersRef.current.status);
-            params.append('has_license', '1');
-
-            const response = await fetch(`/personnel/stats?${params.toString()}`);
-            if (response.ok) {
-                const data = await response.json();
-                setStats(data);
-            }
-        } catch (error) {
-            console.error('Error fetching stats:', error);
-        } finally {
-            setLoadingStats(false);
-        }
-    };
+    // Simplified fetchStats removed because we are using the one above
 
     useEffect(() => {
         const timeOutId = setTimeout(() => {
@@ -158,6 +165,10 @@ export default function DriversOverview({
         }, 500);
         return () => clearTimeout(timeOutId);
     }, [search, rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter]);
+
+    useEffect(() => {
+        fetchStats();
+    }, []);
 
     useEffect(() => {
         const handleClick = (e: Event) => {
@@ -234,7 +245,10 @@ export default function DriversOverview({
 
             if (button.classList.contains('view-person-btn')) {
                 router.visit(`/personnel/view/${id}`);
-            } else if (button.classList.contains('quick-edit-btn') || button.classList.contains('full-edit-btn')) {
+            } else if (button.classList.contains('quick-edit-btn')) {
+                setSelectedPersonnelId(id);
+                setEditDriverOpen(true);
+            } else if (button.classList.contains('full-edit-btn')) {
                 router.visit(`/personnel/edit/${id}`);
             } else if (button.classList.contains('delete-person-btn')) {
                 setSelectedPersonnelId(id);
@@ -246,27 +260,197 @@ export default function DriversOverview({
         return () => document.removeEventListener('click', handleClick);
     }, []);
 
-    const handleExportPdf = () => {
+
+    const handlePrint = async () => {
         const params = new URLSearchParams();
+        if (search) params.append('search[value]', search);
         if (rankFilter) params.append('rank_id', rankFilter);
         if (subDepartmentFilter) params.append('sub_department_id', subDepartmentFilter);
         if (DepartmentFilter) params.append('department_id', DepartmentFilter);
         if (governorateFilter) params.append('governorate_id', governorateFilter);
-        if (search) params.append('search', search);
         if (statusFilter) params.append('status', statusFilter);
         params.append('has_license', '1');
-        router.visit(`/personnel/export-pdf?${params.toString()}`);
-    };
+        params.append('length', '-1'); // Get all filtered drivers
 
-    const handleDelete = () => {
-        if (selectedPersonnelId) {
-            router.delete(route('personnel.destroy', selectedPersonnelId), {
-                onSuccess: () => {
-                    toast.success('تم حذف السائق بنجاح');
-                    setDeleteDialogOpen(false);
-                    tableRef.current?.getApi?.()?.ajax.reload(null, false);
+        const toastId = toast.loading('جاري تجهيز التقرير للطباعة...');
+
+        try {
+            const response = await fetch(`${route('persons.all')}?${params.toString()}`, {
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
                 }
             });
+
+            if (!response.ok) throw new Error('Failed to fetch data');
+
+            const result = await response.json();
+            // DataTables returns data in 'data' property
+            const data = result.data || [];
+
+            if (data.length === 0) {
+                toast.error('لا يوجد بيانات لطباعتها', { id: toastId });
+                return;
+            }
+
+            const headers = ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الجهة', 'تاريخ البداية', 'تاريخ الانتهاء'];
+            const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:8px;background:#f0f0f0;font-weight:bold">${h}</th>`).join('');
+            const bodyRows = data.map((p: any, idx: number) =>
+                `<tr>
+                    <td style="border:1px solid #000;padding:6px;text-align:center">${toArabicNumerals(idx + 1)}</td>
+                    <td style="border:1px solid #000;padding:6px;text-align:center">${p.rank || '-'}</td>
+                    <td style="border:1px solid #000;padding:6px;text-align:center">${p.name || '-'}</td>
+                    <td style="border:1px solid #000;padding:6px;text-align:center">${toArabicNumerals(p.police_number || '-')}</td>
+                    <td style="border:1px solid #000;padding:6px;text-align:center">${p.sub_department || '-'}</td>
+                    <td style="border:1px solid #000;padding:6px;text-align:center">${formatDateArabic(p.license_start_date)}</td>
+                    <td style="border:1px solid #000;padding:6px;text-align:center">${formatDateArabic(p.license_expiry_date)}</td>
+                </tr>`
+            ).join('');
+
+            const printWindow = window.open('', '_blank');
+            if (printWindow) {
+                let headerContent = `
+                    <div class="header-info">
+                        <div>${print_settings?.name || ''}</div>
+                        <div>تاريخ التقرير: ${formatDateArabic(new Date())}</div>
+                    </div>
+                `;
+
+                let footerContent = `
+                    <div class="footer-info">
+                        <div>إجمالي العدد: ${toArabicNumerals(data.length)}</div>
+                        <div>نهاية التقرير</div>
+                    </div>
+                `;
+
+                if (print_settings) {
+                    const leftPart = print_settings.header_left_type === 'text'
+                        ? `<div style="font-weight:bold;font-size:14px">${print_settings.header_left_content}</div>`
+                        : (print_settings.header_left_content ? `<img src="/storage/${print_settings.header_left_content}" style="height:80px;object-fit:contain" />` : '');
+                    
+                    const rightPart = print_settings.header_right_type === 'text'
+                        ? `<div style="font-weight:bold;font-size:14px">${print_settings.header_right_content}</div>`
+                        : (print_settings.header_right_content ? `<img src="/storage/${print_settings.header_right_content}" style="height:80px;object-fit:contain" />` : '');
+                    
+                    headerContent = `
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid #000">
+                            <div style="width:30%;text-align:right">${rightPart}</div>
+                            <div style="flex:1;text-align:center">
+                                <div style="font-size:16px;font-weight:bold;margin-bottom:5px">${print_settings.header_center_text || ''}</div>
+                                <h2>كشف بيانات السائقين</h2>
+                            </div>
+                            <div style="width:30%;text-align:left">${leftPart}</div>
+                        </div>
+                    `;
+
+                    let signaturesHtml = '';
+                    if (print_settings.signatures) {
+                        const sigs = print_settings.signatures;
+                        signaturesHtml = `
+                            <div style="display:flex;justify-content:space-between;margin-top:40px;flex-direction:row-reverse;width:100%;">
+                                ${sigs.right?.name ? `
+                                    <div style="text-align:center">
+                                        <div style="font-weight:bold;font-size:16px;margin-bottom:5px">${sigs.right.name}</div>
+                                        <div style="font-size:14px">${sigs.right.label}</div>
+                                    </div>
+                                ` : ''}
+                                ${sigs.left?.name ? `
+                                    <div style="text-align:center">
+                                        <div style="font-weight:bold;font-size:16px;margin-bottom:5px">${sigs.left.name}</div>
+                                        <div style="font-size:14px">${sigs.left.label}</div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `;
+                    }
+
+                    footerContent = `
+                        <div style="margin-top:30px;display:flex;flex-direction:column;align-items:center;gap:15px;font-weight:bold">
+                            ${print_settings.footer_text ? `<div style="text-align:center;font-size:14px;color:#555">${print_settings.footer_text}</div>` : ''}
+                            <div style="width:100%;display:flex;justify-content:space-between;">
+                                <div>إجمالي العدد: ${toArabicNumerals(data.length)}</div>
+                            </div>
+                            ${signaturesHtml}
+                        </div>
+                    `;
+                }
+
+                printWindow.document.write(`
+                    <html dir="rtl">
+                    <head>
+                        <title>كشف السائقين</title>
+                        <style>
+                            @page { size: A4 landscape; margin: 10mm; }
+                            @media print {
+                                .no-print { display: none !important; }
+                            }
+                            body { font-family: 'Segoe UI', Arial, sans-serif; padding: 20px; font-size: 13px; }
+                            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                            th, td { border: 1px solid #000; padding: 6px; text-align: center; }
+                            h2 { text-align: center; margin-bottom: 20px; font-size: 18px; }
+                            .header-info { display: flex; justify-content: space-between; margin-bottom: 10px; font-weight: bold; }
+                            .footer-info { margin-top: 30px; display: flex; justify-content: space-between; font-weight: bold; }
+                            .no-print-btn {
+                                position: fixed;
+                                top: 20px;
+                                left: 20px;
+                                padding: 10px 20px;
+                                background: #ef4444;
+                                color: white;
+                                border: none;
+                                border-radius: 8px;
+                                cursor: pointer;
+                                font-weight: bold;
+                                z-index: 9999;
+                            }
+                        </style>
+                    </head>
+                    <body>
+                        <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
+                        ${headerContent}
+                        ${!print_settings ? '<h2>كشف بيانات السائقين</h2>' : ''}
+                        <table>
+                            <thead><tr>${headerRow}</tr></thead>
+                            <tbody>${bodyRows}</tbody>
+                        </table>
+                        ${footerContent}
+                    </body>
+                    </html>
+                `);
+                printWindow.document.close();
+                toast.success('تم تجهيز التقرير', { id: toastId });
+            } else {
+                throw new Error('Could not open print window');
+            }
+        } catch (error) {
+            console.error('Print error:', error);
+            toast.error('حدث خطأ أثناء تحميل البيانات للطباعة', { id: toastId });
+        }
+    };
+
+
+    const handleDelete = async () => {
+        if (selectedPersonnelId) {
+            try {
+                const response = await fetch(route('personnel.remove-driver', selectedPersonnelId), {
+                    method: 'PUT',
+                    headers: {
+                        'X-CSRF-TOKEN': (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement)?.content || '',
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                    },
+                });
+                if (response.ok) {
+                    toast.success('تم إزالة الفرد من قائمة السائقين بنجاح');
+                    setDeleteDialogOpen(false);
+                    tableRef.current?.getApi?.()?.ajax.reload(null, false);
+                    fetchStats();
+                } else {
+                    toast.error('حدث خطأ أثناء الإزالة');
+                }
+            } catch {
+                toast.error('حدث خطأ أثناء الإزالة');
+            }
         }
     };
 
@@ -297,7 +481,7 @@ export default function DriversOverview({
                         <div className="text-right flex-1">
                             <h1 className="text-3xl text-white">قوة السائقين</h1>
                             <p className="text-lg text-blue-100 dark:text-blue-200">
-                                إجمالي {toArabicNumerals(initialCount)} سائق
+                                إجمالي {toArabicNumerals(personnelCount)} سائق
                             </p>
                         </div>
                         <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/15 backdrop-blur-sm">
@@ -312,7 +496,7 @@ export default function DriversOverview({
                             <div className="flex items-center gap-2">
                                 {can('add-personnel') && (
                                     <Button
-                                        onClick={() => router.visit(`${route('persons.add')}?has_license=1`)}
+                                        onClick={() => setAddDriverOpen(true)}
                                         size="sm"
                                         className="bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 shadow-lg shadow-green-500/30 flex-row-reverse gap-2 px-4 h-9"
                                     >
@@ -331,7 +515,7 @@ export default function DriversOverview({
                                 </Button>
                             </div>
                             <div className="flex items-center gap-4">
-                                <span className="text-right font-mono font-semibold">القوة - {toArabicNumerals(initialCount)} سائق</span>
+                                <span className="text-right font-mono font-semibold">القوة - {toArabicNumerals(personnelCount)} سائق</span>
                             </div>
                         </CardTitle>
                     </CardHeader>
@@ -363,11 +547,11 @@ export default function DriversOverview({
                             )}
                             {can('export-data') && (
                                 <Button
-                                    className="bg-red-600 hover:bg-red-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base"
-                                    onClick={handleExportPdf}
+                                    className="bg-red-600 hover:bg-red-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base font-bold"
+                                    onClick={handlePrint}
                                 >
-                                    <span className="hidden sm:inline">تصدير إلى PDF</span>
-                                    <Download className="w-4 h-4" />
+                                    <span className="hidden sm:inline">طباعة</span>
+                                    <Printer className="w-4 h-4" />
                                 </Button>
                             )}
                         </div>
@@ -426,10 +610,16 @@ export default function DriversOverview({
                                 ref={tableRef}
                                 columns={[
                                     {
-                                        title: 'م',
-                                        data: 'excel_m',
-                                        className: 'text-center font-bold w-12',
-                                        render: (d: any) => toArabicNumerals(d),
+                                        title: 'م', // تغيير العنوان للتأكد من أن الكود الجديد هو الذي يعمل
+                                        data: 'DT_RowIndex', // استخدام المؤشر القادم من السيرفر مباشرة
+                                        name: 'serial_index',
+                                        className: 'text-center font-bold w-12 bg-blue-50/50', // إضافة لون تمييزي للتأكد من التحديث
+                                        render: function (data: any, type: any, row: any, meta: any) {
+                                            // حساب الترقيم التسلسلي برمجياً لضمان الدقة
+                                            const index = meta.row + meta.settings._iDisplayStart + 1;
+                                            return toArabicNumerals(index);
+                                        },
+                                        orderable: false,
                                         searchable: false,
                                     },
                                     {
@@ -445,7 +635,7 @@ export default function DriversOverview({
                                         searchable: false,
                                     },
                                     {
-                                        title: 'الدرجات',
+                                        title: 'الدرجة',
                                         data: 'rank',
                                         className: 'min-w-[90px]',
                                         render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>`,
@@ -473,6 +663,22 @@ export default function DriversOverview({
                                         data: 'governorate',
                                         className: 'min-w-[90px]',
                                         render: (d: any) => `<span class="text-slate-600 dark:text-white font-bold">${d || '-'}</span>`,
+                                        orderable: true,
+                                        searchable: false,
+                                    },
+                                    {
+                                        title: 'بدء الرخصة',
+                                        data: 'license_start_date',
+                                        className: 'text-center min-w-[100px]',
+                                        render: (d: any) => d ? `<span class="text-emerald-700 dark:text-emerald-400 font-bold">${formatDateArabic(d)}</span>` : '-',
+                                        orderable: true,
+                                        searchable: false,
+                                    },
+                                    {
+                                        title: 'انتهاء الرخصة',
+                                        data: 'license_expiry_date',
+                                        className: 'text-center min-w-[100px]',
+                                        render: (d: any) => d ? `<span class="text-rose-700 dark:text-rose-400 font-bold">${formatDateArabic(d)}</span>` : '-',
                                         orderable: true,
                                         searchable: false,
                                     },
@@ -586,6 +792,14 @@ export default function DriversOverview({
                                     ],
                                 } as any}
                                 search={search}
+                                onDraw={() => {
+                                    // هذا هو المصدر الوحيد والصحيح للعدد المعروض
+                                    const api = tableRef.current?.getApi?.();
+                                    if (api) {
+                                        const count = api.page.info().recordsTotal;
+                                        setPersonnelCount(count);
+                                    }
+                                }}
                             />
                         </div>
                     </CardContent>
@@ -596,7 +810,7 @@ export default function DriversOverview({
                         <AlertDialogHeader className="text-right">
                             <AlertDialogTitle className="text-xl text-slate-800 dark:text-slate-100">هل أنت متأكد؟</AlertDialogTitle>
                             <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">
-                                سيتم حذف السائق نهائياً من قاعدة البيانات. هذا الإجراء لا يمكن التراجع عنه.
+                                سيتم إزالة هذا الفرد من قائمة السائقين وتصفير تواريخ رخصته. لن يتم حذف بياناته الأساسية.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter className="flex-row-reverse gap-3">
@@ -604,12 +818,31 @@ export default function DriversOverview({
                                 onClick={handleDelete}
                                 className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white shadow-lg shadow-red-500/30"
                             >
-                                حذف
+                                إزالة من السائقين
                             </AlertDialogAction>
                             <AlertDialogCancel className="hover:bg-slate-100">إلغاء</AlertDialogCancel>
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>
+
+                <AddDriverDialog
+                    open={addDriverOpen}
+                    onClose={() => setAddDriverOpen(false)}
+                    onSuccess={() => {
+                        tableRef.current?.getApi?.()?.ajax.reload(null, false);
+                        fetchStats();
+                    }}
+                />
+
+                <EditDriverDialog
+                    open={editDriverOpen}
+                    personId={selectedPersonnelId}
+                    onClose={() => setEditDriverOpen(false)}
+                    onSuccess={() => {
+                        tableRef.current?.getApi?.()?.ajax.reload(null, false);
+                        fetchStats();
+                    }}
+                />
             </div>
         </DashboardLayout>
     );

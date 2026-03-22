@@ -13,16 +13,24 @@ class RankController extends Controller
 {
     public function index()
     {
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
         $rankCategories = RankCategory::with(['ranks' => function($query) {
                 $query->orderBy('order', 'desc');
             }])
             ->orderBy('order', 'desc')
-            ->get()->map(function ($category) {
-            $category->ranks = $category->ranks->map(function ($rank) {
+            ->get()->map(function ($category) use ($defaultDeptId) {
+            $category->ranks = $category->ranks->map(function ($rank) use ($defaultDeptId) {
                 if ($rank->icon) {
                     $rank->icon = Storage::url($rank->icon);
                 }
-                $rank->personnel_count = $rank->personnels->count();
+                
+                $pQuery = $rank->personnels();
+                if ($defaultDeptId) {
+                    $pQuery->where('department_id', $defaultDeptId);
+                }
+                $rank->personnel_count = $pQuery->count();
                 return $rank;
             });
             return $category;
@@ -79,7 +87,14 @@ class RankController extends Controller
             'departments' => \App\Models\Department::all(),
             'subdepartments' => \App\Models\SubDepartment::all(),
             'governates' => \App\Models\Governate::all(),
-            'personnel_count' => \App\Models\Personnel::where('rank_id', $id)->count()
+            'personnel_count' => (function() use ($id) {
+                $defaultDept = \App\Models\Department::where('default', true)->first();
+                $q = \App\Models\Personnel::where('rank_id', $id);
+                if ($defaultDept) {
+                    $q->where('department_id', $defaultDept->id);
+                }
+                return $q->count();
+            })()
         ]);
     }
 

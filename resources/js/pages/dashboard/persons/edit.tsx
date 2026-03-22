@@ -101,6 +101,7 @@ interface Person {
     trustees_second_extension?: boolean | number;
     trustees_confirmation_after_extension?: string;
     job_notes?: string;
+    is_driver?: boolean;
 }
 
 interface EditPageProps extends SharedData {
@@ -221,6 +222,7 @@ export default function EditPersonnel() {
         trusteesSecondExtension: Boolean(person?.trustees_second_extension),
         trusteesConfirmationAfterExtension: formatDateForInput(person?.trustees_confirmation_after_extension),
         jobNotes: person?.job_notes || '',
+        isDriver: Boolean(person?.is_driver),
     });
 
     // البيانات الشخصية
@@ -298,6 +300,7 @@ export default function EditPersonnel() {
         military_trustees: 'job',
         trustees_appointment: 'job',
         trustees_batch_number: 'job',
+        is_driver: 'job',
         job_notes: 'job',
         national_id: 'personal',
         mother_name: 'personal',
@@ -497,6 +500,7 @@ export default function EditPersonnel() {
                             >
                                 <div className="space-y-6">
                                     <ImageInput
+                                        id="personal-image"
                                         existingImage={basicInfo.image}
                                         editable={true}
                                         label="الصورة الشخصية"
@@ -1004,6 +1008,27 @@ export default function EditPersonnel() {
 
                                                 <div className="space-y-2">
                                                     <Label
+                                                        htmlFor="isDriver"
+                                                        className="text-base text-slate-700 dark:text-slate-200"
+                                                    >
+                                                        سائق
+                                                    </Label>
+                                                    <Select
+                                                        value={jobInfo.isDriver ? 'yes' : 'no'}
+                                                        options={yesNoOptions}
+                                                        onChange={(value: string) =>
+                                                            setJobInfo({
+                                                                ...jobInfo,
+                                                                isDriver:
+                                                                    value === 'yes',
+                                                            })
+                                                        }
+                                                        placeholder="اختر"
+                                                    />
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label
                                                         htmlFor="firstExtension"
                                                         className="text-base text-slate-700 dark:text-slate-200"
                                                     >
@@ -1323,6 +1348,8 @@ export default function EditPersonnel() {
                             >
                                 <div className="space-y-6">
                                     <ImageInput
+                                        id="id-card-image"
+                                        isRectangular={true}
                                         existingImage={personalInfo.idCardImage}
                                         editable={true}
                                         label="صورة البطاقة الشخصية"
@@ -1700,6 +1727,8 @@ export default function EditPersonnel() {
                                                 صورة الرخصة
                                             </Label>
                                             <ImageInput
+                                                id="license-image"
+                                                isRectangular={true}
                                                 existingImage={personalInfo.licenseImage}
                                                 editable={true}
                                                 label="صورة الرخصة"

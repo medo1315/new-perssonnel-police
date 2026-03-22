@@ -14,7 +14,7 @@ class DepartmentController extends Controller
         $departments = Department::with(['subDepartments' => function($query) {
                 $query->select('id', 'name', 'department_id');
             }])
-            ->select('id', 'name', 'default')
+            ->orderByDesc('default')
             ->get();
 
         return Inertia::render('dashboard/departments/DepartmentOverview', [
@@ -36,11 +36,18 @@ class DepartmentController extends Controller
             'name' => 'required|string|max:255',
             'default' => 'required|boolean',
         ]);
-        Department::create([
+
+        if ($request->default && Department::where('default', true)->exists()) {
+            return redirect()->back()->withErrors(['default' => 'يوجد بالفعل جهة افتراضية. يرجى إزالة الافتراضي من الجهة الأخرى أولاً أو استخدام زر "تعيين كافتراضي"']);
+        }
+
+        $data = [
             'name' => $request->name,
             'default' => $request->default,
-        ]);
-        return redirect()->route('departments.index')->with('success', 'Department created successfully');
+        ];
+
+        Department::create($data);
+        return redirect()->route('departments.index')->with('success', 'تم إضافة الجهة بنجاح');
     }
 
     public function storeSubDepartment(Request $request)
@@ -62,13 +69,20 @@ class DepartmentController extends Controller
             'default' => 'required|boolean',
         ]);
 
+        if ($request->default && Department::where('default', true)->where('id', '!=', $id)->exists()) {
+            return redirect()->back()->withErrors(['default' => 'يوجد بالفعل جهة افتراضية أخرى.']);
+        }
+
         $department = Department::findOrFail($id);
-        $department->update([
+        
+        $data = [
             'name' => $request->name,
             'default' => $request->default,
-        ]);
+        ];
 
-        return redirect()->route('departments.index');
+        $department->update($data);
+
+        return redirect()->route('departments.index')->with('success', 'تم تعديل الجهة بنجاح');
     }
 
     public function destroy($id)
@@ -120,7 +134,7 @@ class DepartmentController extends Controller
         return Inertia::render('dashboard/departments/DepartmentDetail', [
             'department' => $department,
             'ranks' => \App\Models\Rank::all(),
-            'departments' => \App\Models\Department::all(),
+            'departments' => \App\Models\Department::orderByDesc('default')->get(),
             'subdepartments' => \App\Models\SubDepartment::all(),
             'governates' => \App\Models\Governate::all(),
             'personnel_count' => \App\Models\Personnel::where('department_id', $id)->count(),
@@ -135,7 +149,7 @@ class DepartmentController extends Controller
         return Inertia::render('dashboard/departments/SubDepartmentDetail', [
             'subDepartment' => $subDepartment,
             'ranks' => \App\Models\Rank::all(),
-            'departments' => \App\Models\Department::all(),
+            'departments' => \App\Models\Department::orderByDesc('default')->get(),
             'subdepartments' => \App\Models\SubDepartment::all(),
             'governates' => \App\Models\Governate::all(),
             'personnel_count' => \App\Models\Personnel::where('sub_department_id', $id)->count(),

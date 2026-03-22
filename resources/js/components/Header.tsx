@@ -13,7 +13,7 @@ import { ScrollArea } from './ui/scroll-area';
 import { Separator } from './ui/separator';
 import { type SharedData } from '@/types';
 import { useAppearance } from '@/hooks/use-appearance';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { useNotifications } from '@/contexts/NotificationContext';
 
 interface NotificationItem {
@@ -67,9 +67,11 @@ export function Header() {
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="h-7 sm:h-9 w-1 sm:w-1.5 bg-gradient-to-b from-blue-700 to-blue-500 rounded-full"></div>
           <div className="text-right">
-            <h3 className="text-xs sm:text-sm text-slate-800 dark:text-slate-100">نظام شئون الأفراد</h3>
-            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
-              الإدارة العامة لتدريب قوات الأمن
+            <h3 className="text-xs sm:text-sm text-slate-800 dark:text-slate-100 font-bold">
+                {usePage<SharedData>().props.defaultDepartment?.name || 'شئون الأفراد'}
+            </h3>
+            <p className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 hidden sm:block font-medium">
+              {usePage<SharedData>().props.defaultDepartment?.header_center_text?.split('\n')[0] || ''}
             </p>
           </div>
         </div>
@@ -77,12 +79,7 @@ export function Header() {
         {/* الجانب الأيسر - التاريخ والإشعارات */}
         <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
           <div className="hidden md:block text-xs sm:text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 px-2 sm:px-3 md:px-4 py-1.5 sm:py-2 rounded-lg border border-slate-200 dark:border-slate-700">
-            {new Date().toLocaleDateString('ar-EG-u-nu-arab', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric'
-            })}
+            {formatDateArabic(new Date())}
           </div>
           <Button
             variant="ghost"
@@ -190,9 +187,9 @@ export function Header() {
                                 <p className="text-sm text-slate-600 dark:text-slate-400 mb-1 text-right">
                                   {notification.message}
                                 </p>
-                                <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                                  {new Date(notification.created_at).toLocaleDateString('ar-EG-u-nu-arab')}
-                                </span>
+                                  <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                                    {formatDateArabic(notification.created_at)}
+                                  </span>
                               </div>
                             </div>
                           </div>

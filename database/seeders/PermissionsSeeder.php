@@ -125,6 +125,7 @@ class PermissionsSeeder extends Seeder
 
             // System Settings
             'system-settings' => 'إعدادات النظام',
+            'manage-settings' => 'إدارة إعدادات النظام والطباعة',
             'manage-backup' => 'إدارة النسخ الاحتياطي',
 
             // Cultural Parade

@@ -33,8 +33,18 @@ class SecretMonitoringController extends Controller
             abort(404, 'الدفتر غير موجود');
         }
 
-        $entries = LedgerEntry::where('ledger_id', $ledgerId)
-            ->with(['person.rank', 'values.field'])
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+        $entryQuery = LedgerEntry::where('ledger_id', $ledgerId);
+
+        if ($defaultDeptId) {
+            $entryQuery->whereHas('person', function($q) use ($defaultDeptId) {
+                $q->where('department_id', $defaultDeptId);
+            });
+        }
+
+        $entries = $entryQuery->with(['person.rank', 'person.department', 'person.subDepartment', 'values.field'])
             ->orderBy('id', 'desc')
             ->get()
             ->groupBy('person_id')
@@ -90,6 +100,11 @@ class SecretMonitoringController extends Controller
                     'decision_date' => $mappedValues['decisionDate'] ?? '',
                     'desertion_date' => $mappedValues['desertionDate'] ?? '',
                     'notes' => $mappedValues['notes'] ?? '',
+                    'work_unit' => ($entry->person && $entry->person->subDepartment) 
+                        ? $entry->person->subDepartment->name 
+                        : (($entry->person && $entry->person->department) 
+                            ? $entry->person->department->name 
+                            : ($mappedValues['workUnit'] ?? '')),
                     'hireDate' => $mappedValues['hireDate'] ?? ($entry->person ? $entry->person->hire_date : null),
                     'entries_count' => $personEntries->count(),
                     'history' => $history,
@@ -155,7 +170,7 @@ class SecretMonitoringController extends Controller
                 ['key' => 'fullName', 'value' => $person->name, 'type' => 'string'],
                 ['key' => 'rank', 'value' => $person->rank ? $person->rank->title : '', 'type' => 'string'],
                 ['key' => 'policeNumber', 'value' => $person->police_number, 'type' => 'string'],
-                ['key' => 'workUnit', 'value' => $person->department ? $person->department->name : '', 'type' => 'string'],
+                ['key' => 'workUnit', 'value' => $person->subDepartment ? $person->subDepartment->name : ($person->department ? $person->department->name : ''), 'type' => 'string'],
                 ['key' => 'hireDate', 'value' => $person->hire_date, 'type' => 'date'],
                 ['key' => 'observationReasons', 'value' => $request->reasons, 'type' => 'string'],
                 ['key' => 'decisionNumber', 'value' => $request->decisionNumber, 'type' => 'string'],

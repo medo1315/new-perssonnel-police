@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { usePage } from '@inertiajs/react';
+import { usePage, router } from '@inertiajs/react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -149,6 +149,17 @@ export default function AllRecordsPage({ }: AllRecordsPageProps) {
   useEffect(() => {
     const handleTableButtonClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
+
+      // Handle name click
+      const nameSpan = target.closest('[data-action="view-name"]');
+      if (nameSpan) {
+        const personId = nameSpan.getAttribute('data-person-id');
+        if (personId) {
+          router.visit(route('personnel.view', personId));
+        }
+        return;
+      }
+
       const button = target.closest('button.action-btn');
       if (!button) return;
 
@@ -422,7 +433,7 @@ export default function AllRecordsPage({ }: AllRecordsPageProps) {
                       render: (_data: any, _type: any, row: any) => {
                         return `
                           <div class="flex items-center space-x-3">
-                            <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors">
+                            <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">
                               ${row.name}
                             </span>
                           </div>

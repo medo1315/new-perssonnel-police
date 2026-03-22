@@ -45,7 +45,7 @@ const LEDGERS = [
     {
         id: 'foreign-ministry-secondment-ledger',
         label: 'ندب وزارة الخارجية',
-        description: 'الإعارة لوزارة الخارجية ومأموريات قوات حفظ السلام',
+        description: 'ندب وزارة الخارجية ',
         icon: <Building2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />,
     },
 ];

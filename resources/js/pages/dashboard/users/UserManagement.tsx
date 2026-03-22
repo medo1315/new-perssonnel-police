@@ -18,7 +18,7 @@ import { exportToCsv } from '../utils/exportCsv';
 import { UserPlus, User, Download, ShieldAlert } from 'lucide-react';
 import axios from 'axios';
 import { router } from '@inertiajs/react';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { usePermissions, PermissionGate } from '@/hooks/usePermissions';
 
 export interface Role {
@@ -258,7 +258,7 @@ export function UserManagement({ searchQuery = '', setSearchQuery }: UserManagem
                 title: 'تاريخ الإنشاء',
                 data: 'created_at',
                 render: (data: any) => {
-                  return `<span class="text-sm text-slate-600 dark:text-slate-300">${new Date(data).toLocaleDateString('ar-EG-u-nu-arab')}</span>`;
+                  return `<span class="text-sm text-slate-600 dark:text-slate-300">${formatDateArabic(data)}</span>`;
                 },
                 orderable: true,
               },

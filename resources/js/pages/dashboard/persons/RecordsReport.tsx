@@ -1,11 +1,10 @@
-
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import React, { useMemo, useState } from 'react';
 import { Head } from '@inertiajs/react';
 import logoP from '../../../assets/logoP.png';
 import Picture2 from '../../../assets/Picture2.jpg';
 import { Button } from '@/components/ui/button';
-import { FileDown, Loader2 } from 'lucide-react';
+import { Plus, Printer, Trash2, Upload, ArrowRight, FileDown, Loader2, X } from 'lucide-react';
 import { Document, Page, pdfjs } from 'react-pdf';
 import { RECORD_TYPES } from '@/types/records.types';
 
@@ -28,6 +27,8 @@ interface PersonnelRecord {
     attachments: RecordAttachment[];
 }
 
+import { Department } from '@/types';
+
 interface PageProps {
     person: {
         id: number;
@@ -38,6 +39,7 @@ interface PageProps {
         sub_department?: string;
     };
     records: PersonnelRecord[];
+    print_settings?: Department;
 }
 
 const recordTypeLabels: Record<string, string> = {
@@ -89,16 +91,83 @@ const PDFAttachmentViewer = ({ url }: { url: string }) => {
     );
 };
 
-export default function RecordsReport({ person, records }: PageProps) {
+export default function RecordsReport({ person, records, print_settings }: PageProps) {
+    const [placedImages, setPlacedImages] = useState<any[]>([]);
+    const [selectedId, setSelectedId] = useState<number | null>(null);
     const [isGenerating, setIsGenerating] = useState(false);
-    const todayDate = useMemo(
-        () => new Date().toLocaleDateString('ar-EG-u-nu-arab', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-        }),
-        [],
-    );
+    const dragInfo = React.useRef<any>(null);
+    const previewRef = React.useRef<HTMLDivElement>(null);
+    const todayDate = useMemo(() => formatDateArabic(new Date()), []);
+
+    const handleAddImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            const newImg = {
+                id: Date.now(),
+                src: ev.target?.result as string,
+                x: 10, y: 10, w: 15, h: 10
+            };
+            setPlacedImages([...placedImages, newImg]);
+            setSelectedId(newImg.id);
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const deleteImage = (id: number) => {
+        setPlacedImages(placedImages.filter(img => img.id !== id));
+        if (selectedId === id) setSelectedId(null);
+    };
+
+    const startDrag = (e: React.MouseEvent, id: number, type: string) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setSelectedId(id);
+        dragInfo.current = {
+            id,
+            type,
+            startX: e.clientX,
+            startY: e.clientY,
+            original: { ...placedImages.find(img => img.id === id) }
+        };
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp);
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+        if (!dragInfo.current || !previewRef.current) return;
+        const { id, type, startX, startY, original } = dragInfo.current;
+        const rect = previewRef.current.getBoundingClientRect();
+        const dx = ((e.clientX - startX) / rect.width) * 100;
+        const dy = ((e.clientY - startY) / rect.height) * 100;
+
+        setPlacedImages(prev => prev.map(img => {
+            if (img.id !== id) return img;
+            if (type === 'drag') {
+                return { ...img, x: original.x + dx, y: original.y + dy };
+            }
+            if (type === 'resize-br') {
+                return { ...img, w: Math.max(2, original.w + dx), h: Math.max(2, original.h + dy) };
+            }
+            if (type === 'resize-tr') {
+                return { ...img, w: Math.max(2, original.w + dx), h: Math.max(2, original.h - dy), y: original.y + dy };
+            }
+            if (type === 'resize-bl') {
+                return { ...img, w: Math.max(2, original.w - dx), h: Math.max(2, original.h + dy), x: original.x + dx };
+            }
+            if (type === 'resize-tl') {
+                return { ...img, w: Math.max(2, original.w - dx), h: Math.max(2, original.h - dy), x: original.x + dx, y: original.y + dy };
+            }
+            return img;
+        }));
+    };
+
+    const handleMouseUp = () => {
+        dragInfo.current = null;
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+    };
 
     // Helper to render Arabic text to image bytes for PDF embedding
     const textToImage = async (text: string, fontSize: number = 30, fontWeight: string = 'bold', color: string = '#000000'): Promise<Uint8Array> => {
@@ -545,66 +614,6 @@ export default function RecordsReport({ person, records }: PageProps) {
                     height: dateDims.height,
                 });
 
-                // 2. Signatures (Left & Center)
-                // Manager (Left) - Left side on PDF, but visually "Left" means left for the reader.
-                // In provided code, Left logo is on Left (startX=50). Right logo on Right.
-                // Request: Colonel (Right) - Brigadier (Left).
-
-                // Manager (Brigadier) - LEFT
-                const mgrDid = 'مدير إدارة الشئون الإدارية';
-                const mgrName = 'عميد / محمد ممدوح الكفراوي';
-
-                const mgrNameBytes = await textToImage(mgrName, 18, '900');
-                const mgrNameImg = await finalPdf.embedPng(mgrNameBytes);
-                const mgrNameDims = mgrNameImg.scale(0.7);
-
-                const mgrDidBytes = await textToImage(mgrDid, 18, 'normal');
-                const mgrDidImg = await finalPdf.embedPng(mgrDidBytes);
-                const mgrDidDims = mgrDidImg.scale(0.7);
-
-                // Draw Name above Title
-                lastPage.drawImage(mgrNameImg, {
-                    x: 50 + (mgrDidDims.width - mgrNameDims.width) / 2,
-                    y: footerY + 50,
-                    width: mgrNameDims.width,
-                    height: mgrNameDims.height,
-                });
-                lastPage.drawImage(mgrDidImg, {
-                    x: 50 + (mgrNameDims.width - mgrDidDims.width) / 2, // Center title below name
-                    y: footerY + 20,
-                    width: mgrDidDims.width,
-                    height: mgrDidDims.height,
-                });
-
-
-                // Head (Colonel) - RIGHT
-                const headDid = 'رئيس قسم شئون الأفراد';
-                const headName = 'عقيد / أحمد ابراهيم';
-
-                const headNameBytes = await textToImage(headName, 18, '900');
-                const headNameImg = await finalPdf.embedPng(headNameBytes);
-                const headNameDims = headNameImg.scale(0.7);
-
-                const headDidBytes = await textToImage(headDid, 18, 'normal');
-                const headDidImg = await finalPdf.embedPng(headDidBytes);
-                const headDidDims = headDidImg.scale(0.7);
-
-                // Place on the Right side. xPos around width * 0.75
-                const rightX = width * 0.75;
-
-                lastPage.drawImage(headNameImg, {
-                    x: rightX - (headNameDims.width / 2),
-                    y: footerY + 50,
-                    width: headNameDims.width,
-                    height: headNameDims.height,
-                });
-                lastPage.drawImage(headDidImg, {
-                    x: rightX - (headDidDims.width / 2),
-                    y: footerY + 20,
-                    width: headDidDims.width,
-                    height: headDidDims.height,
-                });
-
                 // Line
                 lastPage.drawLine({
                     start: { x: 50, y: footerY + 90 },
@@ -612,6 +621,49 @@ export default function RecordsReport({ person, records }: PageProps) {
                     thickness: 4,
                     color: rgb(0, 0, 0),
                 });
+
+                if (print_settings?.footer_text) {
+                    const fTextBytes = await textToImage(print_settings.footer_text, 14, 'normal', '#666666');
+                    const fTextImg = await finalPdf.embedPng(fTextBytes);
+                    const fTextDims = fTextImg.scale(0.7);
+                    lastPage.drawImage(fTextImg, {
+                        x: (width - fTextDims.width) / 2,
+                        y: footerY + 70,
+                        width: fTextDims.width,
+                        height: fTextDims.height,
+                    });
+                }
+
+                // Signatures
+                const drawPdfSig = async (title: string, name: string, xPos: number) => {
+                    const nBytes = await textToImage(name, 18, '900');
+                    const nImg = await finalPdf.embedPng(nBytes);
+                    const nDims = nImg.scale(0.7);
+                    lastPage.drawImage(nImg, {
+                        x: xPos - (nDims.width / 2),
+                        y: footerY + 50,
+                        width: nDims.width,
+                        height: nDims.height,
+                    });
+
+                    const tBytes = await textToImage(title, 18, 'normal');
+                    const tImg = await finalPdf.embedPng(tBytes);
+                    const tDims = tImg.scale(0.7);
+                    lastPage.drawImage(tImg, {
+                        x: xPos - (tDims.width / 2),
+                        y: footerY + 20,
+                        width: tDims.width,
+                        height: tDims.height,
+                    });
+                };
+
+                if (print_settings?.signatures) {
+                    const sigs = print_settings.signatures;
+                    // Right Signature
+                    await drawPdfSig(sigs.right.label, sigs.right.name, width * 0.75);
+                    // Left Signature
+                    await drawPdfSig(sigs.left.label, sigs.left.name, width * 0.25);
+                }
             }
 
             const pdfBytes = await finalPdf.save();
@@ -635,203 +687,295 @@ export default function RecordsReport({ person, records }: PageProps) {
         <div className="min-h-screen bg-slate-100 p-8 no-print-bg" dir="rtl">
             <Head title={`سجلات - ${person.name}`} />
 
-            {/* Print & PDF Buttons */}
-            <div className="no-print flex justify-center gap-6 mb-10">
+            {/* Toolbar - Same as LedgersReport */}
+            <div className="no-print bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 flex items-center justify-between sticky top-6 z-50 max-w-[1400px] mx-auto">
+                <div className="flex items-center gap-4">
+                    <button onClick={() => window.history.back()} className="p-2 hover:bg-slate-100 rounded-lg transition-colors" title="العودة">
+                        <ArrowRight className="w-5 h-5 text-slate-600" />
+                    </button>
+                    <button onClick={() => window.close()} className="p-2 hover:bg-red-50 rounded-lg transition-colors text-red-600" title="إغلاق">
+                        <X className="w-5 h-5" />
+                    </button>
+                    <h1 className="text-xl font-bold text-slate-800">معاينة طباعة السجلات - {person.name}</h1>
+                </div>
 
-                <button
-                    onClick={() => window.print()}
-                    className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-10 py-4 rounded-xl shadow-lg font-bold transition-all transform active:scale-95 cursor-pointer"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 256 256"><path d="M240,72H216V40a16,16,0,0,0-16-16H56A16,16,0,0,0,40,40V72H16a16,16,0,0,0-16,16v88a16,16,0,0,0,16,16H40v40a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V192h24a16,16,0,0,0,16-16V88A16,16,0,0,0,240,72ZM56,40H200V72H56ZM200,232H56V176H200v56Zm40-56H216V168a8,8,0,0,0-8-8H48a8,8,0,0,0-8,8v8H16V88H240v88Z"></path></svg>
-                    <span>بدء الطباعة المباشرة</span>
-                </button>
+                <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 bg-blue-50 text-blue-600 px-4 py-2 rounded-lg cursor-pointer hover:bg-blue-100 transition-colors font-bold">
+                        <Plus className="w-5 h-5" />
+                        <span>إضافة صورة</span>
+                        <input type="file" hidden accept="image/*" onChange={handleAddImage} />
+                    </label>
 
-                <button
-                    onClick={() => window.close()}
-                    className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-10 py-4 rounded-xl shadow-lg font-bold transition-all transform active:scale-95 cursor-pointer"
-                >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                    <span>إغلاق النافذة</span>
-                </button>
+                    <button
+                        onClick={() => window.print()}
+                        className="flex items-center gap-2 bg-slate-800 text-white px-6 py-2 rounded-lg hover:bg-slate-900 transition-colors font-bold shadow-lg shadow-slate-200"
+                    >
+                        <Printer className="w-5 h-5" />
+                        <span>طباعة مباشرة</span>
+                    </button>
+                </div>
             </div>
 
-            <div className="printable-wrapper active-report mx-auto shadow-2xl bg-white my-10"
-                style={{ width: '210mm', minHeight: '297mm', position: 'relative' }}>
+            <div className="flex gap-6 max-w-[1500px] mx-auto overflow-visible">
+                {/* Sidebar */}
+                <div className="w-80 flex-shrink-0 no-print">
+                    <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-5 sticky top-32">
+                        <h3 className="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                            <Upload className="w-5 h-5 text-blue-500" />
+                            تخصيص الصور
+                        </h3>
 
-                {/* Watermark removed */}
-
-
-                <div className="report-content"
-                    style={{ padding: '5mm 15mm 15mm 15mm', boxSizing: 'border-box', width: '210mm', minHeight: '297mm', backgroundColor: '#ffffff' }}>
-
-                    {/* Header */}
-                    <div className="report-header flex justify-between items-center mb-4 border-b-2 border-black pb-2">
-                        <div className="text-right w-1/4">
-                            <img src={Picture2} alt="right logo" className="h-28 w-auto object-contain print-logo-sharp" />
-                        </div>
-                        <div className="text-center flex-1">
-                            {/* Empty center */}
-                        </div>
-                        <div className="text-left w-1/4 flex justify-end">
-                            <img src={logoP} alt="left logo" className="h-28 w-28 object-contain print-logo-sharp" />
-                        </div>
-                    </div>
-
-                    {/* First Page Content - Official Certificate Design */}
-                    <div className="first-page-cover flex flex-col justify-center items-center flex-1" style={{ minHeight: '600px' }}>
-
-                        {/* Main Double Border Container */}
-                        <div className="w-full h-full border-4 border-double border-gray-800 p-8 flex flex-col items-center bg-white shadow-sm relative" style={{ minHeight: '950px' }}>
-
-                            {/* Watermark removed */}
-
-
-                            {/* Header Banner */}
-                            <div className="w-full bg-gray-100 border-y border-gray-300 py-6 mb-8 mt-8 flex justify-center items-center print:justify-center">
-                                <h1 className="text-5xl font-black text-black w-full m-0 print:text-center" style={{ textAlign: 'center', width: '100%' }}>سجل الفرد</h1>
+                        {placedImages.length === 0 ? (
+                            <div className="text-center py-8 px-4 border-2 border-dashed border-slate-200 rounded-xl">
+                                <p className="text-sm text-slate-500">لا توجد صور مضافة حالياً. يمكنك إضافة شعار أو ختم وتنظيمه في الصفحة.</p>
                             </div>
-
-                            {/* Center Content Wrapper - Pushes content to exact middle */}
-                            <div className="flex-1 flex flex-col justify-center items-center w-full z-10 px-4">
-                                <div className="flex flex-col items-center gap-16 w-full max-w-3xl text-center">
-
-                                    <div className="w-full flex flex-col items-center">
-                                        <p className="text-gray-500 text-xl mb-4 font-bold">الاسم الرباعي</p>
-                                        <p className="text-3xl font-black text-black pb-6 border-b-2 border-gray-200 leading-tight text-center">{person.name}</p>
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-12 w-full">
-                                        <div className="flex flex-col items-center">
-                                            <p className="text-gray-500 text-xl mb-3 font-bold">الدرجة الحالية</p>
-                                            <p className="text-3xl font-black text-black text-center">{person.rank || '-'}</p>
-                                        </div>
-                                        <div className="flex flex-col items-center">
-                                            <p className="text-gray-500 text-xl mb-3 font-bold">رقم الشرطة</p>
-                                            <p className="text-3xl font-black text-black">{toArabicNumerals(person.police_number)}</p>
-                                        </div>
-                                    </div>
-
-                                    <div className="w-full flex flex-col items-center pt-4">
-                                        <p className="text-gray-500 text-xl mb-3 font-bold">الجهة</p>
-                                        <p className="text-4xl font-black text-black text-center">{person.sub_department || '-'}</p>
-                                    </div>
-
-                                </div>
-                            </div>
-
-                            {/* Footer stamp-like text */}
-                            <div className="mt-8 pt-8 opacity-70 mb-8">
-                                <p className="text-base font-bold border-t-2 border-black pt-4 px-12 tracking-wide">وثيقة رسمية - وزارة الداخلية</p>
-                            </div>
-
-                        </div>
-                    </div>
-
-                    {/* Records Sections */}
-                    <div className="space-y-0">
-                        {records.length > 0 ? (
-                            records.map((record, rIndex) => { // Added index to map
-                                if (record.attachments.length === 0) return null;
-                                if (record.attachments.length === 0) return null;
-                                return (
-                                    <React.Fragment key={record.id}>
-                                        {/* Record Separator Page */}
-                                        <div className="record-separator-page w-full h-full flex flex-col justify-center items-center relative page-break-before-always" style={{ minHeight: '1000px', width: '100%' }}>
-                                            <div className="border-4 border-black py-20 px-10 bg-white flex flex-col items-center justify-center z-10 mx-auto" style={{ width: '400px', textAlign: 'center' }}>
-                                                <h1 className="text-5xl font-black m-0 leading-tight" style={{ textAlign: 'center', width: '100%' }}>{recordTypeLabels[record.record_type] || record.record_type}</h1>
-                                            </div>
-                                            {/* Watermark removed */}
-
-                                        </div>
-
-                                        <div className="record-content">
-                                            {record.attachments.map((attachment, attIndex) => {
-                                                const isTotalLast = (rIndex === records.length - 1) && (attIndex === record.attachments.length - 1);
-
-                                                return (
-                                                    <div key={attachment.id} className="attachment-item">
-                                                        {/* Optional: Attachment Title/Header if needed, currently just content */}
-
-                                                        {attachment.file_type.startsWith('image/') ? (
-                                                            <div className={`flex justify-center w-full relative ${isTotalLast ? 'h-auto mb-4' : 'h-full page-break-after-always'}`}
-                                                                style={{
-                                                                    minHeight: isTotalLast ? 'auto' : '1000px',
-                                                                    height: isTotalLast ? 'auto' : 'auto',
-                                                                    alignItems: 'center'
-                                                                }}>
-                                                                {/* Watermark removed */}
-
-                                                                <img
-                                                                    src={attachment.file_url}
-                                                                    alt={attachment.file_name}
-                                                                    className={`w-full object-contain ${isTotalLast ? 'max-h-[800px]' : 'max-h-[1000px]'}`}
-                                                                />
-                                                            </div>
-                                                        ) : attachment.file_type === 'application/pdf' ? (
-                                                            <PDFAttachmentViewer url={attachment.file_url} />
-                                                        ) : (
-                                                            <div className="w-full h-48 bg-gray-100 rounded border border-gray-300 flex items-center justify-center">
-                                                                <div className="text-center">
-                                                                    <FileDown className="w-16 h-16 text-gray-400 mx-auto mb-2" />
-                                                                    <p className="text-sm text-gray-500">ملف غير مدعوم للمعاينة</p>
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )
-                                            })}
-                                        </div>
-                                    </React.Fragment>
-                                );
-                            })
                         ) : (
-                            <div className="text-center py-32 border-4 border-dashed border-gray-100 rounded-3xl print:border-gray-300">
-                                <p className="text-gray-300 font-black text-2xl tracking-widest print:text-gray-500">لا توجد سجلات متاحة</p>
+                            <div className="space-y-3">
+                                {placedImages.map((img, i) => (
+                                    <div key={img.id} onClick={(e) => { e.stopPropagation(); setSelectedId(img.id); }} className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer transition-all ${selectedId === img.id ? 'border-blue-500 bg-blue-50' : 'border-slate-200 hover:border-slate-300'}`}>
+                                        <div className="flex items-center gap-3">
+                                            <div className="w-10 h-10 bg-white rounded border border-slate-200 p-1">
+                                                <img src={img.src} alt="" className="w-full h-full object-contain" />
+                                            </div>
+                                            <span className="text-sm font-medium text-slate-700">صورة #{i + 1}</span>
+                                        </div>
+                                        <button onClick={(e) => { e.stopPropagation(); deleteImage(img.id); }} className="p-1 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors">
+                                            <Trash2 className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                ))}
                             </div>
                         )}
-                    </div>
 
-                    {/* Footer Authority Section - Flows naturally, no forced break */}
-                    <div className="report-footer mt-24 pt-10 border-t-2 border-black text-black">
-                        <div className="text-right text-base mb-8">
-                            <p> تحريراً في : {toArabicNumerals(todayDate)}</p>
-                        </div>
-                        <div className="flex justify-between items-start">
-                            <div className="text-center font-bold">
-                                <p className="text-base font-black mb-2">عقيد / أحمد ابراهيم</p>
-                                <p className="text-base font-medium">رئيس قسم شئون الأفراد</p>
-                            </div>
-                            <div className="text-center font-bold">
-                                <p className="text-base font-black mb-2">عميد / محمد ممدوح الكفراوي</p>
-                                <p className="text-lg font-medium">مدير إدارة الشئون الإدارية</p>
-                            </div>
+                        <div className="mt-6 p-4 bg-amber-50 rounded-xl border border-amber-100">
+                            <h4 className="text-sm font-bold text-amber-800 mb-2">تعليمات التنسيق:</h4>
+                            <ul className="text-[12px] text-amber-700 space-y-1 list-disc list-inside text-right p-0">
+                                <li>اضغط على الصورة لتعديلها</li>
+                                <li>اسحب الصورة لتغيير مكانها</li>
+                                <li>اسحب زوايا الصورة لتغيير حجمها</li>
+                            </ul>
                         </div>
                     </div>
+                </div>
 
-                    <div className="page-footer-number"></div>
-                </div >
-            </div >
+                <div className="flex-1 overflow-visible flex flex-col items-center" onClick={() => setSelectedId(null)}>
+                    <div style={{ position: 'relative' }}>
+                        <div ref={previewRef} className="printable-wrapper active-report shadow-2xl bg-white"
+                            style={{ width: '210mm', minHeight: '297mm', position: 'relative' }}>
 
+                            <div className="report-content"
+                                style={{ padding: '15mm', boxSizing: 'border-box', width: '100%', minHeight: '297mm', backgroundColor: '#ffffff' }}>
+
+                                {/* Main Official Header */}
+                                <div className="report-header flex justify-between items-center mb-6 pb-4">
+                                    <div className="text-right w-1/4">
+                                        {print_settings?.header_right_type === 'image' && print_settings?.header_right_content && (
+                                            <img src={`/storage/${print_settings.header_right_content}`} alt="right logo" className="h-28 w-auto object-contain print-logo-sharp" />
+                                        )}
+                                    </div>
+                                    <div className="text-center flex-1">
+                                        {print_settings?.header_center_text && (
+                                            <h2 className="text-xl font-black">{print_settings.header_center_text}</h2>
+                                        )}
+                                    </div>
+                                    <div className="text-left w-1/4 flex justify-end">
+                                        {print_settings?.header_left_type === 'image' && print_settings?.header_left_content && (
+                                            <img src={`/storage/${print_settings.header_left_content}`} alt="left logo" className="h-28 w-28 object-contain print-logo-sharp" />
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* First Page Content - Official Certificate Design */}
+                                <div className="first-page-cover flex flex-col justify-start items-center flex-1" style={{ minHeight: '600px' }}>
+
+                                    {/* Main Double Border Container */}
+                                    <div className="w-full h-full p-8 flex flex-col items-center relative" style={{ minHeight: '850px' }}>
+
+                                        {/* Watermark removed */}
+
+
+                                        {/* Header Banner */}
+                                        <div className="w-full bg-gray-100 border-y border-gray-300 py-4 mb-8 mt-2 flex justify-center items-center print:justify-center">
+                                            <h1 className="text-5xl font-black text-black w-full m-0 print:text-center" style={{ textAlign: 'center', width: '100%' }}>سجل الفرد</h1>
+                                        </div>
+
+                                        {/* Center Content Wrapper - Pushes content to exact middle */}
+                                        <div className="flex-1 flex flex-col justify-center items-center w-full z-10 px-4">
+                                            <div className="flex flex-col items-center gap-16 w-full max-w-3xl text-center">
+
+                                                <div className="w-full flex flex-col items-center">
+                                                    <p className="text-gray-500 text-xl mb-4 font-bold">الاسم الرباعي</p>
+                                                    <p className="text-3xl font-black text-black pb-6 border-b-2 border-gray-200 leading-tight text-center">{person.name}</p>
+                                                </div>
+
+                                                <div className="grid grid-cols-2 gap-12 w-full">
+                                                    <div className="flex flex-col items-center">
+                                                        <p className="text-gray-500 text-xl mb-3 font-bold">الدرجة الحالية</p>
+                                                        <p className="text-3xl font-black text-black text-center">{person.rank || '-'}</p>
+                                                    </div>
+                                                    <div className="flex flex-col items-center">
+                                                        <p className="text-gray-500 text-xl mb-3 font-bold">رقم الشرطة</p>
+                                                        <p className="text-3xl font-black text-black">{toArabicNumerals(person.police_number)}</p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="w-full flex flex-col items-center pt-4">
+                                                    <p className="text-gray-500 text-xl mb-3 font-bold">الجهة</p>
+                                                    <p className="text-4xl font-black text-black text-center">{person.sub_department || '-'}</p>
+                                                </div>
+
+                                            </div>
+                                        </div>
+
+                                        {/* Footer stamp-like text */}
+                                        <div className="mt-8 pt-8 opacity-70 mb-8">
+                                            <p className="text-base font-bold border-t-2 border-black pt-4 px-12 tracking-wide">وثيقة رسمية - وزارة الداخلية</p>
+                                        </div>
+
+                                    </div>
+                                </div>
+
+                                {/* Records Sections */}
+                                <div>
+                                    {records.length > 0 ? (
+                                        records.map((record, rIndex) => { // Added index to map
+                                            if (record.attachments.length === 0) return null;
+                                            return (
+                                                <React.Fragment key={record.id}>
+                                                    {/* Record Separator Page */}
+                                                    <div className="record-separator-page w-full flex flex-col justify-center items-center relative page-break-before-always" style={{ minHeight: '260mm', width: '100%' }}>
+                                                        <div className="border-4 border-black py-20 px-10 bg-white flex flex-col items-center justify-center z-10 mx-auto" style={{ width: '400px', textAlign: 'center' }}>
+                                                            <h1 className="text-5xl font-black m-0 leading-tight" style={{ textAlign: 'center', width: '100%' }}>{recordTypeLabels[record.record_type] || record.record_type}</h1>
+                                                        </div>
+                                                        {/* Watermark removed */}
+
+                                                    </div>
+
+                                                    <div className="record-content">
+                                                        {record.attachments.map((attachment, attIndex) => {
+                                                            const isTotalLast = (rIndex === records.length - 1) && (attIndex === record.attachments.length - 1);
+
+                                                            return (
+                                                                <div key={attachment.id} className="attachment-item">
+                                                                    {/* Optional: Attachment Title/Header if needed, currently just content */}
+
+                                                                    {attachment.file_type.startsWith('image/') ? (
+                                                                        <div className={`flex justify-center w-full relative ${isTotalLast ? 'h-auto mb-4' : 'h-full page-break-after-always'}`}
+                                                                            style={{
+                                                                                minHeight: isTotalLast ? 'auto' : '1000px',
+                                                                                height: isTotalLast ? 'auto' : 'auto',
+                                                                                alignItems: 'center'
+                                                                            }}>
+                                                                            {/* Watermark removed */}
+
+                                                                            <img
+                                                                                src={attachment.file_url}
+                                                                                alt={attachment.file_name}
+                                                                                className={`w-full object-contain ${isTotalLast ? 'max-h-[800px]' : 'max-h-[1000px]'}`}
+                                                                            />
+                                                                        </div>
+                                                                    ) : attachment.file_type === 'application/pdf' ? (
+                                                                        <PDFAttachmentViewer url={attachment.file_url} />
+                                                                    ) : (
+                                                                        <div className="w-full h-48 bg-gray-100 rounded border border-gray-300 flex items-center justify-center">
+                                                                            <div className="text-center">
+                                                                                <FileDown className="w-16 h-16 text-gray-400 mx-auto mb-2" />
+                                                                                <p className="text-sm text-gray-500">ملف غير مدعوم للمعاينة</p>
+                                                                            </div>
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            )
+                                                        })}
+                                                    </div>
+                                                </React.Fragment>
+                                            );
+                                        })
+                                    ) : (
+                                        <div className="text-center py-32 border-4 border-dashed border-gray-100 rounded-3xl print:border-gray-300">
+                                            <p className="text-gray-300 font-black text-2xl tracking-widest print:text-gray-500">لا توجد سجلات متاحة</p>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Footer Authority Section - Flows naturally, no forced break */}
+
+                            </div >
+
+                            {/* Placed Images (Visible in print) */}
+                            {placedImages.map(img => (
+                                <img key={img.id} src={img.src} alt="" style={{ position: 'absolute', left: `${img.x}%`, top: `${img.y}%`, width: `${img.w}%`, height: `${img.h}%`, objectFit: 'contain', pointerEvents: 'none', zIndex: 100 }} className="placed-image-print" />
+                            ))}
+
+                            {/* Interactive Handles (No-Print) */}
+                            {placedImages.map(img => {
+                                const isSelected = selectedId === img.id;
+                                const hStyle: React.CSSProperties = { position: 'absolute', width: 10, height: 10, backgroundColor: '#2563eb', border: '1px solid white', borderRadius: 2, zIndex: 1000 };
+                                return (
+                                    <div key={img.id} className="no-print" style={{ position: 'absolute', left: `${img.x}%`, top: `${img.y}%`, width: `${img.w}%`, height: `${img.h}%`, border: isSelected ? '2px dashed #2563eb' : 'none', cursor: 'move', zIndex: 500 }} onMouseDown={e => startDrag(e, img.id, 'drag')} onClick={e => { e.stopPropagation(); setSelectedId(img.id); }}>
+                                        {isSelected && (
+                                            <>
+                                                <div style={{ ...hStyle, top: -5, left: -5, cursor: 'nwse-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-tl')} />
+                                                <div style={{ ...hStyle, top: -5, right: -5, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-tr')} />
+                                                <div style={{ ...hStyle, bottom: -5, left: -5, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-bl')} />
+                                                <div style={{ ...hStyle, bottom: -5, right: -5, cursor: 'nwse-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-br')} />
+                                                <div style={{ position: 'absolute', top: -25, left: '50%', transform: 'translateX(-50%)', backgroundColor: '#ef4444', color: 'white', padding: '2px 8px', borderRadius: 4, fontSize: 10, fontWeight: 'bold', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); deleteImage(img.id); }}>حذف</div>
+                                            </>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            </div>
             <style dangerouslySetInnerHTML={{
                 __html: `
                 @media print {
                     @page {
                         size: A4 portrait;
-                        margin: 0;
+                        margin-top: 12mm;
+                        margin-bottom: 15mm;
+                        margin-left: 0;
+                        margin-right: 0;
                     }
-                    body {
-                        counter-reset: pageNumber 0;
+                    @page:first {
+                        margin-top: 0;
                     }
+
+                    /* General Visibility */
                     body * {
                         visibility: hidden !important;
                         -webkit-print-color-adjust: exact !important;
                         print-color-adjust: exact !important;
                     }
-                    .printable-wrapper, .printable-wrapper * {
+
+                    .printable-wrapper, 
+                    .printable-wrapper * {
                         visibility: visible !important;
                     }
+
+                    /* Reset body/html for print */
+                    html, body {
+                        width: auto !important;
+                        height: auto !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        background: #fff !important;
+                        overflow: visible !important;
+                    }
+
+                    /* Reset parents in print to avoid layout shifts */
+                    .min-h-screen,
+                    .min-h-screen > .flex,
+                    .flex-1.overflow-visible {
+                        position: static !important;
+                        display: block !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                        width: 100% !important;
+                    }
+
                     .printable-wrapper {
                         position: absolute !important;
                         left: 0 !important;
@@ -843,62 +987,75 @@ export default function RecordsReport({ person, records }: PageProps) {
                         height: auto !important;
                         min-height: 297mm !important;
                         overflow: visible !important;
+                        display: block !important;
+                        background: white !important;
                     }
+
+                    .report-content {
+                        padding: 0 !important;
+                        width: 100% !important;
+                        display: block !important;
+                        position: relative !important;
+                    }
+
+                    /* Header & Footer Printing */
+                    .report-header {
+                        display: flex !important;
+                        flex-direction: row !important;
+                        justify-content: space-between !important;
+                        align-items: center !important;
+                        width: 100% !important;
+                        margin-bottom: 20px !important;
+                        padding-bottom: 10px !important;
+                    }
+
+                    .print-logo-sharp {
+                        max-height: 25mm !important;
+                        width: auto !important;
+                        object-contain: true !important;
+                    }
+
+                    /* Layout Adjustments */
                     .no-print {
                         display: none !important;
                     }
-                    .bg-gray-100 { 
-                        background-color: #e5e7eb !important; 
-                        box-shadow: inset 0 0 0 1000px #e5e7eb !important;
-                    }
-                    .bg-gray-50 { 
-                        background-color: #f3f4f6 !important; 
-                        box-shadow: inset 0 0 0 1000px #f3f4f6 !important;
-                    }
-                    .bg-white { 
-                        background-color: #ffffff !important; 
-                        box-shadow: inset 0 0 0 1000px #ffffff !important;
-                    }
-                    /* Separator Page Styles */
+
                     .record-separator-page {
                         page-break-before: always !important;
                         page-break-after: always !important;
                         display: flex !important;
-                        height: 290mm !important; /* Full page height */
-                        width: 100% !important; /* Ensure it spans full width for centering */
-                        flex-direction: column;
-                        justify-content: center;
-                        align-items: center;
-                        text-align: center;
+                        flex-direction: column !important;
+                        justify-content: center !important;
+                        align-items: center !important;
+                        min-height: 250mm !important;
+                        width: 100% !important;
                     }
 
                     .attachment-item {
-                        page-break-inside: avoid;
-                        margin-bottom: 2rem;
-                        display: block;
+                        page-break-inside: avoid !important;
+                        margin-bottom: 20px !important;
+                        display: block !important;
                     }
-                    
-                    /* Prevent breaking directly after Main Header */
-                    .report-header, .person-info-section, .report-title {
-                        page-break-after: avoid;
+
+                    .first-page-cover {
+                        page-break-after: always !important;
+                        display: block !important;
+                        width: 100% !important;
+                        height: auto !important;
                     }
-                    /* But encourage break before the first separator */
-                    .space-y-0 > :first-child .record-separator-page {
-                         page-break-before: always;
-                    }
+
+                    /* Color/Background Adjustments */
+                    .bg-gray-100 { background-color: #f3f4f6 !important; -webkit-print-color-adjust: exact !important; }
+                    .bg-white { background-color: #ffffff !important; -webkit-print-color-adjust: exact !important; }
                 }
-                .report-header *, .report-footer *, .record-separator-page h2 {
-                    color: #000 !important;
-                }
-                
-                /* React PDF Styles */
+
+                /* General Styles */
                 .react-pdf__Page__canvas {
                     margin: 0 auto;
                     width: 100% !important;
                     height: auto !important;
                 }
-                
-                /* Fixed Watermark for Print */
+
                 .print-watermark {
                     position: fixed;
                     top: 50%;
@@ -909,14 +1066,12 @@ export default function RecordsReport({ person, records }: PageProps) {
                     opacity: 0.05;
                     z-index: -1;
                     pointer-events: none;
-                    display: none; /* Hidden by default in screen view if desired, or visible */
+                    display: none;
                 }
+
                 @media print {
                     .print-watermark {
                         display: block !important;
-                        position: fixed; /* Fixed positions repeat on every printed page in most browsers */
-                        top: 50%;
-                        left: 50%;
                     }
                 }
             `}} />

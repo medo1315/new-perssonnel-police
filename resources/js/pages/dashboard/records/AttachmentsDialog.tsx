@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import axios from 'axios';
 import { route } from 'ziggy-js';
 import { AddAttachmentDialog } from './AddAttachmentDialog';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 
 import { RecordAttachment } from '@/types/records.types';
 
@@ -102,15 +102,7 @@ export function AttachmentsDialog({
 
   const formatDate = (dateString: string) => {
     if (!dateString) return '';
-    const date = new Date(dateString);
-    return date.toLocaleDateString('ar-EG-u-nu-arab', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true
-    });
+    return formatDateArabic(dateString);
   };
 
   const getFileExtension = (mimeType: string, fileName: string): string => {

@@ -109,6 +109,7 @@ class RolesSeeder extends Seeder
             'edit-secret-monitoring' => 'تعديل الملاحظة السرية',
             'delete-secret-monitoring' => 'حذف الملاحظة السرية',
             'manage-secret-monitoring' => 'إدارة الملاحظة السرية',
+            'manage-settings' => 'إدارة إعدادات الطباعة والنظام',
 
             // Cultural Parade
             'view-cultural-parade' => 'عرض الطابور الثقافي',

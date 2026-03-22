@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import kfrawyImg from '@/assets/kfrawy.png';
 import { CustomDataTable } from '@/components/ui/data-table';
-import { CheckCircle2, History, Plus, Search, ShieldAlert, Archive, Printer } from 'lucide-react';
+import { CheckCircle2, History, Plus, Search, ShieldAlert, Archive, Printer, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toArabicNumerals, formatDateArabic, formatDateForInput } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -31,9 +31,10 @@ interface LedgerEntry {
 interface WeaponsBanManagementProps {
     type: 'medical' | 'criminal' | 'political';
     onRefreshCounts?: () => void;
+    print_settings?: Partial<import('@/types').Department>;
 }
 
-export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManagementProps) {
+export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: WeaponsBanManagementProps) {
     const { can } = usePermissions();
     const canAdd = can('add-ledger-entries');
     const canEdit = can('edit-ledger-entries');
@@ -87,7 +88,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
 
     const fetchCounts = useCallback(() => {
         if (!ledgerId) return;
-        axios.get(`/api/ledgers/${ledgerId}/weapons-ban-counts`)
+        axios.get(`/api/ledgers/${ledgerId}/status-counts`)
             .then(res => setCounts(res.data))
             .catch(err => console.error('Failed to fetch counts', err));
     }, [ledgerId]);
@@ -124,35 +125,17 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
 
     const handleArchive = useCallback(() => {
         if (!archivingEntryId || !ledgerId) return;
-        const today = formatDateForInput(new Date());
 
-        axios.get(`/api/ledgers/${ledgerId}/entries/${archivingEntryId}`)
-            .then(res => {
-                if (res.data) {
-                    const entryData = res.data;
-                    const valuesMap: any = {};
-                    if (entryData.values) {
-                        entryData.values.forEach((v: any) => {
-                            if (v.field && v.field.key) {
-                                valuesMap[v.field.key] = v.value_date || v.value_string || v.value_number || v.value_boolean || v.value_json;
-                            }
-                        });
-                    }
-                    valuesMap['liftDate'] = today;
-                    const postData = { personId: entryData.personId, notes: entryData.notes, ...valuesMap };
-
-                    axios.post(`/api/ledgers/${ledgerId}/entries`, postData)
-                        .then(() => {
-                            toast.success('تم أرشفة القيد بنجاح');
-                            tableRef.current?.getApi?.()?.ajax.reload(null, false);
-                            fetchCounts();
-                            onRefreshCounts?.();
-                            setArchiveDialogOpen(false);
-                        })
-                        .catch(() => toast.error('فشل أرشفة القيد'));
-                }
+        axios.put(`/api/ledgers/${ledgerId}/entries/${archivingEntryId}`, { is_archived: true })
+            .then(() => {
+                toast.success('تم أرشفة القيد بنجاح');
+                tableRef.current?.getApi?.()?.ajax.reload(null, false);
+                fetchCounts();
+                onRefreshCounts?.();
+                setArchiveDialogOpen(false);
+                setArchivingEntryId(null);
             })
-            .catch(() => toast.error('فشل تحميل بيانات القيد'));
+            .catch(() => toast.error('فشل أرشفة القيد'));
     }, [archivingEntryId, ledgerId, fetchCounts, onRefreshCounts]);
 
     const handleDrawCallback = () => {
@@ -227,6 +210,22 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
                 }
             };
         });
+
+        document.querySelectorAll('.ledger-entry-unarchive').forEach((btn: any) => {
+            btn.onclick = () => {
+                const entryId = btn.getAttribute('data-entry-id');
+                if (entryId && ledgerId) {
+                    axios.put(`/api/ledgers/${ledgerId}/entries/${entryId}`, { is_archived: false })
+                        .then(() => {
+                            toast.success('تم إلغاء أرشفة القيد بنجاح');
+                            tableRef.current?.getApi?.()?.ajax.reload(null, false);
+                            fetchCounts();
+                            onRefreshCounts?.();
+                        })
+                        .catch(() => toast.error('فشل إلغاء أرشفة القيد'));
+                }
+            };
+        });
     };
 
     const handlePrint = useCallback(() => {
@@ -260,7 +259,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
             'تاريخ تجديد القرار': 'width: 110px;'
         };
 
-        const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:10px;background:#f8f9fa;font-weight:bold;font-size:16px;text-align:center;${columnStyles[h] || ''}">${h}</th>`).join('');
+        const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:6px;background:#f1f5f9;font-weight:bold;font-size:14px;text-align:center;${columnStyles[h] || ''}">${h}</th>`).join('');
 
         const bodyRows = data.map((row: any, idx: number) => {
             const rank = row.rank || row.person_rank_title || '-';
@@ -294,39 +293,45 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
                         <title>${reportTitle}</title>
                         <style>
                             @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');
-                            body { font-family: 'Amiri', 'Traditional Arabic', serif; padding: 40px; margin: 0; background-color: #fff; }
+                            body { font-family: 'Amiri', 'Traditional Arabic', serif; padding: 8mm; margin: 0; background-color: #fff; }
                             .print-container { max-width: 100%; margin: 0 auto; }
-                            .header { text-align: center; margin-bottom: 40px; border-bottom: 3px double #000; padding-bottom: 15px; }
-                            .header h1 { margin: 0; font-size: 28px; font-weight: bold; color: #000; }
-                            table { width: 100%; border-collapse: collapse; margin-top: 20px; table-layout: auto; }
-                            th, td { border: 1px solid #000; font-size: 14px; word-wrap: break-word; }
-                            .date-footer { margin-top: 40px; text-align: right; font-size: 14px; font-weight: bold; }
-                            .signature-section { margin-top: 30px; text-align: left; }
-                            .signature-section img { max-width: 280px; height: auto; display: inline-block; }
+                            .header { text-align: center; margin-bottom: 20px; padding-bottom: 10px; }
+                            .header h2 { margin: 0; font-size: 18px; font-weight: bold; color: #000; margin-bottom: 5px; }
+                            .header h1 { margin: 0; font-size: 20px; font-weight: bold; color: #000; }
+                            table { width: 100%; border-collapse: collapse; margin-top: 15px; table-layout: auto; border: 2px solid #000; }
+                            th, td { border: 1px solid #000; font-size: 13px; word-wrap: break-word; font-weight: bold; padding: 6px 4px; }
+                            th { background-color: #f1f5f9 !important; -webkit-print-color-adjust: exact; font-size: 14px; }
+                            .date-footer { margin-top: 25px; text-align: right; font-size: 14px; font-weight: bold; }
                             @media print {
-                                @page { size: A4 landscape; margin: 1cm; }
+                                @page { size: landscape; margin: 5mm; }
                                 body { padding: 0; }
-                                .no-print { display: none; }
                             }
                         </style>
                     </head>
                     <body>
                         <div class="print-container">
                             <div class="header">
-                                <h1>${reportTitle}</h1>
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; direction: rtl;">
+                                   
+                                    <div style="text-align: center; flex: 1;">
+                                        ${print_settings?.header_center_text ? `<h3 style="font-size: 16px; margin: 0 0 5px 0;">${print_settings.header_center_text}</h3>` : ''}
+                                        <h1 style="font-size: 22px; margin: 0;">${reportTitle}</h1>
+                                    </div>
+                                   
+                                </div>
                             </div>
                             <table>
                                 <thead><tr>${headerRow}</tr></thead>
                                 <tbody>${bodyRows}</tbody>
                             </table>
                             
+                            ${print_settings?.footer_text ? `<div style="margin-top: 20px; text-align: center; color: #555;">${print_settings.footer_text}</div>` : ''}
+
                             <div class="date-footer">
-                                <p>تحريراً في: ${new Date().toLocaleDateString('ar-EG')}</p>
+                                <p>تحريراً في: ${formatDateArabic(new Date())}</p>
                             </div>
                             
-                            <div class="signature-section">
-                                <img src="${kfrawyImg}" alt="توقيع مدير الإدارة" />
-                            </div>
+                            
                         </div>
                     </body>
                 </html>
@@ -382,7 +387,8 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
             render: (_data: unknown, _type: unknown, _row: any) => `
                 <div class="flex items-center justify-center gap-1.5">
                     ${canEdit ? `<button class="ledger-entry-edit inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm" data-entry-id="${_row.id}" title="تعديل"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg></button>` : ''}
-                    ${canEdit && currentTab === 'active' ? `<button class="ledger-entry-archive inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all shadow-sm" data-entry-id="${_row.id}" title="أرشفة (رفع المنع)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6 6-6"/><path d="m5 12 6 6 6-6"/></svg></button>` : ''}
+                    ${canEdit && currentTab === 'active' ? `<button class="ledger-entry-archive inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-600 hover:text-white transition-all shadow-sm" data-entry-id="${_row.id}" title="أرشفة (رفع المنع)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-archive"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg></button>` : ''}
+                    ${canEdit && currentTab === 'archive' ? `<button class="ledger-entry-unarchive inline-flex items-center justify-center w-8 h-8 rounded-lg bg-orange-50 text-orange-600 hover:bg-orange-600 hover:text-white transition-all shadow-sm" data-entry-id="${_row.id}" title="إلغاء الأرشفة (تفعيل المنع)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rotate-cw"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>` : ''}
                     ${canDelete ? `<button class="ledger-entry-delete inline-flex items-center justify-center w-8 h-8 rounded-lg bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm" data-entry-id="${_row.id}" title="حذف"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg></button>` : ''}
                 </div>
             `,
@@ -472,7 +478,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
                                     {ledgerId && currentTab === 'active' && (
                                         <CustomDataTable
                                             ref={tableRef}
-                                            ajax={`/api/ledgers/${ledgerId}/entries?filter_by_status=true`}
+                                            ajax={`/api/ledgers/${ledgerId}/entries?status=active`}
                                             columns={columns}
                                             onDraw={handleDrawCallback}
                                         />
@@ -487,7 +493,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
                                     {ledgerId && currentTab === 'archive' && (
                                         <CustomDataTable
                                             ref={tableRef}
-                                            ajax={`/api/ledgers/${ledgerId}/entries?filter_by_status=true&archived=true`}
+                                            ajax={`/api/ledgers/${ledgerId}/entries?status=archive`}
                                             columns={columns}
                                             onDraw={handleDrawCallback}
                                         />
@@ -542,11 +548,11 @@ export function WeaponsBanManagement({ type, onRefreshCounts }: WeaponsBanManage
                 <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">
                     <AlertDialogHeader className="text-right">
                         <AlertDialogTitle className="text-2xl font-black text-slate-800 dark:text-slate-100">أرشفة القيد (رفع المنع)</AlertDialogTitle>
-                        <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-lg leading-relaxed">هل أنت متأكد من أرشفة هذا القيد؟</AlertDialogDescription>
+                        <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-lg leading-relaxed">هل أنت متأكد من أرشفة هذا القيد؟ سيتم نقل القيد إلى الأرشيف مع الحفاظ على كافة بياناته.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="flex-row-reverse gap-4 pt-6">
-                        <AlertDialogAction onClick={handleArchive} className="bg-slate-600 hover:bg-slate-700 text-white font-bold h-12 px-8 rounded-2xl shadow-lg shadow-slate-500/20 transition-all">نعم، قم بالأرشفة</AlertDialogAction>
-                        <AlertDialogCancel className="font-bold h-12 px-8 rounded-2xl border-slate-200">تراجع</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleArchive} className="bg-slate-600 hover:bg-slate-700 text-white font-bold h-12 px-8 rounded-2xl shadow-lg shadow-slate-500/20 transition-all text-base">نعم، أرشفة</AlertDialogAction>
+                        <AlertDialogCancel className="font-bold h-12 px-8 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all text-base">تراجع</AlertDialogCancel>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>

@@ -381,7 +381,7 @@ export default function RankOverview() {
                             </DialogHeader>
 
                             <div className="space-y-4 py-4">
-                              <ImageInput onImageChange={handleImageChange} editable={true} />
+                              <ImageInput id="rank-image-add" onImageChange={handleImageChange} editable={true} />
                               <div className="space-y-2">
                                 <Label htmlFor="name" className="text-right block font-bold">
                                   الاسم <span className="text-red-500">*</span>
@@ -540,6 +540,7 @@ export default function RankOverview() {
 
               <div className="space-y-4 py-4">
                 <ImageInput
+                  id="rank-image-edit"
                   onImageChange={(file: File) => setEditRankData(prev => ({ ...prev, image: file }))}
                   editable={true}
                   existingImage={editingRank?.icon || undefined}

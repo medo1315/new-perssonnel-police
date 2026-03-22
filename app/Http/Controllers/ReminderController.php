@@ -11,10 +11,20 @@ class ReminderController extends Controller
 {
     public function index(Request $request)
     {
-        $reminders = Reminder::where('user_id', auth()->id())
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+        $query = Reminder::where('user_id', auth()->id())
             ->with('person.rank')
-            ->orderBy('remind_at', 'desc')
-            ->get();
+            ->orderBy('remind_at', 'desc');
+
+        if ($defaultDeptId) {
+            $query->whereHas('person', function($q) use ($defaultDeptId) {
+                $q->where('department_id', $defaultDeptId);
+            });
+        }
+
+        $reminders = $query->get();
 
         return Inertia::render('dashboard/reminders/RemindersPage', [
             'reminders' => $reminders->map(function ($reminder) {

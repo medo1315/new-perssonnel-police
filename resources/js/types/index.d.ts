@@ -49,6 +49,17 @@ export interface Department {
     id: number;
     name: string;
     default: boolean;
+    header_right_type: 'image' | 'text';
+    header_right_content: string | null;
+    header_left_type: 'image' | 'text';
+    header_left_content: string | null;
+    header_center_text: string | null;
+    footer_text: string | null;
+    signatures: {
+        right: { label: string; name: string; image?: string };
+        left: { label: string; name: string; image?: string };
+    } | null;
+    logo?: string | null;
     sub_departments?: SubDepartment[];
     created_at?: string;
     updated_at?: string;
@@ -195,6 +206,7 @@ export interface SharedData {
     departments?: Department[];
     subdepartments?: SubDepartment[];
     defaultDepartment?: Department;
+    systemLogo?: string | null;
     personnel_total?: number;
     personnel_count?: number;
     drivers_total?: number;

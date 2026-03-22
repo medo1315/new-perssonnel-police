@@ -88,8 +88,17 @@ class VacationController extends Controller
                 continue;
             }
 
+            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
             // Base query
             $query = LedgerEntry::where('ledger_id', $ledgerId);
+
+            if ($defaultDeptId) {
+                $query->whereHas('person', function($q) use ($defaultDeptId) {
+                    $q->where('department_id', $defaultDeptId);
+                });
+            }
 
             // Apply date filtering ONLY if filters are set (either by user or by default Today)
             if ($filterFrom || $filterTo) {
@@ -172,8 +181,8 @@ class VacationController extends Controller
         $request->validate([
             'personId' => 'required|exists:personnel,id',
             'type' => 'required|in:annual,sick,emergency,special',
-            'fromDate' => 'required|date',
-            'toDate' => 'required|date|after_or_equal:fromDate',
+            'fromDate' => 'nullable|date',
+            'toDate' => 'nullable|date',
             'notes' => 'nullable|string',
         ]);
 
@@ -191,41 +200,43 @@ class VacationController extends Controller
         $newTo = $request->input('toDate');
         $personId = $request->input('personId');
 
-        // Check for overlapping vacations in ALL vacation ledgers
-        foreach ($configs as $vKey => $vConfig) {
-            $vLedgerId = $vConfig['id'];
-            $fromKey = $vConfig['from'];
-            $toKey = $vConfig['to'];
+        // Check for overlapping vacations in ALL vacation ledgers - ONLY if both dates are provided
+        if ($newFrom && $newTo) {
+            foreach ($configs as $vKey => $vConfig) {
+                $vLedgerId = $vConfig['id'];
+                $fromKey = $vConfig['from'];
+                $toKey = $vConfig['to'];
 
-            // Get field IDs for this ledger
-            $fIdFrom = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $fromKey)->value('id');
-            $fIdTo = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $toKey)->value('id');
+                // Get field IDs for this ledger
+                $fIdFrom = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $fromKey)->value('id');
+                $fIdTo = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $toKey)->value('id');
 
-            if (!$fIdFrom || !$fIdTo) continue;
+                if (!$fIdFrom || !$fIdTo) continue;
 
-            // Find entries for this person in this ledger where dates overlap
-            $overlap = LedgerEntry::where('ledger_id', $vLedgerId)
-                ->where('person_id', $personId)
-                ->whereHas('values', function($q) use ($fIdFrom, $newTo) {
-                    $q->where('field_id', $fIdFrom)->whereDate('value_date', '<=', $newTo);
-                })
-                ->whereHas('values', function($q) use ($fIdTo, $newFrom) {
-                    $q->where('field_id', $fIdTo)->whereDate('value_date', '>=', $newFrom);
-                })
-                ->exists();
+                // Find entries for this person in this ledger where dates overlap
+                $overlap = LedgerEntry::where('ledger_id', $vLedgerId)
+                    ->where('person_id', $personId)
+                    ->whereHas('values', function ($q) use ($fIdFrom, $newTo) {
+                        $q->where('field_id', $fIdFrom)->whereDate('value_date', '<=', $newTo);
+                    })
+                    ->whereHas('values', function ($q) use ($fIdTo, $newFrom) {
+                        $q->where('field_id', $fIdTo)->whereDate('value_date', '>=', $newFrom);
+                    })
+                    ->exists();
 
-            if ($overlap) {
-                $vLabel = match($vKey) {
-                    'annual' => 'دورية',
-                    'sick' => 'مرضية',
-                    'emergency' => 'طارئة',
-                    'special' => 'خاصة',
-                    default => 'أخرى'
-                };
-                return response()->json([
-                    'success' => false, 
-                    'message' => "عفواً، الفرد لديه أجازة ($vLabel) سارية بالفعل خلال هذه الفترة !"
-                ], 422);
+                if ($overlap) {
+                    $vLabel = match ($vKey) {
+                        'annual' => 'دورية',
+                        'sick' => 'مرضية',
+                        'emergency' => 'طارئة',
+                        'special' => 'خاصة',
+                        default => 'أخرى'
+                    };
+                    return response()->json([
+                        'success' => false,
+                        'message' => "عفواً، الفرد لديه أجازة ($vLabel) سارية بالفعل خلال هذه الفترة !"
+                    ], 422);
+                }
             }
         }
 
@@ -307,8 +318,8 @@ class VacationController extends Controller
         $request->validate([
             'personId' => 'required|exists:personnel,id',
             'type' => 'required|in:annual,sick,emergency,special',
-            'fromDate' => 'required|date',
-            'toDate' => 'required|date|after_or_equal:fromDate',
+            'fromDate' => 'nullable|date',
+            'toDate' => 'nullable|date',
             'notes' => 'nullable|string',
         ]);
 
@@ -331,37 +342,39 @@ class VacationController extends Controller
             $targetConfig = $configs[$type];
             $targetLedgerId = $targetConfig['id'];
 
-            // Check for overlaps (excluding current entry)
-            foreach ($configs as $vKey => $vConfig) {
-                $vLedgerId = $vConfig['id'];
-                $fIdFrom = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $vConfig['from'])->value('id');
-                $fIdTo = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $vConfig['to'])->value('id');
+            // Check for overlaps (excluding current entry) - ONLY if both dates are provided
+            if ($newFrom && $newTo) {
+                foreach ($configs as $vKey => $vConfig) {
+                    $vLedgerId = $vConfig['id'];
+                    $fIdFrom = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $vConfig['from'])->value('id');
+                    $fIdTo = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $vConfig['to'])->value('id');
 
-                if (!$fIdFrom || !$fIdTo) continue;
+                    if (!$fIdFrom || !$fIdTo) continue;
 
-                $overlap = LedgerEntry::where('ledger_id', $vLedgerId)
-                    ->where('person_id', $personId)
-                    ->where('id', '!=', $id)
-                    ->whereHas('values', function ($q) use ($fIdFrom, $newTo) {
-                        $q->where('field_id', $fIdFrom)->whereDate('value_date', '<=', $newTo);
-                    })
-                    ->whereHas('values', function ($q) use ($fIdTo, $newFrom) {
-                        $q->where('field_id', $fIdTo)->whereDate('value_date', '>=', $newFrom);
-                    })
-                    ->exists();
+                    $overlap = LedgerEntry::where('ledger_id', $vLedgerId)
+                        ->where('person_id', $personId)
+                        ->where('id', '!=', $id)
+                        ->whereHas('values', function ($q) use ($fIdFrom, $newTo) {
+                            $q->where('field_id', $fIdFrom)->whereDate('value_date', '<=', $newTo);
+                        })
+                        ->whereHas('values', function ($q) use ($fIdTo, $newFrom) {
+                            $q->where('field_id', $fIdTo)->whereDate('value_date', '>=', $newFrom);
+                        })
+                        ->exists();
 
-                if ($overlap) {
-                    $vLabel = match ($vKey) {
-                        'annual' => 'دورية',
-                        'sick' => 'مرضية',
-                        'emergency' => 'طارئة',
-                        'special' => 'خاصة',
-                        default => 'أخرى'
-                    };
-                    return response()->json([
-                        'success' => false,
-                        'message' => "عفواً، الفرد لديه أجازة ($vLabel) سارية بالفعل خلال هذه الفترة !"
-                    ], 422);
+                    if ($overlap) {
+                        $vLabel = match ($vKey) {
+                            'annual' => 'دورية',
+                            'sick' => 'مرضية',
+                            'emergency' => 'طارئة',
+                            'special' => 'خاصة',
+                            default => 'أخرى'
+                        };
+                        return response()->json([
+                            'success' => false,
+                            'message' => "عفواً، الفرد لديه أجازة ($vLabel) سارية بالفعل خلال هذه الفترة !"
+                        ], 422);
+                    }
                 }
             }
 

@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use App\Events\LedgerEntryCreated;
 use App\Events\LedgerEntryUpdated;
 use App\Events\LedgerEntryDeleted;
@@ -22,15 +23,34 @@ class LedgersController extends Controller
     use HasReminders;
     public function index()
     {
-        $ledgers = LedgerDefinition::with(['fields'])->withCount('entries')->get();
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+        $ledgers = LedgerDefinition::with(['fields'])->withCount(['entries' => function($q) use ($defaultDeptId) {
+            if ($defaultDeptId) {
+                $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                    $pq->where('department_id', $defaultDeptId);
+                });
+            }
+        }])->get();
+
         return Inertia::render('dashboard/ledgers/grid', [
             'ledgers' => $ledgers
         ]);
     }
     public function all(Request $request)
     {
-        $query = LedgerDefinition::withCount('entries')->with(['fields' => function($q) {
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+        $query = LedgerDefinition::with(['fields' => function($q) {
             $q->orderBy('sort_order');
+        }])->withCount(['entries' => function($q) use ($defaultDeptId) {
+            if ($defaultDeptId) {
+                $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                    $pq->where('department_id', $defaultDeptId);
+                });
+            }
         }]);
         
         // Apply search filter
@@ -56,6 +76,14 @@ class LedgersController extends Controller
             return redirect()->route('promotions.index', request()->query());
         }
 
+        if ($id === 'complaints-ledger' && !request()->routeIs('reports.complaints')) {
+            return redirect()->route('reports.complaints', request()->query());
+        }
+
+        if ($id === 'judicial-follow-up-ledger' && !request()->routeIs('reports.judicial')) {
+            return redirect()->route('reports.judicial', request()->query());
+        }
+
         $ledger = LedgerDefinition::with(['fields' => function($q) {
             $q->orderBy('sort_order');
         }])->findOrFail($id);
@@ -68,9 +96,18 @@ class LedgersController extends Controller
     {
         $category = urldecode($category);
         
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
         // Get ledgers in this category
         $ledgers = LedgerDefinition::with(['fields'])
-            ->withCount('entries')
+            ->withCount(['entries' => function($q) use ($defaultDeptId) {
+                if ($defaultDeptId) {
+                    $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    });
+                }
+            }])
             ->where('category', $category)
             ->orWhere(function($q) use ($category) {
                 if ($category === 'عام') {
@@ -80,7 +117,13 @@ class LedgersController extends Controller
             ->get();
 
         // Get all categories for navigation
-        $allLedgers = LedgerDefinition::withCount('entries')->get();
+        $allLedgers = LedgerDefinition::withCount(['entries' => function($q) use ($defaultDeptId) {
+            if ($defaultDeptId) {
+                $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                    $pq->where('department_id', $defaultDeptId);
+                });
+            }
+        }])->get();
         $categories = $allLedgers->groupBy(function($ledger) {
             return $ledger->category ?: 'عام';
         })->map(function($group, $catName) {
@@ -98,45 +141,21 @@ class LedgersController extends Controller
         ]);
     }
 
-    public function getWeaponsBanCounts($id)
-    {
-        try {
-            $ledger = LedgerDefinition::with('fields')->findOrFail($id);
-            $today = date('Y-m-d');
-            $liftDateField = $ledger->fields->where('key', 'liftDate')->first();
-            
-            if (!$liftDateField) {
-                return response()->json(['active' => 0, 'archive' => 0]);
-            }
-
-            // Get unique person's latest entry count in one pass using subqueries
-            $counts = DB::table('ledger_entries as le')
-                ->where('le.ledger_id', $id)
-                ->whereNotNull('le.person_id')
-                ->whereIn('le.id', function($q) use ($id) {
-                    $q->selectRaw('MAX(id)')->from('ledger_entries')->where('ledger_id', $id)->whereNotNull('person_id')->groupBy('person_id');
-                })
-                ->selectRaw("
-                    COUNT(CASE WHEN NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = le.id AND v.field_id = {$liftDateField->id} AND v.value_date <= '{$today}' AND v.value_date IS NOT NULL) THEN 1 END) as active,
-                    COUNT(CASE WHEN EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = le.id AND v.field_id = {$liftDateField->id} AND v.value_date <= '{$today}' AND v.value_date IS NOT NULL) THEN 1 END) as archive
-                ")
-                ->first();
-
-            return response()->json([
-                'total' => ($counts->active ?? 0) + ($counts->archive ?? 0),
-                'active' => (int)($counts->active ?? 0),
-                'archive' => (int)($counts->archive ?? 0)
-            ]);
-        } catch (\Exception $e) {
-            return response()->json(['active' => 0, 'archive' => 0, 'error' => $e->getMessage()]);
-        }
-    }
 
     public function getEntriesCount(Request $request, $id)
     {
         try {
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
             $query = LedgerEntry::query()->where('ledger_id', $id);
+
+            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+            if ($defaultDeptId) {
+                $query->whereHas('person', function($q) use ($defaultDeptId) {
+                    $q->where('department_id', $defaultDeptId);
+                });
+            }
 
             // Apply field filters (Optimized with subqueries)
             if ($request->has('field_filters')) {
@@ -166,7 +185,14 @@ class LedgersController extends Controller
             }
 
             $count = $query->count();
-            $maxSerial = LedgerEntry::where('ledger_id', $id)->max('serial_number') ?? 0;
+
+            $maxSerialQuery = LedgerEntry::where('ledger_id', $id);
+            if ($defaultDeptId) {
+                 $maxSerialQuery->whereHas('person', function($q) use ($defaultDeptId) {
+                    $q->where('department_id', $defaultDeptId);
+                });
+            }
+            $maxSerial = $maxSerialQuery->max('serial_number') ?? 0;
             
             return response()->json([
                 'success' => true,
@@ -182,20 +208,66 @@ class LedgersController extends Controller
         }
     }
 
+    public function getLedgerStatusCounts(Request $request, $id)
+    {
+        try {
+            $ledger = LedgerDefinition::with(['fields'])->findOrFail($id);
+            $activeCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', false);
+            $archiveCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', true);
+
+            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+            if ($defaultDeptId) {
+                $activeCountQuery->whereHas('person', function($q) use ($defaultDeptId) {
+                    $q->where('department_id', $defaultDeptId);
+                });
+                $archiveCountQuery->whereHas('person', function($q) use ($defaultDeptId) {
+                    $q->where('department_id', $defaultDeptId);
+                });
+            }
+
+            if ($request->has('person_id') && !empty($request->input('person_id'))) {
+                $pid = $request->input('person_id');
+                $activeCountQuery->where('person_id', $pid);
+                $archiveCountQuery->where('person_id', $pid);
+            }
+
+            $activeCount = $activeCountQuery->count();
+            $archiveCount = $archiveCountQuery->count();
+
+            return response()->json([
+                'active' => $activeCount,
+                'archive' => $archiveCount,
+                'total' => $activeCount + $archiveCount
+            ]);
+        } catch (\Exception $e) {
+            \Log::error($e);
+            return response()->json(['active' => 0, 'archive' => 0, 'total' => 0, 'error' => $e->getMessage()], 500);
+        }
+    }
+
     public function getEntries(Request $request, $id)
     {
         try {
             $ledger = LedgerDefinition::with(['fields' => function($q) { $q->orderBy('sort_order'); }])->findOrFail($id);
             $today = date('Y-m-d');
             
+            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
             // Build Base Query with Joins for Speed (Person data often needed for sorting/searching)
             $query = LedgerEntry::query()
                 ->where('ledger_id', $id)
-                ->leftJoin('personnel', 'ledger_entries.person_id', '=', 'personnel.id')
+                ->join('personnel', 'ledger_entries.person_id', '=', 'personnel.id') // Changed to inner join to enforce personnel existence and filter
                 ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
                 ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
                 ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
                 ->select('ledger_entries.*', 'personnel.name as person_name', 'personnel.police_number as person_police_number', 'ranks.title as person_rank_title', 'departments.name as person_department_name', 'sub_departments.name as person_sub_department_name');
+
+            if ($defaultDeptId) {
+                $query->where('personnel.department_id', $defaultDeptId);
+            }
 
             // 1. Dynamic Column Subqueries - Flatten Values for Zero N+1 Lookups
             foreach ($ledger->fields as $field) {
@@ -209,18 +281,14 @@ class LedgersController extends Controller
                 $query->selectRaw("(SELECT {$column} FROM ledger_entry_values WHERE entry_id = ledger_entries.id AND field_id = {$field->id} LIMIT 1) as `f_{$field->key}`");
             }
 
-            // Filter by Active/Archive for Weapons Ban Ledgers
-            if (str_contains($id, 'weapons-ban-') && $request->has('filter_by_status') && $request->input('filter_by_status') == 'true') {
-                $liftDateField = $ledger->fields->where('key', 'liftDate')->first();
-                $query->whereIn('ledger_entries.id', function($q) use ($id) {
-                    $q->selectRaw('MAX(id)')->from('ledger_entries')->where('ledger_id', $id)->whereNotNull('person_id')->groupBy('person_id');
-                });
 
-                if ($request->has('archived') && $request->input('archived') == 'true') {
-                    $query->whereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$liftDateField->id} AND v.value_date <= '{$today}' AND v.value_date IS NOT NULL)");
-                } else {
-                    $query->whereRaw("NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$liftDateField->id} AND v.value_date <= '{$today}' AND v.value_date IS NOT NULL)");
-                }
+            $status = $request->input('status');
+            $today = date('Y-m-d');
+
+            if ($status === 'archive') {
+                $query->where('ledger_entries.is_archived', true);
+            } else {
+                $query->where('ledger_entries.is_archived', false);
             }
 
             // Filter by active_today
@@ -250,8 +318,74 @@ class LedgersController extends Controller
                     } else {
                         $query->where('ledger_entries.person_id', $pid);
                     }
+                } elseif ($id === 'incentive-bonuses-ledger') {
+                    // For incentive bonuses + person filter
+                    $query->where('ledger_entries.person_id', $pid);
+                    
+                    // If show_all is requested (e.g. for history popup), don't aggregate
+                    if (!$request->has('show_all')) {
+                        $bonusDateField = $ledger->fields->where('key', 'bonusGrantDate')->first();
+                        if ($bonusDateField) {
+                            $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+                            $yearFn = $isSqlite ? "strftime('%Y', v2.value_date)" : "YEAR(v2.value_date)";
+                            $concatFn = $isSqlite ? "GROUP_CONCAT({$yearFn}, ' - ')" : "GROUP_CONCAT({$yearFn} ORDER BY v2.value_date ASC SEPARATOR ' - ')";
+
+                            $query->selectRaw("(SELECT {$concatFn} 
+                                                FROM ledger_entries le2 
+                                                JOIN ledger_entry_values v2 ON le2.id = v2.entry_id 
+                                                WHERE le2.ledger_id = 'incentive-bonuses-ledger' 
+                                                AND le2.person_id = {$pid}
+                                                AND v2.field_id = {$bonusDateField->id}) as bonus_history");
+
+                            $query->selectRaw("(SELECT COUNT(*) 
+                                                FROM ledger_entries le2 
+                                                JOIN ledger_entry_values v2 ON le2.id = v2.entry_id 
+                                                WHERE le2.ledger_id = 'incentive-bonuses-ledger' 
+                                                AND le2.person_id = {$pid}
+                                                AND v2.field_id = {$bonusDateField->id}) as bonus_count");
+
+                            // Show ONLY the latest entry (one row per person) when grouping
+                            $query->whereIn('ledger_entries.id', function($sub) use ($id, $pid) {
+                                $sub->selectRaw('MAX(id)')
+                                    ->from('ledger_entries')
+                                    ->where('ledger_id', $id)
+                                    ->where('person_id', $pid);
+                            });
+                        }
+                    }
                 } else {
                     $query->where('ledger_entries.person_id', $pid);
+                }
+            } elseif ($id === 'incentive-bonuses-ledger' && !$request->has('active_today')) {
+                // SPECIAL GROUPING: Show only one row per person with aggregated history
+                $bonusDateField = $ledger->fields->where('key', 'bonusGrantDate')->first();
+                if ($bonusDateField) {
+                    $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+                    $yearFn = $isSqlite ? "strftime('%Y', v2.value_date)" : "YEAR(v2.value_date)";
+                    $concatFn = $isSqlite ? "GROUP_CONCAT({$yearFn}, ' - ')" : "GROUP_CONCAT({$yearFn} ORDER BY v2.value_date ASC SEPARATOR ' - ')";
+
+                    // Subquery to get consolidated history
+                    $query->selectRaw("(SELECT {$concatFn} 
+                                        FROM ledger_entries le2 
+                                        JOIN ledger_entry_values v2 ON le2.id = v2.entry_id 
+                                        WHERE le2.ledger_id = 'incentive-bonuses-ledger' 
+                                        AND (le2.person_id = ledger_entries.person_id OR (le2.person_id IS NULL AND le2.id = ledger_entries.id))
+                                        AND v2.field_id = {$bonusDateField->id}) as bonus_history");
+                    
+                    $query->selectRaw("(SELECT COUNT(*) 
+                                        FROM ledger_entries le2 
+                                        JOIN ledger_entry_values v2 ON le2.id = v2.entry_id 
+                                        WHERE le2.ledger_id = 'incentive-bonuses-ledger' 
+                                        AND (le2.person_id = ledger_entries.person_id OR (le2.person_id IS NULL AND le2.id = ledger_entries.id))
+                                        AND v2.field_id = {$bonusDateField->id}) as bonus_count");
+
+                    // Filter to show ONLY the latest entry for each distinct person/individual
+                    $query->whereIn('ledger_entries.id', function($sub) use ($id) {
+                        $sub->selectRaw('MAX(id)')
+                            ->from('ledger_entries')
+                            ->where('ledger_id', $id)
+                            ->groupBy(DB::raw('COALESCE(person_id, id)'));
+                    });
                 }
             }
 
@@ -328,6 +462,8 @@ class LedgersController extends Controller
                 ->addColumn('person_name_full', fn($entry) => $entry->person_name ? ($entry->person_rank_title . ' / ' . $entry->person_name) : '-')
                 ->addColumn('person_department_name', fn($entry) => $entry->person_department_name ?? '-')
                 ->addColumn('person_sub_department_name', fn($entry) => $entry->person_sub_department_name ?? '-')
+                ->addColumn('bonus_history', fn($entry) => $entry->bonus_history ?? '-')
+                ->addColumn('bonus_count', fn($entry) => $entry->bonus_count ?? 0)
                 ->order(function ($query) use ($request, $ledger) {
                     if ($request->has('order')) {
                         $order = $request->input('order')[0];
@@ -366,10 +502,38 @@ class LedgersController extends Controller
                 });
             }
 
-            return $dataTable->rawColumns(['action'])->make(true);
+            // Calculate Counts for Badges (SARIYA vs ARCHIVE)
+            $activeCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', false);
+            $archiveCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', true);
+
+            if ($defaultDeptId) {
+                $activeCountQuery->whereHas('person', function($q) use ($defaultDeptId) {
+                    $q->where('department_id', $defaultDeptId);
+                });
+                $archiveCountQuery->whereHas('person', function($q) use ($defaultDeptId) {
+                    $q->where('department_id', $defaultDeptId);
+                });
+            }
+
+            // Apply person filter if present
+            if ($request->has('person_id') && !empty($request->input('person_id'))) {
+                $pid = $request->input('person_id');
+                $activeCountQuery->where('person_id', $pid);
+                $archiveCountQuery->where('person_id', $pid);
+            }
+
+            $activeCount = $activeCountQuery->count();
+            $archiveCount = $archiveCountQuery->count();
+
+            return $dataTable->rawColumns(['action'])->with([
+                'counts' => [
+                    'active' => $activeCount,
+                    'archive' => $archiveCount
+                ]
+            ])->make(true);
 
         } catch (\Exception $e) {
-            \Log::error($e);
+            \Illuminate\Support\Facades\Log::error($e);
             return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
         }
     }
@@ -575,6 +739,9 @@ class LedgersController extends Controller
             if (array_key_exists('notes', $data)) {
                 $updateData['notes'] = $data['notes'];
             }
+            if (array_key_exists('is_archived', $data)) {
+                $updateData['is_archived'] = (bool)$data['is_archived'];
+            }
             if (!empty($updateData)) {
                 $entry->update($updateData);
             }
@@ -590,8 +757,21 @@ class LedgersController extends Controller
                 }
             }
 
-            // Delete existing values and create new ones
-            LedgerEntryValue::where('entry_id', $entry->id)->delete();
+            // Delete ONLY existing values for the fields provided in the request
+            // to allow for partial updates without data loss.
+            $providedFields = array_keys($data);
+            $fieldIdsToUpdate = [];
+            foreach ($providedFields as $key) {
+                if (isset($fieldMap[$key])) {
+                    $fieldIdsToUpdate[] = $fieldMap[$key]['id'];
+                }
+            }
+
+            if (!empty($fieldIdsToUpdate)) {
+                LedgerEntryValue::where('entry_id', $entry->id)
+                    ->whereIn('field_id', $fieldIdsToUpdate)
+                    ->delete();
+            }
 
             foreach ($data as $key => $value) {
                 if ($key !== 'serialNumber' && $key !== 'entryId' && $key !== 'createdAt' && isset($fieldMap[$key])) {
@@ -741,7 +921,7 @@ class LedgersController extends Controller
         }
     }
 
-    public function exportEntries($id)
+    public function exportEntries(Request $request, $id)
     {
         try {
             $ledger = LedgerDefinition::with(['fields' => function($q) {
@@ -749,6 +929,22 @@ class LedgersController extends Controller
             }, 'entries' => function($q) {
                 $q->with('values');
             }])->findOrFail($id);
+
+            $today = date('Y-m-d');
+            $endKeys = ['returnDate', 'endDate', 'toDate', 'durationTo', 'returnToWorkDate', 'delegationTo', 'secondmentEndDate', 'renewalDate', 'liftDate'];
+            $archiveField = $ledger->fields->whereIn('key', $endKeys)->first();
+            $valCol = 'value_string';
+            $emptyCheck = "";
+
+            if ($archiveField) {
+                $valCol = match (strtolower((string)$archiveField->type)) {
+                    'number', 'currency', 'float', 'integer' => 'value_number',
+                    'date' => 'value_date',
+                    'boolean' => 'value_boolean',
+                    default => 'value_string',
+                };
+                $emptyCheck = ($valCol === 'value_string') ? " AND v.{$valCol} != ''" : "";
+            }
 
             $data = $ledger->entries->map(function($entry) use ($ledger) {
                 $row = [
@@ -766,13 +962,54 @@ class LedgersController extends Controller
                 return $row;
             });
 
+            // Calculate Counts for Badges
+            $activeCountQuery = LedgerEntry::where('ledger_id', $id);
+            $archiveCountQuery = LedgerEntry::where('ledger_id', $id);
+
+            // Apply shared filters (person_id, active_today)
+            if ($request->has('person_id') && !empty($request->input('person_id'))) {
+                $activeCountQuery->where('person_id', $request->person_id);
+                $archiveCountQuery->where('person_id', $request->person_id);
+            }
+            
+            if ($request->has('active_today') && $request->input('active_today') == 'true') {
+                 $activeCountQuery->where('ledger_entries.person_id', '>', 0);
+                 $archiveCountQuery->where('ledger_entries.person_id', '>', 0);
+            }
+
+            // Status Logic for Counts
+            $activeCountQuery->where('is_archived', false);
+            if ($archiveField) {
+                $activeCountQuery->whereRaw("NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$archiveField->id} AND (v.{$valCol} < '{$today}' AND v.{$valCol} IS NOT NULL{$emptyCheck}))");
+            }
+
+            if ($archiveField) {
+                $archiveCountQuery->where(function($q) use ($archiveField, $today, $valCol, $emptyCheck) {
+                    $q->where('is_archived', true)
+                      ->orWhereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$archiveField->id} AND (v.{$valCol} < '{$today}' AND v.{$valCol} IS NOT NULL{$emptyCheck}))");
+                });
+            } else {
+                $archiveCountQuery->where('is_archived', true);
+            }
+
+            $activeCount = $activeCountQuery->count();
+            $archiveCount = $archiveCountQuery->count();
+
+            $totalData = $ledger->entries->count();
+            $totalFiltered = $data->count();
+
             return response()->json([
-                'success' => true,
-                'ledger_id' => $ledger->id,
-                'ledger_name' => $ledger->name,
-                'entries' => $data,
+                "draw"            => intval($request->input('draw', 1)),
+                "recordsTotal"    => intval($totalData),
+                "recordsFiltered" => intval($totalFiltered),
+                "data"            => $data,
+                "counts"          => [
+                    "active" => $activeCount,
+                    "archive" => $archiveCount
+                ]
             ]);
         } catch (\Exception $e) {
+            \Log::error('Export error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'حدث خطأ أثناء تصدير البيانات: ' . $e->getMessage(),
@@ -955,9 +1192,19 @@ class LedgersController extends Controller
             }])->findOrFail('alimony-ledger');
 
             // Get all persons who have entries in alimony-ledger
-            $personIds = LedgerEntry::where('ledger_id', 'alimony-ledger')
-                ->whereNotNull('person_id')
-                ->distinct()
+            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+            $personIdsQuery = LedgerEntry::where('ledger_id', 'alimony-ledger')
+                ->whereNotNull('person_id');
+            
+            if ($defaultDeptId) {
+                $personIdsQuery->whereHas('person', function($q) use ($defaultDeptId) {
+                    $q->where('department_id', $defaultDeptId);
+                });
+            }
+
+            $personIds = $personIdsQuery->distinct()
                 ->pluck('person_id');
 
             $personnel = Personnel::whereIn('id', $personIds)
@@ -1020,35 +1267,72 @@ class LedgersController extends Controller
         ]);
     }
 
-    public function diseaseReportingReportData()
+    public function diseaseReportingReportData(Request $request)
     {
         try {
             $ledger = LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }])->findOrFail('disease-reporting-ledger');
 
-            // Get all persons who have entries in disease-reporting-ledger
-            $personIds = LedgerEntry::where('ledger_id', 'disease-reporting-ledger')
-                ->whereNotNull('person_id')
-                ->distinct()
+            $status = $request->input('status', 'active');
+            $today = date('Y-m-d');
+            $archiveField = $ledger->fields->where('key', 'returnToWorkDate')->first();
+
+            // Get all unique person IDs in this ledger
+            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+            $personIdsQuery = LedgerEntry::where('ledger_id', 'disease-reporting-ledger')
+                ->whereNotNull('person_id');
+
+            if ($defaultDeptId) {
+                $personIdsQuery->whereHas('person', function($q) use ($defaultDeptId) {
+                    $q->where('department_id', $defaultDeptId);
+                });
+            }
+
+            $personIds = $personIdsQuery->distinct()
                 ->pluck('person_id');
+
+            $activeCount = 0;
+            $archiveCount = 0;
 
             $personnel = Personnel::whereIn('id', $personIds)
                 ->with(['rank', 'subDepartment'])
                 ->get()
-                ->map(function ($person) use ($ledger) {
-                    $entries = LedgerEntry::where('ledger_id', 'disease-reporting-ledger')
+                ->map(function ($person) use ($ledger, $status, $today, $archiveField, &$activeCount, &$archiveCount) {
+                    $allEntries = LedgerEntry::where('ledger_id', 'disease-reporting-ledger')
                         ->where('person_id', $person->id)
                         ->with('values.field')
-                        ->orderBy('id', 'desc') // Latest first as requested
+                        ->orderBy('id', 'desc')
                         ->get();
 
-                    $formattedEntries = $entries->map(function ($entry) use ($ledger) {
+                    $latestEntry = $allEntries->first();
+                    if (!$latestEntry) return null;
+
+                    // Determine if latest entry is archived
+                    $isArchived = $latestEntry->is_archived;
+                    if (!$isArchived && $archiveField) {
+                        $endVal = $latestEntry->values->firstWhere('field_id', $archiveField->id);
+                        if ($endVal && $endVal->value_date && $endVal->value_date->format('Y-m-d') <= $today) {
+                            $isArchived = true;
+                        }
+                    }
+
+                    if ($isArchived) $archiveCount++; else $activeCount++;
+
+                    // Filter based on status for the returned list
+                    if ($status === 'active' && $isArchived) return null;
+                    if ($status === 'archive' && !$isArchived) return null;
+
+                    // Format entries for history
+                    $formattedEntries = $allEntries->map(function ($entry) use ($ledger) {
                         $data = [
                             'id' => $entry->id,
                             'serialNumber' => $entry->serial_number,
                             'notes' => $entry->notes,
                             'created_at' => $entry->created_at?->format('Y-m-d'),
+                            'is_archived' => $entry->is_archived,
                         ];
                         foreach ($ledger->fields as $field) {
                             $value = $entry->values->firstWhere('field_id', $field->id);
@@ -1060,24 +1344,29 @@ class LedgersController extends Controller
                         return $data;
                     });
 
-                    // The latest entry (index 0) will be used for display
-                    $latestEntry = $formattedEntries->first();
+                    $latestEntryData = $formattedEntries->first();
 
-                    return array_merge($latestEntry, [
+                    return array_merge($latestEntryData, [
                         'person_id_real' => $person->id,
                         'name' => $person->name,
                         'police_number' => $person->police_number,
                         'rank' => $person->rank ? ['title' => $person->rank->title] : null,
                         'sub_department' => $person->subDepartment ? ['name' => $person->subDepartment->name] : null,
-                        'entries_count' => $entries->count(),
+                        'entries_count' => $allEntries->count(),
                         'all_entries' => $formattedEntries,
-                        'latest_entry_id' => $latestEntry['id'] ?? null,
+                        'latest_entry_id' => $latestEntry->id,
+                        'is_archived_actual' => $isArchived,
                     ]);
-                });
+                })->filter()->values();
 
             return response()->json([
                 'personnel' => $personnel,
                 'fields' => $ledger->fields,
+                'counts' => [
+                    'active' => $activeCount,
+                    'archive' => $archiveCount,
+                    'total' => $activeCount + $archiveCount
+                ]
             ]);
         } catch (\Exception $e) {
             return response()->json(['error' => $e->getMessage()], 500);
@@ -1089,98 +1378,226 @@ class LedgersController extends Controller
         $ledger = LedgerDefinition::with(['fields' => function($q) {
             $q->orderBy('sort_order');
         }])->findOrFail('medical-decisions-ledger');
-
+ 
         return Inertia::render('dashboard/ledgers/MedicalActiveReport', [
             'ledger' => $ledger,
         ]);
     }
 
-    public function medicalActiveReportData()
+    public function medicalActiveReportData(Request $request)
     {
         try {
             $ledger = LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }])->findOrFail('medical-decisions-ledger');
 
-            $renewalField = $ledger->fields->where('key', 'renewalDate')->first();
+            $status = $request->input('status', 'active');
+            $search = $request->input('search');
             $today = date('Y-m-d');
+            $renewalField = $ledger->fields->where('key', 'renewalDate')->first();
 
-            // Get the latest entry ID for each person in this ledger
-            $latestEntryIds = \App\Models\LedgerEntry::where('ledger_id', 'medical-decisions-ledger')
-                ->whereNotNull('person_id')
-                ->select(\DB::raw('MAX(id) as max_id'))
-                ->groupBy('person_id')
-                ->pluck('max_id');
+            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-            $query = \App\Models\LedgerEntry::whereIn('id', $latestEntryIds)
-                ->with(['person.rank', 'person.subDepartment', 'values.field']);
+            $personnelQuery = Personnel::query()
+                ->whereHas('ledgerEntries', function($q) {
+                    $q->where('ledger_id', 'medical-decisions-ledger');
+                })
+                ->with(['rank', 'subDepartment']);
 
-            // Filter for active only: renewalDate >= today OR renewalDate is NULL
-            if ($renewalField) {
-                $query->whereRaw("NOT EXISTS (
-                    SELECT 1 FROM ledger_entry_values v 
-                    WHERE v.entry_id = ledger_entries.id 
-                    AND v.field_id = {$renewalField->id} 
-                    AND v.value_date < '{$today}' 
-                    AND v.value_date IS NOT NULL
-                )");
+            if ($defaultDeptId) {
+                $personnelQuery->where('department_id', $defaultDeptId);
             }
 
-            $entries = $query->get()->map(function($entry) use ($ledger, $today) {
-                $data = [
-                    'id' => $entry->id,
-                    'person_id' => $entry->person_id,
-                    'person_name' => $entry->person?->name,
-                    'person_police_number' => $entry->person?->police_number,
-                    'person_rank' => $entry->person?->rank?->title,
-                    'person_sub_dept' => $entry->person?->subDepartment?->name,
-                    'serialNumber' => $entry->serial_number,
-                ];
+            if ($search) {
+                $personnelQuery->where(function($q) use ($search) {
+                    $q->where('name', 'LIKE', "%{$search}%")
+                      ->orWhere('police_number', 'LIKE', "%{$search}%");
+                });
+            }
 
-                foreach ($ledger->fields as $field) {
-                    $value = $entry->values->firstWhere('field_id', $field->id);
-                    $data[$field->key] = $value ? $this->getFieldValue($value, $field) : null;
-                }
+            $personnelList = $personnelQuery->get();
+            $personIds = $personnelList->pluck('id');
 
-                // Fallback for legacy DB schema: use announcementDate if lastDecisionDate is missing
-                if (empty($data['lastDecisionDate']) && !empty($data['announcementDate'])) {
-                    $data['lastDecisionDate'] = $data['announcementDate'];
-                }
-                
-                // Fallback for legacy DB schema: default duration to 6 months
-                if (empty($data['decisionDuration'])) {
-                    $data['decisionDuration'] = 6;
-                }
+            // Pre-fetch all entries to avoid N+1
+            $allEntriesByPerson = LedgerEntry::where('ledger_id', 'medical-decisions-ledger')
+                ->whereIn('person_id', $personIds)
+                ->with('values.field')
+                ->orderBy('id', 'desc')
+                ->get()
+                ->groupBy('person_id');
 
-                // Auto-calculate renewalDate if renewalDate is null/empty but we have lastDecisionDate and duration
-                if (empty($data['renewalDate']) && !empty($data['lastDecisionDate']) && !empty($data['decisionDuration'])) {
-                    try {
-                        $startDate = new \DateTime($data['lastDecisionDate']);
-                        $duration = (int)$data['decisionDuration'];
-                        $startDate->modify("+{$duration} months");
-                        $data['renewalDate'] = $startDate->format('d-m-Y');
-                        $data['lastDecisionDate'] = $startDate->format('d-m-Y');
-                    } catch (\Exception $e) {
-                        // Keep as null if calculation fails
+            $activeCountTotal = 0;
+            $archiveCountTotal = 0;
+
+            // We need counts for ALL matching personnel (ignoring current tab status)
+            // But wait, the original code calculates counts based on all unique people who EVER had an entry.
+            // If we filter by search, the counts should probably reflect the search too?
+            // Actually, usually counts in tabs like "Active (5) | Archive (10)" should reflect the search result.
+
+            $processedPersonnel = $personnelList->map(function ($person) use ($ledger, $status, $today, $allEntriesByPerson, &$activeCountTotal, &$archiveCountTotal) {
+                $allEntries = $allEntriesByPerson->get($person->id) ?: collect();
+                $latestEntry = $allEntries->first();
+                if (!$latestEntry) return null;
+
+                // Format ALL entries for history
+                $formattedEntries = $allEntries->map(function ($entry) use ($ledger, $today) {
+                    $data = [
+                        'id' => $entry->id,
+                        'serialNumber' => $entry->serial_number,
+                        'notes' => $entry->notes,
+                        'created_at' => $entry->created_at?->format('Y-m-d'),
+                        'is_archived' => $entry->is_archived,
+                    ];
+
+                    foreach ($ledger->fields as $field) {
+                        $value = $entry->values->firstWhere('field_id', $field->id);
+                        $data[$field->key] = $value ? $this->getFieldValue($value, $field) : null;
                     }
+
+                    // Fallbacks for legacy
+                    if (empty($data['lastDecisionDate']) && !empty($data['announcementDate'])) {
+                        $data['lastDecisionDate'] = $data['announcementDate'];
+                    }
+                    if (empty($data['decisionDuration'])) {
+                        $data['decisionDuration'] = 6;
+                    }
+                    if (empty($data['renewalDate']) && !empty($data['lastDecisionDate']) && !empty($data['decisionDuration'])) {
+                        try {
+                            $startDate = new \DateTime($data['lastDecisionDate']);
+                            $duration = (int)$data['decisionDuration'];
+                            $startDate->modify("+{$duration} months");
+                            $data['renewalDate'] = $startDate->format('Y-m-d');
+                        } catch (\Exception $e) {}
+                    }
+                    
+                    return $data;
+                });
+
+                // Determine if latest entry is archived
+                $latestEntryData = $formattedEntries->first();
+                $isArchived = $latestEntry->is_archived;
+                
+                if (!$isArchived && !empty($latestEntryData['renewalDate'])) {
+                    try {
+                        $rDate = new \DateTime($latestEntryData['renewalDate']);
+                        if ($rDate->format('Y-m-d') < $today) {
+                            $isArchived = true;
+                        }
+                    } catch(\Exception $e) {}
                 }
 
-                return $data;
-            });
+                if ($isArchived) $archiveCountTotal++; else $activeCountTotal++;
 
-            // Re-filter for active only after calculation (if not already handled)
-            $entries = $entries->filter(function($item) use ($today) {
-                if (empty($item['renewalDate'])) return true; // Still active if no renewal date set
-                return $item['renewalDate'] >= $today;
-            })->values();
+                // Filter based on status for the returned list
+                if ($status === 'active' && $isArchived) return null;
+                if ($status === 'archive' && !$isArchived) return null;
+
+                return array_merge($latestEntryData, [
+                    'person_id_real' => $person->id,
+                    'name' => $person->name,
+                    'police_number' => $person->police_number,
+                    'rank' => $person->rank ? ['title' => $person->rank->title] : null,
+                    'sub_department' => $person->subDepartment ? ['name' => $person->subDepartment->name] : null,
+                    'entries_count' => $allEntries->count(),
+                    'all_entries' => $formattedEntries,
+                    'latest_entry_id' => $latestEntry->id,
+                    'is_archived_actual' => $isArchived,
+                ]);
+            })->filter()->values();
 
             return response()->json([
                 'success' => true,
-                'data' => $entries,
-                'fields' => $ledger->fields
+                'data' => $processedPersonnel,
+                'fields' => $ledger->fields,
+                'counts' => [
+                    'active' => $activeCountTotal,
+                    'archive' => $archiveCountTotal,
+                    'total' => $activeCountTotal + $archiveCountTotal
+                ]
             ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+        }
+    }
+
+    public function incentiveBonusesReport()
+    {
+        $ledger = \App\Models\LedgerDefinition::with(['fields' => function($q) {
+            $q->orderBy('sort_order');
+        }])->findOrFail('incentive-bonuses-ledger');
+
+        return Inertia::render('dashboard/ledgers/IncentiveBonusesReport', [
+            'ledger' => $ledger,
+        ]);
+    }
+
+    public function incentiveBonusesReportData()
+    {
+        try {
+            $ledger = \App\Models\LedgerDefinition::where('id', 'incentive-bonuses-ledger')
+                ->with(['fields' => function($q) { $q->orderBy('sort_order'); }])
+                ->firstOrFail();
+            
+            $bonusDateField = $ledger->fields->where('key', 'bonusGrantDate')->first();
+
+            // Fetch all personnel with their collective incentive bonuses
+            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+            $personnelQuery = \App\Models\Personnel::with(['rank', 'subDepartment'])
+                ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id');
+
+            if ($defaultDeptId) {
+                $personnelQuery->where('personnel.department_id', $defaultDeptId);
+            }
+
+            $personnel = $personnelQuery->orderBy('ranks.id') // Primary sorting by rank
+                ->orderBy('personnel.name')
+                ->select('personnel.*')
+                ->get();
+
+            // If we don't have the bonusDateField, we should still return personnel but maybe with empty years
+            $bonusDateFieldId = $bonusDateField ? $bonusDateField->id : null;
+
+            // Get all incentive bonus entries
+            $entriesByPerson = \App\Models\LedgerEntry::where('ledger_id', 'incentive-bonuses-ledger')
+                ->whereNotNull('person_id')
+                ->with('values')
+                ->get()
+                ->groupBy('person_id');
+
+            $data = $personnel->map(function ($person) use ($entriesByPerson, $bonusDateFieldId) {
+                $entries = $entriesByPerson->get($person->id) ?: collect();
+                
+                // Sort by date then format to years
+                $years = $entries->map(function($entry) use ($bonusDateFieldId) {
+                    if (!$bonusDateFieldId) return null;
+                    $val = $entry->values->where('field_id', $bonusDateFieldId)->first();
+                    if ($val && ($val->value_date || $val->value_text)) {
+                        $dateStr = $val->value_date ?: $val->value_text;
+                        return date('Y', strtotime($dateStr));
+                    }
+                    return null;
+                })->filter()->sort()->values();
+
+                return [
+                    'id' => $person->id,
+                    'person_id_real' => $person->id,
+                    'name' => $person->name,
+                    'police_number' => $person->police_number,
+                    'rank' => $person->rank ? ['title' => $person->rank->title] : null,
+                    'rank_id' => $person->rank_id,
+                    'bonus_years' => $years,
+                ];
+            });
+
+            return response()->json([
+                'personnel' => $data,
+                'fields' => $ledger->fields,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
         }
     }
 }

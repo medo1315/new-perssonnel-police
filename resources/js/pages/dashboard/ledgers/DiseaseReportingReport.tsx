@@ -24,7 +24,10 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import axios from 'axios';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic, formatDateForInput } from '@/lib/utils';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
+import { CheckCircle2, History, RotateCw, Archive as ArchiveIcon, Search } from 'lucide-react';
 
 interface Props {
     ledger: any;
@@ -50,16 +53,25 @@ export default function DiseaseReportingReport({ ledger }: Props) {
     const [noteDialogOpen, setNoteDialogOpen] = useState(false);
     const [selectedNoteText, setSelectedNoteText] = useState("");
 
-    const fetchData = async () => {
+    // Tabs and counts
+    const [currentTab, setCurrentTab] = useState('active');
+    const [counts, setCounts] = useState({ active: 0, archive: 0, total: 0 });
+
+    // Archive dialog
+    const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
+    const [archivingEntryId, setArchivingEntryId] = useState<number | null>(null);
+
+    const fetchData = async (status = currentTab) => {
         setLoading(true);
         try {
-            const response = await fetch(route('ledgers.disease-reporting-report-data'), {
+            const response = await fetch(route('reports.disease.data', { status }), {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 credentials: 'include'
             });
             const data = await response.json();
             setPersonnel(data.personnel || []);
             setFields(data.fields || []);
+            setCounts(data.counts || { active: 0, archive: 0, total: 0 });
             return data.personnel || [];
         } catch (err) {
             console.error('Error fetching report:', err);
@@ -93,12 +105,16 @@ export default function DiseaseReportingReport({ ledger }: Props) {
             render: (data: any) => data?.name || '-',
         },
         {
+            title: 'تاريخ الإبلاغ', data: 'diseaseReportingDate', className: 'text-center font-bold text-blue-700',
+            render: (data: string) => formatDateArabic(data),
+        },
+        {
             title: 'التشخيص', data: 'medicalCommissionDiagnosis', className: 'text-center font-bold',
             render: (data: string) => data || '-',
         },
         {
-            title: 'ت. الإبلاغ', data: 'diseaseReportingDate', className: 'text-center',
-            render: (data: string) => data ? toArabicNumerals(data.split('-').reverse().join('-')) : '-',
+            title: 'تاريخ العودة', data: 'returnToWorkDate', className: 'text-center font-bold text-emerald-700',
+            render: (data: string) => formatDateArabic(data),
         },
         {
             title: 'السجل', data: 'entries_count', className: 'text-center',
@@ -107,6 +123,38 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                     ${toArabicNumerals(data || 0)} مرات
                 </button>`,
+        },
+        {
+            title: 'الإجراءات', data: null, orderable: false, className: 'text-center w-24',
+            render: (_: any, __: any, row: any) => {
+                const entryStr = JSON.stringify(row).replace(/'/g, "&apos;");
+                return `
+                <div class="flex items-center justify-center gap-1">
+                    <button class="main-edit-btn p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-all cursor-pointer" 
+                        data-entry='${entryStr}' 
+                        title="تعديل أحدث بلاغ">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                    </button>
+                    ${currentTab === 'active' ? `
+                    <button class="main-archive-btn p-2 text-emerald-600 hover:bg-emerald-50 rounded-xl transition-all cursor-pointer" 
+                        data-entry-id="${row.latest_entry_id}" 
+                        title="أرشفة البلاغ">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
+                    </button>
+                    ` : `
+                    <button class="main-unarchive-btn p-2 text-orange-600 hover:bg-orange-50 rounded-xl transition-all cursor-pointer" 
+                        data-entry-id="${row.latest_entry_id}" 
+                        title="إلغاء أرشفة البلاغ">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                    </button>
+                    `}
+                    <button class="main-delete-btn p-2 text-red-600 hover:bg-red-50 rounded-xl transition-all cursor-pointer" 
+                        data-entry-id="${row.latest_entry_id}" 
+                        title="حذف أحدث بلاغ">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                    </button>
+                </div>`;
+            }
         },
     ];
 
@@ -172,10 +220,56 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                 }
                 return;
             }
+
+            // Main Table Edit
+            const mainEditBtn = target.closest('.main-edit-btn');
+            if (mainEditBtn) {
+                const entryData = mainEditBtn.getAttribute('data-entry');
+                if (entryData) {
+                    try {
+                        const entry = JSON.parse(entryData.replace(/&apos;/g, "'"));
+                        handleEditEntry(entry);
+                    } catch (err) {
+                        console.error('Failed to parse main entry data', err);
+                    }
+                }
+                return;
+            }
+
+            // Main Table Delete
+            const mainDeleteBtn = target.closest('.main-delete-btn');
+            if (mainDeleteBtn) {
+                const entryId = mainDeleteBtn.getAttribute('data-entry-id');
+                if (entryId) {
+                    handleDeleteEntry(parseInt(entryId));
+                }
+                return;
+            }
+
+            // Main Table Archive
+            const mainArchiveBtn = target.closest('.main-archive-btn');
+            if (mainArchiveBtn) {
+                const entryId = mainArchiveBtn.getAttribute('data-entry-id');
+                if (entryId) {
+                    setArchivingEntryId(parseInt(entryId));
+                    setArchiveDialogOpen(true);
+                }
+                return;
+            }
+
+            // Main Table Unarchive
+            const mainUnarchiveBtn = target.closest('.main-unarchive-btn');
+            if (mainUnarchiveBtn) {
+                const entryId = mainUnarchiveBtn.getAttribute('data-entry-id');
+                if (entryId) {
+                    handleUnarchive(parseInt(entryId));
+                }
+                return;
+            }
         };
         document.addEventListener('click', handleClick);
         return () => document.removeEventListener('click', handleClick);
-    }, [personnel, selectedPerson]);
+    }, [personnel, selectedPerson, currentTab]);
 
     // Action Handlers
     const handleEditEntry = (entry: any) => {
@@ -216,10 +310,64 @@ export default function DiseaseReportingReport({ ledger }: Props) {
         }
     };
 
+    const handleArchive = async () => {
+        if (!archivingEntryId) return;
+        const today = formatDateForInput(new Date());
+
+        try {
+            const res = await axios.get(route('ledgers.entries.show', { id: 'disease-reporting-ledger', entryId: archivingEntryId }));
+            if (res.data) {
+                const entryData = res.data;
+                const valuesMap: any = {};
+                // returnToWorkDate is the field key that makes it archived if it's past
+                valuesMap['returnToWorkDate'] = today;
+
+                const putData = {
+                    personId: entryData.personId,
+                    notes: entryData.notes,
+                    is_archived: true,
+                    ...valuesMap
+                };
+
+                await axios.put(route('ledgers.entries.update', { id: 'disease-reporting-ledger', entryIndex: archivingEntryId }), putData);
+                toast.success('تم أرشفة البلاغ بنجاح');
+                await fetchData();
+                setArchiveDialogOpen(false);
+                setArchivingEntryId(null);
+            }
+        } catch (err) {
+            console.error('Failed to archive', err);
+            toast.error('فشل أرشفة البلاغ');
+        }
+    };
+
+    const handleUnarchive = async (entryId: number) => {
+        try {
+            const res = await axios.get(route('ledgers.entries.show', { id: 'disease-reporting-ledger', entryId }));
+            if (res.data) {
+                const entryData = res.data;
+                // To unarchive, we clear returnToWorkDate and set is_archived to false
+                const putData = {
+                    personId: entryData.personId,
+                    notes: entryData.notes,
+                    is_archived: false,
+                    returnToWorkDate: null
+                };
+
+                await axios.put(route('ledgers.entries.update', { id: 'disease-reporting-ledger', entryIndex: entryId }), putData);
+                toast.success('تم إلغاء أرشفة البلاغ بنجاح');
+                await fetchData();
+            }
+        } catch (err) {
+            console.error('Failed to unarchive', err);
+            toast.error('فشل إلغاء أرشفة البلاغ');
+        }
+    };
+
     // CSV Export
     const handleExportCsv = () => {
         const BOM = '\uFEFF';
-        const headers = ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الجهة', 'عدد الإبلاغات', 'أحدث تشخيص', 'تاريخ الإبلاغ الأخير'];
+        const headers = ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الجهة', 'عدد الإبلاغات', 'أحدث تشخيص', 'تاريخ العودة', 'تاريخ الإبلاغ الأخير'];
         const header = headers.map(h => `"${h}"`).join(',');
         const rows = personnel.map((p, idx) => [
             idx + 1,
@@ -229,6 +377,7 @@ export default function DiseaseReportingReport({ ledger }: Props) {
             p.sub_department?.name || '-',
             p.entries_count || 0,
             p.medicalCommissionDiagnosis || '-',
+            p.returnToWorkDate || '-',
             p.diseaseReportingDate || '-',
         ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
         const csv = BOM + [header, ...rows].join('\n');
@@ -243,7 +392,7 @@ export default function DiseaseReportingReport({ ledger }: Props) {
 
     // Print
     const handlePrint = () => {
-        const headers = ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الجهة', 'عدد الإبلاغات', 'أحدث تشخيص', 'تاريخ الإبلاغ الأخير'];
+        const headers = ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الجهة', 'عدد الإبلاغات', 'أحدث تشخيص', 'تاريخ العودة', 'تاريخ الإبلاغ الأخير'];
         const headerRow = headers.map(h => `<th style="border:1px solid #ccc;padding:8px;background:#f0f0f0;font-weight:bold">${h}</th>`).join('');
         const bodyRows = personnel.map((p, idx) =>
             `<tr>
@@ -254,14 +403,51 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.sub_department?.name || '-'}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(p.entries_count || 0)}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.medicalCommissionDiagnosis || '-'}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.diseaseReportingDate ? toArabicNumerals(p.diseaseReportingDate.split('-').reverse().join('-')) : '-'}</td>
+                <td style="border:1px solid #ccc;padding:6px;text-align:center">${formatDateArabic(p.returnToWorkDate)}</td>
+                <td style="border:1px solid #ccc;padding:6px;text-align:center">${formatDateArabic(p.diseaseReportingDate)}</td>
             </tr>`
         ).join('');
         const printWindow = window.open('', '_blank');
         if (printWindow) {
-            printWindow.document.write(`<html dir="rtl"><head><title>تقرير الإبلاغ بالمرضى</title></head><body style="font-family:Arial,sans-serif"><h2 style="text-align:center">تقرير الإبلاغ بالمرضى</h2><table style="width:100%;border-collapse:collapse;margin-top:16px"><thead><tr>${headerRow}</tr></thead><tbody>${bodyRows}</tbody></table></body></html>`);
+            printWindow.document.write(`
+                <html dir="rtl">
+                <head>
+                    <title>تقرير الإبلاغ بالمرضى</title>
+                    <style>
+                        @media print { .no-print { display: none !important; } }
+                        body { font-family: Arial, sans-serif; padding: 20px; }
+                        table { width: 100%; border-collapse: collapse; margin-top: 16px; border: 2px solid #000; }
+                        th { border: 1px solid #000; background: #f0f0f0; padding: 8px; font-weight: bold; font-size: 14px; }
+                        td { border: 1px solid #000; padding: 6px; text-align: center; font-size: 13px; }
+                        h2 { text-align: center; margin-bottom: 20px; }
+                        .no-print-btn {
+                            position: fixed;
+                            top: 20px;
+                            left: 20px;
+                            padding: 10px 20px;
+                            background: #ef4444;
+                            color: white;
+                            border: none;
+                            border-radius: 8px;
+                            cursor: pointer;
+                            font-weight: bold;
+                            z-index: 9999;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
+                    <h2 style="text-align:center">تقرير الإبلاغ بالمرضى للأفراد</h2>
+                    <table>
+                        <thead><tr>${headerRow}</tr></thead>
+                        <tbody>${bodyRows}</tbody>
+                    </table>
+                </body>
+                </html>
+            `);
             printWindow.document.close();
-            printWindow.print();
+            printWindow.focus();
+            setTimeout(() => { printWindow.print(); }, 500);
         }
     };
 
@@ -289,34 +475,6 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                         </div>
                     </div>
                 </PageGradientHeader>
-
-                {/* Summary Stats */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl mx-auto">
-                    <div className="rounded-2xl p-5 bg-gradient-to-l from-blue-50 to-white dark:from-blue-900/20 dark:to-slate-800 border-2 border-blue-200 dark:border-blue-800">
-                        <div className="flex items-center justify-between">
-                            <span className="text-3xl font-black text-blue-700">{toArabicNumerals(personnel.length)}</span>
-                            <Users className="w-8 h-8 text-blue-500 opacity-60" />
-                        </div>
-                        <p className="mt-2 font-bold text-sm text-blue-700">إجمالي الأفراد</p>
-                    </div>
-                    <div className="rounded-2xl p-5 bg-gradient-to-l from-purple-50 to-white dark:from-purple-900/20 dark:to-slate-800 border-2 border-purple-200 dark:border-purple-800">
-                        <div className="flex items-center justify-between">
-                            <span className="text-3xl font-black text-purple-700">{toArabicNumerals(personnel.reduce((sum, p) => sum + (p.entries_count || 0), 0))}</span>
-                            <ClipboardList className="w-8 h-8 text-purple-500 opacity-60" />
-                        </div>
-                        <p className="mt-2 font-bold text-sm text-purple-700">إجمالي الحالات</p>
-                    </div>
-
-                    <div className="rounded-2xl p-5 bg-gradient-to-l from-green-50 to-white dark:from-green-900/20 dark:to-slate-800 border-2 border-green-200 dark:border-green-800 cursor-pointer hover:shadow-lg transition-all"
-                        onClick={() => setAddDialogOpen(true)}>
-                        <div className="flex items-center justify-between">
-                            <span className="text-lg font-black text-green-700">تسجيل بلاغ جديد</span>
-                            <Plus className="w-8 h-8 text-green-500" />
-                        </div>
-                        <p className="mt-2 font-bold text-sm text-green-600">اضغط لفتح شاشة الإضافة</p>
-                    </div>
-                </div>
-
                 {/* Main Table */}
                 <Card className="border-none shadow-xl bg-white/80 backdrop-blur-md dark:bg-slate-900/80 overflow-hidden rounded-[2rem]">
                     <CardHeader className="border-b border-slate-100 dark:border-slate-800 pb-5 bg-gradient-to-l from-blue-50 to-white dark:from-blue-900/10 dark:to-slate-800">
@@ -347,25 +505,111 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                         </div>
                     </CardHeader>
                     <CardContent className="pt-6">
-                        {loading ? (
-                            <div className="text-center py-12 text-slate-400">
-                                <div className="animate-spin w-8 h-8 border-4 border-blue-300 border-t-transparent rounded-full mx-auto mb-3"></div>
-                                <p className="font-bold">جاري تحميل البيانات...</p>
+                        <Tabs value={currentTab} onValueChange={(v) => { setCurrentTab(v); fetchData(v); }} dir="rtl" className="w-full">
+                            <div className="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center mb-6">
+                                <TabsList className="bg-slate-100 dark:bg-slate-900/50 p-1 h-14 rounded-2xl border border-slate-200 dark:border-slate-800">
+                                    <TabsTrigger
+                                        value="active"
+                                        className={cn(
+                                            "rounded-xl px-8 h-12 font-bold transition-all gap-2",
+                                            "data-[state=active]:bg-white data-[state=active]:text-blue-600 data-[state=active]:shadow-sm"
+                                        )}
+                                    >
+                                        <CheckCircle2 className="w-4 h-4" />
+                                        البلاغات السارية
+                                        <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg text-xs mr-1 font-mono">
+                                            {toArabicNumerals(counts.active)}
+                                        </span>
+                                    </TabsTrigger>
+                                    <TabsTrigger
+                                        value="archive"
+                                        className={cn(
+                                            "rounded-xl px-8 h-12 font-bold transition-all gap-2",
+                                            "data-[state=active]:bg-white data-[state=active]:text-slate-600 data-[state=active]:shadow-sm"
+                                        )}
+                                    >
+                                        <History className="w-4 h-4" />
+                                        الأرشيف
+                                        <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-lg text-xs mr-1 font-mono">
+                                            {toArabicNumerals(counts.archive)}
+                                        </span>
+                                    </TabsTrigger>
+                                </TabsList>
+
+                                <div className="flex items-center gap-3 w-full md:w-auto">
+                                    <div className="relative flex-1 md:w-80 group">
+                                        <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-400 group-focus-within:text-blue-500 transition-colors">
+                                            <Search className="w-5 h-5" />
+                                        </div>
+                                        <input
+                                            type="text"
+                                            placeholder="ابحث في المسجلين..."
+                                            className="w-full pr-12 pl-4 py-3 bg-slate-50 dark:bg-slate-800/50 border-none rounded-xl focus:ring-2 focus:ring-blue-500/20 transition-all text-slate-700 dark:text-slate-200 outline-none h-12"
+                                        />
+                                    </div>
+                                </div>
                             </div>
-                        ) : personnel.length > 0 ? (
-                            <CustomDataTable
-                                data={personnel}
-                                columns={tableColumns}
-                                options={{ pageLength: 25, ordering: true } as any}
-                            />
-                        ) : (
-                            <div className="flex flex-col items-center justify-center py-20 text-slate-400">
-                                <Stethoscope className="w-16 h-16 mx-auto mb-4 opacity-20" />
-                                <p className="text-xl font-bold">لا يوجد حالات مسجلة حالياً</p>
-                                <p className="text-sm mt-2 opacity-60">يمكنك البدء بإضافة قيد جديد من الزر في الأعلى</p>
-                            </div>
-                        )}
+
+                            <TabsContent value="active" className="mt-0 focus-visible:outline-none">
+                                {loading ? (
+                                    <div className="text-center py-12 text-slate-400">
+                                        <div className="animate-spin w-8 h-8 border-4 border-blue-300 border-t-transparent rounded-full mx-auto mb-3"></div>
+                                        <p className="font-bold">جاري تحميل البيانات...</p>
+                                    </div>
+                                ) : personnel.length > 0 ? (
+                                    <CustomDataTable
+                                        data={personnel}
+                                        columns={tableColumns}
+                                        options={{
+                                            pageLength: 25,
+                                            ordering: true,
+                                            drawCallback: function (settings: any) {
+                                                const api = this.api();
+                                                api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
+                                                    cell.innerHTML = toArabicNumerals(i + 1);
+                                                });
+                                            }
+                                        } as any}
+                                    />
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+                                        <Stethoscope className="w-16 h-16 mx-auto mb-4 opacity-20" />
+                                        <p className="text-xl font-bold">لا يوجد حالات سارية حالياً</p>
+                                    </div>
+                                )}
+                            </TabsContent>
+
+                            <TabsContent value="archive" className="mt-0 focus-visible:outline-none">
+                                {loading ? (
+                                    <div className="text-center py-12 text-slate-400">
+                                        <div className="animate-spin w-8 h-8 border-4 border-blue-300 border-t-transparent rounded-full mx-auto mb-3"></div>
+                                        <p className="font-bold">جاري تحميل البيانات...</p>
+                                    </div>
+                                ) : personnel.length > 0 ? (
+                                    <CustomDataTable
+                                        data={personnel}
+                                        columns={tableColumns}
+                                        options={{
+                                            pageLength: 25,
+                                            ordering: true,
+                                            drawCallback: function (settings: any) {
+                                                const api = this.api();
+                                                api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
+                                                    cell.innerHTML = toArabicNumerals(i + 1);
+                                                });
+                                            }
+                                        } as any}
+                                    />
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center py-20 text-slate-400">
+                                        <History className="w-16 h-16 mx-auto mb-4 opacity-20" />
+                                        <p className="text-xl font-bold">لا يوجد حالات في الأرشيف</p>
+                                    </div>
+                                )}
+                            </TabsContent>
+                        </Tabs>
                     </CardContent>
+
                 </Card>
 
                 {/* Details Modal */}
@@ -417,12 +661,6 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                                                 orderable: false,
                                             },
                                             {
-                                                title: 'تاريخ الإبلاغ',
-                                                data: 'diseaseReportingDate',
-                                                className: 'text-center font-bold min-w-[120px] text-blue-700',
-                                                render: (data: string) => data ? toArabicNumerals(data.split('-').reverse().join('-')) : '-',
-                                            },
-                                            {
                                                 title: 'التشخيص / العرض على القومسيون',
                                                 data: 'medicalCommissionDiagnosis',
                                                 className: 'text-right min-w-[250px] font-semibold text-slate-800',
@@ -441,16 +679,22 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                                                 render: (data: string) => data || '-',
                                             },
                                             {
-                                                title: 'ت. النتيجة',
+                                                title: 'تاريخ النتيجة',
                                                 data: 'medicalDecisionDate',
                                                 className: 'text-center min-w-[110px]',
-                                                render: (data: string) => data ? toArabicNumerals(data.split('-').reverse().join('-')) : '-',
+                                                render: (data: string) => formatDateArabic(data),
                                             },
                                             {
-                                                title: 'ت. العودة',
+                                                title: 'تاريخ الإبلاغ',
+                                                data: 'diseaseReportingDate',
+                                                className: 'text-center font-bold min-w-[120px] text-blue-700',
+                                                render: (data: string) => formatDateArabic(data),
+                                            },
+                                            {
+                                                title: 'تاريخ العودة',
                                                 data: 'returnToWorkDate',
                                                 className: 'text-center min-w-[110px]',
-                                                render: (data: string) => data ? toArabicNumerals(data.split('-').reverse().join('-')) : '-',
+                                                render: (data: string) => formatDateArabic(data),
                                             },
                                             {
                                                 title: 'ملاحظات',
@@ -574,6 +818,18 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                         </div>
                     </DialogContent>
                 </Dialog>
+                <AlertDialog open={archiveDialogOpen} onOpenChange={setArchiveDialogOpen}>
+                    <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">
+                        <AlertDialogHeader className="text-right">
+                            <AlertDialogTitle className="text-2xl font-black text-slate-800 dark:text-slate-100">أرشفة البلاغ (العودة للعمل)</AlertDialogTitle>
+                            <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-lg leading-relaxed">هل أنت متأكد من أرشفة هذا البلاغ؟ سيتم تسجيل تاريخ العودة للعمل بتاريخ اليوم.</AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter className="flex-row-reverse gap-4 pt-6">
+                            <AlertDialogAction onClick={handleArchive} className="bg-slate-600 hover:bg-slate-700 text-white font-bold h-12 px-8 rounded-2xl shadow-lg shadow-slate-500/20 transition-all text-base">نعم، أرشفة</AlertDialogAction>
+                            <AlertDialogCancel className="font-bold h-12 px-8 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all text-base">تراجع</AlertDialogCancel>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </div>
         </DashboardLayout>
     );

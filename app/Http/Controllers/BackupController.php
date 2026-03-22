@@ -17,14 +17,14 @@ class BackupController extends Controller
     public function index()
     {
         $backups = $this->getBackupsList();
-        
+
         // حساب حجم قاعدة البيانات تقريبياً
         $tables = DB::select('SHOW TABLE STATUS');
         $sizeInBytes = 0;
         foreach ($tables as $table) {
             $sizeInBytes += $table->Data_length + $table->Index_length;
         }
-        
+
         $databaseSize = number_format($sizeInBytes / 1048576, 2) . ' MB';
         $lastBackup = count($backups) > 0 ? $backups[0]['date'] : null;
 
@@ -51,7 +51,7 @@ class BackupController extends Controller
         try {
             $timestamp = Carbon::now()->format('Y-m-d-H-i-s');
             $backupName = "backup-" . ($type === 'auto' ? 'auto-' : '') . $timestamp;
-            
+
             $directory = storage_path('app/backups');
             if (!file_exists($directory)) {
                 mkdir($directory, 0755, true);
@@ -62,7 +62,7 @@ class BackupController extends Controller
 
             // 1. إنشاء نسخة SQL باستخدام PHP
             $sqlContent = self::generateSqlBackup();
-            
+
             if ($sqlContent === false) {
                 Log::error("Backup Failed: Could not generate SQL backup");
                 return ['status' => 'error', 'message' => 'فشل إنشاء نسخة قاعدة البيانات.'];
@@ -86,7 +86,7 @@ class BackupController extends Controller
                     $files = new RecursiveIteratorIterator(
                         new RecursiveDirectoryIterator($attachmentsPath),
                         RecursiveIteratorIterator::LEAVES_ONLY
-                    );
+                        );
 
                     foreach ($files as $file) {
                         if (!$file->isDir()) {
@@ -98,7 +98,7 @@ class BackupController extends Controller
                 }
 
                 $zip->close();
-                
+
                 // حذف ملف SQL المؤقت
                 if (file_exists($sqlFile)) {
                     unlink($sqlFile);
@@ -106,11 +106,13 @@ class BackupController extends Controller
 
                 Log::info("Backup created successfully: {$backupName}.zip");
                 return ['status' => 'success', 'message' => 'تم إنشاء النسخة الاحتياطية بنجاح'];
-            } else {
+            }
+            else {
                 Log::error("Backup Failed: Could not create ZIP file");
                 return ['status' => 'error', 'message' => 'فشل إنشاء ملف ZIP.'];
             }
-        } catch (\Exception $e) {
+        }
+        catch (\Exception $e) {
             Log::error("Backup Failed: " . $e->getMessage());
             return ['status' => 'error', 'message' => 'حدث خطأ: ' . $e->getMessage()];
         }
@@ -133,40 +135,42 @@ class BackupController extends Controller
 
             foreach ($tables as $table) {
                 $tableName = $table->$tableKey;
-                
+
                 // الحصول على بنية الجدول
                 $createTable = DB::select("SHOW CREATE TABLE `{$tableName}`");
                 $sql .= "-- Table: {$tableName}\n";
                 $sql .= "DROP TABLE IF EXISTS `{$tableName}`;\n";
-                $sql .= $createTable[0]->{'Create Table'} . ";\n\n";
+                $sql .= $createTable[0]->{ 'Create Table'} . ";\n\n";
 
                 // الحصول على البيانات
                 $rows = DB::table($tableName)->get();
-                
+
                 if ($rows->count() > 0) {
                     $sql .= "-- Data for table: {$tableName}\n";
-                    
+
                     foreach ($rows as $row) {
                         $values = [];
                         foreach ((array)$row as $value) {
                             if ($value === null) {
                                 $values[] = 'NULL';
-                            } else {
+                            }
+                            else {
                                 $values[] = "'" . addslashes($value) . "'";
                             }
                         }
-                        
+
                         $sql .= "INSERT INTO `{$tableName}` VALUES (" . implode(', ', $values) . ");\n";
                     }
-                    
+
                     $sql .= "\n";
                 }
             }
 
             $sql .= "SET FOREIGN_KEY_CHECKS=1;\n";
-            
+
             return $sql;
-        } catch (\Exception $e) {
+        }
+        catch (\Exception $e) {
             Log::error("SQL Generation Failed: " . $e->getMessage());
             return false;
         }
@@ -194,7 +198,7 @@ class BackupController extends Controller
             $file = $request->file('file');
             $timestamp = Carbon::now()->format('Y-m-d-H-i-s');
             $fileName = "backup-uploaded-{$timestamp}.zip";
-            
+
             $directory = storage_path('app/backups');
             if (!file_exists($directory)) {
                 mkdir($directory, 0755, true);
@@ -204,7 +208,8 @@ class BackupController extends Controller
 
             Log::info("Backup uploaded successfully: {$fileName}");
             return back()->with('success', 'تم رفع النسخة الاحتياطية بنجاح');
-        } catch (\Exception $e) {
+        }
+        catch (\Exception $e) {
             Log::error("Backup upload failed: " . $e->getMessage());
             return back()->with('error', 'فشل رفع النسخة الاحتياطية');
         }
@@ -221,7 +226,7 @@ class BackupController extends Controller
             }
 
             $zipPath = storage_path('app/backups/' . $backup['file_name']);
-            
+
             if (!file_exists($zipPath)) {
                 return back()->with('error', 'ملف النسخة الاحتياطية غير موجود');
             }
@@ -229,11 +234,12 @@ class BackupController extends Controller
             // استخراج ملف ZIP
             $extractPath = storage_path('app/backups/temp_restore_' . time());
             $zip = new ZipArchive();
-            
+
             if ($zip->open($zipPath) === TRUE) {
                 $zip->extractTo($extractPath);
                 $zip->close();
-            } else {
+            }
+            else {
                 return back()->with('error', 'فشل فتح ملف النسخة الاحتياطية');
             }
 
@@ -241,10 +247,10 @@ class BackupController extends Controller
             $sqlFile = $extractPath . '/database.sql';
             if (file_exists($sqlFile)) {
                 $sql = file_get_contents($sqlFile);
-                
+
                 // تعطيل فحص المفاتيح الأجنبية مؤقتاً
                 DB::statement('SET FOREIGN_KEY_CHECKS=0');
-                
+
                 // تقسيم الاستعلامات بطريقة ذكية تحترم النصوص المحاطة بعلامات اقتباس
                 $statements = $this->splitSqlStatements($sql);
 
@@ -254,14 +260,15 @@ class BackupController extends Controller
                     try {
                         DB::statement($statement);
                         $successCount++;
-                    } catch (\Exception $e) {
+                    }
+                    catch (\Exception $e) {
                         $failCount++;
                         Log::warning("SQL Statement failed during restore: " . $e->getMessage());
                     }
                 }
-                
+
                 Log::info("Restore SQL execution: {$successCount} succeeded, {$failCount} failed");
-                
+
                 // إعادة تفعيل فحص المفاتيح الأجنبية
                 DB::statement('SET FOREIGN_KEY_CHECKS=1');
             }
@@ -269,13 +276,13 @@ class BackupController extends Controller
             // استعادة المرفقات
             $attachmentsSource = $extractPath . '/attachments';
             $attachmentsTarget = storage_path('app/private/personnel_records');
-            
+
             if (file_exists($attachmentsSource)) {
                 // حذف المرفقات القديمة
                 if (file_exists($attachmentsTarget)) {
                     $this->deleteDirectory($attachmentsTarget);
                 }
-                
+
                 // نسخ المرفقات الجديدة
                 $this->copyDirectory($attachmentsSource, $attachmentsTarget);
             }
@@ -285,8 +292,9 @@ class BackupController extends Controller
 
             Log::info("Backup restored successfully: {$backup['file_name']}");
             return back()->with('success', 'تم استعادة النسخة الاحتياطية بنجاح');
-            
-        } catch (\Exception $e) {
+
+        }
+        catch (\Exception $e) {
             Log::error("Restore failed: " . $e->getMessage());
             return back()->with('error', 'فشل استعادة النسخة الاحتياطية: ' . $e->getMessage());
         }
@@ -381,7 +389,7 @@ class BackupController extends Controller
         $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($dir, RecursiveDirectoryIterator::SKIP_DOTS),
             RecursiveIteratorIterator::CHILD_FIRST
-        );
+            );
 
         foreach ($files as $fileinfo) {
             $todo = ($fileinfo->isDir() ? 'rmdir' : 'unlink');
@@ -403,16 +411,17 @@ class BackupController extends Controller
         $files = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($src, RecursiveDirectoryIterator::SKIP_DOTS),
             RecursiveIteratorIterator::SELF_FIRST
-        );
+            );
 
         foreach ($files as $file) {
             $targetPath = $dst . DIRECTORY_SEPARATOR . substr($file->getRealPath(), strlen($src) + 1);
-            
+
             if ($file->isDir()) {
                 if (!file_exists($targetPath)) {
                     mkdir($targetPath, 0755, true);
                 }
-            } else {
+            }
+            else {
                 copy($file->getRealPath(), $targetPath);
             }
         }
@@ -444,19 +453,20 @@ class BackupController extends Controller
         foreach ($files as $file) {
             if (str_ends_with($file, '.zip')) {
                 $filePath = $directory . '/' . $file;
-                
+
                 // Parse timestamp from filename (format: backup-[auto-]YYYY-MM-DD-HH-ii-ss.zip)
                 preg_match('/(\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2})/', $file, $matches);
-                
+
                 if (!empty($matches[1])) {
                     // Parse the timestamp and set to Cairo timezone
                     $date = Carbon::createFromFormat('Y-m-d-H-i-s', $matches[1]);
-                } else {
+                }
+                else {
                     // Fallback to file modification time if filename parsing fails
                     $stats = stat($filePath);
                     $date = Carbon::createFromTimestamp($stats['mtime']);
                 }
-                
+
                 $backups[] = [
                     'id' => md5($file),
                     'name' => (str_contains($file, '-auto-') ? 'نسخة تلقائية شاملة ' : 'نسخة يدوية شاملة ') . ($date->format('Y-m-d h:i A')),

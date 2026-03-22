@@ -440,33 +440,42 @@ export function LedgerRegisterDialog({
           // Format to yyyy-mm-dd
           const formattedLiftDate = formatDateForInput(liftDate);
 
-          if (formValues.liftDate !== formattedLiftDate) {
+          // Only auto-fill if the field is currently empty to respect manual entries or preserved data
+          if (!formValues.liftDate && formattedLiftDate) {
             setFormValues(prev => ({ ...prev, liftDate: formattedLiftDate }));
           }
         }
       }
     }
-  }, [ledger?.id, formValues.banDate, formValues.duration, formValues.liftDate]);
+  }, [ledger?.id, formValues.banDate, formValues.duration]); // Removed formValues.liftDate from deps to prevent loops/overwrites
   // Auto-calculate renewalDate for medical-decisions-ledger
   useEffect(() => {
-    if (ledger?.id === 'medical-decisions-ledger' && formValues.lastDecisionDate && formValues.decisionDuration) {
-      const startDate = new Date(formValues.lastDecisionDate);
-      if (!isNaN(startDate.getTime())) {
-        const durationMonths = parseInt(formValues.decisionDuration.value || formValues.decisionDuration);
-        if (!isNaN(durationMonths)) {
-          const renewalDate = new Date(startDate);
-          renewalDate.setMonth(renewalDate.getMonth() + durationMonths);
+    if (ledger?.id === 'medical-decisions-ledger' && formValues.lastDecisionDate) {
+      // Sync announcementDate with lastDecisionDate (only if empty)
+      if (!formValues.announcementDate) {
+        setFormValues(prev => ({ ...prev, announcementDate: formValues.lastDecisionDate }));
+      }
 
-          // Format to yyyy-mm-dd
-          const formattedRenewalDate = formatDateForInput(renewalDate);
+      // Also calculate renewalDate if duration is provided and renewalDate is empty
+      if (formValues.decisionDuration && !formValues.renewalDate) {
+        const startDate = new Date(formValues.lastDecisionDate);
+        if (!isNaN(startDate.getTime())) {
+          const durationMonths = parseInt(formValues.decisionDuration.value || formValues.decisionDuration);
+          if (!isNaN(durationMonths)) {
+            const renewalDate = new Date(startDate);
+            renewalDate.setMonth(renewalDate.getMonth() + durationMonths);
 
-          if (formValues.renewalDate !== formattedRenewalDate) {
-            setFormValues(prev => ({ ...prev, renewalDate: formattedRenewalDate }));
+            // Format to yyyy-mm-dd
+            const formattedRenewalDate = formatDateForInput(renewalDate);
+
+            if (formValues.renewalDate !== formattedRenewalDate) {
+              setFormValues(prev => ({ ...prev, renewalDate: formattedRenewalDate }));
+            }
           }
         }
       }
     }
-  }, [ledger?.id, formValues.lastDecisionDate, formValues.decisionDuration, formValues.renewalDate]);
+  }, [ledger?.id, formValues.lastDecisionDate, formValues.decisionDuration]); // Removed targets from deps
   // Auto-select person when initialPersonId is provided (for new entries)
   useEffect(() => {
     if (open && ledger && !entry && initialPersonId) {
@@ -497,6 +506,13 @@ export function LedgerRegisterDialog({
     const isPersonnelAutofillField =
       ledgerHasPersonnelLink && PERSONNEL_AUTOFILL_FIELDS.has(field.key);
     const isSerialNumberField = field.key === 'serialNumber';
+    const isAutoSyncedField = ledger?.id === 'medical-decisions-ledger' && field.key === 'announcementDate';
+    
+    // Hide auto-synced fields from the form display
+    if (isAutoSyncedField) {
+      return null;
+    }
+
     const inputDisabled = isReadOnly || isPersonnelAutofillField;
 
     // Conditional rendering for partial disability percentage

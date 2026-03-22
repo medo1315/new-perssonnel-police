@@ -63,31 +63,29 @@ export function ReactSelect({
             borderRadius: '0.75rem',
             borderWidth: '1px',
             borderColor: state.isFocused
-                ? isDarkMode ? '#3b82f6' : '#3b82f6'
-                : isDarkMode ? '#475569' : '#e2e8f0',
-            backgroundColor: isDarkMode ? '#1e293b' : '#f8fafc',
-            color: isDarkMode ? '#f1f5f9' : '#1e293b',
+                ? 'hsl(var(--ring))'
+                : 'hsl(var(--input))',
+            backgroundColor: isDarkMode ? 'hsl(var(--background))' : 'white',
+            color: 'hsl(var(--foreground))',
             boxShadow: state.isFocused
-                ? isDarkMode ? '0 0 0 2px rgba(59, 130, 246, 0.3)' : '0 0 0 2px rgba(59, 130, 246, 0.2)'
-                : '0 1px 2px 0 rgb(0 0 0 / 0.05)',
+                ? '0 0 0 1px hsl(var(--ring))'
+                : 'none',
             cursor: isDisabled ? 'not-allowed' : 'pointer',
             transition: 'all 0.2s ease-in-out',
             '&:hover': {
-                borderColor: isDarkMode ? '#60a5fa' : '#93c5fd',
-                backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
+                borderColor: 'hsl(var(--ring))',
             },
             opacity: isDisabled ? 0.5 : 1,
         }),
         menu: (provided) => ({
             ...provided,
-            borderRadius: '0.75rem',
-            backgroundColor: isDarkMode ? '#1e293b' : '#ffffff',
-            border: isDarkMode ? '1px solid #334155' : '1px solid #e2e8f0',
-            boxShadow: isDarkMode
-                ? '0 10px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.3)'
-                : '0 10px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.05)',
-            overflow: 'hidden',
-            zIndex: 99999,
+            borderRadius: 'var(--radius, 8px)',
+            backgroundColor: isDarkMode ? 'hsl(var(--card))' : '#ecececff',
+            // border: '1px solid hsl(var(--border))',
+            border: '1px solid #d9dbdfff',
+            boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
+            color: 'hsl(var(--popover-foreground))',
+            zIndex: 9999,
             pointerEvents: 'auto',
         }),
         menuList: (provided) => ({
@@ -98,13 +96,13 @@ export function ReactSelect({
         option: (provided, state) => ({
             ...provided,
             backgroundColor: state.isSelected
-                ? isDarkMode ? '#2563eb' : '#3b82f6'
+                ? 'hsl(var(--primary))'
                 : state.isFocused
-                    ? isDarkMode ? '#334155' : '#eff6ff'
+                    ? isDarkMode ? 'hsl(var(--accent))' : 'hsl(var(--accent))'
                     : 'transparent',
             color: state.isSelected
-                ? '#ffffff'
-                : isDarkMode ? '#e2e8f0' : '#1e293b',
+                ? 'hsl(var(--primary-foreground))'
+                : 'hsl(var(--foreground))',
             cursor: 'pointer',
             borderRadius: '0.5rem',
             padding: '8px 12px',
@@ -119,60 +117,46 @@ export function ReactSelect({
         }),
         singleValue: (provided) => ({
             ...provided,
-            color: isDarkMode ? '#f1f5f9' : '#1e293b',
-            fontSize: '0.875rem',
+            color: 'hsl(var(--foreground))',
         }),
         multiValue: (provided) => ({
             ...provided,
-            backgroundColor: isDarkMode ? '#334155' : '#dbeafe',
-            borderRadius: '0.5rem',
-            border: isDarkMode ? '1px solid #475569' : '1px solid #bfdbfe',
+            backgroundColor: isDarkMode ? 'hsl(var(--accent))' : 'hsl(var(--secondary))',
+            borderRadius: 'calc(var(--radius, 8px) - 4px)',
         }),
         multiValueLabel: (provided) => ({
             ...provided,
-            color: isDarkMode ? '#e2e8f0' : '#1e40af',
-            fontSize: '0.8rem',
-            fontWeight: '500',
-            padding: '2px 6px',
+            color: 'hsl(var(--foreground))',
         }),
         multiValueRemove: (provided) => ({
             ...provided,
-            color: isDarkMode ? '#94a3b8' : '#3b82f6',
-            borderRadius: '0 0.5rem 0.5rem 0',
+            color: 'hsl(var(--muted-foreground))',
             '&:hover': {
-                backgroundColor: isDarkMode ? '#ef4444' : '#fecaca',
-                color: isDarkMode ? '#ffffff' : '#dc2626',
+                backgroundColor: 'hsl(var(--destructive))',
+                color: 'hsl(var(--destructive-foreground))',
+                borderRadius: '0 calc(var(--radius, 8px) - 4px) calc(var(--radius, 8px) - 4px) 0',
             },
         }),
         placeholder: (provided) => ({
             ...provided,
-            color: isDarkMode ? '#64748b' : '#94a3b8',
-            fontSize: '0.875rem',
+            color: 'hsl(var(--muted-foreground))',
         }),
         input: (provided) => ({
             ...provided,
-            color: isDarkMode ? '#f1f5f9' : '#1e293b',
+            color: 'hsl(var(--foreground))',
         }),
         dropdownIndicator: (provided, state) => ({
             ...provided,
-            color: state.isFocused
-                ? isDarkMode ? '#60a5fa' : '#3b82f6'
-                : isDarkMode ? '#64748b' : '#94a3b8',
-            padding: '6px',
-            transition: 'all 0.2s ease',
+            color: 'hsl(var(--muted-foreground))',
             '&:hover': {
-                color: isDarkMode ? '#93c5fd' : '#2563eb',
+                color: 'hsl(var(--foreground))',
             },
         }),
         clearIndicator: (provided) => ({
             ...provided,
-            color: isDarkMode ? '#64748b' : '#94a3b8',
-            padding: '6px',
-            borderRadius: '0.375rem',
-            transition: 'all 0.2s ease',
+            color: 'hsl(var(--muted-foreground))',
             '&:hover': {
-                color: isDarkMode ? '#f87171' : '#ef4444',
-                backgroundColor: isDarkMode ? 'rgba(239, 68, 68, 0.15)' : 'rgba(239, 68, 68, 0.1)',
+                color: 'hsl(var(--foreground))',
             },
         }),
         indicatorSeparator: () => ({
