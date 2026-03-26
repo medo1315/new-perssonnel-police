@@ -1,5 +1,5 @@
 import type { LedgerField, LedgerDefinition, LedgerEntry } from '../types';
-import { toArabicNumerals, formatDateArabic } from '../lib/utils';
+import { toArabicNumerals, formatDateArabic, formatDateTimeArabic } from '../lib/utils';
 import type { CustomColumn } from '../components/ui/data-table';
 import { route } from 'ziggy-js';
 
@@ -221,6 +221,11 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
       column.render = (data: any) => formatDateArabic(data);
     }
 
+    if (field.type === 'datetime') {
+      column.className = 'text-center align-middle whitespace-nowrap font-bold';
+      column.render = (data: any) => formatDateTimeArabic(data);
+    }
+
     // Handle "Reason" fields as icons
     if (field.key.toLowerCase().includes('reason')) {
       column.render = (data: any) => {
@@ -243,6 +248,14 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
     if (field.key === 'serialNumber') {
       column.render = (_data: any, _type: any, _row: any, meta: any) => {
         return toArabicNumerals(meta.row + meta.settings._iDisplayStart + 1);
+      };
+    }
+
+    // Always display fields ending with 'Number' in Arabic numerals (policeNumber, majorNumber, minorNumber, etc.)
+    if (field.key.endsWith('Number')) {
+      column.render = (data: any) => {
+        if (!data) return '-';
+        return toArabicNumerals(data);
       };
     }
 

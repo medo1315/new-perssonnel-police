@@ -63,28 +63,27 @@ export function ReactSelect({
             borderRadius: '0.75rem',
             borderWidth: '1px',
             borderColor: state.isFocused
-                ? 'hsl(var(--ring))'
-                : 'hsl(var(--input))',
-            backgroundColor: isDarkMode ? 'hsl(var(--background))' : 'white',
-            color: 'hsl(var(--foreground))',
+                ? 'var(--ring)'
+                : 'var(--input)',
+            backgroundColor: isDarkMode ? 'var(--background)' : 'white',
+            color: 'var(--foreground)',
             boxShadow: state.isFocused
-                ? '0 0 0 1px hsl(var(--ring))'
+                ? '0 0 0 1px var(--ring)'
                 : 'none',
             cursor: isDisabled ? 'not-allowed' : 'pointer',
             transition: 'all 0.2s ease-in-out',
             '&:hover': {
-                borderColor: 'hsl(var(--ring))',
+                borderColor: 'var(--ring)',
             },
             opacity: isDisabled ? 0.5 : 1,
         }),
         menu: (provided) => ({
             ...provided,
             borderRadius: 'var(--radius, 8px)',
-            backgroundColor: isDarkMode ? 'hsl(var(--card))' : '#ecececff',
-            // border: '1px solid hsl(var(--border))',
-            border: '1px solid #d9dbdfff',
+            backgroundColor: isDarkMode ? 'var(--card)' : '#ecececff',
+            border: isDarkMode ? '1px solid var(--border)' : '1px solid #d9dbdfff',
             boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)',
-            color: 'hsl(var(--popover-foreground))',
+            color: 'var(--popover-foreground)',
             zIndex: 9999,
             pointerEvents: 'auto',
         }),
@@ -96,13 +95,13 @@ export function ReactSelect({
         option: (provided, state) => ({
             ...provided,
             backgroundColor: state.isSelected
-                ? 'hsl(var(--primary))'
+                ? 'var(--primary)'
                 : state.isFocused
-                    ? isDarkMode ? 'hsl(var(--accent))' : 'hsl(var(--accent))'
+                    ? isDarkMode ? 'var(--accent)' : 'var(--accent)'
                     : 'transparent',
             color: state.isSelected
-                ? 'hsl(var(--primary-foreground))'
-                : 'hsl(var(--foreground))',
+                ? 'var(--primary-foreground)'
+                : 'var(--foreground)',
             cursor: 'pointer',
             borderRadius: '0.5rem',
             padding: '8px 12px',
@@ -117,46 +116,46 @@ export function ReactSelect({
         }),
         singleValue: (provided) => ({
             ...provided,
-            color: 'hsl(var(--foreground))',
+            color: 'var(--foreground)',
         }),
         multiValue: (provided) => ({
             ...provided,
-            backgroundColor: isDarkMode ? 'hsl(var(--accent))' : 'hsl(var(--secondary))',
+            backgroundColor: isDarkMode ? 'var(--accent)' : 'var(--secondary)',
             borderRadius: 'calc(var(--radius, 8px) - 4px)',
         }),
         multiValueLabel: (provided) => ({
             ...provided,
-            color: 'hsl(var(--foreground))',
+            color: 'var(--foreground)',
         }),
         multiValueRemove: (provided) => ({
             ...provided,
-            color: 'hsl(var(--muted-foreground))',
+            color: 'var(--muted-foreground)',
             '&:hover': {
-                backgroundColor: 'hsl(var(--destructive))',
-                color: 'hsl(var(--destructive-foreground))',
+                backgroundColor: 'var(--destructive)',
+                color: 'var(--destructive-foreground)',
                 borderRadius: '0 calc(var(--radius, 8px) - 4px) calc(var(--radius, 8px) - 4px) 0',
             },
         }),
         placeholder: (provided) => ({
             ...provided,
-            color: 'hsl(var(--muted-foreground))',
+            color: 'var(--muted-foreground)',
         }),
         input: (provided) => ({
             ...provided,
-            color: 'hsl(var(--foreground))',
+            color: 'var(--foreground)',
         }),
         dropdownIndicator: (provided, state) => ({
             ...provided,
-            color: 'hsl(var(--muted-foreground))',
+            color: 'var(--muted-foreground)',
             '&:hover': {
-                color: 'hsl(var(--foreground))',
+                color: 'var(--foreground)',
             },
         }),
         clearIndicator: (provided) => ({
             ...provided,
-            color: 'hsl(var(--muted-foreground))',
+            color: 'var(--muted-foreground)',
             '&:hover': {
-                color: 'hsl(var(--foreground))',
+                color: 'var(--foreground)',
             },
         }),
         indicatorSeparator: () => ({

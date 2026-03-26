@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { route } from 'ziggy-js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -54,7 +54,51 @@ export default function DiseaseReportingReport({ ledger }: Props) {
     const [selectedNoteText, setSelectedNoteText] = useState("");
 
     // Tabs and counts
-    const [currentTab, setCurrentTab] = useState('active');
+    const [currentTab, setCurrentTab] = useState(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('tab') || 'active';
+        }
+        return 'active';
+    });
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tab = urlParams.get('tab');
+            if (tab && tab !== currentTab) {
+                setCurrentTab(tab);
+            }
+        }
+    }, [window.location.search]);
+
+    const handleTabChange = useCallback((value: string) => {
+        if (value === currentTab) return;
+        setCurrentTab(value);
+        
+        if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', value);
+            window.history.pushState(window.history.state, '', url.toString());
+        }
+    }, [currentTab]);
+
+    useEffect(() => {
+        const handlePopState = () => {
+            if (typeof window !== 'undefined') {
+                const urlParams = new URLSearchParams(window.location.search);
+                const tab = urlParams.get('tab') || 'active';
+                if (tab !== currentTab) {
+                    setCurrentTab(tab);
+                    fetchData(tab);
+                }
+            }
+        };
+        if (typeof window !== 'undefined') {
+            window.addEventListener('popstate', handlePopState);
+            return () => window.removeEventListener('popstate', handlePopState);
+        }
+    }, [currentTab]);
     const [counts, setCounts] = useState({ active: 0, archive: 0, total: 0 });
 
     // Archive dialog
@@ -505,7 +549,7 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                         </div>
                     </CardHeader>
                     <CardContent className="pt-6">
-                        <Tabs value={currentTab} onValueChange={(v) => { setCurrentTab(v); fetchData(v); }} dir="rtl" className="w-full">
+                        <Tabs value={currentTab} onValueChange={(v) => { handleTabChange(v); fetchData(v); }} dir="rtl" className="w-full">
                             <div className="flex flex-col md:flex-row gap-4 justify-between items-start md:items-center mb-6">
                                 <TabsList className="bg-slate-100 dark:bg-slate-900/50 p-1 h-14 rounded-2xl border border-slate-200 dark:border-slate-800">
                                     <TabsTrigger

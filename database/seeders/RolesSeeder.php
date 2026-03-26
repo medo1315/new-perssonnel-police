@@ -165,3 +165,5 @@ class RolesSeeder extends Seeder
         $this->command->info('Roles and Permissions created/updated successfully!');
     }
 }
+
+

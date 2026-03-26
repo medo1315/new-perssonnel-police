@@ -23,6 +23,8 @@ interface Personnel {
     subDepartment: string;
     police_number: string | number;
     governorate: string;
+    fromDate?: string | null;
+    toDate?: string | null;
 }
 
 interface StatisticsDetailDialogProps {
@@ -150,7 +152,7 @@ export function StatisticsDetailDialog({ isOpen, onClose, category, label }: Sta
             }
         ];
 
-        if (category === 'sick_leave') {
+        if (category === 'sick_leave' || category === 'rest') {
             base.push(
                 {
                     title: 'من',
@@ -198,6 +200,7 @@ export function StatisticsDetailDialog({ isOpen, onClose, category, label }: Sta
         'emergency_leave': route('vacations.index'),
         'sick_leave': route('vacations.index'),
         'special_leave': route('vacations.index'),
+        'rest': route('rests.index'),
         'internal_mission': route('missions.index'),
         'external_mission': route('missions.index'),
         'peacekeeping_mission': route('missions.index'),
@@ -263,7 +266,7 @@ export function StatisticsDetailDialog({ isOpen, onClose, category, label }: Sta
                                 className="gap-2 h-9 border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20"
                             >
                                 <Database className="w-4 h-4" />
-                                <span>عرض الدفتر بالكامل</span>
+                                <span>{category === 'rest' ? 'عرض صفحة الراحات' : 'عرض الدفتر بالكامل'}</span>
                             </Button>
                         )}
                         {/* <Button
@@ -386,3 +389,4 @@ export function StatisticsDetailDialog({ isOpen, onClose, category, label }: Sta
         </Dialog>
     );
 }
+

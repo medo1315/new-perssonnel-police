@@ -5,10 +5,55 @@ namespace App\Helpers;
 use App\Models\LedgerEntry;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use App\Models\Rest;
 
 class PersonnelHelper
 {
     private static $fieldCache = null;
+
+    /**
+     * Validate that a personnel is "في العمل" before adding records.
+     * Returns null if valid, or a JSON response (422) if not.
+     */
+    public static function validateWorkStatus($personnelId)
+    {
+        $status = self::getCurrentStatus($personnelId);
+        if ($status['label'] !== 'في العمل') {
+            $person = \App\Models\Personnel::find($personnelId);
+            $personName = $person ? $person->name : 'غير معروف';
+            return response()->json([
+                'success' => false,
+                'message' => "لا يمكن إضافة قيد لهذا الفرد ({$personName}) لأن حالته الحالية: {$status['label']}",
+            ], 422);
+        }
+        return null;
+    }
+
+    /**
+     * Validate that multiple personnel are all "في العمل".
+     * Returns null if all valid, or a JSON response (422) listing non-working members.
+     */
+    public static function validateMultipleWorkStatus(array $personnelIds)
+    {
+        $invalidMembers = [];
+        foreach ($personnelIds as $pid) {
+            $status = self::getCurrentStatus($pid);
+            if ($status['label'] !== 'في العمل') {
+                $person = \App\Models\Personnel::find($pid);
+                $personName = $person ? $person->name : 'غير معروف';
+                $invalidMembers[] = "{$personName} (حالته: {$status['label']})";
+            }
+        }
+
+        if (!empty($invalidMembers)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'الأفراد التاليون ليسوا في حالة "في العمل" ولا يمكن إضافتهم',
+                'conflicting' => $invalidMembers,
+            ], 422);
+        }
+        return null;
+    }
 
     /**
      * Get current status of a personnel based on ledger entries
@@ -16,6 +61,22 @@ class PersonnelHelper
     public static function getCurrentStatus($personnelId)
     {
         $today = Carbon::today()->format('Y-m-d');
+
+        $activeRest = Rest::query()
+            ->where('personnel_id', $personnelId)
+            ->activeOn($today)
+            ->orderByDesc('to_date')
+            ->first();
+
+        if ($activeRest) {
+            return [
+                'label' => 'راحة',
+                'color' => 'indigo',
+                'until' => $activeRest->to_date?->format('Y-m-d'),
+                'ledger_id' => 'rest',
+                'target_url' => route('rests.index') . '?tab=current',
+            ];
+        }
         
         if (self::$fieldCache === null) {
             self::initializeFieldCache();
@@ -114,8 +175,8 @@ class PersonnelHelper
             ['id' => 'minor-penalties-ledger', 'type' => 'جزاء صغري', 'color' => 'orange', 'from' => 'penaltyDate', 'to' => 'penaltyDate'],
             
             // Secondments (Delegations)
-            ['id' => 'internal-delegation-ledger', 'type' => 'ندب داخلي', 'color' => 'blue', 'from' => 'departureDate', 'to' => 'returnDate'],
-            ['id' => 'external-delegation-ledger', 'type' => 'ندب خارجي', 'color' => 'blue', 'from' => 'departureDate', 'to' => 'returnDate'],
+            ['id' => 'internal-delegation-ledger', 'type' => 'ندب داخلي', 'color' => 'blue', 'from' => 'delegationFrom', 'to' => 'delegationTo'],
+            ['id' => 'external-delegation-ledger', 'type' => 'ندب خارجي', 'color' => 'blue', 'from' => 'delegationFrom', 'to' => 'delegationTo'],
             ['id' => 'foreign-ministry-secondment-ledger', 'type' => 'إعارة خارجية', 'color' => 'blue', 'from' => 'secondmentStartDate', 'to' => 'secondmentEndDate'],
 
             // Vacations

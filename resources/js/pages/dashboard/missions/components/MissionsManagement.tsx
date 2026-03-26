@@ -345,20 +345,6 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                                 { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d), searchable: false },
                                 { title: 'الجهة', data: 'person_sub_department_name', className: 'text-center min-w-[120px]', searchable: false },
                                 { title: 'المكان', data: 'location', className: 'text-center font-bold', searchable: false },
-                                {
-                                    title: 'تاريخ القيام',
-                                    data: 'travelDate',
-                                    className: 'text-center font-semibold',
-                                    render: (d: any) => type === 'daily_mission' ? formatDateTimeArabic(d) : formatDateArabic(d),
-                                    searchable: false
-                                },
-                                {
-                                    title: 'تاريخ العودة',
-                                    data: 'returnDate',
-                                    className: 'text-center font-semibold',
-                                    render: (d: any) => type === 'daily_mission' ? formatDateTimeArabic(d) : formatDateArabic(d),
-                                    searchable: false
-                                },
                                 ...(type === 'daily_mission' ? [
                                     { title: 'الإجراءات', data: 'actionsTaken', className: 'text-center', searchable: false }
                                 ] : []),

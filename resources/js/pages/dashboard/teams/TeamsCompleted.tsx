@@ -144,6 +144,12 @@ export function TeamsCompleted() {
                                 render: (data: any) => data || '-'
                             },
                             {
+                                title: 'رقم الدورة',
+                                data: 'course_number',
+                                className: 'text-center font-bold text-slate-600 dark:text-slate-400 min-w-[100px]',
+                                render: (data: any) => data ? toArabicNumerals(data) : '-'
+                            },
+                            {
                                 title: 'مكان الانعقاد',
                                 data: 'location',
                                 className: 'text-center font-bold text-slate-600 dark:text-slate-400',

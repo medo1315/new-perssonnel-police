@@ -170,7 +170,7 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
     // بناء تكوين اللغة لـ DataTables
     const languageConfig: any = {
       processing: `
-        <div class="dt-processing-overlay">
+        <div class="dt-processing-overlay" style="z-index:999999999999999999999 !important;">
           <div class="dt-loader-container">
             <div class="dt-spinner"></div>
             <span class="dt-loader-text">جاري المعالجة...</span>
@@ -249,6 +249,24 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
       ...defaultOptions,
       ...options,
       buttons: processedButtons,
+      // Global Arabic numeral conversion for ALL cells after rendering
+      createdRow: (row: HTMLTableRowElement, _data: any, _dataIndex: number) => {
+        const cells = row.querySelectorAll('td');
+        cells.forEach((cell) => {
+          // Convert all Western digits to Arabic in the final rendered HTML
+          cell.innerHTML = cell.innerHTML.replace(/>([^<]*)</g, (_match: string, text: string) => {
+            return '>' + text.replace(/[0-9]/g, (d: string) => '٠١٢٣٤٥٦٧٨٩'[parseInt(d)]) + '<';
+          });
+          // Also handle text nodes that aren't wrapped in tags
+          if (!cell.innerHTML.includes('<')) {
+            cell.innerHTML = cell.innerHTML.replace(/[0-9]/g, (d: string) => '٠١٢٣٤٥٦٧٨٩'[parseInt(d)]);
+          }
+        });
+        // Call user's createdRow if provided
+        if (options?.createdRow) {
+          (options.createdRow as any)(row, _data, _dataIndex);
+        }
+      },
     };
     // معالجة معامل البحث في طلبات ajax
     const handlePreXhr = (e: any, settings: any, data: any) => {
@@ -341,7 +359,21 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
     };
 
     // إضافة معالجات الأحداث بشكل مشروط إذا تم توفيرها
-    if (onDraw) dataTableProps.onDraw = onDraw;
+    const handleDraw = (e: any) => {
+      // Convert pagination page numbers to Arabic
+      const wrapper = e?.target?.closest?.('.custom-datatable-wrapper') 
+        || (tableElementRef.current as any)?.closest?.('.custom-datatable-wrapper');
+      if (wrapper) {
+        // Pagination buttons
+        wrapper.querySelectorAll('.dt-paging-button').forEach((btn: HTMLElement) => {
+          if (/[0-9]/.test(btn.textContent || '')) {
+            btn.textContent = (btn.textContent || '').replace(/[0-9]/g, (d: string) => '٠١٢٣٤٥٦٧٨٩'[parseInt(d)]);
+          }
+        });
+      }
+      if (onDraw) onDraw(e);
+    };
+    dataTableProps.onDraw = handleDraw;
     dataTableProps.onInit = (e: any) => {
       handleInit(e);
       if (onInit) {

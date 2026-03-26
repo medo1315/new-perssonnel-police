@@ -19,6 +19,7 @@ use App\Http\Controllers\TeamController;
 use App\Http\Controllers\VacationController;
 use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\CourseTypeController;
+use App\Http\Controllers\RestController;
 use App\Http\Controllers\SettingsController;
 
 Route::get('/', function () {
@@ -47,6 +48,13 @@ Route::middleware(['auth'])->group(function () {
         Route::post('vacations/store', [VacationController::class, 'store'])->name('vacations.store')->middleware('permission:add-vacations');
         Route::put('vacations/{id}', [VacationController::class, 'update'])->name('vacations.update')->middleware('permission:edit-vacations');
         Route::delete('vacations/{id}', [VacationController::class, 'destroy'])->name('vacations.destroy')->middleware('permission:delete-vacations');
+
+        // Rests
+        Route::get('rests', [RestController::class, 'index'])->name('rests.index')->middleware('permission:view-rests');
+        Route::get('api/rests/personnel-search', [RestController::class, 'searchPersonnel'])->name('rests.personnel-search')->middleware('permission:view-rests');
+        Route::post('rests', [RestController::class, 'store'])->name('rests.store')->middleware('permission:add-rests');
+        Route::put('rests/{rest}', [RestController::class, 'update'])->name('rests.update')->middleware('permission:edit-rests');
+        Route::delete('rests/{rest}', [RestController::class, 'destroy'])->name('rests.destroy')->middleware('permission:delete-rests');
 
         // Missions
         Route::get('missions', function() {
@@ -151,6 +159,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('departments','index')->name('departments.index')->middleware('permission:view-department-overview');
         Route::post('departments/{id}/set-default','setDefault')->name('departments.set-default')->middleware('permission:manage-departments');
         Route::get('departments/default/sub-departments','defaultSubDepartments')->name('departments.default-sub-departments')->middleware('permission:view-department-overview');
+        Route::get('api/departments/default/sub-departments-list','defaultSubDepartmentsList')->name('departments.default-sub-departments-list')->middleware('permission:view-department-overview');
         Route::get('departments/{id}','showDepartment')->name('department.show')->middleware('permission:view-department-overview');
         Route::get('departments/sub/{id}','showSubDepartment')->name('sub-department.show')->middleware('permission:view-department-overview');
         Route::post('store-department','store_department')->name('store-department')->middleware('permission:manage-departments');
@@ -180,6 +189,7 @@ Route::middleware(['auth'])->group(function () {
                 Route::get('medical-active', [LedgersController::class, 'medicalActiveReport'])->name('reports.medical');
                 Route::get('complaints', [LedgersController::class, 'viewLedger'])->defaults('id', 'complaints-ledger')->name('reports.complaints');
                 Route::get('judicial-follow-up', [LedgersController::class, 'viewLedger'])->defaults('id', 'judicial-follow-up-ledger')->name('reports.judicial');
+                Route::get('ledger-43', [LedgersController::class, 'ledger43'])->name('reports.ledger43');
             });
 
             Route::prefix('api/specialized-reports')->group(function() {
@@ -187,6 +197,7 @@ Route::middleware(['auth'])->group(function () {
                 Route::get('disease-reporting-data', [LedgersController::class, 'diseaseReportingReportData'])->name('reports.disease.data');
                 Route::get('incentive-bonuses-data', [LedgersController::class, 'incentiveBonusesReportData'])->name('reports.incentive.data');
                 Route::get('medical-active-data', [LedgersController::class, 'medicalActiveReportData'])->name('reports.medical.data');
+                Route::get('ledger-43-data', [LedgersController::class, 'ledger43Data'])->name('reports.ledger43.data');
             });
         });
         

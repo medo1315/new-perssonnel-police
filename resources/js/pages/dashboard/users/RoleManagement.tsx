@@ -28,7 +28,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { toast } from 'sonner';
-import { Shield, Database, User, FileEdit, Settings, Eye, Bell, Plus } from 'lucide-react';
+import { Shield, Database, User, FileEdit, Settings, Eye, Bell, Plus, Clock } from 'lucide-react';
 import axios from 'axios';
 import { router } from '@inertiajs/react';
 import { toArabicNumerals } from '@/lib/utils';
@@ -108,6 +108,16 @@ const PERMISSION_CATEGORIES = {
       'edit-vacations',
       'delete-vacations',
       'approve-vacations',
+    ]
+  },
+  rests: {
+    title: 'إدارة الراحات',
+    icon: Clock,
+    permissions: [
+      'view-rests',
+      'add-rests',
+      'edit-rests',
+      'delete-rests',
     ]
   },
   missions: {
@@ -728,4 +738,6 @@ export function RoleManagement() {
     </div>
   );
 }
+
+
 

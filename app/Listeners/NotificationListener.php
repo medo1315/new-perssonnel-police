@@ -145,7 +145,7 @@ class NotificationListener
                         $message = "{$action} إجازة للفرد: {$personName}. من: {$values['fromDate']}، إلى: {$values['toDate']}";
                         break;
                     case 'assistants-officers-promotions-ledger':
-                        $message = "ترقية الفرد: {$personName}. التاريخ: {$values['hireDate']}";
+                        $message = "ترقية الفرد: {$personName}. التاريخ: " . ($values['hireDate'] ?? 'غير محدد');
                         break;
                     case 'internal-transfers-ledger':
                     case 'external-departments-transfers-ledger':

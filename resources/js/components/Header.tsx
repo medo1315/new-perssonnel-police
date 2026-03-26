@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { router, usePage } from '@inertiajs/react';
-import { Bell, Moon, Sun, AlertCircle, Info, CheckCircle2, Check, CheckCheck } from 'lucide-react';
+import { Bell, Moon, Sun, AlertCircle, Info, CheckCircle2, Check, CheckCheck, Maximize, Minimize } from 'lucide-react';
 import { route } from 'ziggy-js';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -35,7 +35,27 @@ interface ExtendedSharedData extends SharedData {
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const { appearance, updateAppearance } = useAppearance();
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen();
+      }
+    }
+  };
 
   // Determine if dark mode is currently active
   const isDarkMode = appearance === 'dark' ||
@@ -81,6 +101,19 @@ export function Header() {
           <div className="hidden md:block text-xs sm:text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 px-2 sm:px-3 md:px-4 py-1.5 sm:py-2 rounded-lg border border-slate-200 dark:border-slate-700">
             {formatDateArabic(new Date())}
           </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleFullscreen}
+            className="relative h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 hidden sm:flex"
+            title={isFullscreen ? 'تصغير الشاشة' : 'ملء الشاشة'}
+          >
+            {isFullscreen ? (
+              <Minimize className="h-4 w-4 sm:h-5 sm:w-5 text-slate-600 dark:text-slate-300" />
+            ) : (
+              <Maximize className="h-4 w-4 sm:h-5 sm:w-5 text-slate-600 dark:text-slate-300" />
+            )}
+          </Button>
           <Button
             variant="ghost"
             size="icon"

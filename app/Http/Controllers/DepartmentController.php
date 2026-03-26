@@ -174,4 +174,18 @@ class DepartmentController extends Controller
             'subDepartments' => $subDepartments,
         ]);
     }
+    public function defaultSubDepartmentsList()
+    {
+        $department = Department::where('default', true)->first();
+
+        if (!$department) {
+            return response()->json([]);
+        }
+
+        $subDepartments = SubDepartment::where('department_id', $department->id)
+            ->select('id', 'name')
+            ->get();
+
+        return response()->json($subDepartments);
+    }
 }

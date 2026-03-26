@@ -520,6 +520,7 @@ export default function AddPersonnel() {
                                             <Select
                                                 value={basicInfo.rankId}
                                                 options={rankOptions}
+                                                className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                 onChange={(value) =>
                                                     setBasicInfo({
                                                         ...basicInfo,
@@ -777,6 +778,7 @@ export default function AddPersonnel() {
                                                         id="department"
                                                         value={jobInfo.departmentId}
                                                         options={departmentOptions}
+                                                        className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                         onChange={(value) =>
                                                             setJobInfo({
                                                                 ...jobInfo,
@@ -815,6 +817,7 @@ export default function AddPersonnel() {
                                                     <Select
                                                         value={jobInfo.subDepartmentId || ''}
                                                         options={subDepartmentOptions}
+                                                        className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                         onChange={(value) =>
                                                             setJobInfo({
                                                                 ...jobInfo,
@@ -967,6 +970,7 @@ export default function AddPersonnel() {
                                                     <Select
                                                         value={jobInfo.officerCandidateNominee ? 'yes' : 'no'}
                                                         options={yesNoOptions}
+                                                        className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                         onChange={(value) =>
                                                             setJobInfo((prev) => ({
                                                                 ...prev,
@@ -1000,6 +1004,7 @@ export default function AddPersonnel() {
                                                     <Select
                                                         value={jobInfo.isDriver ? 'yes' : 'no'}
                                                         options={yesNoOptions}
+                                                        className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                         onChange={(value: string) =>
                                                             setJobInfo((prev) => ({
                                                                 ...prev,
@@ -1021,6 +1026,7 @@ export default function AddPersonnel() {
                                                     <Select
                                                         value={jobInfo.firstExtension ? 'yes' : 'no'}
                                                         options={yesNoOptions}
+                                                        className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                         onChange={(value) =>
                                                             setJobInfo((prev) => ({
                                                                 ...prev,
@@ -1054,6 +1060,7 @@ export default function AddPersonnel() {
                                                     <Select
                                                         value={jobInfo.secondExtension ? 'yes' : 'no'}
                                                         options={yesNoOptions}
+                                                        className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                         onChange={(value) =>
                                                             setJobInfo((prev) => {
                                                                 const isYes =
@@ -1130,6 +1137,7 @@ export default function AddPersonnel() {
                                                 <Select
                                                     value={jobInfo.militaryTrustees ? 'yes' : 'no'}
                                                     options={yesNoOptions}
+                                                    className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                     onChange={(value) =>
                                                         setJobInfo((prev) => ({
                                                             ...prev,
@@ -1520,6 +1528,7 @@ export default function AddPersonnel() {
                                             <Select
                                                 value={personalInfo.governorateId}
                                                 options={governorateOptions}
+                                                className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                 onChange={(value) =>
                                                     setPersonalInfo({
                                                         ...personalInfo,
@@ -1552,6 +1561,7 @@ export default function AddPersonnel() {
                                             <Select
                                                 value={personalInfo.gender}
                                                 options={genderOptions}
+                                                className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                 onChange={(value) =>
                                                     setPersonalInfo({
                                                         ...personalInfo,
@@ -1584,6 +1594,7 @@ export default function AddPersonnel() {
                                             <Select
                                                 value={personalInfo.religion}
                                                 options={religionOptions}
+                                                className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                 onChange={(value) =>
                                                     setPersonalInfo({
                                                         ...personalInfo,
@@ -1616,6 +1627,7 @@ export default function AddPersonnel() {
                                             <Select
                                                 value={personalInfo.maritalStatus}
                                                 options={maritalStatusOptions}
+                                                className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                 onChange={(value) =>
                                                     setPersonalInfo({
                                                         ...personalInfo,
@@ -1679,6 +1691,7 @@ export default function AddPersonnel() {
                                             <Select
                                                 value={personalInfo.bloodType}
                                                 options={bloodTypeOptions}
+                                                className="border border-slate-200 dark:border-slate-800 border-2 rounded-2xl"
                                                 onChange={(value) =>
                                                     setPersonalInfo({
                                                         ...personalInfo,
@@ -1785,72 +1798,82 @@ export default function AddPersonnel() {
                                         )}
                                     </div>
 
-                                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                                        <div className="space-y-4">
-                                            <Label className="text-base text-slate-700 dark:text-slate-200">
-                                                صورة الرخصة
-                                            </Label>
-                                            <ImageInput
-                                                id="license-image"
-                                                isRectangular={true}
-                                                existingImage={personalInfo.licenseImage}
-                                                editable={true}
-                                                label="أضف صورة الرخصة"
-                                                onImageChange={(_file: File, base64: string) =>
-                                                    setPersonalInfo({
-                                                        ...personalInfo,
-                                                        licenseImage: base64,
-                                                    })
-                                                }
-                                            />
-                                        </div>
+                                    <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50/50 p-6 dark:border-slate-700 dark:bg-slate-800/50">
+                                        <h3 className="mb-6 flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-200">
+                                            <IdCard className="h-5 w-5 text-blue-500" />
+                                            بيانات الرخصة
+                                        </h3>
+                                        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+                                            <div className="md:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                <div className="space-y-2">
+                                                    <Label
+                                                        htmlFor="licenseStartDate"
+                                                        className="text-base text-slate-700 dark:text-slate-200"
+                                                    >
+                                                        تاريخ بداية الرخصة
+                                                    </Label>
+                                                    <MyDatePicker
+                                                        value={personalInfo.licenseStartDate}
+                                                        onChange={(date) =>
+                                                            setPersonalInfo({
+                                                                ...personalInfo,
+                                                                licenseStartDate: date,
+                                                            })
+                                                        }
+                                                        className={`w-full ${errors.license_start_date ? 'border-red-500 border-2 rounded-md' : ''}`}
+                                                    />
+                                                    {errors.license_start_date && (
+                                                        <p className="text-sm text-red-500 mt-1">
+                                                            {errors.license_start_date}
+                                                        </p>
+                                                    )}
+                                                </div>
 
-                                        <div className="space-y-4">
-                                            <Label
-                                                htmlFor="licenseStartDate"
-                                                className="text-base text-slate-700 dark:text-slate-200"
-                                            >
-                                                تاريخ بداية الرخصة
-                                            </Label>
-                                            <MyDatePicker
-                                                value={personalInfo.licenseStartDate}
-                                                onChange={(date) =>
-                                                    setPersonalInfo({
-                                                        ...personalInfo,
-                                                        licenseStartDate: date,
-                                                    })
-                                                }
-                                                className={`${errors.license_start_date ? 'border-red-500 border-2 rounded-md' : ''}`}
-                                            />
-                                            {errors.license_start_date && (
-                                                <p className="text-sm text-red-500 mt-1">
-                                                    {errors.license_start_date}
-                                                </p>
-                                            )}
-                                        </div>
+                                                <div className="space-y-2">
+                                                    <Label
+                                                        htmlFor="licenseExpiryDate"
+                                                        className="text-base text-slate-700 dark:text-slate-200"
+                                                    >
+                                                        تاريخ انتهاء الرخصة
+                                                    </Label>
+                                                    <MyDatePicker
+                                                        value={personalInfo.licenseExpiryDate}
+                                                        onChange={(date) =>
+                                                            setPersonalInfo({
+                                                                ...personalInfo,
+                                                                licenseExpiryDate: date,
+                                                            })
+                                                        }
+                                                        className={`w-full ${errors.license_expiry_date ? 'border-red-500 border-2 rounded-md' : ''}`}
+                                                    />
+                                                    {errors.license_expiry_date && (
+                                                        <p className="text-sm text-red-500 mt-1">
+                                                            {errors.license_expiry_date}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
 
-                                        <div className="space-y-4">
-                                            <Label
-                                                htmlFor="licenseExpiryDate"
-                                                className="text-base text-slate-700 dark:text-slate-200"
-                                            >
-                                                تاريخ انتهاء الرخصة
-                                            </Label>
-                                            <MyDatePicker
-                                                value={personalInfo.licenseExpiryDate}
-                                                onChange={(date) =>
-                                                    setPersonalInfo({
-                                                        ...personalInfo,
-                                                        licenseExpiryDate: date,
-                                                    })
-                                                }
-                                                className={`${errors.license_expiry_date ? 'border-red-500 border-2 rounded-md' : ''}`}
-                                            />
-                                            {errors.license_expiry_date && (
-                                                <p className="text-sm text-red-500 mt-1">
-                                                    {errors.license_expiry_date}
-                                                </p>
-                                            )}
+                                            <div className="md:col-span-4 w-full border-t border-slate-200 pt-6 md:border-r md:border-t-0 md:pr-8 md:pt-0 dark:border-slate-700">
+                                                <div className="space-y-4">
+                                                    <Label className="text-base font-semibold text-slate-700 dark:text-slate-200 block text-center mb-4">
+                                                        صورة الرخصة
+                                                    </Label>
+                                                    <ImageInput
+                                                        id="license-image"
+                                                        isRectangular={true}
+                                                        existingImage={personalInfo.licenseImage}
+                                                        editable={true}
+                                                        label="أضف صورة الرخصة"
+                                                        onImageChange={(_file: File, base64: string) =>
+                                                            setPersonalInfo({
+                                                                ...personalInfo,
+                                                                licenseImage: base64,
+                                                            })
+                                                        }
+                                                    />
+                                                </div>
+                                            </div>
                                         </div>
                                     </div>
                                 </div>

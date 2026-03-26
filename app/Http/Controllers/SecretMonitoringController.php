@@ -148,6 +148,10 @@ class SecretMonitoringController extends Controller
 
             $person = Personnel::with(['rank', 'department'])->findOrFail($request->personId);
 
+            // Validate personnel work status (must be "في العمل")
+            $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($person->id);
+            if ($statusError) return $statusError;
+
             // Find last serial number
             $lastSerialNumber = DB::table('ledger_entries')->where('ledger_id', $ledgerId)->max('serial_number');
             $serialNumber = ($lastSerialNumber ?? 0) + 1;

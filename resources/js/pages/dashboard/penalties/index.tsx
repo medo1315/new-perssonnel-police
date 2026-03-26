@@ -29,6 +29,33 @@ export default function Penalties({ print_settings }: { print_settings?: Departm
         }).catch(err => console.error('Failed to fetch penalties counts', err));
     }, []);
 
+    useEffect(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tab = urlParams.get('tab');
+        if (tab && tab !== activeTab) {
+            setActiveTab(tab);
+        }
+    }, [window.location.search]);
+
+    const handleTabChange = (value: string) => {
+        if (value === activeTab) return;
+        setActiveTab(value);
+        
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', value);
+        window.history.pushState(window.history.state, '', url.toString());
+    };
+
+    useEffect(() => {
+        const handlePopState = () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tab = urlParams.get('tab') || 'minor';
+            setActiveTab(tab);
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, []);
+
     if (!can('view-dashboard')) {
         return (
             <DashboardLayout>
@@ -67,7 +94,7 @@ export default function Penalties({ print_settings }: { print_settings?: Departm
                 </PageGradientHeader>
 
                 {/* التبويبات */}
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" dir="rtl">
+                <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full" dir="rtl">
                     <TabsList className="w-full grid grid-cols-2 h-16 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200 dark:border-slate-800 rounded-2xl p-2 mb-8 shadow-sm">
                         <TabsTrigger
                             value="minor"

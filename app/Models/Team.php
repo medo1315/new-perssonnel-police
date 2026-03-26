@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Team extends Model
 {
-    protected $fillable = ['name', 'type', 'location', 'description', 'status', 'start_date', 'end_date'];
+    protected $fillable = ['name', 'type', 'location', 'course_number', 'description', 'status', 'start_date', 'end_date'];
 
     protected $casts = [
         'start_date' => 'date:Y-m-d',

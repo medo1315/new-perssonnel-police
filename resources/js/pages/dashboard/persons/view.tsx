@@ -48,6 +48,7 @@ interface Person {
   image?: string;
   id_card_image?: string;
   license_image?: string;
+  license_start_date?: string;
   license_expiry_date?: string;
   rank?: { id: number; title: string };
   department?: { id: number; name: string };
@@ -864,39 +865,54 @@ export default function PersonnelView() {
                             </div>
                           </div>
 
-                          {person.id_card_image && (
-                            <div className="space-y-2 md:col-span-2">
-                              <Label className="text-base text-slate-700 dark:text-slate-200">صورة البطاقة</Label>
-                              <img
-                                src={`/storage/${person.id_card_image}`}
-                                alt="ID Card"
-                                className="max-w-md rounded-lg border shadow-lg cursor-pointer hover:opacity-90 transition-opacity"
-                                onClick={() => window.open(`/storage/${person.id_card_image}`, '_blank')}
-                              />
-                            </div>
-                          )}
+                          </div>
 
-                          {person.license_image && (
-                            <div className="space-y-2 md:col-span-2">
-                              <Label className="text-base text-slate-700 dark:text-slate-200">صورة الرخصة</Label>
-                              <img
-                                src={`/storage/${person.license_image}`}
-                                alt="License"
-                                className="max-w-md rounded-lg border shadow-lg cursor-pointer hover:opacity-90 transition-opacity"
-                                onClick={() => window.open(`/storage/${person.license_image}`, '_blank')}
-                              />
-                            </div>
-                          )}
+                        {/* License Data Card */}
+                        {(person.license_image || person.license_start_date || person.license_expiry_date) && (
+                          <div className="mt-8 rounded-2xl border border-slate-200 bg-slate-50/50 p-6 dark:border-slate-700 dark:bg-slate-800/50">
+                            <h3 className="mb-6 flex items-center gap-2 text-lg font-bold text-slate-800 dark:text-slate-200">
+                                <IdCard className="h-5 w-5 text-blue-500" />
+                                بيانات الرخصة
+                            </h3>
+                                        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+                                            <div className="md:col-span-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                                                {person.license_start_date && (
+                                                <div className="space-y-2">
+                                                    <Label className="text-base text-slate-700 dark:text-slate-200">تاريخ بداية الرخصة</Label>
+                                                    <div className="h-12 w-full flex items-center px-4 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
+                                                        {formatDate(person.license_start_date)}
+                                                    </div>
+                                                </div>
+                                                )}
 
-                          {person.license_expiry_date && (
-                            <div className="space-y-2">
-                              <Label className="text-base text-slate-700 dark:text-slate-200">تاريخ انتهاء الرخصة</Label>
-                              <div className="h-12 flex items-center px-4 bg-slate-50 dark:bg-slate-700 rounded-lg border">
-                                {formatDate(person.license_expiry_date)}
-                              </div>
-                            </div>
-                          )}
-                        </div>
+                                                {person.license_expiry_date && (
+                                                <div className="space-y-2">
+                                                    <Label className="text-base text-slate-700 dark:text-slate-200">تاريخ انتهاء الرخصة</Label>
+                                                    <div className="h-12 w-full flex items-center px-4 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700">
+                                                        {formatDate(person.license_expiry_date)}
+                                                    </div>
+                                                </div>
+                                                )}
+                                            </div>
+
+                                            {person.license_image && (
+                                            <div className="md:col-span-4 w-full border-t border-slate-200 pt-6 md:border-r md:border-t-0 md:pr-8 md:pt-0 dark:border-slate-700">
+                                                <div className="space-y-4">
+                                                    <Label className="text-base font-semibold text-slate-700 dark:text-slate-200 block text-center mb-4">
+                                                        صورة الرخصة
+                                                    </Label>
+                                                    <img
+                                                        src={`/storage/${person.license_image}`}
+                                                        alt="License"
+                                                        className="w-full rounded-xl border shadow-md cursor-pointer hover:opacity-90 transition-opacity"
+                                                        onClick={() => window.open(`/storage/${person.license_image}`, '_blank')}
+                                                    />
+                                                </div>
+                                            </div>
+                                            )}
+                                        </div>
+                          </div>
+                        )}
                       </CollapsibleContent>
                     </Collapsible>
                   </TabsContent>

@@ -34,7 +34,50 @@ interface Props {
 export default function MedicalActiveReport({ ledger }: Props) {
     const [data, setData] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
-    const [currentTab, setCurrentTab] = useState('active');
+    const [currentTab, setCurrentTab] = useState(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('tab') || 'active';
+        }
+        return 'active';
+    });
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tab = urlParams.get('tab');
+            if (tab && tab !== currentTab) {
+                setCurrentTab(tab);
+            }
+        }
+    }, [window.location.search]);
+
+    const handleTabChange = useCallback((value: string) => {
+        if (value === currentTab) return;
+        setCurrentTab(value);
+        
+        if (typeof window !== 'undefined') {
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', value);
+            window.history.pushState(window.history.state, '', url.toString());
+        }
+    }, [currentTab]);
+
+    useEffect(() => {
+        const handlePopState = () => {
+            if (typeof window !== 'undefined') {
+                const urlParams = new URLSearchParams(window.location.search);
+                const tab = urlParams.get('tab') || 'active';
+                if (tab !== currentTab) {
+                    setCurrentTab(tab);
+                }
+            }
+        };
+        if (typeof window !== 'undefined') {
+            window.addEventListener('popstate', handlePopState);
+            return () => window.removeEventListener('popstate', handlePopState);
+        }
+    }, [currentTab]);
     const [counts, setCounts] = useState({ active: 0, archive: 0, total: 0 });
     const [selectedPerson, setSelectedPerson] = useState<any>(null);
     const [detailsOpen, setDetailsOpen] = useState(false);
@@ -407,7 +450,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
                         </div>
                     </CardHeader>
                     <CardContent className="pt-6">
-                        <Tabs defaultValue="active" onValueChange={setCurrentTab} className="w-full">
+                        <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
                             <div className="flex flex-col md:flex-row items-center justify-between gap-4 mb-6">
                                 <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl h-auto">
                                     <TabsTrigger

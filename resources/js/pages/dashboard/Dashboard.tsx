@@ -1,15 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { useState, useEffect } from 'react';
+
+import { useState } from 'react';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { Button } from '@/components/ui/button';
 import {
@@ -50,30 +41,6 @@ interface DonutChartProps {
 }
 
 function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
-  const [isRestDialogOpen, setIsRestDialogOpen] = useState(false);
-  const [restCount, setRestCount] = useState(statistics.rest);
-
-  // Update restCount if statistics changes from props
-  useEffect(() => {
-    setRestCount(statistics.rest);
-  }, [statistics.rest]);
-
-  const handleUpdateRest = () => {
-    // Use local date string YYYY-MM-DD
-    const today = new Date();
-    const localDate = today.getFullYear() + '-' +
-      String(today.getMonth() + 1).padStart(2, '0') + '-' +
-      String(today.getDate()).padStart(2, '0');
-
-    router.post(route('dashboard.daily-statistic.store'), {
-      date: localDate,
-      type: 'rest',
-      value: restCount
-    }, {
-      onSuccess: () => setIsRestDialogOpen(false),
-      preserveScroll: true
-    });
-  };
 
   const totalMissions = statistics.internal_mission + statistics.external_mission + statistics.peacekeeping_mission + (statistics.daily_mission || 0);
   const totalSecondments = statistics.internal_secondment + statistics.external_secondment + statistics.foreign_secondment;
@@ -95,7 +62,7 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
     { label: 'اجازات طارئة', value: statistics.emergency_leave, color: '#facc15', category: 'emergency_leave' },
     { label: 'مرضى', value: statistics.sick_leave, color: '#ef4444', category: 'sick_leave' },
     { label: 'اجازات خاصة', value: statistics.special_leave, color: '#a855f7', category: 'special_leave' },
-    { label: 'راحات', value: statistics.rest, color: '#6366f1', onEdit: () => setIsRestDialogOpen(true), category: 'rest' },
+    { label: 'راحات', value: statistics.rest, color: '#6366f1', onEdit: () => router.visit(route('rests.index')), category: 'rest' },
     { label: 'غياب', value: statistics.absent, color: '#1f2937', category: 'absent' },
     { label: 'مستشفى', value: statistics.hospital, color: '#ec4899', category: 'hospital' },
     { label: 'ايقاف', value: statistics.suspension, color: '#78350f', category: 'suspension' },
@@ -271,13 +238,7 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
             {otherCategories.map((item: any, index: number) => (
               <div
                 key={index}
-                onClick={() => {
-                  if (item.category === 'rest') {
-                    item.onEdit?.();
-                  } else {
-                    onCategoryClick(item.category || '', item.label);
-                  }
-                }}
+                onClick={() => onCategoryClick(item.category || '', item.label)}
                 className={`flex flex-col items-center justify-center p-3 rounded-xl bg-slate-50/50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 transition-all group/item cursor-pointer hover:bg-white dark:hover:bg-slate-700 hover:shadow-lg hover:scale-[1.02]`}
               >
                 <div className="flex items-center gap-2 mb-2 w-full justify-center">
@@ -298,7 +259,7 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
                         item.onEdit?.();
                       }}
                     >
-                      <Database className="w-2.5 h-2.5" />
+                      <Calendar className="w-2.5 h-2.5" />
                     </Button>
                   )}
                 </div>
@@ -316,34 +277,6 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
         </CardContent>
       </Card>
 
-      <Dialog open={isRestDialogOpen} onOpenChange={setIsRestDialogOpen}>
-        <DialogContent className="max-w-[300px]" dir="rtl">
-          <DialogHeader>
-            <DialogTitle>تحديث الراحات</DialogTitle>
-            <DialogDescription>
-              أدخل القيمة الجديدة.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-2">
-            <div className="flex items-center gap-4">
-              <Label htmlFor="rest-count" className="whitespace-nowrap">
-                العدد
-              </Label>
-              <Input
-                id="rest-count"
-                type="number"
-                value={restCount}
-                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRestCount(parseInt(e.target.value) || 0)}
-                className="col-span-3 text-right"
-                dir="ltr"
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={handleUpdateRest} size="sm">حفظ</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
@@ -588,3 +521,5 @@ export default function Dashboard() {
     </DashboardLayout>
   );
 }
+
+

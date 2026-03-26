@@ -248,6 +248,41 @@ export default function DepartmentDetail({
         return () => document.removeEventListener('click', handleClick);
     }, []);
 
+    const handleBack = () => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const fromExpanded = urlParams.get('from_expanded');
+        const expanded = fromExpanded || String(department.id);
+        router.visit(route('departments.index', { expanded }));
+    };
+
+    // معالجة زر Backspace للرجوع أو مسح الفلتر
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Backspace') {
+                const target = e.target as HTMLElement;
+                const isInput = target.tagName === 'INPUT' || 
+                    target.tagName === 'TEXTAREA' || 
+                    target.isContentEditable || 
+                    target.closest('.select-container') || 
+                    target.closest('[role="combobox"]') || 
+                    target.closest('.rdp');
+                
+                if (!isInput) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (statusFilter) {
+                        setStatusFilter('');
+                    } else {
+                        handleBack();
+                    }
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown, { capture: true });
+        return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
+    }, [statusFilter, handleBack]);
+
     const handleExportPdf = () => {
         const params = new URLSearchParams();
         if (rankFilter) params.append('rank_id', rankFilter);
@@ -269,13 +304,6 @@ export default function DepartmentDetail({
                 }
             });
         }
-    };
-
-    const handleBack = () => {
-        const urlParams = new URLSearchParams(window.location.search);
-        const fromExpanded = urlParams.get('from_expanded');
-        const expanded = fromExpanded || String(department.id);
-        router.visit(route('departments.index', { expanded }));
     };
 
     if (!can('view-personnel')) {

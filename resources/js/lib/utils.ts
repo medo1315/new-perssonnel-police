@@ -79,17 +79,34 @@ export function formatDateArabic(dateStr: string | Date | undefined | null): str
 
 export function formatDateTimeArabic(dateTimeStr: string | undefined | null): string {
     if (!dateTimeStr || dateTimeStr === '-') return '-';
-    const date = new Date(dateTimeStr);
-    if (isNaN(date.getTime())) return toArabicNumerals(dateTimeStr);
 
-    const d = String(date.getDate()).padStart(2, '0');
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const y = date.getFullYear();
-    const h = String(date.getHours()).padStart(2, '0');
-    const min = String(date.getMinutes()).padStart(2, '0');
+    const str = String(dateTimeStr).trim();
 
-    // Use LTR mark (\u200E) to force Year/Month/Day Time visual order
-    return toArabicNumerals(`\u200E${y}/${m}/${d} ${h}:${min}`);
+    // Parse YYYY-MM-DD HH:MM or YYYY-MM-DDTHH:MM (with optional seconds) directly from string
+    const match = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[T\s](\d{1,2}):(\d{1,2})/);
+    if (match) {
+        const year = match[1];
+        const month = match[2].padStart(2, '0');
+        const day = match[3].padStart(2, '0');
+        const hour24 = parseInt(match[4], 10);
+        const minute = match[5].padStart(2, '0');
+        // Convert to 12-hour format
+        const period = hour24 >= 12 ? 'م' : 'ص';
+        const hour12 = hour24 === 0 ? 12 : hour24 > 12 ? hour24 - 12 : hour24;
+        const hourStr = String(hour12).padStart(2, '0');
+        const datePart = toArabicNumerals(`\u200E${year}/${month}/${day}`);
+        const timePart = toArabicNumerals(`${hourStr}:${minute}`) + ' ' + period;
+        return `${datePart}<br><span class="text-xs text-slate-500">${timePart}</span>`;
+    }
+
+    // Fallback: if it's just a date without time, format as date only
+    const dateMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    if (dateMatch) {
+        return formatDateArabic(str);
+    }
+
+    // Last resort fallback
+    return toArabicNumerals(str);
 }
 
 /**

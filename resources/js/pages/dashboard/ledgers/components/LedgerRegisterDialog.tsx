@@ -61,6 +61,7 @@ export function LedgerRegisterDialog({
   const [formValues, setFormValues] = useState<Record<string, any>>({});
   const [selectedPersonnelId, setSelectedPersonnelId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [personnelMultiInput, setPersonnelMultiInput] = useState<Record<string, string>>({});
   const [nextSerialNumber, setNextSerialNumber] = useState(1);
   const [personnel, setPersonnel] = useState<Personnel[]>([]);
 
@@ -171,6 +172,7 @@ export function LedgerRegisterDialog({
     if (!open) {
       setFormValues({});
       setSelectedPersonnelId(null);
+      setPersonnelMultiInput({});
     }
   }, [ledger, open, entry, prepareDefaultFormValues]);
 
@@ -679,11 +681,8 @@ export function LedgerRegisterDialog({
               {field.label}
             </Label>
             <AsyncSelect
-              placeholder={field.placeholder ?? 'ابحث عن أفراد...'}
-              value={selectedOptions}
               isMulti={true}
               cacheOptions
-              defaultOptions
               loadOptions={(inputValue, callback) => {
                 if (!inputValue) {
                   callback([]);
@@ -704,7 +703,13 @@ export function LedgerRegisterDialog({
                     callback([]);
                   });
               }}
-              onChange={(newOptions) => {
+              value={selectedOptions}
+              inputValue={personnelMultiInput[field.key] || ''}
+              onInputChange={(val) => {
+                setPersonnelMultiInput((previous) => ({ ...previous, [field.key]: val }));
+                return val;
+              }}
+              onChange={(newOptions: any) => {
                 const options = newOptions || [];
                 setFormValues((previous) => ({
                   ...previous,
@@ -712,51 +717,46 @@ export function LedgerRegisterDialog({
                   attendeesCount: options.length
                 }));
               }}
-              menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
-              menuPosition="fixed"
-              isRtl={true}
-              styles={{
-                menuPortal: (base) => ({ ...base, zIndex: 99999, pointerEvents: 'auto' }),
-                control: (base) => ({
-                  ...base,
-                  minHeight: '42px',
-                  borderRadius: '0.5rem',
-                  borderColor: '#e2e8f0',
-                  textAlign: 'right',
-                }),
-                menu: (base) => ({ ...base, textAlign: 'right', zIndex: 99999 }),
-                option: (base, state) => ({
-                  ...base,
-                  textAlign: 'right',
-                  backgroundColor: state.isSelected ? '#3b82f6' : state.isFocused ? '#f3f4f6' : '#ffffff',
-                  color: state.isSelected ? '#ffffff' : '#0f172a',
-                  cursor: 'pointer',
-                  '&:active': {
-                    backgroundColor: '#3b82f6',
-                    color: '#ffffff',
-                  },
-                  '&:hover': {
-                    backgroundColor: state.isSelected ? '#3b82f6' : '#f3f4f6',
-                    color: state.isSelected ? '#ffffff' : '#0f172a',
-                  }
-                }),
-              }}
-              className="text-right"
-              classNamePrefix="react-select"
-              formatOptionLabel={(option: any, { inputValue }) =>
+              formatOptionLabel={(option: any, { inputValue }: any) =>
                 highlightOptionLabel(option.label, inputValue || '')
               }
+              placeholder={field.placeholder ?? 'ابحث عن أفراد...'}
+              noOptionsMessage={() => 'لم يتم العثور على أفراد'}
+              loadingMessage={() => 'جاري البحث...'}
+              className="react-select-container text-right"
+              classNamePrefix="react-select"
+              isRtl={true}
+              styles={{
+                control: (base) => ({
+                  ...base,
+                  minHeight: '48px',
+                  borderRadius: '12px',
+                  border: '1px solid #e2e8f0',
+                  '&:hover': {
+                    border: '1px solid #3b82f6',
+                  },
+                  boxShadow: 'none'
+                }),
+              }}
             />
 
             {selectedOptions.length > 0 && (
-              <div className="space-y-2 mt-4">
-                <Label className="text-right block text-xs text-slate-500">الأفراد المختارين ({selectedOptions.length} فرد)</Label>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[200px] overflow-y-auto p-2 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700">
+              <div className="space-y-3 mt-4">
+                <div className="flex items-center justify-between">
+                  <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+                    {toArabicNumerals(selectedOptions.length)} فرد
+                  </span>
+                  <Label className="text-right block text-sm font-bold text-slate-700">
+                    الأفراد المختارين
+                  </Label>
+                </div>
+                <div className="flex flex-wrap gap-2 max-h-[180px] overflow-y-auto p-4 bg-slate-50/50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-700 shadow-inner">
                   {selectedOptions.map((option: any) => (
-                    <div key={option.value} className="flex items-center justify-between p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800 shadow-sm group">
-                      <div className="flex flex-col text-right">
-                        <span className="text-sm font-bold text-slate-800 dark:text-slate-100">{option.label}</span>
-                      </div>
+                    <div
+                      key={option.value}
+                      className="flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-slate-900 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm hover:border-blue-300 hover:shadow-md transition-all group"
+                    >
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200">{option.label}</span>
                       <button
                         type="button"
                         onClick={() => {
@@ -767,15 +767,19 @@ export function LedgerRegisterDialog({
                             attendeesCount: updated.length
                           }));
                         }}
-                        className="w-8 h-8 rounded-lg bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-all flex items-center justify-center"
+                        className="w-5 h-5 rounded-full flex items-center justify-center text-slate-400 hover:bg-red-50 hover:text-red-500 transition-all"
                       >
-                        <X className="w-4 h-4" />
+                        <X className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   ))}
                 </div>
               </div>
             )}
+
+            <p className="text-right text-xs leading-6 text-slate-500">
+              يمكنك اختيار أكثر من فرد وسيتم إنشاء سجل مستقل لكل فرد.
+            </p>
           </div>
         );
       case 'searchable-select':
@@ -801,6 +805,58 @@ export function LedgerRegisterDialog({
                 <option key={option.value} value={option.label} />
               ))}
             </datalist>
+          </div>
+        );
+      case 'default-sub-departments-select':
+        return (
+          <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
+            <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
+              {requiredMark}
+              {field.label}
+            </Label>
+            <AsyncSelect
+              placeholder={field.placeholder ?? 'اختر الجهة...'}
+              value={value ? { value: value, label: value } : null}
+              cacheOptions
+              defaultOptions
+              loadOptions={async (inputValue) => {
+                try {
+                  const response = await fetch(`/api/departments/default/sub-departments-list`);
+                  const data = await response.json();
+                  const options = (Array.isArray(data) ? data : []).map((dept: any) => ({
+                    value: dept.name,
+                    label: dept.name,
+                  }));
+                  
+                  if (!inputValue) return options;
+                  return options.filter((o: any) => o.label.includes(inputValue));
+                } catch (error) {
+                  console.error('Error fetching default sub-departments:', error);
+                  return [];
+                }
+              }}
+              onChange={(newOption: any) => {
+                setFormValues((previous) => ({
+                  ...previous,
+                  [field.key]: newOption ? newOption.value : ''
+                }));
+              }}
+              menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+              menuPosition="fixed"
+              isRtl={true}
+              isDisabled={inputDisabled}
+              styles={{
+                menuPortal: (base) => ({ ...base, zIndex: 99999, pointerEvents: 'auto' }),
+                control: (base) => ({
+                  ...base,
+                  minHeight: '36px',
+                  borderRadius: '0.375rem',
+                  borderColor: '#e2e8f0',
+                  textAlign: 'right',
+                }),
+                menu: (base) => ({ ...base, textAlign: 'right', zIndex: 99999 }),
+              }}
+            />
           </div>
         );
       default:

@@ -12,7 +12,8 @@ import {
     Download,
     CheckCircle2,
     Trash2,
-    ArrowRight
+    ArrowRight,
+    AlertCircle
 } from 'lucide-react';
 import {
     AlertDialog,
@@ -40,6 +41,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { ViewMembersDialog } from './ViewMembersDialog';
 import { ReminderSection } from '@/components/ReminderSection';
 export function TeamsManagement() {
@@ -54,6 +56,23 @@ export function TeamsManagement() {
     const [isSavingCourseType, setIsSavingCourseType] = useState(false);
     const [teamTypeInputValue, setTeamTypeInputValue] = useState('');
     const [personnelInputValue, setPersonnelInputValue] = useState('');
+    const [showStartingFromToday, setShowStartingFromToday] = useState(false);
+    const [search, setSearch] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('search') || '';
+    });
+
+    const searchRef = useRef(search);
+    const showStartingFromTodayRef = useRef(showStartingFromToday);
+
+    // Sync refs with state
+    useEffect(() => {
+        searchRef.current = search;
+    }, [search]);
+
+    useEffect(() => {
+        showStartingFromTodayRef.current = showStartingFromToday;
+    }, [showStartingFromToday]);
 
 
     // Results Modal State
@@ -71,11 +90,9 @@ export function TeamsManagement() {
     const [isViewMembersModalOpen, setIsViewMembersModalOpen] = useState(false);
     const [viewTeamContent, setViewTeamContent] = useState<any>(null);
     const [viewTeamMembers, setViewTeamMembers] = useState<any[]>([]);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [conflictErrors, setConflictErrors] = useState<string[]>([]);
 
-    const [search, setSearch] = useState(() => {
-        const params = new URLSearchParams(window.location.search);
-        return params.get('search') || '';
-    });
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -85,7 +102,7 @@ export function TeamsManagement() {
             }
         }, 500);
         return () => clearTimeout(timer);
-    }, [search]);
+    }, [search, showStartingFromToday]);
 
     const handleClearSearch = () => {
         setSearch('');
@@ -102,6 +119,7 @@ export function TeamsManagement() {
     const { data, setData, post, put, processing, reset, errors } = useForm({
         name: '',
         type: '',
+        course_number: '',
         location: '',
         description: '',
         start_date: '',
@@ -162,6 +180,7 @@ export function TeamsManagement() {
     const handleCreateTeam = () => {
         setEditingTeam(null);
         reset();
+        setConflictErrors([]);
         setSelectedPersonnelOptions([]);
         setIsModalOpen(true);
     };
@@ -171,12 +190,14 @@ export function TeamsManagement() {
         setData({
             name: team.name,
             type: team.type || '',
+            course_number: team.course_number || '',
             location: team.location || '',
             description: team.description || '',
             start_date: team.start_date ? team.start_date.split('T')[0] : '',
             end_date: team.end_date ? team.end_date.split('T')[0] : '',
             member_ids: [],
         });
+        setConflictErrors([]);
         setIsModalOpen(true);
 
         try {
@@ -206,6 +227,7 @@ export function TeamsManagement() {
         router.delete(route('teams.destroy', teamToDelete), {
             onSuccess: () => {
                 tableRef.current?.getApi?.().ajax.reload();
+                fetchStats();
                 toast.success('تم حذف الفرقة بنجاح');
                 setIsDeleteDialogOpen(false);
                 setTeamToDelete(null);
@@ -217,6 +239,7 @@ export function TeamsManagement() {
         router.post(route('teams.archive', teamId), {}, {
             onSuccess: () => {
                 tableRef.current?.getApi?.().ajax.reload();
+                fetchStats();
                 toast.success('تم نقل الفرقة للأرشيف');
             },
         });
@@ -251,6 +274,7 @@ export function TeamsManagement() {
                 setIsSavingResults(false);
                 setIsResultsModalOpen(false);
                 tableRef.current?.getApi?.().ajax.reload();
+                fetchStats();
                 toast.success('تم حفظ النتائج بنجاح');
             },
             onError: () => {
@@ -294,35 +318,55 @@ export function TeamsManagement() {
         }
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (editingTeam) {
-            put(route('teams.update', editingTeam.id), {
-                onSuccess: () => {
-                    tableRef.current?.getApi?.().ajax.reload();
-                    setIsModalOpen(false);
-                    toast.success('تم تحديث الفرقة بنجاح');
-                },
-                onError: (errs: any) => {
-                    if (errs.member_ids) {
-                        toast.error(errs.member_ids, { duration: 6000 });
-                    }
-                },
-            });
-        } else {
-            post(route('teams.store'), {
-                onSuccess: () => {
-                    tableRef.current?.getApi?.().ajax.reload();
-                    setIsModalOpen(false);
-                    toast.success('تم إنشاء الفرقة بنجاح');
-                    reset();
-                },
-                onError: (errs: any) => {
-                    if (errs.member_ids) {
-                        toast.error(errs.member_ids, { duration: 6000 });
-                    }
-                },
-            });
+        setIsSubmitting(true);
+        setConflictErrors([]);
+        try {
+            if (editingTeam) {
+                // Use POST with _method: 'PUT' for better Laravel compatibility and ensure ID is passed
+                await axios.post(route('teams.update', editingTeam.id), {
+                    ...data,
+                    _method: 'PUT'
+                });
+                tableRef.current?.getApi?.().ajax.reload();
+                fetchStats();
+                setSelectedPersonnelOptions([]);
+                setConflictErrors([]);
+                setIsModalOpen(false);
+                toast.success('تم تحديث الفرقة بنجاح');
+            } else {
+                await axios.post(route('teams.store'), data);
+                tableRef.current?.getApi?.().ajax.reload();
+                fetchStats();
+                setSelectedPersonnelOptions([]);
+                setConflictErrors([]);
+                setIsModalOpen(false);
+                toast.success('تم إنشاء الفرقة بنجاح');
+                reset();
+            }
+        } catch (error: any) {
+            if (error.response?.status === 422) {
+                const { message, conflicting, errors: validationErrors } = error.response.data;
+                if (conflicting && conflicting.length > 0) {
+                    setConflictErrors(conflicting);
+                    // Use standard toast for the main message
+                    toast.error(message, { duration: 6000 });
+                } else if (validationErrors) {
+                    const allErrors: string[] = [];
+                    Object.values(validationErrors).forEach((msgs: any) => {
+                        const msg = Array.isArray(msgs) ? msgs[0] : msgs;
+                        allErrors.push(msg);
+                    });
+                    setConflictErrors(allErrors);
+                } else if (message) {
+                    setConflictErrors([message]);
+                }
+            } else {
+                toast.error('حدث خطأ أثناء الحفظ');
+            }
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -383,6 +427,17 @@ export function TeamsManagement() {
                                 </Button>
                             )}
                         </div>
+                        <div className="flex items-center gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 h-12 shadow-sm transition-all hover:border-blue-300">
+                            <Label htmlFor="starting-today" className="text-sm font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+                                عرض الفرق التي تبدأ من اليوم
+                            </Label>
+                            <Switch
+                                id="starting-today"
+                                checked={showStartingFromToday}
+                                onCheckedChange={setShowStartingFromToday}
+                                className="data-[state=checked]:bg-blue-600"
+                            />
+                        </div>
                     </div>
                     <CustomDataTable
                         ref={tableRef}
@@ -390,7 +445,8 @@ export function TeamsManagement() {
                             url: route('teams.data'),
                             data: (d: any) => {
                                 d.status = 'active';
-                                d.custom_search = search;
+                                d.custom_search = searchRef.current;
+                                d.starting_from_today = showStartingFromTodayRef.current;
                                 return d;
                             }
                         }}
@@ -435,6 +491,12 @@ export function TeamsManagement() {
                                     const label = COURSE_TYPE_NAMES[data] || data;
                                     return `<span class="cursor-pointer hover:text-blue-900 transition-colors">${label}</span>`;
                                 }
+                            },
+                            {
+                                title: 'رقم الدورة',
+                                data: 'course_number',
+                                className: 'text-center font-bold text-slate-700 dark:text-slate-200 min-w-[100px]',
+                                render: (data: any) => data ? toArabicNumerals(data) : '-'
                             },
                             {
                                 title: 'المكان',
@@ -632,7 +694,18 @@ export function TeamsManagement() {
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-2 gap-4 mt-4">
+                                <div className="space-y-2">
+                                    <Label htmlFor="course_number" className="text-right block font-bold">رقم الدورة</Label>
+                                    <Input
+                                        id="course_number"
+                                        value={data.course_number}
+                                        onChange={(e) => setData('course_number', e.target.value)}
+                                        className="h-12 rounded-xl text-right"
+                                        placeholder="مثال: الفرقة 45 / الدورة 3"
+                                    />
+                                    {errors.course_number && <p className="text-red-500 text-xs text-right mt-1">{errors.course_number}</p>}
+                                </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="location" className="text-right block font-bold">مكان الانعقاد</Label>
                                     <Input
@@ -643,6 +716,9 @@ export function TeamsManagement() {
                                         placeholder="مثال: قاعة الاجتماعات"
                                     />
                                 </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2 text-right">
                                     <Label htmlFor="start_date" className="block font-bold">تاريخ البداية</Label>
                                     <MyDatePicker
@@ -751,13 +827,34 @@ export function TeamsManagement() {
                                 />
                             </div>
 
+                            {conflictErrors.length > 0 && (
+                                <div className="bg-red-50 border border-red-200 rounded-2xl p-4 mb-4 animate-in fade-in slide-in-from-top-2 text-right">
+                                    <div className="flex items-center justify-end gap-2 text-red-600 font-bold mb-2">
+                                        <span>تنبيـه بوجود تعارض في الأفراد:</span>
+                                        <AlertCircle className="w-4 h-4" />
+                                    </div>
+                                    <ul className="space-y-1 pl-6 list-disc list-inside text-red-700 text-sm">
+                                        {conflictErrors.map((err, i) => (
+                                            <li key={i}>{err}</li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
+
                             <DialogFooter className="flex-row-reverse gap-3">
                                 <Button
                                     type="submit"
-                                    disabled={processing}
+                                    disabled={isSubmitting}
                                     className="flex-1 bg-blue-600 hover:bg-blue-700 h-12 rounded-2xl shadow-lg shadow-blue-500/20"
                                 >
-                                    {editingTeam ? 'حفظ التعديلات' : 'إضافة الفرقة'}
+                                    {isSubmitting ? (
+                                        <div className="flex items-center gap-2">
+                                            <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                            جاري الحفظ...
+                                        </div>
+                                    ) : (
+                                        editingTeam ? 'حفظ التعديلات' : 'إضافة الفرقة'
+                                    )}
                                 </Button>
                                 <Button
                                     type="button"

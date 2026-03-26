@@ -60,7 +60,48 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   const [currentPersonName, setCurrentPersonName] = useState('');
   const [currentPersonId, setCurrentPersonId] = useState<string | null>(null);
 
-  const [currentTab, setCurrentTab] = useState('active');
+  const [currentTab, setCurrentTab] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('tab') || 'active';
+    }
+    return 'active';
+  });
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const tab = urlParams.get('tab');
+      if (tab && tab !== currentTab) {
+        setCurrentTab(tab);
+      }
+    }
+  }, [window.location.search]);
+
+  const handleTabChange = useCallback((value: string) => {
+    if (value === currentTab) return;
+    setCurrentTab(value);
+    
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('tab', value);
+      window.history.pushState(window.history.state, '', url.toString());
+    }
+  }, [currentTab]);
+
+  useEffect(() => {
+    const handlePopState = () => {
+      if (typeof window !== 'undefined') {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tab = urlParams.get('tab') || 'active';
+        setCurrentTab(tab);
+      }
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('popstate', handlePopState);
+      return () => window.removeEventListener('popstate', handlePopState);
+    }
+  }, []);
   const [counts, setCounts] = useState({ active: 0, archive: 0 });
 
   const endDateField = useMemo(() => {
@@ -603,7 +644,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
             )}
 
             <CardContent className="space-y-6 pt-6">
-                <Tabs value={currentTab} onValueChange={setCurrentTab} className="w-full">
+                <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
                   <TabsList className="grid w-full grid-cols-2 lg:w-[400px] bg-slate-100 dark:bg-slate-800 p-1 h-12 rounded-2xl mb-6">
                     <TabsTrigger 
                       value="active" 

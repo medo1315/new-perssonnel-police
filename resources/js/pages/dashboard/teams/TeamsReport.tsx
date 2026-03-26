@@ -46,9 +46,7 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
 
     // Auto-update when filters change in step 2
     useEffect(() => {
-        if (step === 2 && activeTab === 'total_absent') {
-            handleNext();
-        }
+        handleNext();
     }, [totalAbsentCategoryId, totalAbsentRankId, totalAbsentDeptId]);
 
     // Export helpers
@@ -82,19 +80,33 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
         if (isAbsent) return base;
         return [
             ...base,
-            ...teams.map(ct => ({
-                title: ct.name,
-                getValue: (r: any) => {
-                    const matched = r.teams?.find((t: any) => t.type === ct.name);
-                    const start = matched?.start_date ? formatDateArabic(matched.start_date) : '';
-                    const end = matched?.end_date ? formatDateArabic(matched.end_date) : '';
-                    const dateStr = start && end ? ` (${start} - ${end})` : '';
+            ...teams.flatMap(ct => [
+                {
+                    title: `${ct.name} - الحالة`,
+                    getValue: (r: any) => {
+                        const matched = r.teams?.find((t: any) => t.type === ct.name);
+                        const courseNumStr = matched?.course_number ? ` (رقم الدورة: ${toArabicNumerals(matched.course_number)})` : '';
 
-                    if (matched?.pivot?.result) return `أتم - ${matched.pivot.result}${dateStr}`;
-                    if (matched) return `ملتحق - لم ترصد${dateStr}`;
-                    return 'لم يحضر';
+                        if (matched?.pivot?.result) return `أتم - ${matched.pivot.result}${courseNumStr}`;
+                        if (matched) return `ملتحق - لم ترصد${courseNumStr}`;
+                        return 'لم يحضر';
+                    }
+                },
+                {
+                    title: `${ct.name} - تاريخ البداية`,
+                    getValue: (r: any) => {
+                        const matched = r.teams?.find((t: any) => t.type === ct.name);
+                        return matched?.start_date ? formatDateArabic(matched.start_date) : '-';
+                    }
+                },
+                {
+                    title: `${ct.name} - تاريخ الانتهاء`,
+                    getValue: (r: any) => {
+                        const matched = r.teams?.find((t: any) => t.type === ct.name);
+                        return matched?.end_date ? formatDateArabic(matched.end_date) : '-';
+                    }
                 }
-            })),
+            ])
         ];
     };
 
@@ -294,45 +306,88 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
             render: (data: any) => data?.name || '-',
         },
         // Dynamic per-team columns
-        ...teams.map(courseType => ({
-            title: courseType.name,
-            data: 'teams',
-            className: 'text-center min-w-[140px]',
-            render: (personTeams: any[], type: string) => {
-                const typeName = courseType.name;
-                const matchedTeam = personTeams?.find((t: any) => t.type === typeName);
-                const hasResult = !!(matchedTeam?.pivot?.result);
-                const enrolled = !!matchedTeam;
+        ...teams.flatMap(courseType => [
+            {
+                title: `${courseType.name} - الحالة`,
+                data: 'teams',
+                className: 'text-center min-w-[120px]',
+                render: (personTeams: any[], type: string) => {
+                    const typeName = courseType.name;
+                    const matchedTeam = personTeams?.find((t: any) => t.type === typeName);
+                    const hasResult = !!(matchedTeam?.pivot?.result);
+                    const enrolled = !!matchedTeam;
 
-                if (type === 'export' || type === 'print') {
-                    // Clean text for Excel/Print
-                    if (hasResult) return `أتم - ${matchedTeam.pivot.result}`;
-                    if (enrolled) return 'ملتحق - لم ترصد';
-                    return 'لم يحضر';
+                    if (type === 'export' || type === 'print') {
+                        const courseNumStr = matchedTeam?.course_number ? ` (رقم الدورة: ${toArabicNumerals(matchedTeam.course_number)})` : '';
+                        // Clean text for Excel/Print
+                        if (hasResult) return `أتم - ${matchedTeam.pivot.result}${courseNumStr}`;
+                        if (enrolled) return `ملتحق - لم ترصد${courseNumStr}`;
+                        return 'لم يحضر';
+                    }
+
+                    // HTML for display
+                    if (hasResult) {
+                        const courseNumStr = matchedTeam.course_number ? `<div class="text-[9px] text-slate-500 font-bold mt-0.5">الدورة: ${toArabicNumerals(matchedTeam.course_number)}</div>` : '';
+                        return `<div class="px-2 py-1.5 rounded-lg border bg-green-50 border-green-200">
+                            <div class="text-[11px] font-bold text-green-700">✅ ${matchedTeam.pivot.result}</div>${courseNumStr}
+                        </div>`;
+                    } else if (enrolled) {
+                        const courseNumStr = matchedTeam.course_number ? `<div class="text-[9px] text-slate-500 font-bold mt-0.5">الدورة: ${toArabicNumerals(matchedTeam.course_number)}</div>` : '';
+                        return `<div class="px-2 py-1.5 rounded-lg border bg-yellow-50 border-yellow-200">
+                            <div class="text-[11px] font-bold text-yellow-700">⏳ لم ترصد</div>${courseNumStr}
+                        </div>`;
+                    } else {
+                        return `<div class="px-2 py-1.5 rounded-lg border bg-red-50 border-red-200">
+                            <div class="text-[11px] font-bold text-red-700">❌ لم يحضر</div>
+                        </div>`;
+                    }
                 }
+            },
+            {
+                title: `${courseType.name} - تاريخ البداية`,
+                data: 'teams',
+                className: 'text-center min-w-[100px]',
+                render: (personTeams: any[], type: string) => {
+                    const typeName = courseType.name;
+                    const matchedTeam = personTeams?.find((t: any) => t.type === typeName);
+                    
+                    if (!matchedTeam) return '-';
 
-                // HTML for display
-                if (hasResult) {
                     const start = matchedTeam.start_date ? formatDateArabic(matchedTeam.start_date) : '';
-                    const end = matchedTeam.end_date ? formatDateArabic(matchedTeam.end_date) : '';
-                    const dateStr = start && end ? `<div class="text-[9px] text-slate-400 mt-0.5">${start} ← ${end}</div>` : '';
-                    return `<div class="px-2 py-1.5 rounded-lg border bg-green-50 border-green-200">
-                        <div class="text-[11px] font-bold text-green-700">✅ ${matchedTeam.pivot.result}</div>${dateStr}
+                    if (!start) return '-';
+                    
+                    if (type === 'export' || type === 'print') {
+                        return start;
+                    }
+
+                    return `<div class="text-center">
+                        ${start}
                     </div>`;
-                } else if (enrolled) {
-                    const start = matchedTeam.start_date ? formatDateArabic(matchedTeam.start_date) : '';
+                }
+            },
+            {
+                title: `${courseType.name} - تاريخ الانتهاء`,
+                data: 'teams',
+                className: 'text-center min-w-[100px]',
+                render: (personTeams: any[], type: string) => {
+                    const typeName = courseType.name;
+                    const matchedTeam = personTeams?.find((t: any) => t.type === typeName);
+                    
+                    if (!matchedTeam) return '-';
+
                     const end = matchedTeam.end_date ? formatDateArabic(matchedTeam.end_date) : '';
-                    const dateStr = start && end ? `<div class="text-[9px] text-slate-400 mt-0.5">${start} ← ${end}</div>` : '';
-                    return `<div class="px-2 py-1.5 rounded-lg border bg-yellow-50 border-yellow-200">
-                        <div class="text-[11px] font-bold text-yellow-700">⏳ لم ترصد</div>${dateStr}
-                    </div>`;
-                } else {
-                    return `<div class="px-2 py-1.5 rounded-lg border bg-red-50 border-red-200">
-                        <div class="text-[11px] font-bold text-red-700">❌ لم يحضر</div>
+                    if (!end) return '-';
+                    
+                    if (type === 'export' || type === 'print') {
+                        return end;
+                    }
+
+                    return `<div class="text-center">
+                        ${end}
                     </div>`;
                 }
             }
-        })),
+        ]),
     ];
 
     const absentColumns = [
@@ -597,96 +652,94 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
                                     </div>
                                 </div>
 
-                                {activeTab === 'total_absent' && (
-                                    <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-blue-100/50">
-                                        <div className="flex flex-col gap-1.5 min-w-[250px]">
-                                            <span className="text-[10px] font-bold text-blue-600 mr-1">فلترة بالجهة (باقي القوة)</span>
-                                            <ReactSelect
-                                                options={[
-                                                    { value: '', label: 'كل الجهات' },
-                                                    ...departments.map(dept => ({ value: String(dept.id), label: dept.name }))
-                                                ]}
-                                                value={totalAbsentDeptId ? String(totalAbsentDeptId) : ''}
-                                                onChange={(val) => setTotalAbsentDeptId(val ? parseInt(val) : null)}
-                                                placeholder="كل الجهات"
-                                                styles={{
-                                                    control: (base) => ({
-                                                        ...base,
-                                                        backgroundColor: 'white',
-                                                        borderColor: '#1a385f',
-                                                    }),
-                                                    menu: (base) => ({
-                                                        ...base,
-                                                        backgroundColor: 'white',
-                                                        zIndex: 9999,
-                                                    })
-                                                }}
-                                            />
-                                        </div>
-
-                                        <div className="flex flex-col gap-1.5 min-w-[250px]">
-                                            <span className="text-[10px] font-bold text-blue-600 mr-1">فلترة بالفئة (باقي القوة)</span>
-                                            <ReactSelect
-                                                options={[
-                                                    { value: '', label: 'كل الفئات' },
-                                                    ...rankCategories.map(cat => ({ value: String(cat.id), label: cat.title }))
-                                                ]}
-                                                value={totalAbsentCategoryId ? String(totalAbsentCategoryId) : ''}
-                                                onChange={(val) => {
-                                                    setTotalAbsentCategoryId(val ? parseInt(val) : null);
-                                                    setTotalAbsentRankId(null); // Reset specific rank when category changes
-                                                }}
-                                                placeholder="كل الفئات"
-                                                styles={{
-                                                    control: (base) => ({
-                                                        ...base,
-                                                        backgroundColor: 'white',
-                                                        borderColor: '#1a385f',
-                                                    }),
-                                                    menu: (base) => ({
-                                                        ...base,
-                                                        backgroundColor: 'white',
-                                                        zIndex: 9999,
-                                                    })
-                                                }}
-                                            />
-                                        </div>
-
-                                        <div className="flex flex-col gap-1.5 min-w-[250px]">
-                                            <span className="text-[10px] font-bold text-blue-600 mr-1">فلترة بالدرجة/الدرجة (باقي القوة)</span>
-                                            <ReactSelect
-                                                options={[
-                                                    { value: '', label: 'كل الدرجات' },
-                                                    ...ranks
-                                                        .filter(r => !totalAbsentCategoryId || r.rank_category_id === totalAbsentCategoryId)
-                                                        .map(r => ({ value: String(r.id), label: r.title }))
-                                                ]}
-                                                value={totalAbsentRankId ? String(totalAbsentRankId) : ''}
-                                                onChange={(val) => setTotalAbsentRankId(val ? parseInt(val) : null)}
-                                                placeholder="كل الدرجات"
-                                                styles={{
-                                                    control: (base) => ({
-                                                        ...base,
-                                                        backgroundColor: 'white',
-                                                        borderColor: '#1a385f',
-                                                    }),
-                                                    menu: (base) => ({
-                                                        ...base,
-                                                        backgroundColor: 'white',
-                                                        zIndex: 9999,
-                                                    })
-                                                }}
-                                            />
-                                        </div>
-
-                                        {loadingReport && (
-                                            <div className="self-end pb-2 flex items-center gap-2 text-blue-600 bg-blue-100/50 px-3 py-1.5 rounded-xl">
-                                                <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-                                                <span className="text-[10px] font-bold">جاري التحديث...</span>
-                                            </div>
-                                        )}
+                                <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-blue-100/50">
+                                    <div className="flex flex-col gap-1.5 min-w-[250px]">
+                                        <span className="text-[10px] font-bold text-blue-600 mr-1">فلترة بالجهة</span>
+                                        <ReactSelect
+                                            options={[
+                                                { value: '', label: 'كل الجهات' },
+                                                ...departments.map(dept => ({ value: String(dept.id), label: dept.name }))
+                                            ]}
+                                            value={totalAbsentDeptId ? String(totalAbsentDeptId) : ''}
+                                            onChange={(val) => setTotalAbsentDeptId(val ? parseInt(val) : null)}
+                                            placeholder="كل الجهات"
+                                            styles={{
+                                                control: (base) => ({
+                                                    ...base,
+                                                    backgroundColor: 'white',
+                                                    borderColor: '#1a385f',
+                                                }),
+                                                menu: (base) => ({
+                                                    ...base,
+                                                    backgroundColor: 'white',
+                                                    zIndex: 9999,
+                                                })
+                                            }}
+                                        />
                                     </div>
-                                )}
+
+                                    <div className="flex flex-col gap-1.5 min-w-[250px]">
+                                        <span className="text-[10px] font-bold text-blue-600 mr-1">فلترة بالفئة</span>
+                                        <ReactSelect
+                                            options={[
+                                                { value: '', label: 'كل الفئات' },
+                                                ...rankCategories.map(cat => ({ value: String(cat.id), label: cat.title }))
+                                            ]}
+                                            value={totalAbsentCategoryId ? String(totalAbsentCategoryId) : ''}
+                                            onChange={(val) => {
+                                                setTotalAbsentCategoryId(val ? parseInt(val) : null);
+                                                setTotalAbsentRankId(null); // Reset specific rank when category changes
+                                            }}
+                                            placeholder="كل الفئات"
+                                            styles={{
+                                                control: (base) => ({
+                                                    ...base,
+                                                    backgroundColor: 'white',
+                                                    borderColor: '#1a385f',
+                                                }),
+                                                menu: (base) => ({
+                                                    ...base,
+                                                    backgroundColor: 'white',
+                                                    zIndex: 9999,
+                                                })
+                                            }}
+                                        />
+                                    </div>
+
+                                    <div className="flex flex-col gap-1.5 min-w-[250px]">
+                                        <span className="text-[10px] font-bold text-blue-600 mr-1">فلترة بالدرجة/الرتبة</span>
+                                        <ReactSelect
+                                            options={[
+                                                { value: '', label: 'كل الدرجات' },
+                                                ...ranks
+                                                    .filter(r => !totalAbsentCategoryId || r.rank_category_id === totalAbsentCategoryId)
+                                                    .map(r => ({ value: String(r.id), label: r.title }))
+                                            ]}
+                                            value={totalAbsentRankId ? String(totalAbsentRankId) : ''}
+                                            onChange={(val) => setTotalAbsentRankId(val ? parseInt(val) : null)}
+                                            placeholder="كل الدرجات"
+                                            styles={{
+                                                control: (base) => ({
+                                                    ...base,
+                                                    backgroundColor: 'white',
+                                                    borderColor: '#1a385f',
+                                                }),
+                                                menu: (base) => ({
+                                                    ...base,
+                                                    backgroundColor: 'white',
+                                                    zIndex: 9999,
+                                                })
+                                            }}
+                                        />
+                                    </div>
+
+                                    {loadingReport && (
+                                        <div className="self-end pb-2 flex items-center gap-2 text-blue-600 bg-blue-100/50 px-3 py-1.5 rounded-xl">
+                                            <div className="w-4 h-4 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                                            <span className="text-[10px] font-bold">جاري التحديث...</span>
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                             <CardContent className="pt-6">
                                 {current.displayData.length > 0 ? (

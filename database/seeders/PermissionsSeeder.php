@@ -149,3 +149,5 @@ class PermissionsSeeder extends Seeder
         $this->command->info('Permissions created/updated successfully!');
     }
 }
+
+

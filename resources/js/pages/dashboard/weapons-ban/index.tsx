@@ -34,6 +34,33 @@ export default function WeaponsBan({ print_settings }: { print_settings?: Depart
         fetchCounts();
     }, [fetchCounts]);
 
+    useEffect(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tab = urlParams.get('tab');
+        if (tab && tab !== activeTab) {
+            setActiveTab(tab);
+        }
+    }, [window.location.search]);
+
+    const handleTabChange = (value: string) => {
+        if (value === activeTab) return;
+        setActiveTab(value);
+        
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', value);
+        window.history.pushState(window.history.state, '', url.toString());
+    };
+
+    useEffect(() => {
+        const handlePopState = () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tab = urlParams.get('tab') || 'medical';
+            setActiveTab(tab);
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, []);
+
     if (!can('view-dashboard')) {
         return (
             <DashboardLayout>
@@ -72,7 +99,7 @@ export default function WeaponsBan({ print_settings }: { print_settings?: Depart
                 </PageGradientHeader>
 
                 {/* التبويبات */}
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" dir="rtl">
+                <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full" dir="rtl">
                     <TabsList className="w-full grid grid-cols-3 h-16 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200 dark:border-slate-800 rounded-2xl p-2 mb-8 shadow-sm">
                         <TabsTrigger
                             value="medical"

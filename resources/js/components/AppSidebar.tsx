@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
     Sidebar,
     SidebarContent,
@@ -77,6 +77,17 @@ export function AppSidebar() {
         router.post(route('logout'));
     };
 
+    // Scroll active item into view
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            const activeItem = document.getElementById('active-sidebar-item');
+            if (activeItem) {
+                activeItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }, 100);
+        return () => clearTimeout(timer);
+    }, [currentPage]);
+
     // State for collapsible sections
     const [mainMenuOpen, setMainMenuOpen] = useState(true);
     const [dataMenuOpen, setDataMenuOpen] = useState(true);
@@ -103,6 +114,7 @@ export function AppSidebar() {
 
     const infoMenuItems = [
         { routeName: 'vacations.index', href: route('vacations.index'), label: 'الأجازات', icon: Calendar, permission: 'view-vacations' },
+        { routeName: 'rests.index', href: route('rests.index'), label: 'الراحات', icon: Clock, permission: 'view-rests' },
         { routeName: 'missions.index', href: route('missions.index'), label: 'المأموريات', icon: Briefcase, permission: 'view-missions' },
         { routeName: 'secondments.index', href: route('secondments.index'), label: 'الإنتداب', icon: FileSearch, permission: 'view-secondments' },
         { routeName: 'secret-monitoring.index', href: route('secret-monitoring.index'), label: 'الملاحظة السرية', icon: EyeOff, permission: 'view-secret-monitoring' },
@@ -110,6 +122,7 @@ export function AppSidebar() {
         { routeName: 'teams.report', href: route('teams.report'), label: 'تقرير الفرق', icon: FileText, permission: 'view-teams' },
         { routeName: 'cultural-parade.index', href: route('cultural-parade.index'), label: 'الطابور الثقافي', icon: ClipboardList, permission: 'view-cultural-parade' },
         { routeName: 'promotions.index', href: route('promotions.index'), label: 'الترقيات', icon: TrendingUp, permission: 'view-ledgers' },
+        { routeName: 'reports.ledger43', href: route('reports.ledger43'), label: 'دفتر ٤٣', icon: ClipboardList, permission: 'view-ledgers' },
     ];
 
     const settingsItems = [
@@ -142,6 +155,7 @@ export function AppSidebar() {
                                 <SidebarMenuButton
                                     onClick={() => router.visit(item.href)}
                                     isActive={isActive}
+                                    id={isActive ? 'active-sidebar-item' : undefined}
                                     className="justify-end flex-row-reverse gap-3 h-10 rounded-xl hover:bg-blue-50/80 dark:hover:bg-blue-900/20 hover:shadow-sm data-[active=true]:bg-gradient-to-l data-[active=true]:from-blue-600 data-[active=true]:to-blue-700 dark:data-[active=true]:from-blue-500 dark:data-[active=true]:to-blue-600 data-[active=true]:shadow-md data-[active=true]:shadow-blue-500/20 w-full transition-all duration-200 group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:w-10 group-data-[collapsible=icon]:p-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg font-medium"
                                 >
                                     <span className={`flex-1 text-right text-[14px] group-data-[collapsible=icon]:hidden ${isActive ? 'text-white font-semibold' : 'text-slate-900 dark:text-slate-100 font-medium'}`}>
@@ -496,3 +510,4 @@ export function AppSidebar() {
         </Sidebar>
     );
 }
+

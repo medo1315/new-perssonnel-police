@@ -28,8 +28,10 @@ class LedgersController extends Controller
 
         $ledgers = LedgerDefinition::with(['fields'])->withCount(['entries' => function($q) use ($defaultDeptId) {
             if ($defaultDeptId) {
-                $q->whereHas('person', function($pq) use ($defaultDeptId) {
-                    $pq->where('department_id', $defaultDeptId);
+                $q->where(function($sq) use ($defaultDeptId) {
+                    $sq->whereHas('person', function($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
                 });
             }
         }])->get();
@@ -47,8 +49,10 @@ class LedgersController extends Controller
             $q->orderBy('sort_order');
         }])->withCount(['entries' => function($q) use ($defaultDeptId) {
             if ($defaultDeptId) {
-                $q->whereHas('person', function($pq) use ($defaultDeptId) {
-                    $pq->where('department_id', $defaultDeptId);
+                $q->where(function($sq) use ($defaultDeptId) {
+                    $sq->whereHas('person', function($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
                 });
             }
         }]);
@@ -103,8 +107,10 @@ class LedgersController extends Controller
         $ledgers = LedgerDefinition::with(['fields'])
             ->withCount(['entries' => function($q) use ($defaultDeptId) {
                 if ($defaultDeptId) {
-                    $q->whereHas('person', function($pq) use ($defaultDeptId) {
-                        $pq->where('department_id', $defaultDeptId);
+                    $q->where(function($sq) use ($defaultDeptId) {
+                        $sq->whereHas('person', function($pq) use ($defaultDeptId) {
+                            $pq->where('department_id', $defaultDeptId);
+                        })->orWhereNull('person_id');
                     });
                 }
             }])
@@ -119,8 +125,10 @@ class LedgersController extends Controller
         // Get all categories for navigation
         $allLedgers = LedgerDefinition::withCount(['entries' => function($q) use ($defaultDeptId) {
             if ($defaultDeptId) {
-                $q->whereHas('person', function($pq) use ($defaultDeptId) {
-                    $pq->where('department_id', $defaultDeptId);
+                $q->where(function($sq) use ($defaultDeptId) {
+                    $sq->whereHas('person', function($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
                 });
             }
         }])->get();
@@ -152,8 +160,10 @@ class LedgersController extends Controller
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             if ($defaultDeptId) {
-                $query->whereHas('person', function($q) use ($defaultDeptId) {
-                    $q->where('department_id', $defaultDeptId);
+                $query->where(function($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
                 });
             }
 
@@ -188,8 +198,10 @@ class LedgersController extends Controller
 
             $maxSerialQuery = LedgerEntry::where('ledger_id', $id);
             if ($defaultDeptId) {
-                 $maxSerialQuery->whereHas('person', function($q) use ($defaultDeptId) {
-                    $q->where('department_id', $defaultDeptId);
+                 $maxSerialQuery->where(function($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
                 });
             }
             $maxSerial = $maxSerialQuery->max('serial_number') ?? 0;
@@ -219,11 +231,15 @@ class LedgersController extends Controller
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             if ($defaultDeptId) {
-                $activeCountQuery->whereHas('person', function($q) use ($defaultDeptId) {
-                    $q->where('department_id', $defaultDeptId);
+                $activeCountQuery->where(function($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
                 });
-                $archiveCountQuery->whereHas('person', function($q) use ($defaultDeptId) {
-                    $q->where('department_id', $defaultDeptId);
+                $archiveCountQuery->where(function($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
                 });
             }
 
@@ -259,14 +275,17 @@ class LedgersController extends Controller
             // Build Base Query with Joins for Speed (Person data often needed for sorting/searching)
             $query = LedgerEntry::query()
                 ->where('ledger_id', $id)
-                ->join('personnel', 'ledger_entries.person_id', '=', 'personnel.id') // Changed to inner join to enforce personnel existence and filter
+                ->leftJoin('personnel', 'ledger_entries.person_id', '=', 'personnel.id')
                 ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
                 ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
                 ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
                 ->select('ledger_entries.*', 'personnel.name as person_name', 'personnel.police_number as person_police_number', 'ranks.title as person_rank_title', 'departments.name as person_department_name', 'sub_departments.name as person_sub_department_name');
 
             if ($defaultDeptId) {
-                $query->where('personnel.department_id', $defaultDeptId);
+                $query->where(function($q) use ($defaultDeptId) {
+                    $q->where('personnel.department_id', $defaultDeptId)
+                      ->orWhereNull('ledger_entries.person_id');
+                });
             }
 
             // 1. Dynamic Column Subqueries - Flatten Values for Zero N+1 Lookups
@@ -293,15 +312,34 @@ class LedgersController extends Controller
 
             // Filter by active_today
             if ($request->has('active_today') && $request->input('active_today') == 'true') {
-                 $fromKeys = ['fromDate', 'durationFrom', 'absenceDate', 'diseaseReportingDate', 'travelDate', 'startDate', 'delegationFrom', 'secondmentStartDate'];
-                 $toKeys = ['toDate', 'durationTo', 'returnDate', 'returnToWorkDate', 'endDate', 'delegationTo', 'secondmentEndDate'];
+                 // Paired from/to field keys - order matters (first match wins)
+                 $fieldPairs = [
+                     ['delegationFrom', 'delegationTo'],
+                     ['secondmentStartDate', 'secondmentEndDate'],
+                     ['fromDate', 'toDate'],
+                     ['durationFrom', 'durationTo'],
+                     ['absenceDate', 'returnDate'],
+                     ['diseaseReportingDate', 'returnToWorkDate'],
+                     ['travelDate', 'returnDate'],
+                     ['startDate', 'endDate'],
+                 ];
                  
-                 $fromField = $ledger->fields->whereIn('key', $fromKeys)->first();
-                 $toField = $ledger->fields->whereIn('key', $toKeys)->first();
+                 $fromField = null;
+                 $toField = null;
+                 foreach ($fieldPairs as [$fromKey, $toKey]) {
+                     $f = $ledger->fields->where('key', $fromKey)->first();
+                     $t = $ledger->fields->where('key', $toKey)->first();
+                     if ($f && $t) {
+                         $fromField = $f;
+                         $toField = $t;
+                         break;
+                     }
+                 }
                  
                  if ($fromField && $toField) {
-                     $query->whereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date <= '{$today}' OR v.value_string <= '{$today}T23:59:59'))")
-                           ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id}) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$today}' OR v.value_string >= '{$today}T00:00:00')))");
+                     // Include entries where: fromDate <= today OR fromDate is not set/empty
+                     $query->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date <= '{$today}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string <= '{$today}T23:59:59'))))")
+                           ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$today}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string >= '{$today}T00:00:00'))))");
                  }
             }
 
@@ -507,11 +545,15 @@ class LedgersController extends Controller
             $archiveCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', true);
 
             if ($defaultDeptId) {
-                $activeCountQuery->whereHas('person', function($q) use ($defaultDeptId) {
-                    $q->where('department_id', $defaultDeptId);
+                $activeCountQuery->where(function($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
                 });
-                $archiveCountQuery->whereHas('person', function($q) use ($defaultDeptId) {
-                    $q->where('department_id', $defaultDeptId);
+                $archiveCountQuery->where(function($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
                 });
             }
 
@@ -617,6 +659,12 @@ class LedgersController extends Controller
         try {
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
             $data = $request->all();
+
+            // Validate personnel work status before creating entry
+            if (!empty($data['personId'])) {
+                $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($data['personId']);
+                if ($statusError) return $statusError;
+            }
 
             // Always auto-generate serial number for new entries (ignore frontend value)
             $lastSerialNumber = LedgerEntry::where('ledger_id', $id)->max('serial_number');
@@ -1597,6 +1645,210 @@ class LedgersController extends Controller
                 'fields' => $ledger->fields,
             ]);
         } catch (\Exception $e) {
+            return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * دفتر ٤٣ — Monthly Attendance Page (Inertia render)
+     */
+    public function ledger43()
+    {
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $subDepartments = [];
+        if ($defaultDept) {
+            $subDepartments = \App\Models\SubDepartment::where('department_id', $defaultDept->id)
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->toArray();
+        }
+
+        return Inertia::render('dashboard/ledgers/Ledger43', [
+            'defaultDepartment' => $defaultDept ? ['id' => $defaultDept->id, 'name' => $defaultDept->name] : null,
+            'subDepartments' => $subDepartments,
+        ]);
+    }
+
+    /**
+     * دفتر ٤٣ — Monthly Attendance Data API
+     */
+    public function ledger43Data(Request $request)
+    {
+        try {
+            $month = $request->input('month', date('Y-m')); // YYYY-MM
+            $subDeptId = $request->input('sub_department_id');
+
+            $defaultDept = \App\Models\Department::where('default', true)->first();
+            if (!$defaultDept) {
+                return response()->json(['personnel' => [], 'days_in_month' => 30]);
+            }
+
+            // Get personnel
+            $query = Personnel::with(['rank', 'subDepartment'])
+                ->where('department_id', $defaultDept->id);
+
+            if ($subDeptId) {
+                $query->where('sub_department_id', $subDeptId);
+            }
+
+            $personnel = $query->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
+                ->orderBy('ranks.id')
+                ->orderBy('personnel.name')
+                ->select('personnel.*')
+                ->get();
+
+            // Calculate days in the month
+            $startDate = \Carbon\Carbon::parse($month . '-01');
+            $daysInMonth = $startDate->daysInMonth;
+
+            // --- Pre-fetch all ledger field IDs once for performance ---
+            $f = function($l, $k) { return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
+
+            $fieldIds = [
+                'absF' => $f('absent-personnel-ledger', 'absenceDate'),
+                'absT' => $f('absent-personnel-ledger', 'returnDate'),
+                'susF' => $f('suspended-personnel-ledger', 'hireDate'),
+                'susT' => $f('suspended-personnel-ledger', 'returnToWorkDate'),
+                'intDegF' => $f('internal-delegation-ledger', 'delegationFrom'),
+                'intDegT' => $f('internal-delegation-ledger', 'delegationTo'),
+                'extDegF' => $f('external-delegation-ledger', 'delegationFrom'),
+                'extDegT' => $f('external-delegation-ledger', 'delegationTo'),
+                'forMinF' => $f('foreign-ministry-secondment-ledger', 'secondmentStartDate'),
+                'forMinT' => $f('foreign-ministry-secondment-ledger', 'secondmentEndDate'),
+                'annF' => $f('annual-leave-ledger', 'fromDate'), 'annT' => $f('annual-leave-ledger', 'toDate'),
+                'emgF' => $f('emergency-leave-ledger', 'fromDate'), 'emgT' => $f('emergency-leave-ledger', 'toDate'),
+                'sckF' => $f('sick-leave-ledger', 'fromDate'), 'sckT' => $f('sick-leave-ledger', 'toDate'),
+                'spcF' => $f('special-leave-ledger', 'durationFrom'), 'spcT' => $f('special-leave-ledger', 'durationTo'),
+                'intMisF' => $f('internal-mission-ledger', 'travelDate'), 'intMisT' => $f('internal-mission-ledger', 'returnDate'),
+                'extMisF' => $f('external-mission-ledger', 'travelDate'), 'extMisT' => $f('external-mission-ledger', 'returnDate'),
+                'pkMisF' => $f('peacekeeping-mission-ledger', 'travelDate'), 'pkMisT' => $f('peacekeeping-mission-ledger', 'returnDate'),
+                'disF' => $f('disease-reporting-ledger', 'diseaseReportingDate'), 'disT' => $f('disease-reporting-ledger', 'returnToWorkDate'),
+            ];
+
+            // Pre-fetch all relevant ledger entries for these personnel for the month
+            $personnelIds = $personnel->pluck('id')->toArray();
+            $monthStart = $startDate->format('Y-m-d');
+            $monthEnd = $startDate->copy()->endOfMonth()->format('Y-m-d');
+
+            // We need to check ALL entries that could overlap with this month
+            // i.e. entries where: from_date <= monthEnd AND (to_date >= monthStart OR to_date IS NULL)
+            // Fetch entries for relevant ledgers
+            $relevantLedgers = [
+                'absent-personnel-ledger', 'suspended-personnel-ledger',
+                'internal-delegation-ledger', 'external-delegation-ledger', 'foreign-ministry-secondment-ledger',
+                'annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger',
+                'internal-mission-ledger', 'external-mission-ledger', 'peacekeeping-mission-ledger',
+                'disease-reporting-ledger',
+            ];
+
+            // Get all entries matching these personnel in these ledgers
+            $entries = LedgerEntry::whereIn('person_id', $personnelIds)
+                ->whereIn('ledger_id', $relevantLedgers)
+                ->with('values')
+                ->get()
+                ->groupBy('person_id');
+
+            // Get active rests for the month
+            $rests = \App\Models\Rest::whereIn('personnel_id', $personnelIds)
+                ->whereDate('from_date', '<=', $monthEnd)
+                ->whereDate('to_date', '>=', $monthStart)
+                ->get()
+                ->groupBy('personnel_id');
+
+            // Get active teams for the month
+            $activeTeamPersonnelIds = DB::table('team_personnel')
+                ->join('teams', 'team_personnel.team_id', '=', 'teams.id')
+                ->where('teams.status', 'active')
+                ->whereIn('team_personnel.personnel_id', $personnelIds)
+                ->pluck('team_personnel.personnel_id')
+                ->unique()
+                ->toArray();
+
+            // Status check functions
+            $checkDateRange = function($personEntries, $ledgerId, $fromFieldId, $toFieldId, $date) {
+                if (!$personEntries || !$fromFieldId || !$toFieldId) return false;
+                foreach ($personEntries as $entry) {
+                    if ($entry->ledger_id !== $ledgerId) continue;
+                    $fromVal = $entry->values->where('field_id', $fromFieldId)->first();
+                    $toVal = $entry->values->where('field_id', $toFieldId)->first();
+                    $from = $fromVal ? ($fromVal->value_date ? $fromVal->value_date->format('Y-m-d') : $fromVal->value_string) : null;
+                    $to = $toVal ? ($toVal->value_date ? $toVal->value_date->format('Y-m-d') : $toVal->value_string) : null;
+                    if ($from && $from <= $date && ($to === null || $to === '' || $to >= $date)) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            // Build the response
+            $data = $personnel->map(function ($person) use (
+                $entries, $rests, $activeTeamPersonnelIds, $fieldIds, $checkDateRange,
+                $daysInMonth, $startDate
+            ) {
+                $personEntries = $entries->get($person->id) ?: collect();
+                $personRests = $rests->get($person->id) ?: collect();
+                $isInActiveTeam = in_array($person->id, $activeTeamPersonnelIds);
+
+                $days = [];
+                for ($d = 1; $d <= $daysInMonth; $d++) {
+                    $date = $startDate->copy()->day($d)->format('Y-m-d');
+                    $status = 'حاضر';
+
+                    // Priority order (same as PersonnelHelper)
+                    if ($isInActiveTeam) {
+                        $status = 'فرق';
+                    } elseif ($checkDateRange($personEntries, 'absent-personnel-ledger', $fieldIds['absF'], $fieldIds['absT'], $date)) {
+                        $status = 'غ';
+                    } elseif ($checkDateRange($personEntries, 'suspended-personnel-ledger', $fieldIds['susF'], $fieldIds['susT'], $date)) {
+                        $status = 'إيقاف';
+                    } elseif ($checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date)) {
+                        $status = 'مستشفى';
+                    } elseif ($checkDateRange($personEntries, 'internal-delegation-ledger', $fieldIds['intDegF'], $fieldIds['intDegT'], $date)
+                        || $checkDateRange($personEntries, 'external-delegation-ledger', $fieldIds['extDegF'], $fieldIds['extDegT'], $date)
+                        || $checkDateRange($personEntries, 'foreign-ministry-secondment-ledger', $fieldIds['forMinF'], $fieldIds['forMinT'], $date)) {
+                        $status = 'ندب';
+                    } elseif ($checkDateRange($personEntries, 'annual-leave-ledger', $fieldIds['annF'], $fieldIds['annT'], $date)
+                        || $checkDateRange($personEntries, 'emergency-leave-ledger', $fieldIds['emgF'], $fieldIds['emgT'], $date)
+                        || $checkDateRange($personEntries, 'sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], $date)
+                        || $checkDateRange($personEntries, 'special-leave-ledger', $fieldIds['spcF'], $fieldIds['spcT'], $date)) {
+                        $status = 'ج';
+                    } elseif ($checkDateRange($personEntries, 'internal-mission-ledger', $fieldIds['intMisF'], $fieldIds['intMisT'], $date)
+                        || $checkDateRange($personEntries, 'external-mission-ledger', $fieldIds['extMisF'], $fieldIds['extMisT'], $date)
+                        || $checkDateRange($personEntries, 'peacekeeping-mission-ledger', $fieldIds['pkMisF'], $fieldIds['pkMisT'], $date)) {
+                        $status = 'م';
+                    }
+
+                    // Check rest (not from ledger)
+                    if ($status === 'حاضر') {
+                        foreach ($personRests as $rest) {
+                            $rFrom = $rest->from_date ? $rest->from_date->format('Y-m-d') : null;
+                            $rTo = $rest->to_date ? $rest->to_date->format('Y-m-d') : null;
+                            if ($rFrom && $rFrom <= $date && $rTo && $rTo >= $date) {
+                                $status = 'ر';
+                                break;
+                            }
+                        }
+                    }
+
+                    $days[(string)$d] = $status;
+                }
+
+                return [
+                    'id' => $person->id,
+                    'name' => $person->name,
+                    'rank' => $person->rank ? $person->rank->title : '',
+                    'police_number' => $person->police_number,
+                    'days' => $days,
+                ];
+            });
+
+            return response()->json([
+                'personnel' => $data,
+                'days_in_month' => $daysInMonth,
+                'month' => $month,
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Ledger43 error: ' . $e->getMessage());
             return response()->json(['error' => $e->getMessage()], 500);
         }
     }

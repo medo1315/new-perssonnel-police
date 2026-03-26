@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react';
 import { Shield, Users as UsersIcon } from 'lucide-react';
 import { UserManagement } from '@/pages/dashboard/users/UserManagement';
 import { RoleManagement } from '@/pages/dashboard/users/RoleManagement';
@@ -6,6 +7,38 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card } from '@/components/ui/card';
 
 export default function UsersPage() {
+    const [activeTab, setActiveTab] = useState(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get('tab') || 'users';
+    });
+
+    useEffect(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tab = urlParams.get('tab');
+        if (tab && tab !== activeTab) {
+            setActiveTab(tab);
+        }
+    }, [window.location.search]);
+
+    const handleTabChange = (value: string) => {
+        if (value === activeTab) return;
+        setActiveTab(value);
+        
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', value);
+        window.history.pushState(window.history.state, '', url.toString());
+    };
+
+    useEffect(() => {
+        const handlePopState = () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tab = urlParams.get('tab') || 'users';
+            setActiveTab(tab);
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, []);
+
   return (
     <DashboardLayout>
     <div className="space-y-6" dir="rtl">
@@ -25,7 +58,7 @@ export default function UsersPage() {
 
       {/* Tabs */}
       <Card className="border-0 shadow-lg dark:bg-slate-800">
-        <Tabs defaultValue="users" className="w-full" dir="rtl">
+        <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full" dir="rtl">
           <TabsList className="w-full grid grid-cols-2 h-16 bg-slate-100 dark:bg-slate-900 rounded-xl p-2">
             <TabsTrigger 
               value="users" 

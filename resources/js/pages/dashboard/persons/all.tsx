@@ -356,6 +356,34 @@ export default function PersonnelManagement() {
         return () => document.removeEventListener('click', handleClick);
     }, []);
 
+    // معالجة زر Backspace للرجوع أو مسح الفلتر
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Backspace') {
+                const target = e.target as HTMLElement;
+                const isInput = target.tagName === 'INPUT' || 
+                    target.tagName === 'TEXTAREA' || 
+                    target.isContentEditable || 
+                    target.closest('.select-container') || 
+                    target.closest('[role="combobox"]') || 
+                    target.closest('.rdp');
+                
+                if (!isInput) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (statusFilter) {
+                        setStatusFilter('');
+                    } else {
+                        window.history.back();
+                    }
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown, { capture: true });
+        return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
+    }, [statusFilter]);
+
     const handleOpenPreview = () => {
         const params = new URLSearchParams();
         if (rankFilter) params.append('rank_id', rankFilter);
@@ -409,8 +437,8 @@ export default function PersonnelManagement() {
     const tableColumns = useMemo(() => [
         {
             title: 'م',
-            data: 'excel_m',
-            name: 'excel_m',
+            data: 'id',
+            name: 'id',
             className: 'text-center font-bold w-12',
             render: (data: any) => toArabicNumerals(data),
             searchable: false,

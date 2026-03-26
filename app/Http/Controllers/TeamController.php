@@ -62,16 +62,24 @@ class TeamController extends Controller
     {
         $status = $request->get('status', 'active');
         $type = $request->get('type');
+        $startingFromToday = $request->boolean('starting_from_today');
 
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
         $query = Team::query();
 
+        if ($startingFromToday) {
+            $query->where('start_date', '=', now()->toDateString());
+        }
+
         if ($defaultDeptId) {
-            $query->whereHas('personnel', function($q) use ($defaultDeptId) {
-                $q->where('department_id', $defaultDeptId);
+            $query->where(function($q) use ($defaultDeptId) {
+                $q->whereHas('personnel', function($sq) use ($defaultDeptId) {
+                    $sq->where('department_id', $defaultDeptId);
+                })->orWhereDoesntHave('personnel');
             });
+            
             $query->withCount(['personnel' => function($q) use ($defaultDeptId) {
                 $q->where('department_id', $defaultDeptId);
             }]);
@@ -161,6 +169,7 @@ class TeamController extends Controller
         $validated = $request->validate([
             'name' => 'nullable|string|max:255',
             'type' => 'required|string|max:255',
+            'course_number' => 'nullable|string|max:255',
             'location' => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'start_date' => 'nullable|date',
@@ -188,12 +197,19 @@ class TeamController extends Controller
                 $names = $conflicting->map(function ($p) {
                     $teamName = $p->teams->first()->name ?? $p->teams->first()->type ?? 'فرقة نشطة';
                     return "{$p->name} (مشارك في فرقة: {$teamName})";
-                })->join('\n');
+                })->toArray();
 
-                return back()->withErrors([
-                    'member_ids' => "الأفراد التاليون مشاركون في فرقة نشطة ولا يمكن إضافتهم:\n{$names}"
-                ])->withInput();
+                return response()->json([
+                    'message' => 'الأفراد التاليون مشاركون في فرقة نشطة ولا يمكن إضافتهم',
+                    'conflicting' => $names,
+                ], 422);
             }
+        }
+
+        // Validate personnel work status (must be "في العمل")
+        if (!empty($validated['member_ids'])) {
+            $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus($validated['member_ids']);
+            if ($statusError) return $statusError;
         }
 
         $team = Team::create($validated);
@@ -218,6 +234,7 @@ class TeamController extends Controller
         $validated = $request->validate([
             'name' => 'nullable|string|max:255',
             'type' => 'required|string|max:255',
+            'course_number' => 'nullable|string|max:255',
             'location' => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'start_date' => 'nullable|date',
@@ -250,12 +267,23 @@ class TeamController extends Controller
                     $names = $conflicting->map(function ($p) {
                         $teamName = $p->teams->first()->name ?? $p->teams->first()->type ?? 'فرقة نشطة';
                         return "{$p->name} (مشارك في فرقة: {$teamName})";
-                    })->join('\n');
+                    })->toArray();
 
-                    return back()->withErrors([
-                        'member_ids' => "الأفراد التاليون مشاركون في فرقة نشطة ولا يمكن إضافتهم:\n{$names}"
-                    ])->withInput();
+                    return response()->json([
+                        'message' => 'الأفراد التاليون مشاركون في فرقة نشطة ولا يمكن إضافتهم',
+                        'conflicting' => $names,
+                    ], 422);
                 }
+            }
+        }
+
+        // Validate work status for NEW members only
+        if (!empty($validated['member_ids'])) {
+            $currentMemberIds2 = $team->personnel()->pluck('personnel.id')->toArray();
+            $newMemberIds2 = array_diff($validated['member_ids'], $currentMemberIds2);
+            if (!empty($newMemberIds2)) {
+                $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus(array_values($newMemberIds2));
+                if ($statusError) return $statusError;
             }
         }
 
@@ -408,6 +436,23 @@ class TeamController extends Controller
             $pQuery->where('department_id', $defaultDeptId);
         }
 
+        $categoryId = $request->get('total_absent_category_id');
+        $rankId = $request->get('total_absent_rank_id');
+        $deptId = $request->get('total_absent_dept_id');
+
+        // Apply filters to participants
+        if (!empty($categoryId)) {
+            $pQuery->whereHas('rank', function ($q) use ($categoryId) {
+                $q->where('rank_category_id', $categoryId);
+            });
+        }
+        if (!empty($rankId)) {
+            $pQuery->where('rank_id', $rankId);
+        }
+        if (!empty($deptId)) {
+            $pQuery->where('sub_department_id', $deptId);
+        }
+
         $personnel = $pQuery->with(['rank', 'department', 'subDepartment', 'teams' => function ($q) use ($typeNames) {
             $q->whereIn('teams.type', $typeNames)->withPivot('result');
         }])->get();
@@ -433,28 +478,24 @@ class TeamController extends Controller
         }
 
         // Total Absent Logic with filters
-        $totalAbsentCategoryId = $request->get('total_absent_category_id');
-        $totalAbsentRankId = $request->get('total_absent_rank_id');
-        $totalAbsentDeptId = $request->get('total_absent_dept_id');
-
         $totalAbsentQuery = Personnel::whereNotIn('id', $participantIds);
 
         if ($defaultDeptId) {
             $totalAbsentQuery->where('department_id', $defaultDeptId);
         }
 
-        if (!empty($totalAbsentCategoryId)) {
-            $totalAbsentQuery->whereHas('rank', function ($q) use ($totalAbsentCategoryId) {
-                $q->where('rank_category_id', $totalAbsentCategoryId);
+        if (!empty($categoryId)) {
+            $totalAbsentQuery->whereHas('rank', function ($q) use ($categoryId) {
+                $q->where('rank_category_id', $categoryId);
             });
         }
 
-        if (!empty($totalAbsentRankId)) {
-            $totalAbsentQuery->where('rank_id', $totalAbsentRankId);
+        if (!empty($rankId)) {
+            $totalAbsentQuery->where('rank_id', $rankId);
         }
 
-        if (!empty($totalAbsentDeptId)) {
-            $totalAbsentQuery->where('sub_department_id', $totalAbsentDeptId);
+        if (!empty($deptId)) {
+            $totalAbsentQuery->where('sub_department_id', $deptId);
         }
 
         $totalAbsentPersonnel = $totalAbsentQuery->with(['rank', 'subDepartment'])->get();

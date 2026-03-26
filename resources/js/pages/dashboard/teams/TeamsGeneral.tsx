@@ -88,6 +88,7 @@ export function TeamsGeneral() {
     const { data, setData, post, put, processing, reset, errors } = useForm({
         name: '',
         type: '',
+        course_number: '',
         location: '',
         description: '',
         start_date: '',
@@ -107,6 +108,7 @@ export function TeamsGeneral() {
         setData({
             name: team.name,
             type: team.type || '',
+            course_number: team.course_number || '',
             location: team.location || '',
             description: team.description || '',
             start_date: team.start_date ? team.start_date.split('T')[0] : '',
@@ -309,6 +311,12 @@ export function TeamsGeneral() {
                                 render: (data: any) => COURSE_TYPE_NAMES[data] || data || '-'
                             },
                             {
+                                title: 'رقم الدورة',
+                                data: 'course_number',
+                                className: 'text-center font-bold text-slate-700 dark:text-slate-200 min-w-[100px]',
+                                render: (data: any) => data ? toArabicNumerals(data) : '-'
+                            },
+                            {
                                 title: 'المكان',
                                 data: 'location',
                                 className: 'text-center font-bold text-slate-700 dark:text-slate-200 min-w-[150px]',
@@ -481,6 +489,17 @@ export function TeamsGeneral() {
 
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
+                                <Label htmlFor="course_number" className="text-right block font-bold">رقم الدورة</Label>
+                                <Input
+                                    id="course_number"
+                                    value={data.course_number}
+                                    onChange={(e) => setData('course_number', e.target.value)}
+                                    className="h-12 rounded-xl text-right"
+                                    placeholder="مثال: الفرقة 45 / الدورة 3"
+                                />
+                                {errors.course_number && <p className="text-red-500 text-xs text-right mt-1">{errors.course_number}</p>}
+                            </div>
+                            <div className="space-y-2">
                                 <Label htmlFor="location" className="text-right block font-bold">مكان الانعقاد</Label>
                                 <Input
                                     id="location"
@@ -490,6 +509,9 @@ export function TeamsGeneral() {
                                     placeholder="مثال: قاعة الاجتماعات"
                                 />
                             </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2 text-right">
                                 <Label htmlFor="start_date" className="block font-bold">تاريخ البداية</Label>
                                 <MyDatePicker

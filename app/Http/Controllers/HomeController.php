@@ -8,6 +8,7 @@ use App\Models\DailyStatistic;
 use App\Models\LedgerEntry;
 use App\Models\LedgerEntryValue;
 use App\Models\LedgerField;
+use App\Models\Rest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
@@ -416,7 +417,7 @@ class HomeController extends Controller
             return response()->json([]);
         }
 
-        // For sick_leave, fetch the fromDate and toDate from ledger entries
+        // For categories with date ranges, fetch the active from/to dates
         $dateFields = null;
         if ($category === 'sick_leave') {
             $ledgerId = 'sick-leave-ledger';
@@ -429,7 +430,7 @@ class HomeController extends Controller
 
         $personnel = $query->with(['rank', 'department', 'subDepartment', 'governorate'])
             ->get()
-            ->map(function($person) use ($dateFields, $today) {
+            ->map(function($person) use ($category, $dateFields, $today) {
                 $data = [
                     'id' => $person->id,
                     'name' => $person->name,
@@ -440,7 +441,18 @@ class HomeController extends Controller
                     'governorate' => $person->governorate ? $person->governorate->governate_name : 'غير محدد',
                 ];
 
-                if ($dateFields) {
+                if ($category === 'rest') {
+                    $rest = Rest::where('personnel_id', $person->id)
+                        ->activeOn($today)
+                        ->orderByDesc('to_date')
+                        ->orderByDesc('id')
+                        ->first();
+
+                    if ($rest) {
+                        $data['fromDate'] = $rest->from_date?->format('Y-m-d');
+                        $data['toDate'] = $rest->to_date?->format('Y-m-d');
+                    }
+                } elseif ($dateFields) {
                     $entry = LedgerEntry::where('ledger_id', $dateFields['ledger_id'])
                         ->where('person_id', $person->id)
                         ->whereIn('id', function($q) use ($dateFields, $today) {
@@ -501,8 +513,8 @@ class HomeController extends Controller
             'internal_mission' => ['ledger_id' => 'internal-mission-ledger', 'from' => 'travelDate', 'to' => 'returnDate'],
             'external_mission' => ['ledger_id' => 'external-mission-ledger', 'from' => 'travelDate', 'to' => 'returnDate'],
             'peacekeeping_mission' => ['ledger_id' => 'peacekeeping-mission-ledger', 'from' => 'travelDate', 'to' => 'returnDate'],
-            'internal_secondment' => ['ledger_id' => 'internal-delegation-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],
-            'external_secondment' => ['ledger_id' => 'external-delegation-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],
+            'internal_secondment' => ['ledger_id' => 'internal-delegation-ledger', 'from' => 'delegationFrom', 'to' => 'delegationTo'],
+            'external_secondment' => ['ledger_id' => 'external-delegation-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],            
             'foreign_secondment' => ['ledger_id' => 'foreign-ministry-secondment-ledger', 'from' => 'secondmentStartDate', 'to' => 'secondmentEndDate'],
         ];
 
@@ -514,6 +526,15 @@ class HomeController extends Controller
                 $query->where('department_id', $defaultDeptId);
             }
             return $query;
+        }
+
+        if ($category === 'rest') {
+            $restQuery = Rest::query()->activeOn($today);
+            if ($defaultDeptId) {
+                $restQuery->where('department_id', $defaultDeptId);
+            }
+
+            return Personnel::whereIn('id', $restQuery->select('personnel_id'));
         }
 
         if (isset($categoryToLedger[$category])) {
@@ -662,6 +683,7 @@ class HomeController extends Controller
             $categories[] = 'daily_mission';
             $categories[] = 'suspension';
             $categories[] = 'teams';
+            $categories[] = 'rest';
             
             foreach ($categories as $cat) {
                 $query = $this->getPersonnelQueryForCategory($cat, $today);
@@ -669,9 +691,6 @@ class HomeController extends Controller
                     $allOutsideIds = $allOutsideIds->concat($query->pluck('id'));
                 }
             }
-            
-            // Add Rest personnel (manual count, but we need to know WHO if we want to show it. 
-            // Currently Rest is just a number. If we can't show individuals for Rest, we should mention it)
             
             $pq = Personnel::whereNotIn('id', $allOutsideIds->unique()->values());
             if ($defaultDeptId) {
@@ -1110,14 +1129,12 @@ class HomeController extends Controller
         // 2. مرضى
         $stats['sick_leave'] = $countActiveEntries('sick-leave-ledger', 'fromDate', 'toDate');
 
-        // 3. راحات - Manual Entry
-        $restStatQuery = DailyStatistic::where('date', $today)
-            ->where('type', 'rest');
+        // 3. راحات
+        $restQuery = Rest::query()->activeOn($today);
         if ($departmentId) {
-            $restStatQuery->where('department_id', $departmentId);
+            $restQuery->where('department_id', $departmentId);
         }
-        $restStat = $restStatQuery->first();
-        $stats['rest'] = $restStat ? $restStat->value : 0;
+        $stats['rest'] = $restQuery->distinct('personnel_id')->count('personnel_id');
 
         // 4. اجازات خاصة
         $stats['special_leave'] = $countActiveEntries('special-leave-ledger', 'durationFrom', 'durationTo');
@@ -1183,8 +1200,8 @@ class HomeController extends Controller
 
 
         // 8. انتداب
-        $stats['internal_secondment'] = $countActiveEntries('internal-delegation-ledger', 'departureDate', 'returnDate');
-        $stats['external_secondment'] = $countActiveEntries('external-delegation-ledger', 'departureDate', 'returnDate');
+        $stats['internal_secondment'] = $countActiveEntries('internal-delegation-ledger', 'delegationFrom', 'delegationTo');
+        $stats['external_secondment'] = $countActiveEntries('external-delegation-ledger', 'delegationFrom', 'delegationTo');
         $stats['foreign_secondment'] = $countActiveEntries('foreign-ministry-secondment-ledger', 'secondmentStartDate', 'secondmentEndDate');
 
         // 9. فرق (الفرق النشطة من موديول الفرق)

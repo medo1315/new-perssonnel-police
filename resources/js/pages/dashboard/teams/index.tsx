@@ -29,6 +29,26 @@ export default function TeamsPage() {
             setActiveTab(tab);
         }
     }, [window.location.search]);
+
+    const handleTabChange = (value: string) => {
+        if (value === activeTab) return;
+        setActiveTab(value);
+        
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', value);
+        window.history.pushState(window.history.state, '', url.toString());
+    };
+
+    // الاستماع لزر Backspace لكي لا يخرج المستخدم من الصفحة بل يرجع للتابة السابقة إذا كان هناك تغيير في الـ URL
+    useEffect(() => {
+        const handlePopState = () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tab = urlParams.get('tab') || 'all_teams';
+            setActiveTab(tab);
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, []);
     return (
         <DashboardLayout>
             <Head title="الفرق" />
@@ -61,7 +81,7 @@ export default function TeamsPage() {
                         </div>
                     </div>
                 ) : (
-                    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" dir="rtl">
+                    <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full" dir="rtl">
                         <TabsList className="w-full grid grid-cols-3 h-16 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-2 mb-6 shadow-sm">
                             <TabsTrigger
                                 value="all_teams"

@@ -55,9 +55,11 @@ interface SecondmentTabProps {
     label: string;
     description: string;
     icon: React.ReactNode;
+    countMode: 'active' | 'all';
+    onStatsRefresh: () => void;
 }
 
-function SecondmentTab({ ledgerId, label, description, icon }: SecondmentTabProps) {
+function SecondmentTab({ ledgerId, label, description, icon, countMode, onStatsRefresh }: SecondmentTabProps) {
     const { can } = usePermissions();
     const canAdd = can('add-ledger-entries');
     const tableRef = useRef<any>(null);
@@ -79,9 +81,19 @@ function SecondmentTab({ ledgerId, label, description, icon }: SecondmentTabProp
         return params.get('search') || '';
     })());
 
+    const countModeRef = useRef(countMode);
+
     useEffect(() => {
         searchRef.current = searchQuery;
     }, [searchQuery]);
+
+    useEffect(() => {
+        countModeRef.current = countMode;
+        const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
+        if (api) {
+            api.ajax.reload(null, false);
+        }
+    }, [countMode]);
 
     useEffect(() => {
         const timeoutId = window.setTimeout(() => {
@@ -140,6 +152,7 @@ function SecondmentTab({ ledgerId, label, description, icon }: SecondmentTabProp
         if (api) {
             api.ajax.reload(null, false);
         }
+        onStatsRefresh();
     };
 
     const columns = useMemo(
@@ -199,20 +212,6 @@ function SecondmentTab({ ledgerId, label, description, icon }: SecondmentTabProp
                 className: 'text-center min-w-[180px]',
                 searchable: false,
                 render: (data: any) => data || '-',
-            },
-            {
-                title: 'تاريخ القيام',
-                data: ledgerId === 'foreign-ministry-secondment-ledger' ? 'secondmentStartDate' : 'departureDate',
-                className: 'text-center min-w-[120px]',
-                searchable: false,
-                render: (data: any) => (data ? formatDateArabic(data) : '-'),
-            },
-            {
-                title: 'تاريخ العودة',
-                data: ledgerId === 'foreign-ministry-secondment-ledger' ? 'secondmentEndDate' : 'returnDate',
-                className: 'text-center min-w-[120px]',
-                searchable: false,
-                render: (data: any) => (data ? formatDateArabic(data) : '-'),
             },
             {
                 title: 'ملاحظات',
@@ -344,6 +343,9 @@ function SecondmentTab({ ledgerId, label, description, icon }: SecondmentTabProp
                             url: `/api/ledgers/${ledgerId}/entries`,
                             data: (data: any) => {
                                 data.search = { value: searchRef.current, regex: false };
+                                if (countModeRef.current === 'active') {
+                                    data.active_today = 'true';
+                                }
                             },
                         }}
                         options={{
@@ -448,11 +450,28 @@ export default function SecondmentsIndex() {
     const { can } = usePermissions();
     const [statistics, setStatistics] = useState<PersonnelStatistics | null>(null);
     const [activeTab, setActiveTab] = useRemember(LEDGERS[0].id, 'secondments-active-tab');
+    const [countMode, setCountMode] = useState<'active' | 'all'>('active');
+    const [totalCounts, setTotalCounts] = useState<Record<string, number>>({});
 
-    useEffect(() => {
+    const refreshCounts = () => {
         axios.get('/api/dashboard/statistics')
             .then(res => setStatistics(res.data))
             .catch(err => console.error('Failed to fetch statistics', err));
+
+        LEDGERS.forEach(ledger => {
+            axios.get(`/api/ledgers/${ledger.id}/status-counts`)
+                .then(res => {
+                    setTotalCounts(prev => ({
+                        ...prev,
+                        [ledger.id]: res.data.total || (res.data.active + res.data.archive) || 0,
+                    }));
+                })
+                .catch(() => {});
+        });
+    };
+
+    useEffect(() => {
+        refreshCounts();
     }, []);
 
     // قراءة التاب من الـ URL عند تحميل الصفحة
@@ -463,6 +482,40 @@ export default function SecondmentsIndex() {
             setActiveTab(tabFromUrl);
         }
     }, []);
+
+    // Helper to get count based on mode
+    const getCount = (ledgerId: string) => {
+        if (countMode === 'all') {
+            return totalCounts[ledgerId] ?? 0;
+        }
+        if (!statistics) return 0;
+        const map: Record<string, number> = {
+            'internal-delegation-ledger': statistics.internal_secondment,
+            'external-delegation-ledger': statistics.external_secondment,
+            'foreign-ministry-secondment-ledger': statistics.foreign_secondment,
+        };
+        return map[ledgerId] ?? 0;
+    };
+
+    // الاستماع لزر Backspace وتحديث التابة من ה URL
+    useEffect(() => {
+        const handlePopState = () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tab = urlParams.get('tab') || 'internal-delegation-ledger';
+            setActiveTab(tab);
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, []);
+
+    const handleTabChange = (value: string) => {
+        if (value === activeTab) return;
+        setActiveTab(value);
+        
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', value);
+        window.history.pushState(window.history.state, '', url.toString());
+    };
 
     if (!can('view-secondments')) {
         return (
@@ -500,33 +553,56 @@ export default function SecondmentsIndex() {
                     </div>
                 </PageGradientHeader>
 
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" dir="rtl">
+                {/* Toggle: الكل / النشطين حالياً */}
+                <div className="flex items-center justify-end gap-2">
+                    <span className="text-sm text-slate-500 dark:text-slate-400">العداد:</span>
+                    <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1 shadow-sm">
+                        <button
+                            onClick={() => setCountMode('all')}
+                            className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
+                                countMode === 'all'
+                                    ? 'bg-blue-600 text-white shadow-md'
+                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                        >
+                            الكل
+                        </button>
+                        <button
+                            onClick={() => setCountMode('active')}
+                            className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
+                                countMode === 'active'
+                                    ? 'bg-green-600 text-white shadow-md'
+                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                        >
+                            النشطين حالياً
+                        </button>
+                    </div>
+                </div>
+
+                <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full" dir="rtl">
                     <TabsList className="w-full grid grid-cols-3 h-16 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200 dark:border-slate-800 rounded-2xl p-2 mb-8 shadow-sm">
-                        {LEDGERS.map((tab) => (
-                            <TabsTrigger
-                                key={tab.id}
-                                value={tab.id}
-                                className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center gap-2 flex-row-reverse text-base h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold"
-                            >
-                                {tab.id === 'internal-delegation-ledger' && statistics && (
-                                    <Badge variant="secondary" className="px-1.5 h-5 min-w-[20px] justify-center bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
-                                        {toArabicNumerals(statistics.internal_secondment)}
+                        {LEDGERS.map((tab) => {
+                            const count = getCount(tab.id);
+                            const colorMap: Record<string, string> = {
+                                'internal-delegation-ledger': 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
+                                'external-delegation-ledger': 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
+                                'foreign-ministry-secondment-ledger': 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300',
+                            };
+                            return (
+                                <TabsTrigger
+                                    key={tab.id}
+                                    value={tab.id}
+                                    className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center gap-2 flex-row-reverse text-base h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold"
+                                >
+                                    <Badge variant="secondary" className={`px-1.5 h-5 min-w-[20px] justify-center ${colorMap[tab.id] || ''}`}>
+                                        {toArabicNumerals(count)}
                                     </Badge>
-                                )}
-                                {tab.id === 'external-delegation-ledger' && statistics && (
-                                    <Badge variant="secondary" className="px-1.5 h-5 min-w-[20px] justify-center bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
-                                        {toArabicNumerals(statistics.external_secondment)}
-                                    </Badge>
-                                )}
-                                {tab.id === 'foreign-ministry-secondment-ledger' && statistics && (
-                                    <Badge variant="secondary" className="px-1.5 h-5 min-w-[20px] justify-center bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                                        {toArabicNumerals(statistics.foreign_secondment)}
-                                    </Badge>
-                                )}
-                                {tab.icon}
-                                {tab.label}
-                            </TabsTrigger>
-                        ))}
+                                    {tab.icon}
+                                    {tab.label}
+                                </TabsTrigger>
+                            );
+                        })}
                     </TabsList>
 
 
@@ -537,6 +613,8 @@ export default function SecondmentsIndex() {
                                 label={tab.label}
                                 description={tab.description}
                                 icon={tab.icon}
+                                countMode={countMode}
+                                onStatsRefresh={refreshCounts}
                             />
                         </TabsContent>
                     ))}

@@ -58,7 +58,10 @@ export default function PromotionsPage() {
     const [selectedForPromotion, setSelectedForPromotion] = useState<any>(null);
     const [selectedPromotionDate, setSelectedPromotionDate] = useState<string>('');
     const [decisionNumber, setDecisionNumber] = useState<string>('');
-    const [activeTab, setActiveTab] = useState('eligible');
+    const [activeTab, setActiveTab] = useState(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get('tab') || 'eligible';
+    });
 
     const [enableReminder, setEnableReminder] = useState(false);
     const [remindAt, setRemindAt] = useState('');
@@ -95,6 +98,33 @@ export default function PromotionsPage() {
     useEffect(() => {
         fetchEligible();
     }, [fetchEligible]);
+
+    useEffect(() => {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tab = urlParams.get('tab');
+        if (tab && tab !== activeTab) {
+            setActiveTab(tab);
+        }
+    }, [window.location.search]);
+
+    const handleTabChange = (value: string) => {
+        if (value === activeTab) return;
+        setActiveTab(value);
+        
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', value);
+        window.history.pushState(window.history.state, '', url.toString());
+    };
+
+    useEffect(() => {
+        const handlePopState = () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const tab = urlParams.get('tab') || 'eligible';
+            setActiveTab(tab);
+        };
+        window.addEventListener('popstate', handlePopState);
+        return () => window.removeEventListener('popstate', handlePopState);
+    }, []);
 
     useEffect(() => {
         searchRef.current = searchQuery;
@@ -582,7 +612,7 @@ export default function PromotionsPage() {
                     </div>
                 </div>
 
-                <Tabs defaultValue="eligible" className="w-full" onValueChange={setActiveTab}>
+                <Tabs value={activeTab} className="w-full" onValueChange={handleTabChange}>
                     <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl mb-6">
                         <TabsTrigger value="eligible" className="rounded-xl px-8 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-600 shadow-sm">
                             المستحقون للترقية

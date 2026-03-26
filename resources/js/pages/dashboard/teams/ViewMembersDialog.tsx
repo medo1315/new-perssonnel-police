@@ -126,13 +126,16 @@ export function ViewMembersDialog({
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="w-[70vw] sm:max-w-4xl xl:max-w-6xl rounded-[2rem] border-none shadow-2xl p-0 flex flex-col max-h-[90vh] overflow-hidden bg-slate-50 dark:bg-slate-900">
-                <div className={`bg-gradient-to-l ${getThemeClasses()} p-8 text-white text-right shrink-0 relative overflow-hidden`}>
+            <DialogContent 
+                className="w-[70vw] sm:max-w-4xl xl:max-w-6xl rounded-[1rem] border-none shadow-2xl p-0 flex flex-col max-h-[95vh] overflow-hidden bg-slate-50 dark:bg-slate-900"
+                style={{ fontFamily: '"Cairo", sans-serif' }}
+            >
+                <div className={`bg-gradient-to-l ${getThemeClasses()} p-5 text-white text-right shrink-0 relative overflow-hidden`}>
                     <div className="absolute top-0 right-0 w-84 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/3 pointer-events-none"></div>
                     <div className="absolute bottom-0 left-0 w-48 h-48 bg-black/10 rounded-full blur-2xl translate-y-1/3 -translate-x-1/4 pointer-events-none"></div>
 
                     <div className="relative z-10">
-                        <DialogTitle className="flex items-center justify-between gap-4 mb-2 tracking-tight">
+                        <DialogTitle className="flex items-center justify-between mb-2 tracking-tight">
                             <div className="pr-10 flex flex-col gap-1 text-right max-w-[80%]">
                                 <span className="text-3xl font-extrabold leading-tight">أفراد الفرقة</span>
                                 <span className="text-xl font-bold opacity-90 leading-snug truncate">
@@ -149,20 +152,20 @@ export function ViewMembersDialog({
                     </div>
                 </div>
 
-                <div className="p-6 pb-2 flex flex-col gap-6 flex-1 min-h-0 relative z-10 bg-slate-50/50 dark:bg-slate-900/50 backdrop-blur-xl">
-                    <div className="flex flex-col md:flex-row gap-4 mx-1">
+                <div className="pt-4 px-4 flex flex-col flex-1 min-h-0 relative z-10 bg-slate-50/50 dark:bg-slate-900/50 backdrop-blur-xl">
+                    <div className="flex flex-col md:flex-row gap-4 mx-1 mb-4">
                         <div className="relative flex-1">
                             <Input
                                 placeholder="ابحث بالاسم، الدرجة، أو رقم الشرطة..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="text-right h-14 rounded-2xl border-slate-200/60 dark:border-slate-800/60 bg-white/80 dark:bg-slate-950/50 backdrop-blur-md focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 shadow-sm pr-14 pl-6 text-base font-medium transition-all hover:bg-white dark:hover:bg-slate-900"
+                                className="text-right h-12 rounded-2xl border-slate-300 dark:border-slate-800/60 bg-white/80 dark:bg-slate-950/50 backdrop-blur-md focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 text-base font-medium transition-all hover:bg-white dark:hover:bg-slate-900"
                             />
 
                         </div>
 
                         {(uniqueResults.length > 0 || uniqueDepartments.length > 0) && (
-                            <div className="flex gap-4 overflow-x-visible shrink-0 pb-1">
+                            <div className="flex overflow-x-visible shrink-0 pb-1 gap-4">
                                 {uniqueResults.length > 0 && (
                                     <div className="relative shrink-0 w-[200px] group">
                                         <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-blue-500 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 p-1.5 rounded-lg z-10 transition-transform group-hover:scale-110">
@@ -180,13 +183,22 @@ export function ViewMembersDialog({
                                             styles={{
                                                 control: (base: any) => ({
                                                     ...base,
-                                                    minHeight: '56px',
+                                                    minHeight: '48px',
                                                     borderRadius: '16px',
-                                                    borderColor: 'rgba(203, 213, 225, 0.6)',
+                                                    borderColor: 'rgba(159, 160, 161, 0.6)',
                                                     backgroundColor: 'rgba(255, 255, 255, 0.8)',
                                                     paddingRight: '40px',
                                                     fontWeight: '700',
-                                                    fontSize: '0.875rem'
+                                                    fontSize: '0.875rem',
+                                                    fontFamily: '"Cairo", sans-serif'
+                                                }),
+                                                menu: (base: any) => ({
+                                                    ...base,
+                                                    fontFamily: '"Cairo", sans-serif'
+                                                }),
+                                                option: (base: any) => ({
+                                                    ...base,
+                                                    fontFamily: '"Cairo", sans-serif'
                                                 })
                                             }}
                                         />
@@ -210,13 +222,22 @@ export function ViewMembersDialog({
                                             styles={{
                                                 control: (base: any) => ({
                                                     ...base,
-                                                    minHeight: '56px',
+                                                    minHeight: '48px',
                                                     borderRadius: '16px',
-                                                    borderColor: 'rgba(203, 213, 225, 0.6)',
+                                                    borderColor: 'rgba(159, 160, 161, 0.6)',
                                                     backgroundColor: 'rgba(255, 255, 255, 0.8)',
                                                     paddingRight: '40px',
                                                     fontWeight: '700',
-                                                    fontSize: '0.875rem'
+                                                    fontSize: '0.875rem',
+                                                    fontFamily: '"Cairo", sans-serif'
+                                                }),
+                                                menu: (base: any) => ({
+                                                    ...base,
+                                                    fontFamily: '"Cairo", sans-serif'
+                                                }),
+                                                option: (base: any) => ({
+                                                    ...base,
+                                                    fontFamily: '"Cairo", sans-serif'
                                                 })
                                             }}
                                         />
@@ -232,36 +253,40 @@ export function ViewMembersDialog({
                                 <tr>
                                     <th className="p-4 font-bold text-slate-700 dark:text-slate-300 w-16 text-center border-b border-slate-200/60 dark:border-slate-800/60 rounded-tr-xl">م</th>
                                     <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60">الدرجة / الاسم</th>
-                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center">الجهة</th>
-                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center">النتيجة</th>
-                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center">رقم الشرطة</th>
+                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center-im">رقم الشرطة</th>
+                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center-im">الجهة</th>
+                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center-im">النتيجة</th>
                                     {renderAction && (
-                                        <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center w-28 rounded-tl-xl">إجراءات</th>
+                                        <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center-im w-28 rounded-tl-xl">إجراءات</th>
                                     )}
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100/80 dark:divide-slate-800/50">
                                 {filteredMembers.map((member: any, index: number) => (
                                     <tr key={member.id} className="hover:bg-blue-50/50 dark:hover:bg-blue-900/10 transition-colors group">
-                                        <td className="p-4 text-center">
-                                            <div className="font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 inline-flex items-center justify-center w-8 h-8 rounded-xl group-hover:bg-blue-100 group-hover:text-blue-600 dark:group-hover:bg-blue-900/40 dark:group-hover:text-blue-400 transition-colors">
+                                        <td className=" text-center">
+                                            <div className="font-bold text-slate-500 dark:text-slate-400 inline-flex">
                                                 {toArabicNumerals(index + 1)}
                                             </div>
                                         </td>
-                                        <td className="p-4">
-                                            <a href={route('personnel.view', member.id)} className="font-bold text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center gap-4">
-                                                <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 border border-slate-200/50 dark:border-slate-700/50 flex items-center justify-center text-slate-600 dark:text-slate-400 text-[15px] shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300">
+                                        <td className="">
+                                            <a href={route('personnel.view', member.id)} className="font-bold text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center">
+                                                {/* <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 border border-slate-200/50 dark:border-slate-700/50 flex items-center justify-center text-slate-600 dark:text-slate-400 text-[15px] shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300">
                                                     {member.rank?.title?.charAt(0) || 'ف'}
-                                                </div>
+                                                </div> */}
                                                 <span className="text-[15px] leading-tight flex-1">{member.rank?.title || ''} / {member.name}</span>
                                             </a>
                                         </td>
-                                        <td className="p-4 text-center">
+                                        <td className=" text-center-im font-bold">
+                                            {toArabicNumerals(member.police_number)}
+
+                                        </td>
+                                        <td className=" text-center-im">
                                             <span className="text-[13px] text-slate-600 dark:text-slate-400 font-medium">
                                                 {member.sub_department?.name || 'غير محدد'}
                                             </span>
                                         </td>
-                                        <td className="p-4 text-center">
+                                        <td className=" text-center-im">
                                             <span className={`inline-flex items-center px-4 py-1.5 rounded-xl text-[12px] font-bold shadow-sm ${member.result
                                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60 dark:bg-emerald-500/10 dark:text-emerald-400 dark:border-emerald-500/20'
                                                 : 'bg-amber-50 text-amber-700 border border-amber-200/60 dark:bg-amber-500/10 dark:text-amber-400 dark:border-amber-500/20'
@@ -269,13 +294,9 @@ export function ViewMembersDialog({
                                                 {member.result || 'لم ترصد النتيجة'}
                                             </span>
                                         </td>
-                                        <td className="p-4 text-center">
-                                            <span className="font-mono text-[13px] font-bold text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800/80 px-4 py-1.5 rounded-xl border border-slate-200/60 dark:border-slate-700/60 shadow-sm">
-                                                {toArabicNumerals(member.police_number)}
-                                            </span>
-                                        </td>
+
                                         {renderAction && (
-                                            <td className="p-4 text-center">
+                                            <td className=" text-center-im">
                                                 {renderAction(member)}
                                             </td>
                                         )}
@@ -315,9 +336,9 @@ export function ViewMembersDialog({
                             طباعة ({filteredMembers.length})
                         </Button>
                     </div>
-                    <Button variant="outline" onClick={onClose} className="px-12 rounded-2xl h-12 border-slate-200 dark:border-slate-700 shadow-sm transition-all hover:bg-slate-200/50 dark:hover:bg-slate-800 font-bold text-slate-600 dark:text-slate-300 active:scale-95 bg-white dark:bg-slate-950">
+                    {/* <Button variant="outline" onClick={onClose} className="px-12 rounded-2xl h-12 border-slate-200 dark:border-slate-700 shadow-sm transition-all hover:bg-slate-200/50 dark:hover:bg-slate-800 font-bold text-slate-600 dark:text-slate-300 active:scale-95 bg-white dark:bg-slate-950">
                         إغلاق
-                    </Button>
+                    </Button> */}
                 </DialogFooter>
             </DialogContent>
             <style dangerouslySetInnerHTML={{
