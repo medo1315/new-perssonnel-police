@@ -21,7 +21,7 @@ use App\Http\Controllers\PromotionController;
 use App\Http\Controllers\CourseTypeController;
 use App\Http\Controllers\RestController;
 use App\Http\Controllers\SettingsController;
-
+use App\Http\Controllers\AbsenceController;
 Route::get('/', function () {
     return redirect()->route('dashboard');
 })->name('home');
@@ -55,6 +55,15 @@ Route::middleware(['auth'])->group(function () {
         Route::post('rests', [RestController::class, 'store'])->name('rests.store')->middleware('permission:add-rests');
         Route::put('rests/{rest}', [RestController::class, 'update'])->name('rests.update')->middleware('permission:edit-rests');
         Route::delete('rests/{rest}', [RestController::class, 'destroy'])->name('rests.destroy')->middleware('permission:delete-rests');
+
+        // Absences
+        Route::controller(AbsenceController::class)->group(function () {
+            Route::get('/absences', 'index')->name('absences.index')->middleware('permission:view-absences');
+            Route::get('/absences/search-personnel', 'searchPersonnel')->name('absences.personnel-search')->middleware('permission:view-absences');
+            Route::post('/absences', 'store')->name('absences.store')->middleware('permission:add-absences');
+            Route::put('/absences/{absence}', 'update')->name('absences.update')->middleware('permission:edit-absences');
+            Route::delete('/absences/{absence}', 'destroy')->name('absences.destroy')->middleware('permission:delete-absences');
+        });
 
         // Missions
         Route::get('missions', function() {

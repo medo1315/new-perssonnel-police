@@ -32,15 +32,16 @@ interface PersonnelDay {
 }
 
 const STATUS_COLORS: Record<string, { bg: string; text: string; border: string }> = {
-    'حاضر': { bg: '#f0fdf4', text: '#166534', border: '#bbf7d0' },
-    'غ':    { bg: '#fffbeb', text: '#92400e', border: '#fde68a' },
-    'ج':    { bg: '#fef2f2', text: '#991b1b', border: '#fecaca' },
-    'ر':    { bg: '#eef2ff', text: '#3730a3', border: '#c7d2fe' },
-    'م':    { bg: '#f0fdfa', text: '#115e59', border: '#99f6e4' },
-    'ندب':  { bg: '#eff6ff', text: '#1e40af', border: '#bfdbfe' },
-    'فرق':  { bg: '#faf5ff', text: '#6b21a8', border: '#e9d5ff' },
-    'إيقاف': { bg: '#fdf2f8', text: '#9d174d', border: '#fbcfe8' },
-    'مستشفى': { bg: '#fff1f2', text: '#be123c', border: '#fda4af' },
+    'حاضر': { bg: 'linear-gradient(to bottom right, #10b981, #059669)', text: '#ffffff', border: '#047857' }, // emerald
+    'غ':    { bg: 'linear-gradient(to bottom right, #f59e0b, #d97706)', text: '#ffffff', border: '#b45309' }, // amber
+    'ج':    { bg: 'linear-gradient(to bottom right, #f97316, #ea580c)', text: '#ffffff', border: '#c2410c' }, // orange
+    'ر':    { bg: 'linear-gradient(to bottom right, #6366f1, #4f46e5)', text: '#ffffff', border: '#4338ca' }, // indigo
+    'م':    { bg: 'linear-gradient(to bottom right, #14b8a6, #0d9488)', text: '#ffffff', border: '#0f766e' }, // teal
+    'ندب':  { bg: 'linear-gradient(to bottom right, #3b82f6, #2563eb)', text: '#ffffff', border: '#1d4ed8' }, // blue
+    'فرق':  { bg: 'linear-gradient(to bottom right, #8b5cf6, #7c3aed)', text: '#ffffff', border: '#6d28d9' }, // violet
+    'إيقاف': { bg: 'linear-gradient(to bottom right, #d946ef, #c026d3)', text: '#ffffff', border: '#a21caf' }, // fuchsia
+    'مستشفى': { bg: 'linear-gradient(to bottom right, #ef4444, #dc2626)', text: '#ffffff', border: '#b91c1c' }, // red
+    'منقطع': { bg: 'linear-gradient(to bottom right, #7f1d1d, #450a0a)', text: '#ffffff', border: '#450a0a' }, // dark red
 };
 
 const STATUS_PRINT_SYMBOLS: Record<string, string> = {
@@ -53,6 +54,20 @@ const STATUS_PRINT_SYMBOLS: Record<string, string> = {
     'فرق': 'فرق',
     'إيقاف': 'إيقاف',
     'مستشفى': 'مست',
+    'منقطع': 'منق',
+};
+
+const STATUS_LABELS: Record<string, string> = {
+    'حاضر': 'حاضر',
+    'غ': 'غياب',
+    'ج': 'أجازة',
+    'ر': 'راحة',
+    'م': 'مأمورية',
+    'ندب': 'إنتداب',
+    'فرق': 'فرقة',
+    'إيقاف': 'موقوف',
+    'مستشفى': 'مستشفى',
+    'منقطع': 'منقطع',
 };
 
 const ARABIC_MONTHS = [
@@ -130,17 +145,25 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
         ).join('');
 
         const totalHeaders = Object.keys(STATUS_COLORS).map(status => 
-            `<th style="border:1px solid #000; padding:2px; text-align:center; font-weight:bold; font-size:10px; min-width:30px; background:${STATUS_COLORS[status].bg}; color:${STATUS_COLORS[status].text}">${STATUS_PRINT_SYMBOLS[status]}</th>`
+            `<th style="border:1px solid #000; padding:2px; text-align:center; font-weight:bold; font-size:10px; min-width:30px; background:${STATUS_COLORS[status].bg}; color:${STATUS_COLORS[status].text}" title="${STATUS_LABELS[status] || status}">${STATUS_PRINT_SYMBOLS[status]}</th>`
         ).join('');
 
         const tableRows = personnel.map((p, idx) => {
-            const activeDaysStatuses = Array.from({ length: daysInMonth }, (_, i) => p.days[String(i + 1)] || 'حاضر');
+            const activeDaysStatuses = Array.from({ length: daysInMonth }, (_, i) => {
+                const s = p.days[String(i + 1)];
+                return s !== undefined ? s : 'حاضر';
+            });
             const counts = activeDaysStatuses.reduce((acc, status) => {
-                acc[status] = (acc[status] || 0) + 1;
+                if (status) {
+                    acc[status] = (acc[status] || 0) + 1;
+                }
                 return acc;
             }, {} as Record<string, number>);
 
             const dayCells = activeDaysStatuses.map(status => {
+                if (!status) {
+                    return `<td style="border:1px solid #000; padding:1px; text-align:center; font-size:10px; font-weight:bold; background:#ffffff; color:#cbd5e1;">-</td>`;
+                }
                 const symbol = STATUS_PRINT_SYMBOLS[status] || status;
                 const colors = STATUS_COLORS[status] || STATUS_COLORS['حاضر'];
                 return `<td style="border:1px solid #000; padding:1px; text-align:center; font-size:10px; font-weight:bold; background:${colors.bg}; color:${colors.text};">${symbol}</td>`;
@@ -184,7 +207,7 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                         <span class="legend-item" style="background:${STATUS_COLORS[k]?.bg || '#f0fdf4'}; border-color:${STATUS_COLORS[k]?.border || '#bbb'}; color:${STATUS_COLORS[k]?.text || '#000'}">
                             <span style="font-weight:bold">${v}</span>
                             <span style="opacity: 0.6; margin: 0 4px">=</span>
-                            <span style="font-weight:bold">${k}</span>
+                            <span style="font-weight:bold">${STATUS_LABELS[k] || k}</span>
                         </span>
                     `).join('')}
                 </div>
@@ -219,18 +242,23 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                 'الدرجة': p.rank || '-',
             };
             
-            const activeDaysStatuses = Array.from({ length: daysInMonth }, (_, i) => p.days[String(i + 1)] || 'حاضر');
+            const activeDaysStatuses = Array.from({ length: daysInMonth }, (_, i) => {
+                const s = p.days[String(i + 1)];
+                return s !== undefined ? s : 'حاضر';
+            });
             const counts = activeDaysStatuses.reduce((acc, status) => {
-                acc[status] = (acc[status] || 0) + 1;
+                if (status) {
+                    acc[status] = (acc[status] || 0) + 1;
+                }
                 return acc;
             }, {} as Record<string, number>);
 
             for (let d = 1; d <= daysInMonth; d++) {
-                row[toArabicNumerals(d)] = activeDaysStatuses[d - 1];
+                row[toArabicNumerals(d)] = activeDaysStatuses[d - 1] || 'غير مسجل';
             }
             
             Object.keys(STATUS_COLORS).forEach(status => {
-                row[`إجمالي (${status})`] = counts[status] ? toArabicNumerals(counts[status]) : '';
+                row[`إجمالي (${STATUS_LABELS[status] || status})`] = counts[status] ? toArabicNumerals(counts[status]) : '';
             });
 
             return row;
@@ -352,7 +380,7 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                     >
                                         <span>{STATUS_PRINT_SYMBOLS[status] || status}</span>
                                         <span className="opacity-60 font-semibold">=</span>
-                                        <span>{status}</span>
+                                        <span>{STATUS_LABELS[status] || status}</span>
                                     </div>
                                 ))}
                             </div>
@@ -479,7 +507,7 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                                     key={`head-total-${status}`} 
                                                     className="border-b-2 border-slate-300 text-[0.7rem] break-words leading-tight" 
                                                     style={{ background: colors.bg, color: colors.text, minWidth: '38px', borderLeft: i === 0 ? '2px solid #cbd5e1' : undefined }}
-                                                    title={status}
+                                                    title={STATUS_LABELS[status] || status}
                                                 >
                                                     {STATUS_PRINT_SYMBOLS[status]}
                                                 </th>
@@ -488,9 +516,14 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                     </thead>
                                     <tbody>
                                         {personnel.map((person, idx) => {
-                                            const activeDaysStatuses = Array.from({ length: daysInMonth }, (_, i) => person.days[String(i + 1)] || 'حاضر');
+                                            const activeDaysStatuses = Array.from({ length: daysInMonth }, (_, i) => {
+                                                const s = person.days[String(i + 1)];
+                                                return s !== undefined ? s : 'حاضر';
+                                            });
                                             const counts = activeDaysStatuses.reduce((acc, status) => {
-                                                acc[status] = (acc[status] || 0) + 1;
+                                                if (status) {
+                                                    acc[status] = (acc[status] || 0) + 1;
+                                                }
                                                 return acc;
                                             }, {} as Record<string, number>);
 
@@ -511,14 +544,19 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                                     </td>
                                                     
                                                     {activeDaysStatuses.map((status, i) => {
-                                                        const colors = STATUS_COLORS[status] || STATUS_COLORS['حاضر'];
-                                                        const symbol = STATUS_PRINT_SYMBOLS[status] || status;
+                                                        const colors = status ? (STATUS_COLORS[status] || STATUS_COLORS['حاضر']) : { bg: '#ffffff', text: '#94a3b8', border: '#f1f5f9' };
+                                                        const symbol = status ? (STATUS_PRINT_SYMBOLS[status] || status) : '-';
                                                         return (
                                                             <td
                                                                 key={`day-${i + 1}`}
                                                                 className="day-cell"
-                                                                style={{ background: colors.bg, color: colors.text, borderBottomColor: colors.border }}
-                                                                title={`${person.name} — يوم ${toArabicNumerals(i + 1)}: ${status}`}
+                                                                style={{ 
+                                                                    background: colors.bg, 
+                                                                    color: colors.text, 
+                                                                    borderBottomColor: colors.border,
+                                                                    ...( !status ? { cursor: 'default', transform: 'none', boxShadow: 'none' } : {} )
+                                                                }}
+                                                                title={`${person.name} — يوم ${toArabicNumerals(i + 1)}: ${status || 'لم يتم التسجيل بعد'}`}
                                                             >
                                                                 {symbol}
                                                             </td>

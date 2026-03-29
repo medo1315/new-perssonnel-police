@@ -243,17 +243,15 @@ class RestController extends Controller
                 'required',
                 'integer',
                 'distinct',
-                Rule::exists('personnel', 'id')->where(function ($query) use ($request, $defaultDepartmentId) {
-                    $query->where('department_id', $defaultDepartmentId)
-                        ->where('sub_department_id', $request->input('sub_department_id'));
+                Rule::exists('personnel', 'id')->where(function ($query) use ($defaultDepartmentId) {
+                    $query->where('department_id', $defaultDepartmentId);
                 }),
             ];
         } else {
             $rules['personnel_id'] = [
                 'required',
-                Rule::exists('personnel', 'id')->where(function ($query) use ($request, $defaultDepartmentId) {
-                    $query->where('department_id', $defaultDepartmentId)
-                        ->where('sub_department_id', $request->input('sub_department_id'));
+                Rule::exists('personnel', 'id')->where(function ($query) use ($defaultDepartmentId) {
+                    $query->where('department_id', $defaultDepartmentId);
                 }),
             ];
         }

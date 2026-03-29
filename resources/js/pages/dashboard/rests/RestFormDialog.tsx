@@ -126,13 +126,13 @@ const rtlAsyncSelectStyles = {
     menuPortal: (base: any) => ({
         ...base,
         zIndex: 99999,
+        pointerEvents: 'auto',
     }),
     menu: (base: any) => ({
         ...base,
         zIndex: 99999,
         textAlign: 'right',
         direction: 'rtl',
-        overflow: 'hidden',
         borderRadius: '12px',
     }),
     option: (base: any, state: any) => ({
@@ -246,12 +246,7 @@ export function RestFormDialog({
         setFormData((prev) => ({
             ...prev,
             sub_department_id: value,
-            personnel_id: '',
-            personnel_ids: [],
         }));
-        setSelectedPersonnel(null);
-        setSelectedPersonnelList([]);
-        setConflictMessages([]);
         setPersonnelInputValue('');
     };
 
@@ -352,10 +347,16 @@ export function RestFormDialog({
     return (
         <Dialog open={open} onOpenChange={(value) => !value && onClose()}>
             <DialogContent
-                className="max-w-2xl overflow-hidden rounded-[2rem] border-none p-0 shadow-2xl [&>button]:left-5 [&>button]:right-auto [&>button]:top-5 [&>button]:z-20 [&>button]:rounded-full [&>button]:border [&>button]:border-white/20 [&>button]:bg-white/10 [&>button]:text-white [&>button]:opacity-100 hover:[&>button]:bg-white/20"
+                onInteractOutside={(e) => {
+                    const target = e.target as HTMLElement;
+                    if (target.closest('.react-select__menu') || target.closest('[id^="react-select"]')) {
+                        e.preventDefault();
+                    }
+                }}
+                className="max-w-2xl rounded-[2rem] border-none p-0 shadow-2xl [&>button]:left-5 [&>button]:right-auto [&>button]:top-5 [&>button]:z-20 [&>button]:rounded-full [&>button]:border [&>button]:border-white/20 [&>button]:bg-white/10 [&>button]:text-white [&>button]:opacity-100 hover:[&>button]:bg-white/20"
                 dir="rtl"
             >
-                <DialogHeader className="bg-gradient-to-l from-blue-600 to-blue-700 p-6 text-right text-white">
+                <DialogHeader className="rounded-t-[2rem] bg-gradient-to-l from-blue-600 to-blue-700 p-6 text-right text-white">
                     <DialogTitle className="flex w-full items-center justify-start gap-3 text-2xl font-bold">
                         {rest ? 'تعديل الراحة' : 'تسجيل راحة جديدة'}
                         {rest ? <Pencil className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
@@ -367,7 +368,7 @@ export function RestFormDialog({
                     </p>
                 </DialogHeader>
 
-                <form onSubmit={handleSubmit} className="space-y-6 p-6 text-right">
+                <form onSubmit={handleSubmit} className="space-y-6 rounded-b-[2rem] p-6 text-right dark:bg-slate-900 border-none">
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         <div className="space-y-2 md:col-span-2">
                             <Label className="flex flex-row-reverse items-center justify-end gap-2 font-bold text-slate-800 dark:text-slate-100">
@@ -402,6 +403,8 @@ export function RestFormDialog({
                                 }
                                 isDisabled={!hasDefaultDepartment || subDepartments.length === 0}
                                 className="text-right"
+                                menuPortalTarget={null}
+                                menuPosition="absolute"
                             />
                             {selectedSubDepartmentName && (
                                 <p className="text-xs leading-5 text-slate-500 dark:text-slate-400">
@@ -423,6 +426,7 @@ export function RestFormDialog({
                                 )}
                             </div>
                             <AsyncSelect
+                                key={`personnel-search-${formData.sub_department_id}`}
                                 cacheOptions
                                 isClearable
                                 isMulti={!isEditing}
@@ -461,8 +465,8 @@ export function RestFormDialog({
                                 placeholder={formData.sub_department_id ? (isEditing ? 'ابحث بالاسم أو رقم الشرطة...' : 'ابحث واختر أكثر من فرد...') : 'اختر الجهة الفرعية أولاً'}
                                 noOptionsMessage={() => formData.sub_department_id ? 'لا توجد نتائج مطابقة' : 'اختر الجهة الفرعية أولاً'}
                                 loadingMessage={() => 'جاري البحث...'}
-                                menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
-                                menuPosition="fixed"
+                                menuPortalTarget={null}
+                                menuPosition="absolute"
                                 className="react-select-container"
                                 classNamePrefix="react-select"
                                 isRtl={true}

@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             PermissionsSeeder::class,
             RolesSeeder::class,
             AddRestPermissionsSeeder::class,
+            AddAbsencePermissionsSeeder::class,
             NotificationSettingsSeeder::class,
         ]);
     }

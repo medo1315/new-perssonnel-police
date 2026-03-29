@@ -89,6 +89,18 @@ class RolesSeeder extends Seeder
             'delete-vacations' => 'حذف الإجازات',
             'approve-vacations' => 'الموافقة على الإجازات',
 
+            // Rests Management
+            'view-rests' => 'عرض الراحات',
+            'add-rests' => 'إضافة راحات',
+            'edit-rests' => 'تعديل الراحات',
+            'delete-rests' => 'حذف الراحات',
+
+            // Absences Management
+            'view-absences' => 'عرض الغياب',
+            'add-absences' => 'إضافة غياب',
+            'edit-absences' => 'تعديل الغياب',
+            'delete-absences' => 'حذف الغياب',
+
             // Missions Management
             'view-missions' => 'عرض المأموريات',
             'add-missions' => 'إضافة مأموريات',
@@ -154,6 +166,8 @@ class RolesSeeder extends Seeder
             'print-reports',
             'view-activity-logs',
             'view-vacations',
+            'view-rests',
+            'view-absences',
             'view-missions',
             'view-secondments',
             'view-secret-monitoring',

@@ -1755,14 +1755,29 @@ class LedgersController extends Controller
                 ->get()
                 ->groupBy('personnel_id');
 
+            // Get absences for the month
+            $absences = \App\Models\Absence::whereIn('personnel_id', $personnelIds)
+                ->whereDate('date', '<=', $monthEnd)
+                ->whereDate('date', '>=', $monthStart)
+                ->get()
+                ->groupBy('personnel_id');
+
             // Get active teams for the month
-            $activeTeamPersonnelIds = DB::table('team_personnel')
+            $teamAssignments = DB::table('team_personnel')
                 ->join('teams', 'team_personnel.team_id', '=', 'teams.id')
                 ->where('teams.status', 'active')
                 ->whereIn('team_personnel.personnel_id', $personnelIds)
-                ->pluck('team_personnel.personnel_id')
-                ->unique()
-                ->toArray();
+                ->where(function ($q) use ($monthEnd) {
+                    $q->whereNull('teams.start_date')
+                      ->orWhereDate('teams.start_date', '<=', $monthEnd);
+                })
+                ->where(function ($q) use ($monthStart) {
+                    $q->whereNull('teams.end_date')
+                      ->orWhereDate('teams.end_date', '>=', $monthStart);
+                })
+                ->select('team_personnel.personnel_id', 'teams.start_date', 'teams.end_date')
+                ->get()
+                ->groupBy('personnel_id');
 
             // Status check functions
             $checkDateRange = function($personEntries, $ledgerId, $fromFieldId, $toFieldId, $date) {
@@ -1780,25 +1795,39 @@ class LedgersController extends Controller
                 return false;
             };
 
+            $today = \Carbon\Carbon::now()->format('Y-m-d');
+
             // Build the response
             $data = $personnel->map(function ($person) use (
-                $entries, $rests, $activeTeamPersonnelIds, $fieldIds, $checkDateRange,
-                $daysInMonth, $startDate
+                $entries, $rests, $absences, $teamAssignments, $fieldIds, $checkDateRange,
+                $daysInMonth, $startDate, $today
             ) {
                 $personEntries = $entries->get($person->id) ?: collect();
                 $personRests = $rests->get($person->id) ?: collect();
-                $isInActiveTeam = in_array($person->id, $activeTeamPersonnelIds);
+                $personAbsences = $absences->get($person->id) ?: collect();
+                $personTeams = $teamAssignments->get($person->id) ?: collect();
 
                 $days = [];
                 for ($d = 1; $d <= $daysInMonth; $d++) {
                     $date = $startDate->copy()->day($d)->format('Y-m-d');
-                    $status = 'حاضر';
+                    $status = ($date < $today) ? 'حاضر' : ''; // Default to present only for past days
+
+                    // Check if person is in an active team on this specific date
+                    $isInActiveTeam = false;
+                    foreach ($personTeams as $team) {
+                        $tStart = $team->start_date ? substr($team->start_date, 0, 10) : null;
+                        $tEnd = $team->end_date ? substr($team->end_date, 0, 10) : null;
+                        if ((!$tStart || $tStart <= $date) && (!$tEnd || $tEnd >= $date)) {
+                            $isInActiveTeam = true;
+                            break;
+                        }
+                    }
 
                     // Priority order (same as PersonnelHelper)
                     if ($isInActiveTeam) {
                         $status = 'فرق';
                     } elseif ($checkDateRange($personEntries, 'absent-personnel-ledger', $fieldIds['absF'], $fieldIds['absT'], $date)) {
-                        $status = 'غ';
+                        $status = 'منقطع';
                     } elseif ($checkDateRange($personEntries, 'suspended-personnel-ledger', $fieldIds['susF'], $fieldIds['susT'], $date)) {
                         $status = 'إيقاف';
                     } elseif ($checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date)) {
@@ -1816,6 +1845,17 @@ class LedgersController extends Controller
                         || $checkDateRange($personEntries, 'external-mission-ledger', $fieldIds['extMisF'], $fieldIds['extMisT'], $date)
                         || $checkDateRange($personEntries, 'peacekeeping-mission-ledger', $fieldIds['pkMisF'], $fieldIds['pkMisT'], $date)) {
                         $status = 'م';
+                    }
+
+                    // Check daily absences (not from ledger)
+                    if ($status === 'حاضر') {
+                        foreach ($personAbsences as $abs) {
+                            $aDate = $abs->date ? \Carbon\Carbon::parse($abs->date)->format('Y-m-d') : null;
+                            if ($aDate && $aDate === $date) {
+                                $status = 'غ';
+                                break;
+                            }
+                        }
                     }
 
                     // Check rest (not from ledger)

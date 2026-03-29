@@ -487,7 +487,8 @@ class PersonController extends Controller
                     'label' => $row->status_label,
                     'color' => match($row->status_label) {
                         'فرقة' => 'violet',
-                        'منقطع' => 'amber',
+                        'منقطع' => 'red',
+                        'غياب' => 'amber',
                         'موقوف' => 'fuchsia',
                         'جزاء اليوم' => 'red',
                         'أجازة' => 'orange',
@@ -764,6 +765,7 @@ class PersonController extends Controller
         $statusLabelSql = "
             CASE 
                 WHEN {$activeTeamExistsSql} THEN 'فرقة'
+                WHEN EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}') THEN 'غياب'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'absent-personnel-ledger' AND v1.field_id = {$fields['absF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['absT']} AND v2.value_date <= '{$today}')) THEN 'منقطع'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'suspended-personnel-ledger' AND v1.field_id = {$fields['susF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['susT']} AND v2.value_date <= '{$today}')) THEN 'موقوف'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id IN ('major-penalties-ledger', 'minor-penalties-ledger') AND v.value_date = '{$today}') THEN 'جزاء اليوم'
@@ -903,7 +905,8 @@ class PersonController extends Controller
             
         $colors = [
             'فرقة' => 'violet',
-            'منقطع' => 'amber',
+            'منقطع' => 'red',
+            'غياب' => 'amber',
             'موقوف' => 'fuchsia',
             'جزاء اليوم' => 'red',
             'أجازة' => 'orange',

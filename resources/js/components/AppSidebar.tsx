@@ -47,6 +47,7 @@ import {
     MessageSquareWarning,
     Gavel,
     Printer,
+    UserX,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { Badge } from './ui/badge';
@@ -93,6 +94,7 @@ export function AppSidebar() {
     const [dataMenuOpen, setDataMenuOpen] = useState(true);
     const [inquiryMenuOpen, setInquiryMenuOpen] = useState(true);
     const [infoMenuOpen, setInfoMenuOpen] = useState(true);
+    const [ledger43MenuOpen, setLedger43MenuOpen] = useState(true);
     const [settingsMenuOpen, setSettingsMenuOpen] = useState(true);
     const mainMenuItems = [
         { routeName: 'dashboard', href: route('dashboard'), label: 'الرئيسية', icon: Home, permission: 'view-dashboard' },
@@ -114,7 +116,6 @@ export function AppSidebar() {
 
     const infoMenuItems = [
         { routeName: 'vacations.index', href: route('vacations.index'), label: 'الأجازات', icon: Calendar, permission: 'view-vacations' },
-        { routeName: 'rests.index', href: route('rests.index'), label: 'الراحات', icon: Clock, permission: 'view-rests' },
         { routeName: 'missions.index', href: route('missions.index'), label: 'المأموريات', icon: Briefcase, permission: 'view-missions' },
         { routeName: 'secondments.index', href: route('secondments.index'), label: 'الإنتداب', icon: FileSearch, permission: 'view-secondments' },
         { routeName: 'secret-monitoring.index', href: route('secret-monitoring.index'), label: 'الملاحظة السرية', icon: EyeOff, permission: 'view-secret-monitoring' },
@@ -122,7 +123,12 @@ export function AppSidebar() {
         { routeName: 'teams.report', href: route('teams.report'), label: 'تقرير الفرق', icon: FileText, permission: 'view-teams' },
         { routeName: 'cultural-parade.index', href: route('cultural-parade.index'), label: 'الطابور الثقافي', icon: ClipboardList, permission: 'view-cultural-parade' },
         { routeName: 'promotions.index', href: route('promotions.index'), label: 'الترقيات', icon: TrendingUp, permission: 'view-ledgers' },
+    ];
+
+    const ledger43MenuItems = [
         { routeName: 'reports.ledger43', href: route('reports.ledger43'), label: 'دفتر ٤٣', icon: ClipboardList, permission: 'view-ledgers' },
+        { routeName: 'absences.index', href: route('absences.index'), label: 'الغياب', icon: UserX, permission: 'view-absences' },
+        { routeName: 'rests.index', href: route('rests.index'), label: 'الراحات', icon: Clock, permission: 'view-rests' },
     ];
 
     const settingsItems = [
@@ -139,6 +145,7 @@ export function AppSidebar() {
     const visibleInquiryItems = inquiryMenuItems.filter(item => !item.permission || can(item.permission));
     const visibleDataItems = dataMenuItems.filter(item => !item.permission || can(item.permission));
     const visibleInfoItems = infoMenuItems.filter(item => !item.permission || can(item.permission));
+    const visibleLedger43Items = ledger43MenuItems.filter(item => !item.permission || can(item.permission));
     const visibleSettingsItems = settingsItems.filter(item => !item.permission || can(item.permission));
 
     const renderMenuItem = (item: any) => {
@@ -348,6 +355,44 @@ export function AppSidebar() {
                 )}
 
                 {/* <Separator className="my-4 bg-slate-200/60 dark:bg-slate-700 group-data-[collapsible=icon]:my-2.5" /> */}
+
+                {/* دفتر ٤٣ */}
+                {visibleLedger43Items.length > 0 && (
+                    <Collapsible
+                        open={ledger43MenuOpen}
+                        onOpenChange={setLedger43MenuOpen}
+                        className="border-b border-slate-200/60 dark:border-slate-700"
+                    >
+                        <SidebarGroup className="group-data-[collapsible=icon]:p-0">
+                            <CollapsibleTrigger className="w-full group-data-[collapsible=icon]:hidden">
+                                <SidebarGroupLabel className="group flex cursor-pointer items-center justify-between rounded-lg px-4 py-2 text-right text-xs font-bold tracking-wide text-slate-500 uppercase transition-all duration-200 hover:bg-red-50/50 hover:text-red-600 dark:text-slate-400 dark:hover:bg-red-900/10 dark:hover:text-red-400">
+                                    <span className="flex-1 text-right text-sm">
+                                        ٤٣
+                                    </span>
+                                    <div
+                                        className="ml-2 transition-transform duration-300 ease-in-out"
+                                        style={{
+                                            transform: ledger43MenuOpen
+                                                ? 'rotate(0deg)'
+                                                : 'rotate(90deg)',
+                                        }}
+                                    >
+                                        <ChevronDown className="h-4 w-4" />
+                                    </div>
+                                </SidebarGroupLabel>
+                            </CollapsibleTrigger>
+                            {/* عنوان ثابت في حالة الطي */}
+                            <div className="mx-2 mb-2 hidden h-1 rounded-full bg-red-500/20 group-data-[collapsible=icon]:block" />
+                            <CollapsibleContent className="transition-all duration-300 ease-in-out">
+                                <SidebarGroupContent>
+                                    <SidebarMenu className="mt-1 space-y-1.5 group-data-[collapsible=icon]:space-y-2">
+                                        {visibleLedger43Items.map(renderMenuItem)}
+                                    </SidebarMenu>
+                                </SidebarGroupContent>
+                            </CollapsibleContent>
+                        </SidebarGroup>
+                    </Collapsible>
+                )}
 
                 {/* الدفاتر والسجلات */}
                 {visibleDataItems.length > 0 && (
