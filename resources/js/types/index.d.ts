@@ -97,7 +97,7 @@ export interface LedgerField {
     ledger_id: string;
     key: string;
     label: string;
-    type: 'text' | 'number' | 'date' | 'datetime' | 'textarea' | 'select' | 'searchable-select' | 'multi-select' | 'personnel-multi-select' | 'boolean' | 'currency' | 'default-sub-departments-select';
+    type: 'text' | 'number' | 'date' | 'datetime' | 'textarea' | 'select' | 'searchable-select' | 'multi-select' | 'personnel-multi-select' | 'boolean' | 'currency' | 'default-sub-departments-select' | 'icon' | 'checkbox';
     sort_order: number;
     required: boolean;
     placeholder?: string;

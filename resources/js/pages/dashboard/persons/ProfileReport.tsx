@@ -57,7 +57,6 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
             fields: [
                 { label: 'الاسم الرباعي', value: person.name, fullWidth: true },
                 { label: 'الدرجة الحالية', value: person.rank || '-' },
-                { label: 'مسلسل كشف الإدارة (م)', value: toArabicNumerals(person.excel_m) || '-' },
                 { label: 'رقم الشرطة', value: toArabicNumerals(person.police_number) },
                 { label: 'تاريخ الميلاد', value: formatDateArabic(person.birth_date) },
                 { label: 'السن الحالي', value: person.age_text },
@@ -104,12 +103,11 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
     ];
 
     return (
-        <div className="min-h-screen bg-slate-100 p-8 no-print-bg" dir="rtl">
+        <div className="profile-report-page no-print-bg" dir="rtl">
             <Head title={`استمارة بيانات - ${person.name}`} />
 
-            {/* Print Button */}
             {/* Print Button & Close Button */}
-            <div className="no-print flex justify-center gap-4 mb-10">
+            <div className="no-print">
                 <button
                     onClick={() => window.print()}
                     className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-lg shadow-lg font-bold transition-all transform active:scale-95 cursor-pointer"
@@ -138,42 +136,37 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
 
                 {/* Watermark removed */}
 
-                <div className="report-content" style={{ padding: '10mm', position: 'relative', zIndex: 1 }}>
-                    {/* Header: Matched with LedgersReport */}
-                    <div className="report-header text-center mb-10 border-b-2 border-black pb-4" style={{ textAlign: 'center' }}>
-                        <h1 className="text-2xl font-black mb-2" style={{ fontSize: '26px', fontWeight: '900' }}>
-                            {print_settings?.name || ''}
-                        </h1>
-                        <h2 className="text-xl font-bold inline-block border-b-2 border-black pb-1 px-8" style={{ fontSize: '22px', fontWeight: '800' }}>
+                <div className="report-content" style={{ padding: '6mm 8mm', position: 'relative', zIndex: 1 }}>
+                    {/* Header */}
+                    <div className="report-header text-center mb-3 border-b-2 border-black pb-2" style={{ textAlign: 'center' }}>
+                        <h2 className="font-bold inline-block border-b-2 border-black pb-0.5 px-4" style={{ fontSize: '16px', fontWeight: '800' }}>
                             بيان حالة فرد / {person.name}
                         </h2>
                     </div>
                         {person.is_weapons_banned && (
-                            <div className="mt-2 bg-red-100 border-2 border-red-600 px-6 py-1 rounded-full text-center">
-                                <span className="text-red-700 font-black text-xl">ممنوع من حمل السلاح</span>
+                            <div className="mt-1 mb-2 bg-red-100 border-2 border-red-600 px-3 py-0.5 rounded-full text-center">
+                                <span className="text-red-700 font-black" style={{ fontSize: '12px' }}>ممنوع من حمل السلاح</span>
                             </div>
                         )}
 
-                    {/* Personal Segment & Photo Box */}
-
-                    {/* Detailed Data Sections: More structured Grid */}
-                    <div className="space-y-8">
+                    {/* Detailed Data Sections */}
+                    <div className="space-y-2">
                         {infoRows.map((section, idx) => (
                             <div key={idx} className="relative group">
                                 {/* Section Header */}
-                                <div className="flex items-center gap-4 mb-4">
-                                    <h3 className="text-xl font-black text-slate-900 whitespace-nowrap bg-white pl-4 relative z-10 border-r-4 border-black pr-2">
+                                <div className="flex items-center gap-2 mb-1">
+                                    <h3 className="font-black text-slate-900 whitespace-nowrap bg-white pl-2 relative z-10 border-r-4 border-black pr-2" style={{ fontSize: '12px' }}>
                                         {section.title}
                                     </h3>
-                                    <div className="flex-1 h-px bg-slate-300"></div>
+                                    <div className="flex-1 h-px bg-slate-400"></div>
                                 </div>
 
                                 {/* Section Content */}
-                                <div className="grid grid-cols-2 gap-x-12 gap-y-5 px-4">
+                                <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 px-1">
                                     {section.fields.map((field, fIdx) => (
-                                        <div key={fIdx} className={`flex items-baseline justify-start gap-2 border-b border-slate-100 pb-2 ${field.fullWidth ? 'col-span-2' : ''}`}>
-                                            <span className="text-slate-600 font-bold text-lg whitespace-nowrap">{field.label}:</span>
-                                            <span className="font-black text-slate-950 text-xl">
+                                        <div key={fIdx} className={`flex items-baseline justify-start gap-1 border-b border-slate-100 pb-0.5 ${field.fullWidth ? 'col-span-2' : ''}`}>
+                                            <span className="text-slate-500 font-bold whitespace-nowrap" style={{ fontSize: '10px' }}>{field.label}:</span>
+                                            <span className="font-bold text-slate-900" style={{ fontSize: '11px' }}>
                                                 {field.value || '-'}
                                             </span>
                                         </div>
@@ -184,46 +177,46 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
                     </div>
 
                     {/* Footer: More formal authority section */}
-                    <div className="report-footer mt-20 pt-8 border-t-2 border-slate-200 text-slate-900 relative">
+                    <div className="report-footer mt-4 pt-3 border-t-2 border-slate-200 text-slate-900 relative">
                         <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-4 text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em]">
                         </div>
 
-                        <div className="text-right text-xl font-bold text-slate-500 mb-8">
+                        <div className="text-right font-bold text-slate-500 mb-3" style={{ fontSize: '11px' }}>
                             <span>تحريراً في : </span>
-                            <span className="text-slate-900 px-4">{toArabicNumerals(todayDate)}</span>
+                            <span className="text-slate-900 px-2">{toArabicNumerals(todayDate)}</span>
                         </div>
 
                         {print_settings?.footer_text && (
-                            <p className="text-center text-lg text-gray-500 mb-6 font-bold">{print_settings.footer_text}</p>
+                            <p className="text-center text-sm text-gray-500 mb-4 font-bold">{print_settings.footer_text}</p>
                         )}
 
-                        <div className="flex justify-between items-start pt-4 flex-row-reverse px-10">
+                        <div className="flex justify-between items-start pt-2 flex-row-reverse px-6">
                             {print_settings?.signatures ? (
                                 <>
                                     {/* Right Signature */}
-                                    <div className="text-center min-w-[200px]">
-                                        <span className="text-2xl font-black italic text-slate-900 block mb-1">{print_settings.signatures.right.name}</span>
-                                        <p className="text-xl font-bold text-slate-800">{print_settings.signatures.right.label}</p>
+                                    <div className="text-center min-w-[150px]">
+                                        <span className="text-lg font-black italic text-slate-900 block mb-0.5">{print_settings.signatures.right.name}</span>
+                                        <p className="text-base font-bold text-slate-800">{print_settings.signatures.right.label}</p>
                                     </div>
 
                                     {/* Left Signature */}
-                                    <div className="text-center min-w-[200px]">
-                                        <span className="text-2xl font-black italic text-slate-900 block mb-1">{print_settings.signatures.left.name}</span>
-                                        <p className="text-xl font-bold text-slate-800">{print_settings.signatures.left.label}</p>
+                                    <div className="text-center min-w-[150px]">
+                                        <span className="text-lg font-black italic text-slate-900 block mb-0.5">{print_settings.signatures.left.name}</span>
+                                        <p className="text-base font-bold text-slate-800">{print_settings.signatures.left.label}</p>
                                     </div>
                                 </>
                             ) : (
                                 <>
                                     <div className="text-center">
-                                        <span className="text-2xl font-black italic text-slate-900 block mb-2">عقيد / أحمد ابراهيم</span>
-                                        <p className="text-xl font-bold text-slate-800">رئيس قسم شئون الأفراد</p>
-                                        <div className="w-56 h-px bg-slate-300 mt-2 mx-auto"></div>
+                                        <span className="text-lg font-black italic text-slate-900 block mb-1">عقيد / أحمد ابراهيم</span>
+                                        <p className="text-base font-bold text-slate-800">رئيس قسم شئون الأفراد</p>
+                                        <div className="w-40 h-px bg-slate-300 mt-1 mx-auto"></div>
                                     </div>
 
                                     <div className="text-center">
-                                        <span className="text-2xl font-black italic text-slate-900 block mb-2">عميد / محمد ممدوح الكفراوي</span>
-                                        <p className="text-xl font-bold text-slate-800">مدير إدارة الشئون الإدارية</p>
-                                        <div className="w-56 h-px bg-slate-300 mt-2 mx-auto"></div>
+                                        <span className="text-lg font-black italic text-slate-900 block mb-1">عميد / محمد ممدوح الكفراوي</span>
+                                        <p className="text-base font-bold text-slate-800">مدير إدارة الشئون الإدارية</p>
+                                        <div className="w-40 h-px bg-slate-300 mt-1 mx-auto"></div>
                                     </div>
                                 </>
                             )}
@@ -235,7 +228,23 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
 
             <style dangerouslySetInnerHTML={{
                 __html: `
-                @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+                @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+
+                /* Screen styles */
+                .profile-report-page {
+                    min-height: 100vh;
+                    background-color: #f1f5f9;
+                    padding: 2rem;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 2.5rem;
+                }
+
+                .profile-report-page .no-print {
+                    display: flex;
+                    gap: 1rem;
+                }
 
                 .printable-wrapper {
                     font-family: 'Cairo', sans-serif !important;
@@ -244,90 +253,64 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
                 @media print {
                     @page {
                         size: A4 portrait;
-                        margin: 20mm 15mm;
+                        margin: 8mm;
                     }
-                    body {
-                        margin: 0;
-                        padding: 0;
-                        background: white !important;
-                    }
-                    .no-print-bg {
-                        background: white !important;
-                        padding: 0 !important;
-                    }
-                    body * {
-                        visibility: hidden !important;
+
+                    *, *::before, *::after {
                         -webkit-print-color-adjust: exact !important;
                         print-color-adjust: exact !important;
                     }
-                    .printable-wrapper, .printable-wrapper * {
-                        visibility: visible !important;
-                    }
-                    .printable-wrapper {
-                        position: absolute !important;
-                        left: 0 !important;
-                        top: 0 !important;
+
+                    html, body {
                         margin: 0 !important;
                         padding: 0 !important;
-                        box-shadow: none !important;
-                        width: 210mm !important;
-                        min-height: 297mm !important;
-                        border: none !important;
+                        background: white !important;
+                        background-color: white !important;
+                        width: 100% !important;
+                        height: auto !important;
                     }
+
                     .no-print {
                         display: none !important;
                     }
-                    
-                    /* Prevent page breaks inside sections */
+
+                    .profile-report-page {
+                        min-height: 0 !important;
+                        height: auto !important;
+                        background: white !important;
+                        background-color: white !important;
+                        padding: 0 !important;
+                        margin: 0 !important;
+                        display: block !important;
+                    }
+
+                    .printable-wrapper {
+                        position: static !important;
+                        width: 100% !important;
+                        min-height: 0 !important;
+                        height: auto !important;
+                        box-shadow: none !important;
+                        border: none !important;
+                        background: white !important;
+                        background-color: white !important;
+                        overflow: visible !important;
+                        margin: 0 !important;
+                        padding: 0 !important;
+                    }
+
                     .relative.group {
                         page-break-inside: avoid !important;
                         break-inside: avoid !important;
                     }
-                    
-                    /* Keep section header with content */
+
                     .report-header {
                         page-break-after: avoid !important;
                         break-after: avoid !important;
                     }
-                    
-                    /* Keep footer together */
+
                     .report-footer {
                         page-break-inside: avoid !important;
                         break-inside: avoid !important;
-                    }
-                    
-                    .bg-slate-50 {
-                        background-color: #f8fafc !important;
-                    }
-                    .bg-slate-100 {
-                        background-color: #f1f5f9 !important;
-                    }
-                    .text-slate-500 {
-                        color: #64748b !important;
-                    }
-                    .text-slate-600 {
-                        color: #475569 !important;
-                    }
-                    .text-slate-900 {
-                        color: #0f172a !important;
-                    }
-                    .text-slate-950 {
-                        color: #020617 !important;
-                    }
-                    .border-slate-100 {
-                        border-color: #f1f5f9 !important;
-                    }
-                    .border-slate-200 {
-                        border-color: #e2e8f0 !important;
-                    }
-                    .border-slate-300 {
-                        border-color: #cbd5e1 !important;
-                    }
-                    .border-slate-700 {
-                        border-color: #334155 !important;
-                    }
-                    .border-slate-900 {
-                        border-color: #0f172a !important;
                     }
                 }
                 `

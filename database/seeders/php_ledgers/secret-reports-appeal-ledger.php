@@ -8,12 +8,13 @@ return [
 
     'fields' => [
         ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
-        ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
         ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
-        ['id' => 'fullName', 'label' => 'اســــــــــم', 'type' => 'text'],
+        ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+        ['id' => 'fullName', 'label' => 'الاســـــــــم رباعيـــــــــا', 'type' => 'text'],
+        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'previousReportGrade', 'label' => 'درجة التقرير السري السابق', 'type' => 'text'],
         ['id' => 'appealedReportGrade', 'label' => 'درجة التقرير المتظلم منه', 'type' => 'text'],
         ['id' => 'appealDate', 'label' => 'تاريخ التظلم', 'type' => 'date'],
-        ['id' => 'appealResult', 'label' => 'نتيجة التظلم', 'type' => 'text'],
-],
+        ['id' => 'appealResult', 'label' => 'نتيجة التظلم', 'type' => 'textarea'],
+    ],
 ];

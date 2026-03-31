@@ -17,6 +17,7 @@ import { PageGradientHeader } from '@/components/PageGradientHeader';
 export default function Missions() {
     const { can } = usePermissions();
     const [statistics, setStatistics] = useState<PersonnelStatistics | null>(null);
+    const [countMode, setCountMode] = useState<'active' | 'all'>('active');
     const [counts, setCounts] = useState<{ [key: string]: number }>({
         daily: 0,
         internal: 0,
@@ -67,8 +68,10 @@ export default function Missions() {
         Object.entries(missionLedgers).forEach(([key, ledgerId]) => {
             let url = `/api/ledgers/${ledgerId}/entries/count`;
             if (key === 'daily') {
-                const today = formatDateForInput(new Date());
+                const today = new Date().toISOString().split('T')[0];
                 url += `?field_filters[travelDate]=${today}`;
+            } else if (countMode === 'active') {
+                url += '?active_today=true';
             }
             axios.get(url)
                 .then(res => {
@@ -76,7 +79,7 @@ export default function Missions() {
                 })
                 .catch(err => console.error(`Failed to fetch ${key} count`, err));
         });
-    }, []);
+    }, [countMode]);
 
     useEffect(() => {
         axios.get('/api/dashboard/statistics')
@@ -84,7 +87,7 @@ export default function Missions() {
             .catch(err => console.error('Failed to fetch mission statistics', err));
 
         fetchMissionCounts();
-    }, [fetchMissionCounts]);
+    }, [fetchMissionCounts, countMode]);
 
     if (!can('view-missions')) {
         return (
@@ -122,6 +125,33 @@ export default function Missions() {
                         </div>
                     </div>
                 </PageGradientHeader>
+                
+                {/* Switch: الكل / النشط حالياً */}
+                <div className="flex items-center justify-end gap-2">
+                    <span className="text-sm text-slate-500 dark:text-slate-400">العداد:</span>
+                    <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1 shadow-sm">
+                        <button
+                            onClick={() => setCountMode('all')}
+                            className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
+                                countMode === 'all'
+                                    ? 'bg-blue-600 text-white shadow-md'
+                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                        >
+                            الكل
+                        </button>
+                        <button
+                            onClick={() => setCountMode('active')}
+                            className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
+                                countMode === 'active'
+                                    ? 'bg-green-600 text-white shadow-md'
+                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                            }`}
+                        >
+                            النشط حالياً
+                        </button>
+                    </div>
+                </div>
 
                 {/* التبويبات */}
                 <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full" dir="rtl">
@@ -169,16 +199,16 @@ export default function Missions() {
                     </TabsList>
 
                     <TabsContent value="daily" className="mt-0 space-y-4">
-                        <MissionsDaily onRefreshCounts={fetchMissionCounts} />
+                        <MissionsDaily onRefreshCounts={fetchMissionCounts} countMode={countMode} />
                     </TabsContent>
                     <TabsContent value="internal" className="mt-0 space-y-4">
-                        <MissionsInternal onRefreshCounts={fetchMissionCounts} />
+                        <MissionsInternal onRefreshCounts={fetchMissionCounts} countMode={countMode} />
                     </TabsContent>
                     <TabsContent value="external" className="mt-0 space-y-4">
-                        <MissionsExternal onRefreshCounts={fetchMissionCounts} />
+                        <MissionsExternal onRefreshCounts={fetchMissionCounts} countMode={countMode} />
                     </TabsContent>
                     <TabsContent value="peacekeeping" className="mt-0 space-y-4">
-                        <MissionsPeacekeeping onRefreshCounts={fetchMissionCounts} />
+                        <MissionsPeacekeeping onRefreshCounts={fetchMissionCounts} countMode={countMode} />
                     </TabsContent>
                 </Tabs>
             </div>

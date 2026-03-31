@@ -104,7 +104,7 @@ table.dataTable thead th {
   text-align: center !important;
   text-transform: none !important;
   letter-spacing: normal !important;
-  white-space: normal !important;
+  white-space: nowrap !important;
   /* Sticky Header */
   position: sticky !important;
   top: 0 !important;
@@ -143,7 +143,7 @@ table.dataTable tbody td {
   font-size: 0.875rem !important;
   font-weight: 700 !important;
   text-align: center !important;
-  white-space: normal !important;
+  white-space: nowrap !important;
 }
 
 /* Force center alignment for all content inside table cells */

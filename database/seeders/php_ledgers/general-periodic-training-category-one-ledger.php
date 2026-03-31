@@ -9,8 +9,9 @@ return [
     'fields' => [
         ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
         ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
-        ['id' => 'fullName', 'label' => 'الاســـــــــم', 'type' => 'text'],
-        ['id' => 'workPlace', 'label' => 'جهة ونوع العمل', 'type' => 'text'],
+        ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+        ['id' => 'fullName', 'label' => 'الاســـــــــم رباعيـــــــــا', 'type' => 'text'],
+        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'weapon', 'label' => 'السلاح', 'type' => 'text'],
         
         // دورة تدريب أساسي
@@ -61,5 +62,5 @@ return [
         ['id' => 'course9Month', 'label' => 'الدورة التاسعة (شهر)', 'type' => 'text'],
         ['id' => 'course9Date', 'label' => 'الدورة التاسعة (تاريخ)', 'type' => 'date'],
         ['id' => 'course9Score', 'label' => 'الدورة التاسعة (100)', 'type' => 'number'],
-],
+    ],
 ];

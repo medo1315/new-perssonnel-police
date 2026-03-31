@@ -123,11 +123,12 @@ class VacationController extends Controller
             $counts[$key] = $entries->count();
 
             foreach ($entries as $entry) {
-                $mappedValues = $entry->values->mapWithKeys(function($val) {
+                $mappedValues = $entry->values->filter(fn($val) => $val->field)->mapWithKeys(function($val) {
                     $value = match($val->field->type) {
                         'date' => $val->value_date ? $val->value_date->format('Y-m-d') : null,
                         'number' => $val->value_number,
                         'boolean' => $val->value_boolean,
+                        'textarea' => $val->value_string,
                         default => $val->value_string,
                     };
                     return [$val->field->key => $value];
@@ -261,9 +262,10 @@ class VacationController extends Controller
             ]);
 
             // Get Field IDs
+            $entityKey = ($type === 'special') ? 'workplace' : 'workUnit';
             $fields = DB::table('ledger_fields')
                 ->where('ledger_id', $ledgerId)
-                ->whereIn('key', [$config['from'], $config['to'], 'notes', 'fullName', 'rank', 'policeNumber'])
+                ->whereIn('key', [$config['from'], $config['to'], 'notes', 'fullName', 'rank', 'policeNumber', $entityKey])
                 ->get()
                 ->keyBy('key');
 
@@ -275,6 +277,7 @@ class VacationController extends Controller
                 ['key' => 'fullName', 'value' => $person->name, 'type' => 'string'],
                 ['key' => 'rank', 'value' => $person->rank ? $person->rank->title : '', 'type' => 'string'],
                 ['key' => 'policeNumber', 'value' => $person->police_number, 'type' => 'string'],
+                ['key' => $entityKey, 'value' => $person->subDepartment ? $person->subDepartment->name : '', 'type' => 'string'],
             ];
 
             foreach ($values as $val) {
@@ -407,6 +410,7 @@ class VacationController extends Controller
             // Delete existing values to re-create them for the target ledger (safest approach for type changes)
             $entry->values()->delete();
 
+            $entityKey = ($type === 'special') ? 'workplace' : 'workUnit';
             $valuesToInsert = [
                 ['key' => $targetConfig['from'], 'value' => $newFrom, 'type' => 'date'],
                 ['key' => $targetConfig['to'], 'value' => $newTo, 'type' => 'date'],
@@ -414,7 +418,7 @@ class VacationController extends Controller
                 ['key' => 'fullName', 'value' => $person->name, 'type' => 'string'],
                 ['key' => 'rank', 'value' => $person->rank ? $person->rank->title : '', 'type' => 'string'],
                 ['key' => 'policeNumber', 'value' => $person->police_number, 'type' => 'string'],
-                ['key' => 'workUnit', 'value' => $person->subDepartment ? $person->subDepartment->name : '', 'type' => 'string'],
+                ['key' => $entityKey, 'value' => $person->subDepartment ? $person->subDepartment->name : '', 'type' => 'string'],
             ];
 
             foreach ($valuesToInsert as $val) {

@@ -11,6 +11,7 @@ return [
         ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
         ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
         ['id' => 'fullName', 'label' => 'الاســـــــــم رباعيـــــــــا', 'type' => 'text'],
+        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'birthDate', 'label' => 'تاريخ الميلاد', 'type' => 'date'],
         ['id' => 'hireDate', 'label' => 'تاريخ التعيين', 'type' => 'date'],
         ['id' => 'absenceDate', 'label' => 'تاريخ الانقطاع عن العمل', 'type' => 'date'],

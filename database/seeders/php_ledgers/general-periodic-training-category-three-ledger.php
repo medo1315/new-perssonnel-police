@@ -9,7 +9,8 @@ return [
     'fields' => [
         ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
         ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
-        ['id' => 'fullName', 'label' => 'الاســـــــــم', 'type' => 'text'],
+        ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+        ['id' => 'fullName', 'label' => 'الاســـــــــم رباعيـــــــــا', 'type' => 'text'],
         ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'weapon', 'label' => 'السلاح', 'type' => 'text'],
         

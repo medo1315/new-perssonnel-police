@@ -194,6 +194,38 @@ class LedgersController extends Controller
                 }
             }
 
+            // Filter by active_today
+            if ($request->has('active_today') && $request->input('active_today') == 'true') {
+                $todayDate = date('Y-m-d');
+                $fieldPairs = [
+                    ['delegationFrom', 'delegationTo'],
+                    ['secondmentStartDate', 'secondmentEndDate'],
+                    ['fromDate', 'toDate'],
+                    ['durationFrom', 'durationTo'],
+                    ['absenceDate', 'returnDate'],
+                    ['diseaseReportingDate', 'returnToWorkDate'],
+                    ['travelDate', 'returnDate'],
+                    ['startDate', 'endDate'],
+                ];
+                
+                $fromField = null;
+                $toField = null;
+                foreach ($fieldPairs as [$fromKey, $toKey]) {
+                    $f = $ledger->fields->where('key', $fromKey)->first();
+                    $t = $ledger->fields->where('key', $toKey)->first();
+                    if ($f && $t) {
+                        $fromField = $f;
+                        $toField = $t;
+                        break;
+                    }
+                }
+                
+                if ($fromField && $toField) {
+                    $query->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date <= '{$todayDate}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string <= '{$todayDate}T23:59:59'))))")
+                          ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$todayDate}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string >= '{$todayDate}T00:00:00'))))");
+                }
+            }
+
             $count = $query->count();
 
             $maxSerialQuery = LedgerEntry::where('ledger_id', $id);

@@ -11,11 +11,11 @@ return [
         ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
         ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
         ['id' => 'fullName', 'label' => 'اســــــم', 'type' => 'text'],
+        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'birthDate', 'label' => 'تاريخ الميلاد', 'type' => 'date'],
         ['id' => 'appointmentDate', 'label' => 'تاريخ التعيين', 'type' => 'date'],
-        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'terminationDecisionNumber', 'label' => 'رقم قرار الإنهاء', 'type' => 'text'],
         ['id' => 'terminationDate', 'label' => 'تاريخ الإنهاء', 'type' => 'date'],
-        ['id' => 'terminationReason', 'label' => 'سبب الانهاء', 'type' => 'text'],
+        ['id' => 'terminationReason', 'label' => 'سبب الانهاء', 'type' => 'textarea'],
     ],
 ];

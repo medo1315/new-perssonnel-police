@@ -226,17 +226,26 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
       column.render = (data: any) => formatDateTimeArabic(data);
     }
 
-    // Handle "Reason" fields as icons
-    if (field.key.toLowerCase().includes('reason')) {
+    // Handle fields of type "icon" or containing "reason" as interactive icons
+    if (field.type === 'icon' || field.key.toLowerCase().includes('reason')) {
       column.render = (data: any) => {
         if (!data) return '-';
+        
+        // Define colors based on field key for variety
+        let color = 'slate';
+        if (field.key === 'violationType') color = 'amber';
+        if (field.key === 'penalty') color = 'rose';
+        if (field.key === 'executionClause') color = 'blue';
+        if (field.key.includes('Reason')) color = 'indigo';
+
         return `
           <button 
-            class="view-reason-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm"
+            type="button"
+            class="view-reason-btn inline-flex items-center justify-center w-8 h-8 rounded-full bg-${color}-100 hover:bg-${color}-200 text-${color}-600 dark:bg-${color}-900/30 dark:hover:bg-${color}-900/50 dark:text-${color}-400 transition-colors shadow-sm"
             data-reason="${encodeURIComponent(data)}"
-            title="عرض ${field.label}"
+            title="${field.label}: ${data}"
           >
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text">
               <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
             </svg>
           </button>

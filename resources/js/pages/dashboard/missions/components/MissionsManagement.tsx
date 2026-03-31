@@ -27,9 +27,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 interface MissionsManagementProps {
     type: 'internal_mission' | 'external_mission' | 'un_mission' | 'daily_mission';
     onRefreshCounts?: () => void;
+    countMode?: 'active' | 'all';
 }
 
-export function MissionsManagement({ type, onRefreshCounts }: MissionsManagementProps) {
+export function MissionsManagement({ type, onRefreshCounts, countMode = 'active' }: MissionsManagementProps) {
     const { can } = usePermissions();
     const canAdd = can('add-missions') || can('add-ledger-entries');
     const canEdit = can('edit-missions') || can('edit-ledger-entries');
@@ -122,6 +123,15 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                             <Button
                                 variant="outline"
                                 size="sm"
+                                onClick={() => router.visit(`/ledgers/${currentLedgerId}`)}
+                                className="flex-row-reverse gap-2 h-9 border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                            >
+                                <Search className="w-4 h-4" />
+                                عرض الدفتر
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
                                 onClick={() => window.history.back()}
                                 className="flex-row-reverse gap-2 h-9 border-slate-200 dark:border-slate-700"
                             >
@@ -165,20 +175,17 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                     <div className="overflow-x-auto">
                         <CustomDataTable
                             ref={ledgerTableRef}
-                            ajax={type === 'daily_mission'
-                                ? {
-                                    url: `/api/ledgers/${currentLedgerId}/entries?field_filters[travelDate]=${new Date().toISOString().split('T')[0]}`,
-                                    data: (d: any) => {
-                                        d.search = { value: searchRef.current, regex: false };
+                            ajax={{
+                                url: `/api/ledgers/${currentLedgerId}/entries`,
+                                data: (d: any) => {
+                                    d.search = { value: searchRef.current, regex: false };
+                                    if (type === 'daily_mission') {
+                                        d.field_filters = { travelDate: new Date().toISOString().split('T')[0] };
+                                    } else if (countMode === 'active') {
+                                        d.active_today = 'true';
                                     }
                                 }
-                                : {
-                                    url: `/api/ledgers/${currentLedgerId}/entries`,
-                                    data: (d: any) => {
-                                        d.search = { value: searchRef.current, regex: false };
-                                    }
-                                }
-                            }
+                            }}
                             onInit={(e: any) => {
                                 // Event Delegation for Table Actions
                                 const api = (ledgerTableRef.current as any)?.getApi();
@@ -299,7 +306,6 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                                     searchable: false
                                 },
                                 { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d), searchable: false },
-                                { title: 'الجهة', data: 'person_sub_department_name', className: 'text-center', searchable: false },
                                 { title: 'الدولة', data: 'country', className: 'text-center font-bold', searchable: false },
                                 { title: 'الجهة الموفد إليها', data: 'destinationEntity', className: 'text-center font-bold', searchable: false },
                                 { title: 'تاريخ السفر', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
@@ -343,8 +349,10 @@ export function MissionsManagement({ type, onRefreshCounts }: MissionsManagement
                                     searchable: false
                                 },
                                 { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d), searchable: false },
-                                { title: 'الجهة', data: 'person_sub_department_name', className: 'text-center min-w-[120px]', searchable: false },
+                                { title: 'جهة العمل', data: 'workUnit', className: 'text-center min-w-[120px]', searchable: false },
                                 { title: 'المكان', data: 'location', className: 'text-center font-bold', searchable: false },
+                                { title: 'تاريخ القيام', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
+                                { title: 'تاريخ العودة', data: 'returnDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
                                 ...(type === 'daily_mission' ? [
                                     { title: 'الإجراءات', data: 'actionsTaken', className: 'text-center', searchable: false }
                                 ] : []),

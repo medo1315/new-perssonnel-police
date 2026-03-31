@@ -513,8 +513,8 @@ class HomeController extends Controller
             'internal_mission' => ['ledger_id' => 'internal-mission-ledger', 'from' => 'travelDate', 'to' => 'returnDate'],
             'external_mission' => ['ledger_id' => 'external-mission-ledger', 'from' => 'travelDate', 'to' => 'returnDate'],
             'peacekeeping_mission' => ['ledger_id' => 'peacekeeping-mission-ledger', 'from' => 'travelDate', 'to' => 'returnDate'],
-            'internal_secondment' => ['ledger_id' => 'internal-delegation-ledger', 'from' => 'delegationFrom', 'to' => 'delegationTo'],
-            'external_secondment' => ['ledger_id' => 'external-delegation-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],            
+            'internal_secondment' => ['ledger_id' => 'internal-delegation-ledger', 'from' => ['delegationFrom', 'departureDate'], 'to' => ['delegationTo', 'returnDate']],
+            'external_secondment' => ['ledger_id' => 'external-delegation-ledger', 'from' => ['delegationFrom', 'departureDate'], 'to' => ['delegationTo', 'returnDate']],            
             'foreign_secondment' => ['ledger_id' => 'foreign-ministry-secondment-ledger', 'from' => 'secondmentStartDate', 'to' => 'secondmentEndDate'],
         ];
 
@@ -540,42 +540,87 @@ class HomeController extends Controller
         if (isset($categoryToLedger[$category])) {
             $config = $categoryToLedger[$category];
             $ledgerId = $config['ledger_id'];
-            $fromField = LedgerField::where('ledger_id', $ledgerId)->where('key', $config['from'])->first();
-            $toField = LedgerField::where('ledger_id', $ledgerId)->where('key', $config['to'])->first();
 
-            if (!$fromField || !$toField) return null;
+            $fromKeys = is_array($config['from']) ? $config['from'] : [$config['from']];
+            $toKeys = is_array($config['to']) ? $config['to'] : [$config['to']];
+            
+            $fromFieldIds = LedgerField::where('ledger_id', $ledgerId)->whereIn('key', $fromKeys)->pluck('id');
+            $toFieldIds = LedgerField::where('ledger_id', $ledgerId)->whereIn('key', $toKeys)->pluck('id');
 
-            $baseQuery = Personnel::whereIn('id', function($q) use ($ledgerId, $fromField, $toField, $today) {
-                $q->select('person_id')
-                    ->from('ledger_entries')
-                    ->where('ledger_id', $ledgerId)
-                    ->whereIn('id', function($subQ) use ($fromField, $today) {
-                        $subQ->select('entry_id')
-                            ->from('ledger_entry_values')
-                            ->where('field_id', $fromField->id)
-                            ->whereNotNull('value_date')
-                            ->where('value_date', '<=', $today);
-                    })
-                    ->where(function($query) use ($toField, $today) {
-                        $query->whereIn('id', function($subQ) use ($toField, $today) {
+            $baseQuery = Personnel::whereIn('id', function($q) use ($ledgerId, $fromFieldIds, $toFieldIds, $today) {
+                 $isSecondment = in_array($ledgerId, ['internal-delegation-ledger', 'external-delegation-ledger', 'foreign-ministry-secondment-ledger']);
+                 $actualReturnFieldIds = LedgerField::where('ledger_id', $ledgerId)->whereIn('key', ['returnDate', 'returnToWorkDate', 'returnToWork'])->pluck('id');
+
+                 $q->select('person_id')
+                     ->from('ledger_entries')
+                     ->where('ledger_id', $ledgerId)
+                     ->where('is_archived', false) // Priority 1: Not archived
+                     ->where(function($qq) use ($fromFieldIds, $today, $isSecondment) {
+                         if ($isSecondment) {
+                            $qq->whereNotExists(function($sq) use ($fromFieldIds) {
+                                $sq->select(DB::raw(1))
+                                    ->from('ledger_entry_values')
+                                    ->whereColumn('entry_id', 'ledger_entries.id')
+                                    ->whereIn('field_id', $fromFieldIds);
+                            })->orWhereExists(function($sq) use ($fromFieldIds, $today) {
+                                $sq->select(DB::raw(1))
+                                    ->from('ledger_entry_values')
+                                    ->whereColumn('entry_id', 'ledger_entries.id')
+                                    ->whereIn('field_id', $fromFieldIds)
+                                    ->where('value_date', '<=', $today);
+                            });
+                         } else {
+                            $qq->whereExists(function($sq) use ($fromFieldIds, $today) {
+                                $sq->select(DB::raw(1))
+                                    ->from('ledger_entry_values')
+                                    ->whereColumn('entry_id', 'ledger_entries.id')
+                                    ->whereIn('field_id', $fromFieldIds)
+                                    ->where('value_date', '<=', $today);
+                            });
+                         }
+                     });
+                     
+                 if ($isSecondment) {
+                     // For secondments, we only exclude if they have an ACTUAL return date in the past
+                     if (!$actualReturnFieldIds->isEmpty()) {
+                        $q->where(function($qq) use ($actualReturnFieldIds, $today) {
+                            $qq->whereNotExists(function($subq) use ($actualReturnFieldIds) {
+                                $subq->select(DB::raw(1))
+                                    ->from('ledger_entry_values')
+                                    ->whereColumn('entry_id', 'ledger_entries.id')
+                                    ->whereIn('field_id', $actualReturnFieldIds);
+                            })->orWhereExists(function($subq) use ($actualReturnFieldIds, $today) {
+                                $subq->select(DB::raw(1))
+                                    ->from('ledger_entry_values')
+                                    ->whereColumn('entry_id', 'ledger_entries.id')
+                                    ->whereIn('field_id', $actualReturnFieldIds)
+                                    ->where('value_date', '>', $today);
+                            });
+                        });
+                     }
+                 } else {
+                     // Normal logic for leaves/missions
+                     $q->where(function($query) use ($toFieldIds, $today) {
+                        $query->whereIn('id', function($subQ) use ($toFieldIds, $today) {
                             $subQ->select('entry_id')
                                 ->from('ledger_entry_values')
-                                ->where('field_id', $toField->id)
+                                ->whereIn('field_id', $toFieldIds)
                                 ->where(function($sub) use ($today) {
                                     $sub->where('value_date', '>=', $today)
                                         ->orWhereNull('value_date');
                                 });
                         })
-                        ->orWhereNotIn('id', function($subQ) use ($toField) {
+                        ->orWhereNotIn('id', function($subQ) use ($toFieldIds) {
                             $subQ->select('entry_id')
                                 ->from('ledger_entry_values')
-                                ->where('field_id', $toField->id);
+                                ->whereIn('field_id', $toFieldIds);
                         });
                     });
+                 }
             });
-            
+
             if ($defaultDeptId) {
-                $baseQuery->where('department_id', $defaultDeptId);
+                $baseQuery->where('personnel.department_id', $defaultDeptId);
             }
  
             if ($category === 'internal_mission') {
@@ -1090,36 +1135,64 @@ class HomeController extends Controller
         ];
 
         // Helper function to count active entries (scoped to department)
-        $countActiveEntries = function($ledgerId, $fromKey, $toKey) use ($today, $departmentId, $personnelIds) {
-            $fromField = LedgerField::where('ledger_id', $ledgerId)->where('key', $fromKey)->first();
-            $toField = LedgerField::where('ledger_id', $ledgerId)->where('key', $toKey)->first();
+        $countActiveEntries = function($ledgerId, $fromKey, $toKey, $isSecondment = false) use ($today, $departmentId, $personnelIds) {
+            $fromKeys = is_array($fromKey) ? $fromKey : [$fromKey];
+            $toKeys = is_array($toKey) ? $toKey : [$toKey];
+
+            $fromFieldIds = LedgerField::where('ledger_id', $ledgerId)->whereIn('key', $fromKeys)->pluck('id');
+            $toFieldIds = LedgerField::where('ledger_id', $ledgerId)->whereIn('key', $toKeys)->pluck('id');
             
-            if (!$fromField || !$toField) return 0;
+            if ($fromFieldIds->isEmpty()) return 0;
             
-            $query = LedgerEntry::where('ledger_id', $ledgerId);
+            $query = LedgerEntry::where('ledger_id', $ledgerId)->where('is_archived', false);
             if ($departmentId) {
                 $query->whereIn('person_id', $personnelIds);
             }
-            return $query
-                ->whereHas('values', function($q) use ($fromField, $today) {
-                    $q->where('field_id', $fromField->id)
-                      ->whereNotNull('value_date')
-                      ->where('value_date', '<=', $today);
-                })
-                ->where(function($query) use ($toField, $today) {
-                    $query->whereHas('values', function($q) use ($toField, $today) {
-                        $q->where('field_id', $toField->id)
+            
+            $query->where(function($q) use ($fromFieldIds, $today, $isSecondment) {
+                if ($isSecondment) {
+                    // For secondments, all non-archived entries are active by definition
+                    $q->whereRaw('1=1'); 
+                } else {
+                    $q->whereHas('values', function($sq) use ($fromFieldIds, $today) {
+                        $sq->whereIn('field_id', $fromFieldIds)
+                          ->whereNotNull('value_date')
+                          ->where('value_date', '<=', $today);
+                    });
+                }
+            });
+
+            // For leaves/missions, we check the toDate. For secondments, we ignore it unless it's an actual return.
+            if ($isSecondment) {
+                $actualReturnFieldIds = LedgerField::where('ledger_id', $ledgerId)->whereIn('key', ['returnDate', 'returnToWorkDate', 'returnToWork'])->pluck('id');
+                
+                if (!$actualReturnFieldIds->isEmpty()) {
+                    $query->where(function($q) use ($actualReturnFieldIds, $today) {
+                        $q->whereDoesntHave('values', function($sq) use ($actualReturnFieldIds) {
+                            $sq->whereIn('field_id', $actualReturnFieldIds);
+                        })->orWhereHas('values', function($sq) use ($actualReturnFieldIds, $today) {
+                            $sq->whereIn('field_id', $actualReturnFieldIds)
+                              ->where('value_date', '>', $today);
+                        });
+                    });
+                }
+            } else {
+                // Normal logic for leaves/missions: check toKey
+                $query->where(function($query) use ($toFieldIds, $today) {
+                    $query->whereHas('values', function($q) use ($toFieldIds, $today) {
+                        $q->whereIn('field_id', $toFieldIds)
                           ->where(function($sub) use ($today) {
                               $sub->where('value_date', '>=', $today)
                                   ->orWhereNull('value_date');
                           });
                     })
-                    ->orWhereDoesntHave('values', function($q) use ($toField) {
-                        $q->where('field_id', $toField->id);
+                    ->orWhereDoesntHave('values', function($q) use ($toFieldIds) {
+                        $q->whereIn('field_id', $toFieldIds);
                     });
-                })
-                ->distinct('person_id')
-                ->count('person_id');
+                });
+            }
+
+            return $query->distinct('person_id')->count('person_id');
         };
 
         // 1. اجازات دورية وطارئة
@@ -1162,7 +1235,6 @@ class HomeController extends Controller
                 ->count('person_id');
         }
 
-        // 7. مأمورية
         $stats['internal_mission'] = $countActiveEntries('internal-mission-ledger', 'travelDate', 'returnDate');
         $stats['external_mission'] = $countActiveEntries('external-mission-ledger', 'travelDate', 'returnDate');
         $stats['peacekeeping_mission'] = $countActiveEntries('peacekeeping-mission-ledger', 'travelDate', 'returnDate');
@@ -1200,9 +1272,9 @@ class HomeController extends Controller
 
 
         // 8. انتداب
-        $stats['internal_secondment'] = $countActiveEntries('internal-delegation-ledger', 'delegationFrom', 'delegationTo');
-        $stats['external_secondment'] = $countActiveEntries('external-delegation-ledger', 'delegationFrom', 'delegationTo');
-        $stats['foreign_secondment'] = $countActiveEntries('foreign-ministry-secondment-ledger', 'secondmentStartDate', 'secondmentEndDate');
+        $stats['internal_secondment'] = $countActiveEntries('internal-delegation-ledger', ['delegationFrom', 'departureDate'], ['delegationTo', 'returnDate'], true);
+        $stats['external_secondment'] = $countActiveEntries('external-delegation-ledger', ['delegationFrom', 'departureDate'], ['delegationTo', 'returnDate'], true);
+        $stats['foreign_secondment'] = $countActiveEntries('foreign-ministry-secondment-ledger', ['secondmentStartDate', 'departureDate'], ['secondmentEndDate', 'returnDate'], true);
 
         // 9. فرق (الفرق النشطة من موديول الفرق)
         $teamsCount = Personnel::whereHas('teams', function($q) {

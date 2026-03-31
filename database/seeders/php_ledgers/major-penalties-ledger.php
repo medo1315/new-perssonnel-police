@@ -8,10 +8,12 @@ return [
 
     'fields' => [
         ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
-        ['id' => 'date', 'label' => 'التاريخ', 'type' => 'date'],
-        ['id' => 'workUnit', 'label' => 'الجهة أو الكتيبة', 'type' => 'searchable-select'],
-        ['id' => 'fullName', 'label' => 'الاســـــــــم', 'type' => 'text'],
-        ['id' => 'violationDescription', 'label' => 'وصف المخالفة', 'type' => 'textarea'],
+        ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
+        ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+        ['id' => 'fullName', 'label' => 'الاســـــــــم رباعيـــــــــا', 'type' => 'text'],
+        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
+        ['id' => 'date', 'label' => 'تاريخ الجزاء', 'type' => 'date'],
+        ['id' => 'violationDescription', 'label' => 'وصف المخالفة', 'type' => 'icon'],
         ['id' => 'penalty', 'label' => 'الجزاء', 'type' => 'text'],
-],
+    ],
 ];

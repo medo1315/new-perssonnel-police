@@ -119,7 +119,7 @@ class TeamController extends Controller
             $search = $request->input('custom_search');
 
             if (!empty($search)) {
-                $pattern = \App\Helpers\ArabicHelper::getRegexPattern($search);
+                $pattern = ArabicHelper::getRegexPattern($search);
 
                 $personQuery = \Illuminate\Support\Facades\DB::table('personnel')
                     ->join('team_personnel', 'personnel.id', '=', 'team_personnel.personnel_id')
@@ -555,7 +555,7 @@ class TeamController extends Controller
         }
 
         $query->where(function($q) use ($search) {
-            \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'name', $search);
+            ArabicHelper::wrapSearchQuery($q, 'name', $search);
             $q->orWhere('police_number', 'like', "%{$search}%");
         });
 
@@ -677,10 +677,11 @@ class TeamController extends Controller
                     'fullName' => $member->name,
                     'policeNumber' => $member->police_number,
                     'rank' => $member->rank ? $member->rank->title : '',
+                    'workUnit' => $member->subDepartment ? $member->subDepartment->name : '',
                     'country' => $team->location,
                     'destinationEntity' => $team->name,
-                    'travelDate' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
-                    'returnDate' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                    'travelDate' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
+                    'returnDate' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
                 ];
             }
             elseif ($ledgerId === 'promotion-training-groups-ledger') {
@@ -690,9 +691,10 @@ class TeamController extends Controller
                     'policeNumber' => $member->police_number,
                     'rank' => $member->rank ? $member->rank->title : '',
                     'fullName' => $member->name,
+                    'workUnit' => $member->subDepartment ? $member->subDepartment->name : '',
                     'groupType' => $team->type,
-                    'startDate' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
-                    'endDate' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                    'startDate' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
+                    'endDate' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
                     'notes' => $team->description ?? '',
                 ];
             }
@@ -702,11 +704,12 @@ class TeamController extends Controller
                     'serialNumber' => $maxSerial,
                     'rank' => $member->rank ? $member->rank->title : '',
                     'fullName' => $member->name,
-                    'teamUnit' => $member->department ? $member->department->name : '',
+                    'policeNumber' => $member->police_number,
+                    'workUnit' => $member->subDepartment ? $member->subDepartment->name : '',
                     'teamType' => $team->type,
                     'location' => $team->location ?? '',
-                    'durationFrom' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
-                    'durationTo' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                    'durationFrom' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
+                    'durationTo' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
                     'notes' => $team->description ?? '',
                 ];
             }
@@ -770,15 +773,15 @@ class TeamController extends Controller
                 $values = [
                     'country' => $team->location,
                     'destinationEntity' => $team->name,
-                    'travelDate' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
-                    'returnDate' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                    'travelDate' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
+                    'returnDate' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
                 ];
             }
             elseif ($entry->ledger_id === 'promotion-training-groups-ledger') {
                 $values = [
                     'groupType' => $team->type,
-                    'startDate' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
-                    'endDate' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                    'startDate' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
+                    'endDate' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
                     'notes' => $team->description ?? '',
                 ];
             }
@@ -787,8 +790,8 @@ class TeamController extends Controller
                 $values = [
                     'teamType' => $team->type,
                     'location' => $team->location ?? '',
-                    'durationFrom' => $team->start_date ? $team->start_date->format('Y-m-d') : null,
-                    'durationTo' => $team->end_date ? $team->end_date->format('Y-m-d') : null,
+                    'durationFrom' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
+                    'durationTo' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
                     'notes' => $team->description ?? '',
                 ];
             }

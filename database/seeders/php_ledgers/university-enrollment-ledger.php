@@ -10,14 +10,14 @@ return [
         ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
         ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
         ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
-        ['id' => 'fullName', 'label' => 'الاســـــــــم بالكامل رباعيـــــــــا', 'type' => 'text'],
+        ['id' => 'fullName', 'label' => 'الاســـــــــم رباعيـــــــــا', 'type' => 'text'],
+        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'birthDate', 'label' => 'تاريخ الميلاد', 'type' => 'date'],
         ['id' => 'hireDate', 'label' => 'تاريخ التعيين', 'type' => 'date'],
-        ['id' => 'enrolledQualification', 'label' => 'المؤهل الدراسي المنتسب إليه', 'type' => 'text'],
+        ['id' => 'enrolledQualification', 'label' => 'المؤهل الدراسي المنتسب إليه', 'type' => 'textarea'],
         ['id' => 'enrollmentApprovalDate', 'label' => 'تاريخ الموافقة علي الأنتساب', 'type' => 'date'],
         ['id' => 'enrollmentEntity', 'label' => 'جهة الانتساب', 'type' => 'text'],
         
-        // السنة الدراسية
         ['id' => 'academicYearOne', 'label' => 'السنة الدراسية (الأولى)', 'type' => 'text'],
         ['id' => 'academicYearTwo', 'label' => 'السنة الدراسية (الثانية)', 'type' => 'text'],
         ['id' => 'academicYearThree', 'label' => 'السنة الدراسية (الثالثة)', 'type' => 'text'],
