@@ -108,8 +108,7 @@ class HomeController extends Controller
         // Match only personnel with 20+ years of service by 30-6
         $targetDate = \Illuminate\Support\Carbon::now()->setMonth(6)->setDay(30)->startOfDay();
         $twentyYearsAgo = $targetDate->copy()->subYears(20);
-        $oneYearAgo = now()->subYear();
-        $evaluationLedgerId = 'evaluations-ledger';
+        $evaluationLedgerId = 'secret-reports-ledger';
 
         // 1. Get all personnel with 20+ years service by 30-6 (The Pool)
         $vetsPoolQuery = Personnel::where('hire_date', '<=', $twentyYearsAgo)
@@ -119,22 +118,11 @@ class HomeController extends Controller
         }
         $vetsPool = $vetsPoolQuery->pluck('id');
 
-        // 2. Get the decisionDate field ID to check history
-        $decisionDateField = LedgerField::where('ledger_id', $evaluationLedgerId)
-            ->where('key', 'decisionDate')
+        // 2. Get the year field ID to check history
+        $yearField = LedgerField::where('ledger_id', $evaluationLedgerId)
+            ->where('key', 'year')
             ->first();
-        $decisionField = LedgerField::where('ledger_id', $evaluationLedgerId)
-            ->where('key', 'decision')
-            ->first();
-        $notesField = LedgerField::where('ledger_id', $evaluationLedgerId)
-            ->where('key', 'notes')
-            ->first();
-        $decisionField = LedgerField::where('ledger_id', $evaluationLedgerId)
-            ->where('key', 'decision')
-            ->first();
-        $notesField = LedgerField::where('ledger_id', $evaluationLedgerId)
-            ->where('key', 'notes')
-            ->first();
+
         // 3. Filter the Pool
         $eligiblePersonnelIds = collect([]);
 
@@ -148,13 +136,14 @@ class HomeController extends Controller
             if (!$latestEntry) {
                 // Case A: Never evaluated but reached 20 years
                 $eligiblePersonnelIds->push($personId);
-            } elseif ($decisionDateField) {
-                // Case B: Has history, check if latest is older than 1 year
-                $decisionDate = LedgerEntryValue::where('entry_id', $latestEntry->id)
-                    ->where('field_id', $decisionDateField->id)
+            } elseif ($yearField) {
+                // Case B: Has history, check if latest is older than current year
+                $yearValue = LedgerEntryValue::where('entry_id', $latestEntry->id)
+                    ->where('field_id', $yearField->id)
                     ->first();
 
-                if ($decisionDate && $decisionDate->value_date && $decisionDate->value_date <= $oneYearAgo) {
+                $currentYear = now()->year;
+                if (!$yearValue || (int)$yearValue->value_string < $currentYear) {
                     $eligiblePersonnelIds->push($personId);
                 }
             }
@@ -168,27 +157,7 @@ class HomeController extends Controller
             $evaluationDuePersonnel->where('department_id', $defaultDeptId);
         }
         $evaluationDuePersonnel = $evaluationDuePersonnel->get()
-            ->map(function ($person) use ($evaluationLedgerId, $decisionDateField) {
-                // Get last evaluation date
-                $lastEvaluation = null;
-                
-                if ($decisionDateField) {
-                    $latestEntry = LedgerEntry::where('ledger_id', $evaluationLedgerId)
-                        ->where('person_id', $person->id)
-                        ->orderBy('id', 'desc')
-                        ->first();
-                    
-                    if ($latestEntry) {
-                        $decisionDateValue = LedgerEntryValue::where('entry_id', $latestEntry->id)
-                            ->where('field_id', $decisionDateField->id)
-                            ->first();
-                        
-                        if ($decisionDateValue && $decisionDateValue->value_date) {
-                            $lastEvaluation = $decisionDateValue->value_date;
-                        }
-                    }
-                }
-                
+            ->map(function ($person) {
                 return [
                     'id' => $person->id,
                     'name' => $person->name,
@@ -343,8 +312,7 @@ class HomeController extends Controller
         // Get evaluation due personnel (same logic as home method)
         $targetDate = \Illuminate\Support\Carbon::now()->setMonth(6)->setDay(30)->startOfDay();
         $twentyYearsAgo = $targetDate->copy()->subYears(20);
-        $oneYearAgo = now()->subYear();
-        $evaluationLedgerId = 'evaluations-ledger';
+        $evaluationLedgerId = 'secret-reports-ledger';
 
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
@@ -358,9 +326,9 @@ class HomeController extends Controller
         }
         $vetsPool = $poolQuery->pluck('id');
 
-        // 2. Get the decisionDate field ID to check history
-        $decisionDateField = LedgerField::where('ledger_id', $evaluationLedgerId)
-            ->where('key', 'decisionDate')
+        // 2. Get the year field ID to check history
+        $yearField = LedgerField::where('ledger_id', $evaluationLedgerId)
+            ->where('key', 'year')
             ->first();
 
         // 3. Filter the Pool
@@ -376,13 +344,13 @@ class HomeController extends Controller
             if (!$latestEntry) {
                 // Case A: Never evaluated but reached 20 years
                 $eligiblePersonnelIds->push($personId);
-            } elseif ($decisionDateField) {
-                // Case B: Has history, check if latest is older than 1 year
-                $decisionDate = LedgerEntryValue::where('entry_id', $latestEntry->id)
-                    ->where('field_id', $decisionDateField->id)
+            } elseif ($yearField) {
+                $yearValue = LedgerEntryValue::where('entry_id', $latestEntry->id)
+                    ->where('field_id', $yearField->id)
                     ->first();
 
-                if ($decisionDate && $decisionDate->value_date && $decisionDate->value_date <= $oneYearAgo) {
+                $currentYear = now()->year;
+                if (!$yearValue || (int)$yearValue->value_string < $currentYear) {
                     $eligiblePersonnelIds->push($personId);
                 }
             }
@@ -764,8 +732,7 @@ class HomeController extends Controller
         // Get evaluation due personnel IDs
         $targetDate = \Illuminate\Support\Carbon::now()->setMonth(6)->setDay(30)->startOfDay();
         $twentyYearsAgo = $targetDate->copy()->subYears(20);
-        $oneYearAgo = now()->subYear();
-        $evaluationLedgerId = 'evaluations-ledger';
+        $evaluationLedgerId = 'secret-reports-ledger';
 
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
@@ -779,12 +746,16 @@ class HomeController extends Controller
         
         $vetsPool = $vetsPoolQuery->pluck('id');
 
-        $decisionDateField = LedgerField::where('ledger_id', $evaluationLedgerId)
-            ->where('key', 'decisionDate')
+        $yearField = LedgerField::where('ledger_id', $evaluationLedgerId)
+            ->where('key', 'year')
             ->first();
         
-        $decisionField = LedgerField::where('ledger_id', $evaluationLedgerId)
-            ->where('key', 'decision')
+        $scoreField = LedgerField::where('ledger_id', $evaluationLedgerId)
+            ->where('key', 'score')
+            ->first();
+
+        $evaluationField = LedgerField::where('ledger_id', $evaluationLedgerId)
+            ->where('key', 'evaluation')
             ->first();
         
         $notesField = LedgerField::where('ledger_id', $evaluationLedgerId)
@@ -800,12 +771,13 @@ class HomeController extends Controller
 
             if (!$latestEntry) {
                 $eligiblePersonnelIds->push($personId);
-            } elseif ($decisionDateField) {
-                $decisionDate = LedgerEntryValue::where('entry_id', $latestEntry->id)
-                    ->where('field_id', $decisionDateField->id)
+            } elseif ($yearField) {
+                $yearValue = LedgerEntryValue::where('entry_id', $latestEntry->id)
+                    ->where('field_id', $yearField->id)
                     ->first();
 
-                if ($decisionDate && $decisionDate->value_date && $decisionDate->value_date <= $oneYearAgo) {
+                $currentYear = now()->year;
+                if (!$yearValue || (int)$yearValue->value_string < $currentYear) {
                     $eligiblePersonnelIds->push($personId);
                 }
             }
@@ -843,23 +815,43 @@ class HomeController extends Controller
         }
 
         // Add subqueries for evaluations if the field exists
-        if ($decisionField) {
+        if ($yearField && ($scoreField || $evaluationField)) {
             foreach ($lastThreeYears as $year) {
+                $fieldToUse = $scoreField ?? $evaluationField;
                 // We still use subqueries for the evaluations over years as they are many-to-one
                 $query->addSelect([
-                    'eval_' . $year => LedgerEntryValue::select('value_string')
+                    'eval_' . $year => LedgerEntryValue::selectRaw("COALESCE(value_number, value_string)")
                         ->join('ledger_entries', 'ledger_entry_values.entry_id', '=', 'ledger_entries.id')
                         ->where('ledger_entries.ledger_id', $evaluationLedgerId)
                         ->whereColumn('ledger_entries.person_id', 'personnel.id')
-                        ->where('ledger_entry_values.field_id', $decisionField->id)
-                        ->whereYear('ledger_entries.created_at', $year)
+                        ->where('ledger_entry_values.field_id', $fieldToUse->id)
+                        ->whereExists(function($q) use ($yearField, $year) {
+                            $q->select(DB::raw(1))
+                              ->from('ledger_entry_values as y_val')
+                              ->whereColumn('y_val.entry_id', 'ledger_entries.id')
+                              ->where('y_val.field_id', $yearField->id)
+                              ->where('y_val.value_string', (string)$year);
+                        })
                         ->limit(1)
                 ]);
             }
         }
 
-        return DataTables::of($query)
-            ->addIndexColumn()
+        $dataTable = DataTables::of($query)->addIndexColumn();
+
+        foreach ($lastThreeYears as $year) {
+            if ($yearField && ($scoreField || $evaluationField)) {
+                $dataTable->editColumn('eval_' . $year, function ($row) use ($year) {
+                    $val = $row->{'eval_' . $year};
+                    if (is_numeric($val)) {
+                        return $val == (int)$val ? (int)$val : (float)$val;
+                    }
+                    return $val;
+                });
+            }
+        }
+
+        return $dataTable
             ->addColumn('rank', function ($row) {
                 return $row->rank_title ?: 'غير محدد';
             })
@@ -884,19 +876,27 @@ class HomeController extends Controller
             })
             ->orderColumn('actual_years_of_service', 'personnel.hire_date $1')
             ->orderColumn('years_of_service_30_6', 'personnel.hire_date $1')
-            ->addColumn('decision', function ($row) use ($evaluationLedgerId, $decisionField) {
-                if (!$decisionField) return null;
+            ->addColumn('decision', function ($row) use ($evaluationLedgerId, $scoreField) {
+                if (!$scoreField) return null;
                 $latest = LedgerEntry::where('ledger_id', $evaluationLedgerId)->where('person_id', $row->id)->orderBy('id', 'desc')->first();
                 if (!$latest) return null;
-                $val = LedgerEntryValue::where('entry_id', $latest->id)->where('field_id', $decisionField->id)->first();
-                return $val ? $val->value_string : null;
+                $val = LedgerEntryValue::where('entry_id', $latest->id)->where('field_id', $scoreField->id)->first();
+                
+                if ($val) {
+                    $rawNum = $val->value_number;
+                    if (is_numeric($rawNum)) {
+                        return $rawNum == (int)$rawNum ? (int)$rawNum : (float)$rawNum;
+                    }
+                    return $val->value_string;
+                }
+                return null;
             })
             ->addColumn('notes', function ($row) use ($evaluationLedgerId, $notesField) {
                 if (!$notesField) return null;
                 $latest = LedgerEntry::where('ledger_id', $evaluationLedgerId)->where('person_id', $row->id)->orderBy('id', 'desc')->first();
                 if (!$latest) return null;
                 $val = LedgerEntryValue::where('entry_id', $latest->id)->where('field_id', $notesField->id)->first();
-                return $val ? $val->value_string : null;
+                return $val ? ($val->value_string ?? ((float)$val->value_number ?: null)) : null;
             })
             ->filter(function($q) use ($request) {
                 if ($request->has('search.value') && !empty($request->input('search.value'))) {
@@ -918,8 +918,7 @@ class HomeController extends Controller
         // Get evaluation due personnel (same logic as evaluationData)
         $targetDate = \Illuminate\Support\Carbon::now()->setMonth(6)->setDay(30)->startOfDay();
         $twentyYearsAgo = $targetDate->copy()->subYears(20);
-        $oneYearAgo = now()->subYear();
-        $evaluationLedgerId = 'evaluations-ledger';
+        $evaluationLedgerId = 'secret-reports-ledger';
 
         // 1. Get all personnel with 20+ years service by 30-6 (The Pool)
         $defaultDept = Department::where('default', true)->first();
@@ -934,12 +933,15 @@ class HomeController extends Controller
 
         $vetsPool = $vetsPoolQuery->pluck('id');
 
-        // 2. Get the decisionDate field ID to check history
-        $decisionDateField = LedgerField::where('ledger_id', $evaluationLedgerId)
-            ->where('key', 'decisionDate')
+        // 2. Get the year field ID to check history
+        $yearField = LedgerField::where('ledger_id', $evaluationLedgerId)
+            ->where('key', 'year')
             ->first();
-        $decisionField = LedgerField::where('ledger_id', $evaluationLedgerId)
-            ->where('key', 'decision')
+        $scoreField = LedgerField::where('ledger_id', $evaluationLedgerId)
+            ->where('key', 'score')
+            ->first();
+        $evaluationField = LedgerField::where('ledger_id', $evaluationLedgerId)
+            ->where('key', 'evaluation')
             ->first();
         $notesField = LedgerField::where('ledger_id', $evaluationLedgerId)
             ->where('key', 'notes')
@@ -958,13 +960,13 @@ class HomeController extends Controller
             if (!$latestEntry) {
                 // Case A: Never evaluated but reached 20 years
                 $eligiblePersonnelIds->push($personId);
-            } elseif ($decisionDateField) {
-                // Case B: Has history, check if latest is older than 1 year
-                $decisionDate = LedgerEntryValue::where('entry_id', $latestEntry->id)
-                    ->where('field_id', $decisionDateField->id)
+            } elseif ($yearField) {
+                $yearValue = LedgerEntryValue::where('entry_id', $latestEntry->id)
+                    ->where('field_id', $yearField->id)
                     ->first();
 
-                if ($decisionDate && $decisionDate->value_date && $decisionDate->value_date <= $oneYearAgo) {
+                $currentYear = now()->year;
+                if (!$yearValue || (int)$yearValue->value_string < $currentYear) {
                     $eligiblePersonnelIds->push($personId);
                 }
             }
@@ -1006,7 +1008,7 @@ class HomeController extends Controller
         }
 
         $personnel = $query->get()
-            ->map(function ($person) use ($evaluationLedgerId, $lastThreeYears, $decisionField, $notesField, $decisionDateField, $targetDate) {
+            ->map(function ($person) use ($evaluationLedgerId, $lastThreeYears, $scoreField, $evaluationField, $notesField, $yearField, $targetDate) {
                 $latestEntry = LedgerEntry::where('ledger_id', $evaluationLedgerId)
                     ->where('person_id', $person->id)
                     ->orderBy('id', 'desc')
@@ -1014,28 +1016,26 @@ class HomeController extends Controller
                 
                 $decision = null;
                 $notes = null;
-                $lastEvaluation = null;
 
                 if ($latestEntry) {
-                    if ($decisionField) {
+                    if ($scoreField) {
                         $decisionValue = LedgerEntryValue::where('entry_id', $latestEntry->id)
-                            ->where('field_id', $decisionField->id)
+                            ->where('field_id', $scoreField->id)
                             ->first();
-                        $decision = $decisionValue ? $decisionValue->value_string : null;
+                        if ($decisionValue) {
+                            $rawNum = $decisionValue->value_number;
+                            if (is_numeric($rawNum)) {
+                                $decision = $rawNum == (int)$rawNum ? (int)$rawNum : (float)$rawNum;
+                            } else {
+                                $decision = $decisionValue->value_string;
+                            }
+                        }
                     }
                     if ($notesField) {
                         $notesValue = LedgerEntryValue::where('entry_id', $latestEntry->id)
                             ->where('field_id', $notesField->id)
                             ->first();
-                        $notes = $notesValue ? $notesValue->value_string : null;
-                    }
-                    if ($decisionDateField) {
-                        $decisionDateValue = LedgerEntryValue::where('entry_id', $latestEntry->id)
-                            ->where('field_id', $decisionDateField->id)
-                            ->first();
-                        if ($decisionDateValue && $decisionDateValue->value_date) {
-                            $lastEvaluation = $decisionDateValue->value_date->format('Y-m-d');
-                        }
+                        $notes = $notesValue ? ($notesValue->value_string ?? ((float)$notesValue->value_number ?: null)) : null;
                     }
                 }
 
@@ -1079,28 +1079,37 @@ class HomeController extends Controller
     }
 
     private function getEvaluationForYear($personId, $ledgerId, $year) {
+        $yearField = LedgerField::where('ledger_id', $ledgerId)->where('key', 'year')->first();
+        if (!$yearField) return '-';
+
         $entry = LedgerEntry::where('ledger_id', $ledgerId)
             ->where('person_id', $personId)
-            ->whereYear('created_at', $year)
+            ->whereHas('values', function($q) use ($yearField, $year) {
+                $q->where('field_id', $yearField->id)
+                  ->where('value_string', (string)$year);
+            })
             ->first();
 
-        if (!$entry) {
-            return '-';
+        if (!$entry) return '-';
+
+        $scoreField = LedgerField::where('ledger_id', $ledgerId)->where('key', 'score')->first();
+        if (!$scoreField) {
+            $scoreField = LedgerField::where('ledger_id', $ledgerId)->where('key', 'evaluation')->first();
+            if (!$scoreField) return 'موجود';
         }
 
-        $decisionField = LedgerField::where('ledger_id', $ledgerId)
-            ->where('key', 'decision')
+        $val = LedgerEntryValue::where('entry_id', $entry->id)
+            ->where('field_id', $scoreField->id)
             ->first();
 
-        if (!$decisionField) {
-            return '-';
+        if ($val) {
+            $rawNum = $val->value_number;
+            if (is_numeric($rawNum)) {
+                return $rawNum == (int)$rawNum ? (int)$rawNum : (float)$rawNum;
+            }
+            return $val->value_string ?? '-';
         }
-
-        $decisionValue = LedgerEntryValue::where('entry_id', $entry->id)
-            ->where('field_id', $decisionField->id)
-            ->first();
-
-        return $decisionValue ? $decisionValue->value_string : '-';
+        return '-';
     }
 
     private function calculateStatistics($today, $departmentId = null)
