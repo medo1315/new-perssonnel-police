@@ -1880,7 +1880,8 @@ class LedgersController extends Controller
                     }
 
                     // Check daily absences (not from ledger)
-                    if ($status === 'حاضر') {
+                    // Also check when status is '' (today/future days that have no other status yet)
+                    if ($status === 'حاضر' || $status === '') {
                         foreach ($personAbsences as $abs) {
                             $aDate = $abs->date ? \Carbon\Carbon::parse($abs->date)->format('Y-m-d') : null;
                             if ($aDate && $aDate === $date) {
@@ -1891,7 +1892,7 @@ class LedgersController extends Controller
                     }
 
                     // Check rest (not from ledger)
-                    if ($status === 'حاضر') {
+                    if ($status === 'حاضر' || $status === '') {
                         foreach ($personRests as $rest) {
                             $rFrom = $rest->from_date ? $rest->from_date->format('Y-m-d') : null;
                             $rTo = $rest->to_date ? $rest->to_date->format('Y-m-d') : null;
