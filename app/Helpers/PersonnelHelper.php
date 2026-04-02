@@ -12,13 +12,22 @@ class PersonnelHelper
     private static $fieldCache = null;
 
     /**
-     * Validate that a personnel is "في العمل" before adding records.
+     * الحالات التي يُسمح فيها بإضافة قيود (راحة / غياب / أجازة) دون رفض.
+     * «ندب داخلي» يُعامَل مثل «في العمل» لأغراض التسجيل.
+     */
+    const WORK_COMPATIBLE_STATUSES = [
+        'في العمل',
+        'ندب داخلي',
+    ];
+
+    /**
+     * Validate that a personnel is in a work-compatible status before adding records.
      * Returns null if valid, or a JSON response (422) if not.
      */
     public static function validateWorkStatus($personnelId)
     {
         $status = self::getCurrentStatus($personnelId);
-        if ($status['label'] !== 'في العمل') {
+        if (!in_array($status['label'], self::WORK_COMPATIBLE_STATUSES)) {
             $person = \App\Models\Personnel::find($personnelId);
             $personName = $person ? $person->name : 'غير معروف';
             return response()->json([
@@ -30,7 +39,7 @@ class PersonnelHelper
     }
 
     /**
-     * Validate that multiple personnel are all "في العمل".
+     * Validate that multiple personnel are all in work-compatible statuses.
      * Returns null if all valid, or a JSON response (422) listing non-working members.
      */
     public static function validateMultipleWorkStatus(array $personnelIds)
@@ -38,7 +47,7 @@ class PersonnelHelper
         $invalidMembers = [];
         foreach ($personnelIds as $pid) {
             $status = self::getCurrentStatus($pid);
-            if ($status['label'] !== 'في العمل') {
+            if (!in_array($status['label'], self::WORK_COMPATIBLE_STATUSES)) {
                 $person = \App\Models\Personnel::find($pid);
                 $personName = $person ? $person->name : 'غير معروف';
                 $invalidMembers[] = "{$personName} (حالته: {$status['label']})";
@@ -62,21 +71,6 @@ class PersonnelHelper
     {
         $today = Carbon::today()->format('Y-m-d');
 
-        $activeRest = Rest::query()
-            ->where('personnel_id', $personnelId)
-            ->activeOn($today)
-            ->orderByDesc('to_date')
-            ->first();
-
-        if ($activeRest) {
-            return [
-                'label' => 'راحة',
-                'color' => 'indigo',
-                'until' => $activeRest->to_date?->format('Y-m-d'),
-                'ledger_id' => 'rest',
-                'target_url' => route('rests.index') . '?tab=current',
-            ];
-        }
         
         if (self::$fieldCache === null) {
             self::initializeFieldCache();
@@ -147,8 +141,57 @@ class PersonnelHelper
                     default: $targetUrl = route('ledgers.view', ['id' => $ledgerId]);
                 }
 
+                $label = $config['type'];
+                
+                // For compatible statuses, check for secondary conditions (Rest, Absence, Vacations)
+                $normLabel = \App\Helpers\ArabicHelper::normalize($label);
+                $compatibleStatuses = array_map(fn($s) => \App\Helpers\ArabicHelper::normalize($s), [
+                    'ندب داخلي', 'ندب خارجي', 'إعارة خارجية', 'مأمورية داخلية', 'مأمورية خارجية', 'حفظ سلام', 'مأمورية يومية'
+                ]);
+
+                if (in_array($normLabel, $compatibleStatuses)) {
+                    $secondary = null;
+                    
+                    // 1. Check for active rest
+                    if ($rest = Rest::query()->where('personnel_id', $personnelId)->activeOn($today)->orderByDesc('to_date')->first()) {
+                        $secondary = 'راحة';
+                        if ($rest->to_date) $secondary .= ' حتى ' . \App\Helpers\ArabicHelper::arabicDigits(optional($rest->to_date)->format('Y/m/d'));
+                    } 
+                    // 2. Check for absence
+                    elseif (DB::table('absences')->where('personnel_id', $personnelId)->where('date', $today)->exists()) {
+                        $secondary = 'غياب';
+                    }
+                    // 3. Check for vacations
+                    else {
+                        // Check annual/emergency/sick/special leave ledgers
+                        $vacationLedgers = ['annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger'];
+                        $vacation = DB::table('ledger_entries as le_sec')
+                            ->join('ledger_entry_values as v1', 'le_sec.id', '=', 'v1.entry_id')
+                            ->join('ledger_entry_values as v2', 'le_sec.id', '=', 'v2.entry_id')
+                            ->where('le_sec.person_id', $personnelId)
+                            ->whereIn('le_sec.ledger_id', $vacationLedgers)
+                            ->where('v1.field_id', '>', 0) 
+                            ->whereDate('v1.value_date', '<=', $today)
+                            ->where(function($q) use ($today) {
+                                $q->whereDate('v2.value_date', '>', $today)
+                                  ->orWhereNull('v2.value_date');
+                            })
+                            ->select('v2.value_date as to_date')
+                            ->first();
+                        
+                        if ($vacation) {
+                            $secondary = 'أجازة';
+                            if ($vacation->to_date) $secondary .= ' حتى ' . \App\Helpers\ArabicHelper::arabicDigits(\Carbon\Carbon::parse($vacation->to_date)->format('Y/m/d'));
+                        }
+                    }
+
+                    if ($secondary) {
+                        $label .= ' - ' . $secondary;
+                    }
+                }
+
                 return [
-                    'label' => $config['type'],
+                    'label' => $label,
                     'color' => $config['color'],
                     'until' => $result->to_date,
                     'ledger_id' => $ledgerId,
@@ -157,12 +200,62 @@ class PersonnelHelper
             }
         }
 
+        // Check for active rest (lower priority than ledgers)
+        $activeRest = Rest::query()
+            ->where('personnel_id', $personnelId)
+            ->activeOn($today)
+            ->orderByDesc('to_date')
+            ->first();
+
+        if ($activeRest) {
+            return [
+                'label' => 'راحة',
+                'color' => 'indigo',
+                'until' => optional($activeRest->to_date)->format('Y-m-d'),
+                'ledger_id' => 'rest',
+                'target_url' => route('rests.index') . '?tab=current',
+            ];
+        }
+
+
         return [
             'label' => 'في العمل',
             'color' => 'slate',
             'ledger_id' => null,
             'target_url' => null
         ];
+    }
+
+    public static function secondaryStatusSql($today, $includeDates = true)
+    {
+        $restDateSql = $includeDates ? "CONCAT(' - راحة', (SELECT IF(to_date IS NOT NULL, CONCAT(' حتى ', DATE_FORMAT(to_date, '%Y/%m/%d')), '') FROM rests r_sec2 WHERE r_sec2.personnel_id = personnel.id AND r_sec2.from_date <= '{$today}' AND (r_sec2.to_date IS NULL OR r_sec2.to_date >= '{$today}') ORDER BY to_date DESC LIMIT 1))" : "' - راحة'";
+        
+        $vacationDateSql = $includeDates ? "
+                CONCAT(' - أجازة', (
+                    SELECT IF(v2b_sec.value_date IS NOT NULL, CONCAT(' حتى ', DATE_FORMAT(v2b_sec.value_date, '%Y/%m/%d')), '') FROM ledger_entries le2b_sec 
+                    JOIN ledger_entry_values v1b_sec ON le2b_sec.id = v1b_sec.entry_id 
+                    JOIN ledger_entry_values v2b_sec ON le2b_sec.id = v2b_sec.entry_id 
+                    WHERE le2b_sec.person_id = personnel.id 
+                    AND le2b_sec.ledger_id IN ('annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger')
+                    AND v1b_sec.value_date <= '{$today}' AND (v2b_sec.value_date IS NULL OR v2b_sec.value_date > '{$today}')
+                    ORDER BY v2b_sec.value_date DESC LIMIT 1
+                ))" : "' - أجازة'";
+
+        return "(CASE 
+            WHEN EXISTS (SELECT 1 FROM rests r_sec WHERE r_sec.personnel_id = personnel.id AND r_sec.from_date <= '{$today}' AND (r_sec.to_date IS NULL OR r_sec.to_date >= '{$today}')) THEN 
+                {$restDateSql}
+            WHEN EXISTS (SELECT 1 FROM absences a_sec WHERE a_sec.personnel_id = personnel.id AND a_sec.date = '{$today}') THEN ' - غياب'
+            WHEN EXISTS (
+                SELECT 1 FROM ledger_entries le_sec 
+                JOIN ledger_entry_values v1_sec ON le_sec.id = v1_sec.entry_id 
+                JOIN ledger_entry_values v2_sec ON le_sec.id = v2_sec.entry_id 
+                WHERE le_sec.person_id = personnel.id 
+                AND le_sec.ledger_id IN ('annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger')
+                AND v1_sec.value_date <= '{$today}' AND (v2_sec.value_date IS NULL OR v2_sec.value_date > '{$today}')
+            ) THEN 
+                {$vacationDateSql}
+            ELSE ''
+        END)";
     }
 
     private static function initializeFieldCache()

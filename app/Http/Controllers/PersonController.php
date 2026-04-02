@@ -89,19 +89,21 @@ class PersonController extends Controller
         $activeTeamExistsSql = "EXISTS (SELECT 1 FROM team_personnel tp JOIN teams t ON tp.team_id = t.id WHERE tp.personnel_id = personnel.id AND t.status = 'active')";
         // $activeTeamTypeSql = "(SELECT t.type FROM team_personnel tp JOIN teams t ON tp.team_id = t.id WHERE tp.personnel_id = personnel.id AND t.status = 'active' LIMIT 1)";
         $activeTeamEndDateSql = "(SELECT t.end_date FROM team_personnel tp JOIN teams t ON tp.team_id = t.id WHERE tp.personnel_id = personnel.id AND t.status = 'active' LIMIT 1)";
+        $secondaryStatusSql = \App\Helpers\PersonnelHelper::secondaryStatusSql($today);
+
 
         // SQL Fragment for Status Label
         $statusLabelSql = "
             CASE 
                 WHEN {$activeTeamExistsSql} THEN 'فرقة'
-                WHEN EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}') THEN 'غياب'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'absent-personnel-ledger' AND v1.field_id = {$fields['absF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['absT']} AND v2.value_date <= '{$today}')) THEN 'منقطع'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'suspended-personnel-ledger' AND v1.field_id = {$fields['susF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['susT']} AND v2.value_date <= '{$today}')) THEN 'موقوف'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id IN ('major-penalties-ledger', 'minor-penalties-ledger') AND v.value_date = '{$today}') THEN 'جزاء اليوم'
-                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND (v2.field_id = {$fields['intDepT']}) AND v2.value_date <= '{$today}')) THEN 'ندب داخلي'
-                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND (v2.field_id = {$fields['extDepT']}) AND v2.value_date <= '{$today}')) THEN 'ندب خارجي'
-                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} AND v2.value_date <= '{$today}')) THEN 'ندب وزارة الخارجية'
-                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'peacekeeping-mission-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['peaceT']} AND v2.value_date <= '{$today}')) THEN 'مأمورية قوات حفظ السلام'
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND (v2.field_id = {$fields['intDepT']}) AND v2.value_date <= '{$today}')) THEN CONCAT('ندب داخلي', {$secondaryStatusSql})
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND (v2.field_id = {$fields['extDepT']}) AND v2.value_date <= '{$today}')) THEN CONCAT('ندب خارجي', {$secondaryStatusSql})
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} AND v2.value_date <= '{$today}')) THEN CONCAT('ندب وزارة الخارجية', {$secondaryStatusSql})
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'peacekeeping-mission-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['peaceT']} AND v2.value_date <= '{$today}')) THEN CONCAT('مأمورية قوات حفظ السلام', {$secondaryStatusSql})
+                WHEN EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}') THEN 'غياب'
                 WHEN EXISTS (
                     SELECT 1 FROM ledger_entries le 
                     JOIN ledger_entry_values v1 ON le.id = v1.entry_id 
@@ -154,11 +156,11 @@ class PersonController extends Controller
                 ) THEN (
                     SELECT 
                         CASE 
-                            WHEN m_le2.ledger_id = 'internal-mission-ledger' THEN 'مأمورية داخلية'
-                            WHEN m_le2.ledger_id = 'external-mission-ledger' THEN 'مأمورية خارجية'
-                            WHEN m_le2.ledger_id = 'peacekeeping-mission-ledger' THEN 'حفظ سلام'
-                            WHEN m_le2.ledger_id = 'daily-mission-ledger' THEN 'مأمورية يومية'
-                            ELSE 'مأمورية'
+                            WHEN m_le2.ledger_id = 'internal-mission-ledger' THEN CONCAT('مأمورية داخلية', {$secondaryStatusSql})
+                            WHEN m_le2.ledger_id = 'external-mission-ledger' THEN CONCAT('مأمورية خارجية', {$secondaryStatusSql})
+                            WHEN m_le2.ledger_id = 'peacekeeping-mission-ledger' THEN CONCAT('حفظ سلام', {$secondaryStatusSql})
+                            WHEN m_le2.ledger_id = 'daily-mission-ledger' THEN CONCAT('مأمورية يومية', {$secondaryStatusSql})
+                            ELSE CONCAT('مأمورية', {$secondaryStatusSql})
                         END
                     FROM ledger_entries m_le2
                     JOIN ledger_fields m_lf2_from ON m_le2.ledger_id = m_lf2_from.ledger_id AND m_lf2_from.`key` IN ('travelDate', 'departureDate')
@@ -176,6 +178,7 @@ class PersonController extends Controller
                     )
                     LIMIT 1
                 )
+                WHEN EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND rests.from_date <= '{$today}' AND (rests.to_date IS NULL OR rests.to_date >= '{$today}')) THEN 'راحة'
                 ELSE 'في العمل'
             END
         ";
@@ -184,12 +187,12 @@ class PersonController extends Controller
         $statusLedgerSql = "
             CASE 
                 WHEN {$activeTeamExistsSql} THEN 'team'
-                WHEN EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}') THEN 'absence'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'absent-personnel-ledger' AND v1.field_id = {$fields['absF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['absT']} AND v2.value_date <= '{$today}')) THEN 'absent-personnel-ledger'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'suspended-personnel-ledger' AND v1.field_id = {$fields['susF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['susT']} AND v2.value_date <= '{$today}')) THEN 'suspended-personnel-ledger'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND v1.field_id = {$fields['intDegF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['intDegT']} AND v2.value_date <= '{$today}')) THEN 'internal-delegation-ledger'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND v1.field_id = {$fields['extDegF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['extDegT']} AND v2.value_date <= '{$today}')) THEN 'external-delegation-ledger'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND v1.field_id = {$fields['forMinF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} AND v2.value_date <= '{$today}')) THEN 'foreign-ministry-secondment-ledger'
+                WHEN EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}') THEN 'absence'
                 WHEN EXISTS (SELECT 1 FROM ledger_entries le JOIN ledger_entry_values v1 ON le.id = v1.entry_id JOIN ledger_entry_values v2 ON le.id = v2.entry_id WHERE le.person_id = personnel.id AND le.ledger_id IN ('annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger') AND v1.value_date <= '{$today}' AND (v2.value_date IS NULL OR v2.value_date > '{$today}')) THEN (SELECT le2.ledger_id FROM ledger_entries le2 JOIN ledger_entry_values v1b ON le2.id = v1b.entry_id JOIN ledger_entry_values v2b ON le2.id = v2b.entry_id WHERE le2.person_id = personnel.id AND le2.ledger_id IN ('annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger') AND v1b.value_date <= '{$today}' AND (v2b.value_date IS NULL OR v2b.value_date > '{$today}') LIMIT 1)
                 WHEN EXISTS (
                     SELECT 1 FROM ledger_entries le 
@@ -304,13 +307,13 @@ class PersonController extends Controller
         $prioritySql = "
             CASE 
                 WHEN {$activeTeamExistsSql} THEN 0
-                WHEN EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}') THEN 1
-                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'absent-personnel-ledger' AND v1.field_id = {$fields['absF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['absT']} AND v2.value_date <= '{$today}')) THEN 2
-                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'suspended-personnel-ledger' AND v1.field_id = {$fields['susF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['susT']} AND v2.value_date <= '{$today}')) THEN 3
-                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id IN ('major-penalties-ledger', 'minor-penalties-ledger') AND v.value_date = '{$today}') THEN 4
-                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND v1.field_id = {$fields['intDegF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['intDegT']} AND v2.value_date <= '{$today}')) THEN 5
-                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND v1.field_id = {$fields['extDegF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['extDegT']} AND v2.value_date <= '{$today}')) THEN 6
-                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND v1.field_id = {$fields['forMinF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} AND v2.value_date <= '{$today}')) THEN 7
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'absent-personnel-ledger' AND v1.field_id = {$fields['absF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['absT']} AND v2.value_date <= '{$today}')) THEN 1
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'suspended-personnel-ledger' AND v1.field_id = {$fields['susF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['susT']} AND v2.value_date <= '{$today}')) THEN 2
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id IN ('major-penalties-ledger', 'minor-penalties-ledger') AND v.value_date = '{$today}') THEN 3
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND v1.field_id = {$fields['intDegF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['intDegT']} AND v2.value_date <= '{$today}')) THEN 4
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND v1.field_id = {$fields['extDegF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['extDegT']} AND v2.value_date <= '{$today}')) THEN 5
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND v1.field_id = {$fields['forMinF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} AND v2.value_date <= '{$today}')) THEN 6
+                WHEN EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}') THEN 7
                 WHEN EXISTS (
                     SELECT 1 FROM ledger_entries le 
                     JOIN ledger_entry_values v1 ON le.id = v1.entry_id 
@@ -323,7 +326,7 @@ class PersonController extends Controller
                         (le.ledger_id = 'special-leave-ledger' AND v1.field_id = {$fields['spcF']} AND v2.field_id = {$fields['spcT']})
                     )
                     AND v1.value_date <= '{$today}' AND (v2.value_date IS NULL OR v2.value_date > '{$today}')
-                ) THEN 7
+                ) THEN 8
                 WHEN EXISTS (
                     SELECT 1 FROM ledger_entries le 
                     INNER JOIN ledger_entry_values v_from ON le.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom'))
@@ -350,7 +353,8 @@ class PersonController extends Controller
                         WHERE m_v_res.entry_id = m_le.id AND m_v_res.field_id = m_lf_res.id AND m_v_res.value_string IS NOT NULL AND m_v_res.value_string != ''
                     )
                 ) THEN 9
-                ELSE 10
+                WHEN EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND rests.from_date <= '{$today}' AND (rests.to_date IS NULL OR rests.to_date >= '{$today}')) THEN 10
+                ELSE 11
             END
         ";
 
@@ -493,23 +497,21 @@ class PersonController extends Controller
                 $query->orderBy('governates.governate_name', $order);
             })
             ->addColumn('status', function ($row) {
+                $normLabel = \App\Helpers\ArabicHelper::normalize($row->status_label);
                 return [
                     'label' => $row->status_label,
-                    'color' => match($row->status_label) {
-                        'فرقة' => 'violet',
-                        'منقطع' => 'red',
-                        'غياب' => 'amber',
-                        'موقوف' => 'fuchsia',
-                        'جزاء اليوم' => 'red',
-                        'أجازة' => 'orange',
-                        'ندب داخلي' => 'blue',
-                        'ندب خارجي' => 'indigo',
-                        'ندب وزارة الخارجية' => 'cyan',
-                        'مأمورية داخلية' => 'emerald',
-                        'مأمورية خارجية' => 'teal',
-                        'حفظ سلام', 'مأمورية قوات حفظ السلام' => 'purple',
-                        'مأمورية يومية', 'مأمورية' => 'teal',
-                        'في العمل' => 'emerald',
+                    'color' => match(true) {
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('فرقة')) => 'violet',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('منقطع')) => 'red',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('غياب')) && !str_contains($normLabel, ' - ') => 'amber',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('موقوف')) => 'fuchsia',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('جزاء اليوم')) => 'red',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('أجازة')) && !str_contains($normLabel, ' - ') => 'orange',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('ندب')) => 'blue',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('إعارة')) => 'blue',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('مأمورية')) => 'teal',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('حفظ سلام')) => 'teal',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('في العمل')) => 'emerald',
                         default => 'slate'
                     },
                     'until' => $row->status_until,
@@ -775,17 +777,19 @@ class PersonController extends Controller
         // SQL Fragment for active team check (highest priority)
         $activeTeamExistsSql = "EXISTS (SELECT 1 FROM team_personnel tp JOIN teams t ON tp.team_id = t.id WHERE tp.personnel_id = personnel.id AND t.status = 'active')";
 
+        $secondaryStatusSql = \App\Helpers\PersonnelHelper::secondaryStatusSql($today, false);
+
         // SQL Fragment for Status Label
         $statusLabelSql = "
             CASE 
                 WHEN {$activeTeamExistsSql} THEN 'فرقة'
-                WHEN EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}') THEN 'غياب'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'absent-personnel-ledger' AND v1.field_id = {$fields['absF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['absT']} AND v2.value_date <= '{$today}')) THEN 'منقطع'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'suspended-personnel-ledger' AND v1.field_id = {$fields['susF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['susT']} AND v2.value_date <= '{$today}')) THEN 'موقوف'
                 WHEN EXISTS (SELECT 1 FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id IN ('major-penalties-ledger', 'minor-penalties-ledger') AND v.value_date = '{$today}') THEN 'جزاء اليوم'
-                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['intDegF']} OR v1.field_id = {$fields['intDepF']})) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['intDegF']} OR v1.field_id = {$fields['intDepF']}) AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND (v2.field_id = {$fields['intDepT']}) AND v2.value_date <= '{$today}')) THEN 'إنتداب'
-                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['extDegF']} OR v1.field_id = {$fields['extDepF']})) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['extDegF']} OR v1.field_id = {$fields['extDepF']}) AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND (v2.field_id = {$fields['extDepT']}) AND v2.value_date <= '{$today}')) THEN 'إنتداب'
-                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND v1.field_id = {$fields['forMinF']}) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND v1.field_id = {$fields['forMinF']} AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} AND v2.value_date <= '{$today}')) THEN 'إنتداب'
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['intDegF']} OR v1.field_id = {$fields['intDepF']})) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['intDegF']} OR v1.field_id = {$fields['intDepF']}) AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND (v2.field_id = {$fields['intDepT']}) AND v2.value_date <= '{$today}')) THEN CONCAT('ندب داخلي', {$secondaryStatusSql})
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['extDegF']} OR v1.field_id = {$fields['extDepF']})) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['extDegF']} OR v1.field_id = {$fields['extDepF']}) AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND (v2.field_id = {$fields['extDepT']}) AND v2.value_date <= '{$today}')) THEN CONCAT('ندب خارجي', {$secondaryStatusSql})
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND v1.field_id = {$fields['forMinF']}) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND v1.field_id = {$fields['forMinF']} AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} AND v2.value_date <= '{$today}')) THEN CONCAT('ندب وزارة الخارجية', {$secondaryStatusSql})
+                WHEN EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}') THEN 'غياب'
                 WHEN EXISTS (
                     SELECT 1 FROM ledger_entries le 
                     JOIN ledger_entry_values v1 ON le.id = v1.entry_id 
@@ -838,9 +842,9 @@ class PersonController extends Controller
                 ) THEN (
                     SELECT 
                         CASE 
-                            WHEN m_le2.ledger_id IN ('internal-mission-ledger', 'external-mission-ledger', 'peacekeeping-mission-ledger') THEN 'مأمورية'
-                            WHEN m_le2.ledger_id = 'daily-mission-ledger' THEN 'مأمورية يومية'
-                            ELSE 'مأمورية'
+                            WHEN m_le2.ledger_id IN ('internal-mission-ledger', 'external-mission-ledger', 'peacekeeping-mission-ledger') THEN CONCAT('مأمورية', {$secondaryStatusSql})
+                            WHEN m_le2.ledger_id = 'daily-mission-ledger' THEN CONCAT('مأمورية يومية', {$secondaryStatusSql})
+                            ELSE CONCAT('مأمورية', {$secondaryStatusSql})
                         END
                     FROM ledger_entries m_le2
                     JOIN ledger_fields m_lf2_from ON m_le2.ledger_id = m_lf2_from.ledger_id AND m_lf2_from.`key` IN ('travelDate', 'departureDate')
@@ -858,6 +862,7 @@ class PersonController extends Controller
                     )
                     LIMIT 1
                 )
+                WHEN EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND rests.from_date <= '{$today}' AND (rests.to_date IS NULL OR rests.to_date >= '{$today}')) THEN 'راحة'
                 ELSE 'في العمل'
             END
         ";
@@ -927,14 +932,31 @@ class PersonController extends Controller
             'إنتداب' => 'blue',
             'مأمورية' => 'teal',
             'مأمورية يومية' => 'cyan',
+            'راحة' => 'indigo',
             'في العمل' => 'emerald',
         ];
 
         $stats = $statsRaw->map(function ($item) use ($colors) {
+            $color = 'slate';
+            $cleanedLabel = $item->label; // Keep original for display but may need digits
+            $normLabel = \App\Helpers\ArabicHelper::normalize($cleanedLabel);
+            
+            foreach ($colors as $matchLabel => $c) {
+                if (str_contains($normLabel, \App\Helpers\ArabicHelper::normalize($matchLabel))) {
+                    $color = $c;
+                    break;
+                }
+            }
+            
+            // Unified blue for all delegation (ندب)
+            if (str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('ندب'))) {
+                $color = 'blue';
+            }
+
             return [
-                'label' => $item->label,
+                'label' => \App\Helpers\ArabicHelper::arabicDigits($item->label),
                 'count' => $item->count,
-                'color' => $colors[$item->label] ?? 'slate'
+                'color' => $color
             ];
         })->sortByDesc('count')->values();
 
