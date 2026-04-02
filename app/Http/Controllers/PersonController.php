@@ -806,7 +806,7 @@ class PersonController extends Controller
                     WHERE le.person_id = personnel.id 
                     AND (le.ledger_id LIKE '%training%' OR le.ledger_id LIKE '%teams%')
                     AND v_from.value_date <= '{$today}'
-                    AND (v_to.value_date IS NULL OR v_to.value_date > '{$today}')
+                    AND ((v_to.value_date IS NULL AND le.ledger_id NOT LIKE '%teams%') OR v_to.value_date > '{$today}')
                     AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '')
                 ) THEN (
                     SELECT ld.name FROM ledger_entries le2
@@ -816,7 +816,7 @@ class PersonController extends Controller
                     WHERE le2.person_id = personnel.id 
                     AND (le2.ledger_id LIKE '%training%' OR le2.ledger_id LIKE '%teams%')
                     AND v_from.value_date <= '{$today}'
-                    AND (v_to.value_date IS NULL OR v_to.value_date > '{$today}')
+                    AND ((v_to.value_date IS NULL AND le2.ledger_id NOT LIKE '%teams%') OR v_to.value_date > '{$today}')
                     AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le2.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '')
                     LIMIT 1
                 )

@@ -139,7 +139,11 @@ class PersonnelHelper
                     case 'إعارة خارجية': $targetUrl = route('secondments.index') . '?tab=foreign-ministry-secondment-ledger'; break;
                     case 'أجازة': $targetUrl = route('vacations.index'); break;
                     case 'فرقة': 
-                    case 'فرقة تخصصية': $targetUrl = route('teams.index') . '?tab=teams'; break;
+                    case 'فرقة تخصصية': 
+                    case 'حصر الفرق التعليمية (أمناء ومساعدين)':
+                    case 'حصر الفرق التعليمية (ضباط)':
+                    case 'حصر الفرق التعليمية (مجندين)':
+                        $targetUrl = route('teams.index') . '?tab=teams'; break;
                     default: $targetUrl = route('ledgers.view', ['id' => $ledgerId]);
                 }
 
@@ -188,9 +192,9 @@ class PersonnelHelper
             // Courses/Teams (Highest priority in this category)
             ['id' => 'promotion-training-groups-ledger', 'type' => 'فرقة', 'color' => 'blue', 'from' => 'startDate', 'to' => 'endDate', 'result' => 'result'],
             ['id' => 'specialized-training-courses-ledger', 'type' => 'فرقة تخصصية', 'color' => 'blue', 'from' => 'courseStartDate', 'to' => 'courseStartDate'], // Some don't have end date in seeder
-            ['id' => 'educational-teams-assistants-ledger', 'type' => 'فرقة', 'color' => 'blue', 'from' => 'durationFrom', 'to' => 'durationTo'],
-            ['id' => 'educational-teams-officers-ledger', 'type' => 'فرقة', 'color' => 'blue', 'from' => 'durationFrom', 'to' => 'durationTo'],
-            ['id' => 'educational-teams-soldiers-ledger', 'type' => 'فرقة', 'color' => 'blue', 'from' => 'durationFrom', 'to' => 'durationTo'],
+            ['id' => 'educational-teams-assistants-ledger', 'type' => 'حصر الفرق التعليمية (أمناء ومساعدين)', 'color' => 'slate', 'from' => 'durationFrom', 'to' => 'durationTo'],
+            ['id' => 'educational-teams-officers-ledger', 'type' => 'حصر الفرق التعليمية (ضباط)', 'color' => 'slate', 'from' => 'durationFrom', 'to' => 'durationTo'],
+            ['id' => 'educational-teams-soldiers-ledger', 'type' => 'حصر الفرق التعليمية (مجندين)', 'color' => 'slate', 'from' => 'durationFrom', 'to' => 'durationTo'],
             
             // Missions
             ['id' => 'internal-mission-ledger', 'type' => 'مأمورية داخلية', 'color' => 'emerald', 'from' => 'travelDate', 'to' => 'returnDate'],
