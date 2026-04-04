@@ -18,6 +18,7 @@ class PersonnelHelper
     const WORK_COMPATIBLE_STATUSES = [
         'في العمل',
         'ندب داخلي',
+        'ندب خارجي'
     ];
 
     /**
