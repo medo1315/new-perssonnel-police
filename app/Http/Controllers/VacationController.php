@@ -201,8 +201,8 @@ class VacationController extends Controller
         $newTo = $request->input('toDate');
         $personId = $request->input('personId');
 
-        // Validate personnel work status (must be "في العمل")
-        $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId);
+        // Validate personnel work status (must be "في العمل" on the requested start date)
+        $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId, $newFrom);
         if ($statusError) return $statusError;
 
         // Check for overlapping vacations in ALL vacation ledgers - ONLY if both dates are provided

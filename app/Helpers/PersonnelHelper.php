@@ -25,15 +25,16 @@ class PersonnelHelper
      * Validate that a personnel is in a work-compatible status before adding records.
      * Returns null if valid, or a JSON response (422) if not.
      */
-    public static function validateWorkStatus($personnelId)
+    public static function validateWorkStatus($personnelId, $targetDate = null)
     {
-        $status = self::getCurrentStatus($personnelId);
+        $status = self::getCurrentStatus($personnelId, $targetDate);
         if (!in_array($status['label'], self::WORK_COMPATIBLE_STATUSES)) {
             $person = \App\Models\Personnel::find($personnelId);
             $personName = $person ? $person->name : 'غير معروف';
+            $dateContext = $targetDate ? " في تاريخ " . \App\Helpers\ArabicHelper::arabicDigits(Carbon::parse($targetDate)->format('Y/m/d')) : " الحالية";
             return response()->json([
                 'success' => false,
-                'message' => "لا يمكن إضافة قيد لهذا الفرد ({$personName}) لأن حالته الحالية: {$status['label']}",
+                'message' => "لا يمكن إضافة قيد لهذا الفرد ({$personName}) لأن حالته{$dateContext}: {$status['label']}",
             ], 422);
         }
         return null;
@@ -43,11 +44,11 @@ class PersonnelHelper
      * Validate that multiple personnel are all in work-compatible statuses.
      * Returns null if all valid, or a JSON response (422) listing non-working members.
      */
-    public static function validateMultipleWorkStatus(array $personnelIds)
+    public static function validateMultipleWorkStatus(array $personnelIds, $targetDate = null)
     {
         $invalidMembers = [];
         foreach ($personnelIds as $pid) {
-            $status = self::getCurrentStatus($pid);
+            $status = self::getCurrentStatus($pid, $targetDate);
             if (!in_array($status['label'], self::WORK_COMPATIBLE_STATUSES)) {
                 $person = \App\Models\Personnel::find($pid);
                 $personName = $person ? $person->name : 'غير معروف';
@@ -56,9 +57,10 @@ class PersonnelHelper
         }
 
         if (!empty($invalidMembers)) {
+            $dateContext = $targetDate ? " في تاريخ " . \App\Helpers\ArabicHelper::arabicDigits(Carbon::parse($targetDate)->format('Y/m/d')) : '';
             return response()->json([
                 'success' => false,
-                'message' => 'الأفراد التاليون ليسوا في حالة "في العمل" ولا يمكن إضافتهم',
+                'message' => 'الأفراد التاليون ليسوا في حالة "في العمل"' . $dateContext . ' ولا يمكن إضافتهم',
                 'conflicting' => $invalidMembers,
             ], 422);
         }
@@ -68,9 +70,9 @@ class PersonnelHelper
     /**
      * Get current status of a personnel based on ledger entries
      */
-    public static function getCurrentStatus($personnelId)
+    public static function getCurrentStatus($personnelId, $targetDate = null)
     {
-        $today = Carbon::today()->format('Y-m-d');
+        $today = $targetDate ? Carbon::parse($targetDate)->format('Y-m-d') : Carbon::today()->format('Y-m-d');
 
         
         if (self::$fieldCache === null) {
@@ -291,6 +293,7 @@ class PersonnelHelper
             ['id' => 'educational-teams-soldiers-ledger', 'type' => 'حصر الفرق التعليمية (مجندين)', 'color' => 'slate', 'from' => 'durationFrom', 'to' => 'durationTo'],
             
             // Missions
+            ['id' => 'daily-mission-ledger', 'type' => 'مأمورية يومية', 'color' => 'blue', 'from' => 'travelDate', 'to' => 'returnDate'],
             ['id' => 'internal-mission-ledger', 'type' => 'مأمورية داخلية', 'color' => 'emerald', 'from' => 'travelDate', 'to' => 'returnDate'],
             ['id' => 'external-mission-ledger', 'type' => 'مأمورية خارجية', 'color' => 'teal', 'from' => 'travelDate', 'to' => 'returnDate'],
             ['id' => 'peacekeeping-mission-ledger', 'type' => 'حفظ سلام', 'color' => 'purple', 'from' => 'travelDate', 'to' => 'returnDate'],

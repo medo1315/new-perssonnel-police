@@ -126,7 +126,8 @@ class AbsenceController extends Controller
     {
         $validated = $this->validateStoreAbsence($request);
 
-        $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus($validated['personnel_ids']);
+        // Validate personnel work status (must be "في العمل" on the requested date)
+        $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus($validated['personnel_ids'], $validated['date']);
         if ($statusError) return $statusError;
 
         $conflicts = $this->getOverlapMessages($validated['personnel_ids'], $validated['date']);

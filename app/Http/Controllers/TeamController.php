@@ -206,9 +206,9 @@ class TeamController extends Controller
             }
         }
 
-        // Validate personnel work status (must be "في العمل")
+        // Validate personnel work status (must be "في العمل" on the requested start date)
         if (!empty($validated['member_ids'])) {
-            $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus($validated['member_ids']);
+            $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus($validated['member_ids'], $validated['start_date']);
             if ($statusError) return $statusError;
         }
 
@@ -282,7 +282,7 @@ class TeamController extends Controller
             $currentMemberIds2 = $team->personnel()->pluck('personnel.id')->toArray();
             $newMemberIds2 = array_diff($validated['member_ids'], $currentMemberIds2);
             if (!empty($newMemberIds2)) {
-                $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus(array_values($newMemberIds2));
+                $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus(array_values($newMemberIds2), $validated['start_date']);
                 if ($statusError) return $statusError;
             }
         }

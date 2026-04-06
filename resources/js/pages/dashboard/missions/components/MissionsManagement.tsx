@@ -35,12 +35,10 @@ export function MissionsManagement({ type, onRefreshCounts, countMode = 'active'
     const canAdd = can('add-missions') || can('add-ledger-entries');
     const canEdit = can('edit-missions') || can('edit-ledger-entries');
     const canDelete = can('delete-missions') || can('delete-ledger-entries');
-    const ledgerTableRef = useRef<any>(null);
     const [searchValue, setSearchValue] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         return params.get('search') || '';
     });
-    const searchRef = useRef<string>(searchValue);
     const [ledger, setLedger] = useState<LedgerDefinition | null>(null);
     const [ledgerRegisterOpen, setLedgerRegisterOpen] = useState(false);
     const [editingLedgerEntry, setEditingLedgerEntry] = useState<LedgerEntry | null>(null);
@@ -79,18 +77,33 @@ export function MissionsManagement({ type, onRefreshCounts, countMode = 'active'
             .catch(err => console.error('Failed to fetch ledger:', err));
     }, [currentLedgerId]);
 
-    // تفعيل البحث التلقائي عند الكتابة (Debounce)
+    const countModeRef = useRef(countMode);
+    const typeRef = useRef(type);
+    const searchRef = useRef(searchValue);
+    const ledgerTableRef = useRef<any>(null);
+
+    // Sync refs with props
     useEffect(() => {
-        const timer = setTimeout(() => {
-            if (ledgerTableRef.current) {
-                const api = ledgerTableRef.current.getApi?.();
-                if (api) {
+        countModeRef.current = countMode;
+        typeRef.current = type;
+        searchRef.current = searchValue;
+    }, [countMode, type, searchValue]);
+
+    // Force table reload when countMode or type changes
+    useEffect(() => {
+        if (ledgerTableRef.current) {
+            const api = ledgerTableRef.current.getApi?.() || ledgerTableRef.current.dt?.();
+            if (api && api.ajax?.reload) {
+                // If the type (ledger) changed, we should update the URL too
+                const newUrl = `/api/ledgers/${ledgerIdMap[typeRef.current]}/entries`;
+                if (api.ajax.url() !== newUrl) {
+                    api.ajax.url(newUrl).load(null, false);
+                } else {
                     api.ajax.reload(null, false);
                 }
             }
-        }, 500);
-        return () => clearTimeout(timer);
-    }, [searchValue]);
+        }
+    }, [countMode, type]);
 
     const handleClearSearch = () => {
         setSearchValue('');
@@ -179,11 +192,10 @@ export function MissionsManagement({ type, onRefreshCounts, countMode = 'active'
                                 url: `/api/ledgers/${currentLedgerId}/entries`,
                                 data: (d: any) => {
                                     d.search = { value: searchRef.current, regex: false };
-                                    if (type === 'daily_mission') {
-                                        d.field_filters = { travelDate: new Date().toISOString().split('T')[0] };
-                                    } else if (countMode === 'active') {
+                                    if (countModeRef.current === 'active') {
                                         d.active_today = 'true';
                                     }
+                                    d.status = 'active'; // Default to active for these dashboard views
                                 }
                             }}
                             onInit={(e: any) => {
@@ -297,15 +309,15 @@ export function MissionsManagement({ type, onRefreshCounts, countMode = 'active'
                             } as any}
                             columns={type === 'un_mission' ? [
                                 { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
-                                { title: 'الدرجة', data: 'rank', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>`, searchable: false },
+                                { title: 'الدرجة', data: 'person_rank_title', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d || '-'}</span>`, searchable: false },
                                 {
                                     title: 'الاسم',
-                                    data: 'fullName',
+                                    data: 'person_name_full',
                                     className: 'min-w-[200px] text-right',
-                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`,
+                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d || (row.fullName || '-')}</span>`,
                                     searchable: false
                                 },
-                                { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d), searchable: false },
+                                { title: 'رقم الشرطة', data: 'person_police_number', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d || '-'), searchable: false },
                                 { title: 'الدولة', data: 'country', className: 'text-center font-bold', searchable: false },
                                 { title: 'الجهة الموفد إليها', data: 'destinationEntity', className: 'text-center font-bold', searchable: false },
                                 { title: 'تاريخ السفر', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
@@ -340,15 +352,15 @@ export function MissionsManagement({ type, onRefreshCounts, countMode = 'active'
                                 }] : [])
                             ] : [
                                 { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
-                                { title: 'الدرجة', data: 'rank', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>`, searchable: false },
+                                { title: 'الدرجة', data: 'person_rank_title', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d || '-'}</span>`, searchable: false },
                                 {
                                     title: 'الاسم',
-                                    data: 'fullName',
+                                    data: 'person_name_full',
                                     className: 'min-w-[200px] text-right',
-                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`,
+                                    render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d || (row.fullName || '-')}</span>`,
                                     searchable: false
                                 },
-                                { title: 'رقم الشرطة', data: 'policeNumber', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d), searchable: false },
+                                { title: 'رقم الشرطة', data: 'person_police_number', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d || '-'), searchable: false },
                                 { title: 'جهة العمل', data: 'workUnit', className: 'text-center min-w-[120px]', searchable: false },
                                 { title: 'المكان', data: 'location', className: 'text-center font-bold', searchable: false },
                                 { title: 'تاريخ القيام', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },

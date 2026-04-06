@@ -127,8 +127,8 @@ class RestController extends Controller
     {
         $validated = $this->validateStoreRest($request);
 
-        // Validate personnel work status (must be "في العمل")
-        $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus($validated['personnel_ids']);
+        // Validate personnel work status (must be "في العمل" on the requested start date)
+        $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus($validated['personnel_ids'], $validated['from_date']);
         if ($statusError) return $statusError;
 
         $conflicts = $this->getOverlapMessages($validated['personnel_ids'], $validated['from_date'], $validated['to_date']);

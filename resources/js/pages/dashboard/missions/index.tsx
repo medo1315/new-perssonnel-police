@@ -67,10 +67,7 @@ export default function Missions() {
 
         Object.entries(missionLedgers).forEach(([key, ledgerId]) => {
             let url = `/api/ledgers/${ledgerId}/entries/count`;
-            if (key === 'daily') {
-                const today = new Date().toISOString().split('T')[0];
-                url += `?field_filters[travelDate]=${today}`;
-            } else if (countMode === 'active') {
+            if (countMode === 'active') {
                 url += '?active_today=true';
             }
             axios.get(url)
@@ -79,15 +76,16 @@ export default function Missions() {
                 })
                 .catch(err => console.error(`Failed to fetch ${key} count`, err));
         });
-    }, [countMode]);
 
-    useEffect(() => {
+        // Also fetch general statistics to keep everything in sync
         axios.get('/api/dashboard/statistics')
             .then(res => setStatistics(res.data))
             .catch(err => console.error('Failed to fetch mission statistics', err));
+    }, [countMode]);
 
+    useEffect(() => {
         fetchMissionCounts();
-    }, [fetchMissionCounts, countMode]);
+    }, [fetchMissionCounts]);
 
     if (!can('view-missions')) {
         return (

@@ -156,6 +156,13 @@ class LedgersController extends Controller
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
             $query = LedgerEntry::query()->where('ledger_id', $id);
 
+            $status = $request->input('status');
+            if ($status === 'archive') {
+                $query->where('is_archived', true);
+            } elseif ($status !== 'all') {
+                $query->where('is_archived', false);
+            }
+
             $defaultDept = \App\Models\Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
@@ -692,9 +699,30 @@ class LedgersController extends Controller
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
             $data = $request->all();
 
+            // Guess the target date from common "from" fields in data
+            $targetDate = null;
+            $possibleDateKeys = [
+                'fromDate', 'from_date', 'startDate', 'start_date', 'durationFrom', 'duration_from',
+                'travelDate', 'travel_date', 'absenceDate', 'absence_date',
+                'secondmentStartDate', 'secondment_start_date',
+                'delegationFrom', 'delegation_from',
+                'diseaseReportingDate', 'disease_reporting_date',
+                'hireDate', 'hire_date',
+                'courseStartDate', 'course_start_date',
+                'penaltyDate', 'penalty_date',
+                'decisionDate', 'decision_date',
+                'date'
+            ];
+            foreach ($possibleDateKeys as $dKey) {
+                if (!empty($data[$dKey])) {
+                    $targetDate = $data[$dKey];
+                    break;
+                }
+            }
+
             // Validate personnel work status before creating entry
             if (!empty($data['personId'])) {
-                $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($data['personId']);
+                $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($data['personId'], $targetDate);
                 if ($statusError) return $statusError;
             }
 
@@ -807,6 +835,34 @@ class LedgersController extends Controller
             }
 
             $data = $request->all();
+            $personId = $data['personId'] ?? $entry->person_id;
+
+            // Guess the target date from common "from" fields in data
+            $targetDate = null;
+            $possibleDateKeys = [
+                'fromDate', 'from_date', 'startDate', 'start_date', 'durationFrom', 'duration_from',
+                'travelDate', 'travel_date', 'absenceDate', 'absence_date',
+                'secondmentStartDate', 'secondment_start_date',
+                'delegationFrom', 'delegation_from',
+                'diseaseReportingDate', 'disease_reporting_date',
+                'hireDate', 'hire_date',
+                'courseStartDate', 'course_start_date',
+                'penaltyDate', 'penalty_date',
+                'decisionDate', 'decision_date',
+                'date'
+            ];
+            foreach ($possibleDateKeys as $dKey) {
+                if (!empty($data[$dKey])) {
+                    $targetDate = $data[$dKey];
+                    break;
+                }
+            }
+
+            // Validate personnel work status before updating entry
+            if (!empty($personId)) {
+                $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId, $targetDate);
+                if ($statusError) return $statusError;
+            }
 
             // Update serial number and person_id if provided
             $updateData = [];
