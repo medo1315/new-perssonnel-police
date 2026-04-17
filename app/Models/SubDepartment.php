@@ -26,6 +26,17 @@ class SubDepartment extends Model
     {
         return $this->belongsTo(Department::class);
     }
+
+    public function parent(): BelongsTo
+    {
+        return $this->belongsTo(SubDepartment::class, 'parent_id');
+    }
+
+    public function children(): HasMany
+    {
+        return $this->hasMany(SubDepartment::class, 'parent_id');
+    }
+
     public function personnels()
     {
         return $this->hasMany(Personnel::class);
@@ -33,5 +44,26 @@ class SubDepartment extends Model
     public function getPersonnelCountAttribute(): int
     {
         return $this->personnels()->count();
+    }
+
+    /**
+     * Get all descendant IDs including this one
+     */
+    public function getAllDescendantIds(): array
+    {
+        $ids = [$this->id];
+        foreach ($this->children()->get() as $child) {
+            $ids = array_merge($ids, $child->getAllDescendantIds());
+        }
+        return array_unique($ids);
+    }
+
+    /**
+     * Helper to get recursive IDs from a parent ID
+     */
+    public static function getRecursiveIds(int $parentId): array
+    {
+        $subDept = self::find($parentId);
+        return $subDept ? $subDept->getAllDescendantIds() : [$parentId];
     }
 }

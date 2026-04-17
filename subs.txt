@@ -1,0 +1,162 @@
+[
+    {
+        "id": 3,
+        "name": "\u0625.\u0627\u0644\u062a\u062f\u0631\u064a\u0628",
+        "personnel_count": 27
+    },
+    {
+        "id": 4,
+        "name": "\u0627\u0644\u0627\u062a\u0635\u0627\u0644",
+        "personnel_count": 9
+    },
+    {
+        "id": 5,
+        "name": "\u0627\u0644\u0627\u0634\u063a\u0627\u0644",
+        "personnel_count": 17
+    },
+    {
+        "id": 6,
+        "name": "\u0627\u0644\u0627\u0645\u0646",
+        "personnel_count": 50
+    },
+    {
+        "id": 7,
+        "name": "\u0627\u0644\u0633\u0627\u0626\u0642\u064a\u0646",
+        "personnel_count": 15
+    },
+    {
+        "id": 8,
+        "name": "\u0627\u0644\u0633\u062c\u0646",
+        "personnel_count": 12
+    },
+    {
+        "id": 9,
+        "name": "\u0627\u0644\u0633\u0644\u0627\u062d",
+        "personnel_count": 3
+    },
+    {
+        "id": 10,
+        "name": "\u0627\u0644\u0639\u0647\u062f\u0647",
+        "personnel_count": 12
+    },
+    {
+        "id": 11,
+        "name": "\u0627\u0644\u0639\u0644\u0627\u0642\u0627\u062a",
+        "personnel_count": 4
+    },
+    {
+        "id": 12,
+        "name": "\u0627\u0644\u0641\u0631\u0646",
+        "personnel_count": 9
+    },
+    {
+        "id": 13,
+        "name": "\u0627\u0644\u0645\u0627\u0644\u064a\u0629",
+        "personnel_count": 11
+    },
+    {
+        "id": 14,
+        "name": "\u0627\u0644\u0645\u0639\u0647\u062f",
+        "personnel_count": 21
+    },
+    {
+        "id": 15,
+        "name": "\u0627\u0644\u0645\u0631\u0643\u0632 \u0627\u0644\u0627\u0648\u0644",
+        "personnel_count": 11
+    },
+    {
+        "id": 16,
+        "name": "\u0627\u0644\u0645\u0631\u0643\u0632 \u0627\u0644\u062b\u0627\u0646\u0649",
+        "personnel_count": 14
+    },
+    {
+        "id": 17,
+        "name": "\u0627\u0644\u0645\u0631\u0643\u0632 \u0627\u0644\u062b\u0627\u0644\u062b",
+        "personnel_count": 15
+    },
+    {
+        "id": 18,
+        "name": "\u0627\u0644\u0645\u0631\u0643\u0632 \u0627\u0644\u0631\u0627\u0628\u0639",
+        "personnel_count": 15
+    },
+    {
+        "id": 19,
+        "name": "\u0627\u0644\u0645\u0631\u0643\u0632 \u0627\u0644\u062e\u0627\u0645\u0633",
+        "personnel_count": 10
+    },
+    {
+        "id": 20,
+        "name": "\u0627\u0644\u0645\u0637\u0628\u062e",
+        "personnel_count": 9
+    },
+    {
+        "id": 21,
+        "name": "\u0627\u0644\u0633\u064a\u062f \u0627\u0644\u0645\u062f\u064a\u0631",
+        "personnel_count": 4
+    },
+    {
+        "id": 22,
+        "name": "\u0627\u0644\u0645\u0641\u062a\u0634",
+        "personnel_count": 4
+    },
+    {
+        "id": 23,
+        "name": "\u0627\u0644\u0645\u0646\u062a\u062f\u0628\u064a\u0646 \u062e\u0627\u0631\u062c \u0627\u0644\u0625\u062f\u0627\u0631\u0629",
+        "personnel_count": 1
+    },
+    {
+        "id": 24,
+        "name": "\u0627\u0644\u062a\u062c\u0646\u064a\u062f",
+        "personnel_count": 16
+    },
+    {
+        "id": 25,
+        "name": "\u0627\u0644\u062d\u0645\u0644\u0629",
+        "personnel_count": 48
+    },
+    {
+        "id": 32,
+        "name": "\u0645\u0627\u0644\u064a\u0629",
+        "personnel_count": 0
+    },
+    {
+        "id": 28,
+        "name": "\u0634.\u0636\u0628\u0627\u0637",
+        "personnel_count": 6
+    },
+    {
+        "id": 29,
+        "name": "\u0627\u0644\u0648\u0643\u0644\u0627\u0621",
+        "personnel_count": 0
+    },
+    {
+        "id": 38,
+        "name": "\u0634.\u0625\u062f\u0627\u0631\u064a\u0629",
+        "personnel_count": 0
+    },
+    {
+        "id": 41,
+        "name": "2\u0645",
+        "personnel_count": 3
+    },
+    {
+        "id": 42,
+        "name": "3\u0645",
+        "personnel_count": 3
+    },
+    {
+        "id": 43,
+        "name": "\u0634\u0626\u0648\u0646 \u0627\u0644\u0623\u0641\u0631\u0627\u062f",
+        "personnel_count": 5
+    },
+    {
+        "id": 44,
+        "name": "\u0627\u0644\u0642\u064a\u0648\u062f\u0627\u062a",
+        "personnel_count": 2
+    },
+    {
+        "id": 45,
+        "name": "\u0634\u0626\u0648\u0646 \u0627\u0644\u0645\u062c\u0646\u062f\u064a\u0646",
+        "personnel_count": 7
+    }
+]

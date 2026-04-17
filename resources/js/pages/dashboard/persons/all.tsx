@@ -109,7 +109,7 @@ export default function PersonnelManagement() {
 
     // تحويل المصفوفات إلى options لـ react-select
     const rankOptions: SelectOption[] = useMemo(() => ranks.map(rank => ({ value: String(rank.id), label: rank.title })), [ranks]);
-    const subDepartmentOptions: SelectOption[] = useMemo(() => subdepartments.map(subdept => ({ value: String(subdept.id), label: subdept.name })), [subdepartments]);
+    const subDepartmentOptions: SelectOption[] = useMemo(() => subdepartments.map(subdept => ({ value: String(subdept.id), label: subdept.parent_id ? `-- ${subdept.name}` : subdept.name })), [subdepartments]);
     const DepartmentOptions: SelectOption[] = useMemo(() => departments.map(dept => ({ value: String(dept.id), label: dept.name })), [departments]);
     const governorateOptions: SelectOption[] = useMemo(() => governates.map(gov => ({ value: String(gov.id), label: gov.governate_name })), [governates]);
 

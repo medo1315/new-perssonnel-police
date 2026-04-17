@@ -7,6 +7,8 @@ use App\Models\LedgerEntry;
 use App\Models\LedgerEntryValue;
 use App\Models\LedgerField;
 use App\Models\Personnel;
+use App\Models\Department;
+use App\Models\SubDepartment;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Yajra\DataTables\Facades\DataTables;
@@ -204,32 +206,41 @@ class LedgersController extends Controller
             // Filter by active_today
             if ($request->has('active_today') && $request->input('active_today') == 'true') {
                 $todayDate = date('Y-m-d');
-                $fieldPairs = [
-                    ['delegationFrom', 'delegationTo'],
-                    ['secondmentStartDate', 'secondmentEndDate'],
-                    ['fromDate', 'toDate'],
-                    ['durationFrom', 'durationTo'],
-                    ['absenceDate', 'returnDate'],
-                    ['diseaseReportingDate', 'returnToWorkDate'],
-                    ['travelDate', 'returnDate'],
-                    ['startDate', 'endDate'],
-                ];
-                
-                $fromField = null;
-                $toField = null;
-                foreach ($fieldPairs as [$fromKey, $toKey]) {
-                    $f = $ledger->fields->where('key', $fromKey)->first();
-                    $t = $ledger->fields->where('key', $toKey)->first();
-                    if ($f && $t) {
-                        $fromField = $f;
-                        $toField = $t;
-                        break;
+
+                // Special handling for daily missions: show only entries where travelDate = today
+                if ($id === 'daily-mission-ledger') {
+                    $travelDateField = $ledger->fields->where('key', 'travelDate')->first();
+                    if ($travelDateField) {
+                        $query->whereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$travelDateField->id} AND (v.value_date = '{$todayDate}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string LIKE '{$todayDate}%')))");
                     }
-                }
-                
-                if ($fromField && $toField) {
-                    $query->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date <= '{$todayDate}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string <= '{$todayDate}T23:59:59'))))")
-                          ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$todayDate}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string >= '{$todayDate}T00:00:00'))))");
+                } else {
+                    $fieldPairs = [
+                        ['delegationFrom', 'delegationTo'],
+                        ['secondmentStartDate', 'secondmentEndDate'],
+                        ['fromDate', 'toDate'],
+                        ['durationFrom', 'durationTo'],
+                        ['absenceDate', 'returnDate'],
+                        ['diseaseReportingDate', 'returnToWorkDate'],
+                        ['travelDate', 'returnDate'],
+                        ['startDate', 'endDate'],
+                    ];
+                    
+                    $fromField = null;
+                    $toField = null;
+                    foreach ($fieldPairs as [$fromKey, $toKey]) {
+                        $f = $ledger->fields->where('key', $fromKey)->first();
+                        $t = $ledger->fields->where('key', $toKey)->first();
+                        if ($f && $t) {
+                            $fromField = $f;
+                            $toField = $t;
+                            break;
+                        }
+                    }
+                    
+                    if ($fromField && $toField) {
+                        $query->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date <= '{$todayDate}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string <= '{$todayDate}T23:59:59'))))")
+                              ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$todayDate}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string >= '{$todayDate}T00:00:00'))))");
+                    }
                 }
             }
 
@@ -351,35 +362,44 @@ class LedgersController extends Controller
 
             // Filter by active_today
             if ($request->has('active_today') && $request->input('active_today') == 'true') {
-                 // Paired from/to field keys - order matters (first match wins)
-                 $fieldPairs = [
-                     ['delegationFrom', 'delegationTo'],
-                     ['secondmentStartDate', 'secondmentEndDate'],
-                     ['fromDate', 'toDate'],
-                     ['durationFrom', 'durationTo'],
-                     ['absenceDate', 'returnDate'],
-                     ['diseaseReportingDate', 'returnToWorkDate'],
-                     ['travelDate', 'returnDate'],
-                     ['startDate', 'endDate'],
-                 ];
-                 
-                 $fromField = null;
-                 $toField = null;
-                 foreach ($fieldPairs as [$fromKey, $toKey]) {
-                     $f = $ledger->fields->where('key', $fromKey)->first();
-                     $t = $ledger->fields->where('key', $toKey)->first();
-                     if ($f && $t) {
-                         $fromField = $f;
-                         $toField = $t;
-                         break;
-                     }
-                 }
-                 
-                 if ($fromField && $toField) {
-                     // Include entries where: fromDate <= today OR fromDate is not set/empty
-                     $query->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date <= '{$today}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string <= '{$today}T23:59:59'))))")
-                           ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$today}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string >= '{$today}T00:00:00'))))");
-                 }
+
+                // Special handling for daily missions: show only entries where travelDate = today
+                if ($id === 'daily-mission-ledger') {
+                    $travelDateField = $ledger->fields->where('key', 'travelDate')->first();
+                    if ($travelDateField) {
+                        $query->whereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$travelDateField->id} AND (v.value_date = '{$today}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string LIKE '{$today}%')))");
+                    }
+                } else {
+                    // Paired from/to field keys - order matters (first match wins)
+                    $fieldPairs = [
+                        ['delegationFrom', 'delegationTo'],
+                        ['secondmentStartDate', 'secondmentEndDate'],
+                        ['fromDate', 'toDate'],
+                        ['durationFrom', 'durationTo'],
+                        ['absenceDate', 'returnDate'],
+                        ['diseaseReportingDate', 'returnToWorkDate'],
+                        ['travelDate', 'returnDate'],
+                        ['startDate', 'endDate'],
+                    ];
+
+                    $fromField = null;
+                    $toField = null;
+                    foreach ($fieldPairs as [$fromKey, $toKey]) {
+                        $f = $ledger->fields->where('key', $fromKey)->first();
+                        $t = $ledger->fields->where('key', $toKey)->first();
+                        if ($f && $t) {
+                            $fromField = $f;
+                            $toField = $t;
+                            break;
+                        }
+                    }
+
+                    if ($fromField && $toField) {
+                        // Include entries where: fromDate <= today OR fromDate is not set/empty
+                        $query->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date <= '{$today}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string <= '{$today}T23:59:59'))))")
+                              ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$today}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string >= '{$today}T00:00:00'))))");
+                    }
+                }
             }
 
             // Filter by person_id
@@ -726,6 +746,28 @@ class LedgersController extends Controller
                 if ($statusError) return $statusError;
             }
 
+            // Custom duplicate check for Daily Missions: Prevent same person on same day
+            if ($id === 'daily-mission-ledger' && !empty($data['personId']) && !empty($targetDate)) {
+                $dateOnly = date('Y-m-d', strtotime($targetDate));
+                $travelDateField = $ledger->fields->where('key', 'travelDate')->first();
+                if ($travelDateField) {
+                    $exists = LedgerEntry::where('ledger_id', $id)
+                        ->where('person_id', $data['personId'])
+                        ->whereHas('values', function($q) use ($travelDateField, $dateOnly) {
+                            $q->where('field_id', $travelDateField->id)
+                              ->where('value_string', 'LIKE', $dateOnly . '%');
+                        })
+                        ->exists();
+
+                    if ($exists) {
+                        return response()->json([
+                            'success' => false,
+                            'message' => 'عفواً: تم تسجيل مأمورية لهذا الفرد بالفعل في هذا التاريخ (إضافة جديد).',
+                        ], 422);
+                    }
+                }
+            }
+
             // Always auto-generate serial number for new entries (ignore frontend value)
             $lastSerialNumber = LedgerEntry::where('ledger_id', $id)->max('serial_number');
             $serialNumber = ($lastSerialNumber ?? 0) + 1;
@@ -859,9 +901,51 @@ class LedgersController extends Controller
             }
 
             // Validate personnel work status before updating entry
-            if (!empty($personId)) {
+            // Only validate if we are CHANGING the person linked to this entry.
+            // If the same person is kept, their status may be "on mission" due to this very entry,
+            // so we must skip the validation to allow editing other fields freely.
+            $isPersonChanging = array_key_exists('personId', $data) && (string)$data['personId'] !== (string)$entry->person_id;
+            if (!empty($personId) && $isPersonChanging) {
                 $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId, $targetDate);
                 if ($statusError) return $statusError;
+            }
+
+            // Custom duplicate check for Daily Missions on update
+            if ($id === 'daily-mission-ledger' && !empty($personId)) {
+                // If targetDate is not in request, get it from entry values
+                $effectiveDate = $targetDate;
+                if (empty($effectiveDate)) {
+                    $travelDateField = $ledger->fields->where('key', 'travelDate')->first();
+                    if ($travelDateField) {
+                        $existingVal = LedgerEntryValue::where('entry_id', $entry->id)
+                            ->where('field_id', $travelDateField->id)
+                            ->first();
+                        $effectiveDate = $existingVal ? $existingVal->value_string : null;
+                    }
+                }
+
+                if (!empty($effectiveDate)) {
+                    $dateOnly = date('Y-m-d', strtotime($effectiveDate));
+                    $travelDateField = $ledger->fields->where('key', 'travelDate')->first();
+                    if ($travelDateField) {
+                        $duplicateExists = LedgerEntry::where('ledger_id', $id)
+                            ->where('person_id', $personId)
+                            ->where('is_archived', false)
+                            ->where('id', '!=', (int)$entry->id) // Explicitly cast to int and use $entry->id
+                            ->whereHas('values', function($q) use ($travelDateField, $dateOnly) {
+                                $q->where('field_id', $travelDateField->id)
+                                  ->where('value_string', 'LIKE', $dateOnly . '%');
+                            })
+                            ->exists();
+
+                        if ($duplicateExists) {
+                            return response()->json([
+                                'success' => false,
+                                'message' => 'عفواً: هذا الفرد مسجل بالفعل في مأمورية يومية أخرى في نفس التاريخ (تعديل قيد).',
+                            ], 422);
+                        }
+                    }
+                }
             }
 
             // Update serial number and person_id if provided
@@ -1776,7 +1860,7 @@ class LedgersController extends Controller
                 ->where('department_id', $defaultDept->id);
 
             if ($subDeptId) {
-                $query->where('sub_department_id', $subDeptId);
+                $query->whereIn('sub_department_id', \App\Models\SubDepartment::getRecursiveIds((int)$subDeptId));
             }
 
             $personnel = $query->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
@@ -1795,7 +1879,9 @@ class LedgersController extends Controller
             $fieldIds = [
                 'absF' => $f('absent-personnel-ledger', 'absenceDate'),
                 'absT' => $f('absent-personnel-ledger', 'returnDate'),
-                'susF' => $f('suspended-personnel-ledger', 'hireDate'),
+                'susF' => $f('suspended-personnel-ledger', 'appointmentDate'),
+                'susExtF' => $f('suspended-personnel-ledger', 'suspensionExtensionFrom'),
+                'susExtT' => $f('suspended-personnel-ledger', 'suspensionExtensionTo'),
                 'susT' => $f('suspended-personnel-ledger', 'returnToWorkDate'),
                 'intDegF' => $f('internal-delegation-ledger', 'delegationFrom'),
                 'intDegT' => $f('internal-delegation-ledger', 'delegationTo'),
@@ -1838,17 +1924,28 @@ class LedgersController extends Controller
 
             // Get active rests for the month
             $rests = \App\Models\Rest::whereIn('personnel_id', $personnelIds)
-                ->whereDate('from_date', '<=', $monthEnd)
-                ->whereDate('to_date', '>=', $monthStart)
+                ->where('from_date', '<=', $monthEnd)
+                ->where('to_date', '>=', $monthStart)
                 ->get()
                 ->groupBy('personnel_id');
 
             // Get absences for the month
             $absences = \App\Models\Absence::whereIn('personnel_id', $personnelIds)
-                ->whereDate('date', '<=', $monthEnd)
-                ->whereDate('date', '>=', $monthStart)
+                ->where('date', '<=', $monthEnd)
+                ->where('date', '>=', $monthStart)
                 ->get()
                 ->groupBy('personnel_id');
+
+            // Get active hospitals for the month
+            $hospitals = \App\Models\Hospital::whereIn('personnel_id', $personnelIds)
+                ->where('start_date', '<=', $monthEnd)
+                ->where(function ($q) use ($monthStart) {
+                    $q->whereNull('end_date')->orWhere('end_date', '>=', $monthStart);
+                })
+                ->get()
+                ->groupBy('personnel_id');
+
+
 
             // Get active teams for the month
             $teamAssignments = DB::table('team_personnel')
@@ -1857,11 +1954,11 @@ class LedgersController extends Controller
                 ->whereIn('team_personnel.personnel_id', $personnelIds)
                 ->where(function ($q) use ($monthEnd) {
                     $q->whereNull('teams.start_date')
-                      ->orWhereDate('teams.start_date', '<=', $monthEnd);
+                      ->orWhere('teams.start_date', '<=', $monthEnd);
                 })
                 ->where(function ($q) use ($monthStart) {
                     $q->whereNull('teams.end_date')
-                      ->orWhereDate('teams.end_date', '>=', $monthStart);
+                      ->orWhere('teams.end_date', '>=', $monthStart);
                 })
                 ->select('team_personnel.personnel_id', 'teams.start_date', 'teams.end_date')
                 ->get()
@@ -1876,7 +1973,7 @@ class LedgersController extends Controller
                     $toVal = $entry->values->where('field_id', $toFieldId)->first();
                     $from = $fromVal ? ($fromVal->value_date ? $fromVal->value_date->format('Y-m-d') : $fromVal->value_string) : null;
                     $to = $toVal ? ($toVal->value_date ? $toVal->value_date->format('Y-m-d') : $toVal->value_string) : null;
-                    if ($from && $from <= $date && ($to === null || $to === '' || $to >= $date)) {
+                    if ($from && $from <= $date && ($to === null || $to === '' || $to > $date)) {
                         return true;
                     }
                 }
@@ -1887,12 +1984,13 @@ class LedgersController extends Controller
 
             // Build the response
             $data = $personnel->map(function ($person) use (
-                $entries, $rests, $absences, $teamAssignments, $fieldIds, $checkDateRange,
+                $entries, $rests, $absences, $hospitals, $teamAssignments, $fieldIds, $checkDateRange,
                 $daysInMonth, $startDate, $today
             ) {
                 $personEntries = $entries->get($person->id) ?: collect();
                 $personRests = $rests->get($person->id) ?: collect();
                 $personAbsences = $absences->get($person->id) ?: collect();
+                $personHospitals = $hospitals->get($person->id) ?: collect();
                 $personTeams = $teamAssignments->get($person->id) ?: collect();
 
                 $days = [];
@@ -1905,7 +2003,7 @@ class LedgersController extends Controller
                     foreach ($personTeams as $team) {
                         $tStart = $team->start_date ? substr($team->start_date, 0, 10) : null;
                         $tEnd = $team->end_date ? substr($team->end_date, 0, 10) : null;
-                        if ((!$tStart || $tStart <= $date) && (!$tEnd || $tEnd >= $date)) {
+                        if ((!$tStart || $tStart <= $date) && (!$tEnd || $tEnd > $date)) {
                             $isInActiveTeam = true;
                             break;
                         }
@@ -1916,23 +2014,59 @@ class LedgersController extends Controller
                         $status = 'فرق';
                     } elseif ($checkDateRange($personEntries, 'absent-personnel-ledger', $fieldIds['absF'], $fieldIds['absT'], $date)) {
                         $status = 'منقطع';
-                    } elseif ($checkDateRange($personEntries, 'suspended-personnel-ledger', $fieldIds['susF'], $fieldIds['susT'], $date)) {
-                        $status = 'إيقاف';
-                    } elseif ($checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date)) {
-                        $status = 'مستشفى';
-                    } elseif ($checkDateRange($personEntries, 'internal-delegation-ledger', $fieldIds['intDegF'], $fieldIds['intDegT'], $date)
-                        || $checkDateRange($personEntries, 'external-delegation-ledger', $fieldIds['extDegF'], $fieldIds['extDegT'], $date)
-                        || $checkDateRange($personEntries, 'foreign-ministry-secondment-ledger', $fieldIds['forMinF'], $fieldIds['forMinT'], $date)) {
-                        $status = 'ندب';
-                    } elseif ($checkDateRange($personEntries, 'annual-leave-ledger', $fieldIds['annF'], $fieldIds['annT'], $date)
-                        || $checkDateRange($personEntries, 'emergency-leave-ledger', $fieldIds['emgF'], $fieldIds['emgT'], $date)
-                        || $checkDateRange($personEntries, 'sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], $date)
-                        || $checkDateRange($personEntries, 'special-leave-ledger', $fieldIds['spcF'], $fieldIds['spcT'], $date)) {
-                        $status = 'ج';
-                    } elseif ($checkDateRange($personEntries, 'internal-mission-ledger', $fieldIds['intMisF'], $fieldIds['intMisT'], $date)
-                        || $checkDateRange($personEntries, 'external-mission-ledger', $fieldIds['extMisF'], $fieldIds['extMisT'], $date)
-                        || $checkDateRange($personEntries, 'peacekeeping-mission-ledger', $fieldIds['pkMisF'], $fieldIds['pkMisT'], $date)) {
-                        $status = 'م';
+                    } else {
+                        // Check suspension: person is suspended if they have a non-archived entry
+                        // where returnToWorkDate is null or hasn't passed yet
+                        $isSuspended = false;
+                        foreach ($personEntries as $entry) {
+                            if ($entry->ledger_id !== 'suspended-personnel-ledger') continue;
+                            if ($entry->is_archived) continue;
+                            $retVal = $entry->values->where('field_id', $fieldIds['susT'])->first();
+                            $returnDate = $retVal && $retVal->value_date ? $retVal->value_date->format('Y-m-d') : null;
+                            // Also check extension period
+                            $extF = $entry->values->where('field_id', $fieldIds['susExtF'])->first();
+                            $extT = $entry->values->where('field_id', $fieldIds['susExtT'])->first();
+                            $extFrom = $extF && $extF->value_date ? $extF->value_date->format('Y-m-d') : null;
+                            $extTo = $extT && $extT->value_date ? $extT->value_date->format('Y-m-d') : null;
+                            $inExtension = $extFrom && $extTo && $extFrom <= $date && $extTo >= $date;
+                            if ($inExtension || $returnDate === null || $returnDate >= $date) {
+                                $isSuspended = true;
+                                break;
+                            }
+                        }
+                        if ($isSuspended) $status = 'إيقاف';
+                    }
+
+                    if ($status === 'حاضر' || $status === '') { // Only continue checks if not already determined as higher priority
+                        // Check specific Hospital module (this is different from Sick Leave)
+                        $inHospital = false;
+                        foreach ($personHospitals as $h) {
+                            $hStart = $h->start_date ? $h->start_date->format('Y-m-d') : null;
+                            $hEnd = $h->end_date ? $h->end_date->format('Y-m-d') : null;
+                            if ($hStart && $hStart <= $date && ($hEnd === null || $hEnd > $date)) {
+                                $inHospital = true;
+                                break;
+                            }
+                        }
+
+                        if ($inHospital) {
+                            $status = 'مستشفى';
+                        } elseif ($checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date)) {
+                            $status = 'اجازه مرضي';
+                        } elseif ($checkDateRange($personEntries, 'internal-delegation-ledger', $fieldIds['intDegF'], $fieldIds['intDegT'], $date)
+                            || $checkDateRange($personEntries, 'external-delegation-ledger', $fieldIds['extDegF'], $fieldIds['extDegT'], $date)
+                            || $checkDateRange($personEntries, 'foreign-ministry-secondment-ledger', $fieldIds['forMinF'], $fieldIds['forMinT'], $date)) {
+                            $status = 'ندب';
+                        } elseif ($checkDateRange($personEntries, 'annual-leave-ledger', $fieldIds['annF'], $fieldIds['annT'], $date)
+                            || $checkDateRange($personEntries, 'emergency-leave-ledger', $fieldIds['emgF'], $fieldIds['emgT'], $date)
+                            || $checkDateRange($personEntries, 'sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], $date)
+                            || $checkDateRange($personEntries, 'special-leave-ledger', $fieldIds['spcF'], $fieldIds['spcT'], $date)) {
+                            $status = 'ج';
+                        } elseif ($checkDateRange($personEntries, 'internal-mission-ledger', $fieldIds['intMisF'], $fieldIds['intMisT'], $date)
+                            || $checkDateRange($personEntries, 'external-mission-ledger', $fieldIds['extMisF'], $fieldIds['extMisT'], $date)
+                            || $checkDateRange($personEntries, 'peacekeeping-mission-ledger', $fieldIds['pkMisF'], $fieldIds['pkMisT'], $date)) {
+                            $status = 'م';
+                        }
                     }
 
                     // Check daily absences (not from ledger)
@@ -1952,7 +2086,7 @@ class LedgersController extends Controller
                         foreach ($personRests as $rest) {
                             $rFrom = $rest->from_date ? $rest->from_date->format('Y-m-d') : null;
                             $rTo = $rest->to_date ? $rest->to_date->format('Y-m-d') : null;
-                            if ($rFrom && $rFrom <= $date && $rTo && $rTo >= $date) {
+                            if ($rFrom && $rFrom <= $date && ($rTo === null || $rTo >= $date)) {
                                 $status = 'ر';
                                 break;
                             }
@@ -1979,6 +2113,199 @@ class LedgersController extends Controller
         } catch (\Exception $e) {
             \Log::error('Ledger43 error: ' . $e->getMessage());
             return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    public function ledger43DailySummary(Request $request)
+    {
+        try {
+            $date = $request->input('date', date('Y-m-d'));
+            $defaultDept = Department::where('default', true)->first();
+            if (!$defaultDept) return response()->json(['success' => false, 'message' => 'no default department']);
+
+            // 1. Get all sub-departments for hierarchy
+            $subDepartments = SubDepartment::where('department_id', $defaultDept->id)
+                ->orderBy('parent_id')
+                ->orderBy('name')
+                ->get();
+
+            // 2. Fetch all personnel with basic data
+            $personnel = Personnel::where('department_id', $defaultDept->id)
+                ->get(['id', 'name', 'sub_department_id']);
+            $personnelIds = $personnel->pluck('id')->toArray();
+
+            // 3. Pre-fetch all necessary data for the date (Ledgers, Rests, Absences, Teams)
+            $relevantLedgers = [
+                'annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger',
+                'absent-personnel-ledger', 'suspended-personnel-ledger', 'disease-reporting-ledger',
+                'internal-mission-ledger', 'external-mission-ledger', 'peacekeeping-mission-ledger',
+                'internal-delegation-ledger', 'external-delegation-ledger', 'foreign-ministry-secondment-ledger'
+            ];
+
+            // Map field IDs
+            $f = function($l, $k) { return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
+            $fieldIds = [
+                'annF' => $f('annual-leave-ledger', 'fromDate'), 'annT' => $f('annual-leave-ledger', 'toDate'),
+                'emgF' => $f('emergency-leave-ledger', 'fromDate'), 'emgT' => $f('emergency-leave-ledger', 'toDate'),
+                'sckF' => $f('sick-leave-ledger', 'fromDate'), 'sckT' => $f('sick-leave-ledger', 'toDate'),
+                'spcF' => $f('special-leave-ledger', 'durationFrom'), 'spcT' => $f('special-leave-ledger', 'durationTo'),
+                'absF' => $f('absent-personnel-ledger', 'absenceDate'), 'absT' => $f('absent-personnel-ledger', 'returnDate'),
+                'susF' => $f('suspended-personnel-ledger', 'appointmentDate'), 'susT' => $f('suspended-personnel-ledger', 'returnToWorkDate'),
+                'susExtF' => $f('suspended-personnel-ledger', 'suspensionExtensionFrom'), 'susExtT' => $f('suspended-personnel-ledger', 'suspensionExtensionTo'),
+                'disF' => $f('disease-reporting-ledger', 'diseaseReportingDate'), 'disT' => $f('disease-reporting-ledger', 'returnToWorkDate'),
+                'intMisF' => $f('internal-mission-ledger', 'travelDate'), 'intMisT' => $f('internal-mission-ledger', 'returnDate'),
+                'extMisF' => $f('external-mission-ledger', 'travelDate'), 'extMisT' => $f('external-mission-ledger', 'returnDate'),
+                'pkMisF' => $f('peacekeeping-mission-ledger', 'travelDate'), 'pkMisT' => $f('peacekeeping-mission-ledger', 'returnDate'),
+                'intDegF' => $f('internal-delegation-ledger', 'delegationFrom'), 'intDegT' => $f('internal-delegation-ledger', 'delegationTo'),
+                'extDegF' => $f('external-delegation-ledger', 'delegationFrom'), 'extDegT' => $f('external-delegation-ledger', 'delegationTo'),
+                'forMinF' => $f('foreign-ministry-secondment-ledger', 'secondmentStartDate'), 'forMinT' => $f('foreign-ministry-secondment-ledger', 'secondmentEndDate'),
+            ];
+
+            // Get all entries matching these personnel in these ledgers
+            $entries = LedgerEntry::whereIn('person_id', $personnelIds)
+                ->whereIn('ledger_id', $relevantLedgers)
+                ->where('is_archived', false)
+                ->with('values')
+                ->get()
+                ->groupBy('person_id');
+
+            $rests = DB::table('rests')
+                ->where('from_date', '<=', $date)
+                ->where(function($q) use ($date) {
+                    $q->whereNull('to_date')->orWhere('to_date', '>=', $date);
+                })
+                ->pluck('personnel_id')->toArray();
+
+            $absences = DB::table('absences')
+                ->where('date', $date)
+                ->pluck('personnel_id')->toArray();
+
+            $teamAssignments = DB::table('team_personnel')
+                ->join('teams', 'team_personnel.team_id', '=', 'teams.id')
+                ->where('teams.status', 'active')
+                ->where(function ($q) use ($date) {
+                    $q->whereNull('teams.start_date')->orWhere('teams.start_date', '<=', $date);
+                })
+                ->where(function ($q) use ($date) {
+                    $q->whereNull('teams.end_date')->orWhere('teams.end_date', '>', $date);
+                })
+                ->pluck('team_personnel.personnel_id')->toArray();
+
+            $hospitalsByDay = DB::table('hospitals')
+                ->where('start_date', '<=', $date)
+                ->where(function($q) use ($date) {
+                    $q->whereNull('end_date')->orWhere('end_date', '>', $date);
+                })
+                ->pluck('personnel_id')->toArray();
+
+            // 4. Process Status per person
+            $statsBySubDept = [];
+            foreach ($personnel as $person) {
+                $subId = $person->sub_department_id ?: 0;
+                if (!isset($statsBySubDept[$subId])) {
+                    $statsBySubDept[$subId] = [
+                        'force' => 0, 'annual' => 0, 'emergency' => 0, 'sick' => 0, 'rest' => 0,
+                        'absent' => 0, 'suspended' => 0, 'hospital' => 0, 'intMis' => 0, 'extMis' => 0,
+                        'pkMis' => 0, 'intDeg' => 0, 'extDeg' => 0, 'forMin' => 0, 'team' => 0, 'outside' => 0, 'net' => 0
+                    ];
+                }
+                
+                $statsBySubDept[$subId]['force']++;
+                $pEntries = $entries->get($person->id) ?: collect();
+                $isOutside = false;
+
+                $check = function($lid, $fidFrom, $fidTo, $inclusive = false) use ($pEntries, $date) {
+                    if (!$fidFrom || !$fidTo) return false;
+                    foreach ($pEntries as $e) {
+                        if ($e->ledger_id !== $lid) continue;
+                        $vF = $e->values->where('field_id', $fidFrom)->first();
+                        $vT = $e->values->where('field_id', $fidTo)->first();
+                        $f = $vF ? ($vF->value_date ? $vF->value_date->format('Y-m-d') : null) : null;
+                        $t = $vT ? ($vT->value_date ? $vT->value_date->format('Y-m-d') : null) : null;
+                        if ($inclusive) {
+                            if ($f && $f <= $date && (!$t || $t >= $date)) return true;
+                        } else {
+                            if ($f && $f <= $date && (!$t || $t > $date)) return true;
+                        }
+                    }
+                    return false;
+                };
+
+                // Priority Check
+                if (in_array($person->id, $teamAssignments)) {
+                    $statsBySubDept[$subId]['team']++; $isOutside = true;
+                } elseif ($check('absent-personnel-ledger', $fieldIds['absF'], $fieldIds['absT'], true)) {
+                    $statsBySubDept[$subId]['absent']++; $isOutside = true;
+                } else {
+                    // Check suspension: non-archived entry where returnToWorkDate is null or hasn't passed
+                    $isSuspended = false;
+                    foreach ($pEntries as $e) {
+                        if ($e->ledger_id !== 'suspended-personnel-ledger') continue;
+                        if ($e->is_archived) continue;
+                        $retVal = $e->values->where('field_id', $fieldIds['susT'])->first();
+                        $returnDate = $retVal && $retVal->value_date ? $retVal->value_date->format('Y-m-d') : null;
+                        $extF2 = $e->values->where('field_id', $fieldIds['susExtF'])->first();
+                        $extT2 = $e->values->where('field_id', $fieldIds['susExtT'])->first();
+                        $extFrom2 = $extF2 && $extF2->value_date ? $extF2->value_date->format('Y-m-d') : null;
+                        $extTo2 = $extT2 && $extT2->value_date ? $extT2->value_date->format('Y-m-d') : null;
+                        $inExt = $extFrom2 && $extTo2 && $extFrom2 <= $date && $extTo2 >= $date;
+                        if ($inExt || $returnDate === null || $returnDate >= $date) {
+                            $isSuspended = true; break;
+                        }
+                    }
+
+                    if ($isSuspended) {
+                        $statsBySubDept[$subId]['suspended']++; $isOutside = true;
+                    } elseif ($check('sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], true) || $check('disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], true)) {
+                        $statsBySubDept[$subId]['sick']++; $isOutside = true;
+                    } elseif (in_array($person->id, $hospitalsByDay)) {
+                        $statsBySubDept[$subId]['hospital']++; $isOutside = true;
+                    } elseif ($check('annual-leave-ledger', $fieldIds['annF'], $fieldIds['annT'], true)) {
+                        $statsBySubDept[$subId]['annual']++; $isOutside = true;
+                    } elseif ($check('emergency-leave-ledger', $fieldIds['emgF'], $fieldIds['emgT'], false)) {
+                        $statsBySubDept[$subId]['emergency']++; $isOutside = true;
+                    } elseif ($check('special-leave-ledger', $fieldIds['spcF'], $fieldIds['spcT'], true)) {
+                        $statsBySubDept[$subId]['annual']++; $isOutside = true;
+                    } elseif ($check('internal-mission-ledger', $fieldIds['intMisF'], $fieldIds['intMisT'], false)) {
+                        $statsBySubDept[$subId]['intMis']++; $isOutside = true;
+                    } elseif ($check('external-mission-ledger', $fieldIds['extMisF'], $fieldIds['extMisT'], false)) {
+                        $statsBySubDept[$subId]['extMis']++; $isOutside = true;
+                    } elseif ($check('peacekeeping-mission-ledger', $fieldIds['pkMisF'], $fieldIds['pkMisT'], false)) {
+                        $statsBySubDept[$subId]['pkMis']++; $isOutside = true;
+                    } elseif ($check('internal-delegation-ledger', $fieldIds['intDegF'], $fieldIds['intDegT'], true)) {
+                        $statsBySubDept[$subId]['intDeg']++; $isOutside = true;
+                    } elseif ($check('external-delegation-ledger', $fieldIds['extDegF'], $fieldIds['extDegT'], true)) {
+                        $statsBySubDept[$subId]['extDeg']++; $isOutside = true;
+                    } elseif ($check('foreign-ministry-secondment-ledger', $fieldIds['forMinF'], $fieldIds['forMinT'], true)) {
+                        $statsBySubDept[$subId]['forMin']++; $isOutside = true;
+                    } elseif (in_array($person->id, $absences)) {
+                        $statsBySubDept[$subId]['absent']++; $isOutside = true;
+                    } else {
+                        // Check Rests
+                        $isActiveRest = false;
+                        foreach ($rests as $pId) if ($pId == $person->id) { $isActiveRest = true; break; }
+                        if ($isActiveRest) {
+                            $statsBySubDept[$subId]['rest']++; $isOutside = true;
+                        }
+                    }
+                }
+
+                if ($isOutside) {
+                    $statsBySubDept[$subId]['outside']++;
+                } else {
+                    $statsBySubDept[$subId]['net']++;
+                }
+            }
+
+            return response()->json([
+                'success' => true,
+                'date' => $date,
+                'sub_departments' => $subDepartments,
+                'stats' => $statsBySubDept
+            ]);
+        } catch (\Exception $e) {
+            \Log::error('Ledger43DailySummary error: ' . $e->getMessage());
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }
     }
 }

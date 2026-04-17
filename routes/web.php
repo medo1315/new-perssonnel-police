@@ -22,6 +22,8 @@ use App\Http\Controllers\CourseTypeController;
 use App\Http\Controllers\RestController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\AbsenceController;
+use App\Http\Controllers\HospitalController;
+
 Route::get('/', function () {
     return redirect()->route('dashboard');
 })->name('home');
@@ -64,6 +66,15 @@ Route::middleware(['auth'])->group(function () {
             Route::put('/absences/{absence}', 'update')->name('absences.update')->middleware('permission:edit-absences');
             Route::delete('/absences/{absence}', 'destroy')->name('absences.destroy')->middleware('permission:delete-absences');
         });
+        // Hospitals
+        Route::controller(HospitalController::class)->group(function () {
+            Route::get('/hospitals', 'index')->name('hospitals.index')->middleware('permission:view-absences');
+            Route::get('/hospitals/search-personnel', 'searchPersonnel')->name('hospitals.personnel-search')->middleware('permission:view-absences');
+            Route::post('/hospitals', 'store')->name('hospitals.store')->middleware('permission:add-absences');
+            Route::put('/hospitals/{hospital}', 'update')->name('hospitals.update')->middleware('permission:edit-absences');
+            Route::delete('/hospitals/{hospital}', 'destroy')->name('hospitals.destroy')->middleware('permission:delete-absences');
+        });
+
 
         // Missions
         Route::get('missions', function() {
@@ -207,6 +218,7 @@ Route::middleware(['auth'])->group(function () {
                 Route::get('incentive-bonuses-data', [LedgersController::class, 'incentiveBonusesReportData'])->name('reports.incentive.data');
                 Route::get('medical-active-data', [LedgersController::class, 'medicalActiveReportData'])->name('reports.medical.data');
                 Route::get('ledger-43-data', [LedgersController::class, 'ledger43Data'])->name('reports.ledger43.data');
+                Route::get('ledger-43-daily-summary', [LedgersController::class, 'ledger43DailySummary'])->name('reports.ledger43.daily-summary');
             });
         });
         

@@ -19,7 +19,7 @@ class RestController extends Controller
         $today = now()->toDateString();
         $defaultDepartment = Department::with([
             'subDepartments' => fn ($query) => $query
-                ->select('id', 'name', 'department_id')
+                ->select('id', 'name', 'department_id', 'parent_id')
                 ->orderBy('name'),
         ])
             ->where('default', true)
@@ -61,6 +61,7 @@ class RestController extends Controller
                     ->map(fn ($subDepartment) => [
                         'id' => $subDepartment->id,
                         'name' => $subDepartment->name,
+                        'parent_id' => $subDepartment->parent_id,
                     ])
                     ->values()
                 : [],
@@ -96,10 +97,11 @@ class RestController extends Controller
         }
 
         $pattern = ArabicHelper::getRegexPattern($search);
+        $subDeptIds = \App\Models\SubDepartment::getRecursiveIds((int)$validated['sub_department_id']);
 
         $personnel = Personnel::with(['rank:id,title', 'subDepartment:id,name'])
             ->where('department_id', $defaultDepartment->id)
-            ->where('sub_department_id', $validated['sub_department_id'])
+            ->whereIn('sub_department_id', $subDeptIds)
             ->where(function ($query) use ($pattern, $search) {
                 ArabicHelper::wrapSearchQuery($query, 'name', $search);
                 $query->orWhere('police_number', 'like', '%' . $search . '%')

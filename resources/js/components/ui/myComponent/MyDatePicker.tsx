@@ -134,28 +134,39 @@ const toLatinNumerals = (str: string) => {
 const parseLocalDate = (dateStr: string) => {
     if (!dateStr) return undefined;
 
-    let cleanDateStr = dateStr;
+    let year, month, day;
+
+    // If it's a full ISO string from Laravel (contains T)
     if (dateStr.includes('T')) {
-        cleanDateStr = dateStr.split('T')[0];
-    } else if (dateStr.includes(' ')) {
-        cleanDateStr = dateStr.split(' ')[0];
+        const d = new Date(dateStr);
+        if (isValid(d)) {
+            year = d.getFullYear();
+            month = d.getMonth();
+            day = d.getDate();
+        }
     }
 
-    let year, month, day;
-    const matchYMD = cleanDateStr.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-    const matchDMY = cleanDateStr.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (!year) {
+        let cleanDateStr = dateStr;
+        if (dateStr.includes(' ')) {
+            cleanDateStr = dateStr.split(' ')[0];
+        }
 
-    if (matchYMD) {
-        year = parseInt(matchYMD[1], 10);
-        month = parseInt(matchYMD[2], 10) - 1;
-        day = parseInt(matchYMD[3], 10);
-    } else if (matchDMY) {
-        day = parseInt(matchDMY[1], 10);
-        month = parseInt(matchDMY[2], 10) - 1;
-        year = parseInt(matchDMY[3], 10);
-    } else {
-        // Enforce full date presence. Avoid aggressive fallback parsing of partial dates like "2026".
-        return undefined;
+        const matchYMD = cleanDateStr.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        const matchDMY = cleanDateStr.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+
+        if (matchYMD) {
+            year = parseInt(matchYMD[1], 10);
+            month = parseInt(matchYMD[2], 10) - 1;
+            day = parseInt(matchYMD[3], 10);
+        } else if (matchDMY) {
+            day = parseInt(matchDMY[1], 10);
+            month = parseInt(matchDMY[2], 10) - 1;
+            year = parseInt(matchDMY[3], 10);
+        } else {
+            // Enforce full date presence. Avoid aggressive fallback parsing of partial dates like "2026".
+            return undefined;
+        }
     }
 
     const date = new Date(year, month, day, 12, 0, 0);

@@ -19,7 +19,7 @@ class AbsenceController extends Controller
         $today = now()->toDateString();
         $defaultDepartment = Department::with([
             'subDepartments' => fn ($query) => $query
-                ->select('id', 'name', 'department_id')
+                ->select('id', 'name', 'department_id', 'parent_id')
                 ->orderBy('name'),
         ])
             ->where('default', true)
@@ -60,6 +60,7 @@ class AbsenceController extends Controller
                     ->map(fn ($subDepartment) => [
                         'id' => $subDepartment->id,
                         'name' => $subDepartment->name,
+                        'parent_id' => $subDepartment->parent_id,
                     ])
                     ->values()
                 : [],
@@ -96,9 +97,12 @@ class AbsenceController extends Controller
 
         $pattern = ArabicHelper::getRegexPattern($search);
 
+        $subDeptId = $validated['sub_department_id'];
+        $subDeptIds = \App\Models\SubDepartment::getRecursiveIds((int)$subDeptId);
+
         $personnel = Personnel::with(['rank:id,title', 'subDepartment:id,name'])
             ->where('department_id', $defaultDepartment->id)
-            ->where('sub_department_id', $validated['sub_department_id'])
+            ->whereIn('sub_department_id', $subDeptIds)
             ->where(function ($query) use ($pattern, $search) {
                 ArabicHelper::wrapSearchQuery($query, 'name', $search);
                 $query->orWhere('police_number', 'like', '%' . $search . '%')

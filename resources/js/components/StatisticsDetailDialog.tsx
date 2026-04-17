@@ -209,8 +209,8 @@ export function StatisticsDetailDialog({ isOpen, onClose, category, label }: Sta
         'external_secondment': route('secondments.index'),
         'foreign_secondment': route('secondments.index'),
         'teams': route('teams.index'),
-        'absent': route('ledgers.view', 'absent-personnel-ledger'),
-        'hospital': route('ledgers.view', 'disease-reporting-ledger'),
+        'absent': route('absences.index'),
+        'hospital': route('hospitals.index'),
         'suspension': route('ledgers.view', 'suspended-personnel-ledger'),
         'actual_present': route('persons.index'),
     };

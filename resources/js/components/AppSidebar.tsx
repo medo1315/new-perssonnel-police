@@ -83,7 +83,7 @@ export function AppSidebar() {
         const timer = setTimeout(() => {
             const activeItem = document.getElementById('active-sidebar-item');
             if (activeItem) {
-                activeItem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                activeItem.scrollIntoView({ behavior: 'auto', block: 'center' });
             }
         }, 100);
         return () => clearTimeout(timer);
@@ -128,6 +128,7 @@ export function AppSidebar() {
     const ledger43MenuItems = [
         { routeName: 'reports.ledger43', href: route('reports.ledger43'), label: 'دفتر ٤٣', icon: ClipboardList, permission: 'view-ledgers' },
         { routeName: 'absences.index', href: route('absences.index'), label: 'الغياب', icon: UserX, permission: 'view-absences' },
+        { routeName: 'hospitals.index', href: route('hospitals.index'), label: 'المستشفى', icon: Stethoscope, permission: 'view-absences' },
         { routeName: 'rests.index', href: route('rests.index'), label: 'الراحات', icon: Clock, permission: 'view-rests' },
     ];
 

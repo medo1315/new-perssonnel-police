@@ -257,8 +257,30 @@ export default function SubDepartmentDetail({
 
     const handleBack = () => {
         const urlParams = new URLSearchParams(window.location.search);
+        
+        // إذا كان قادماً من لوحة التحكم، يرجع إليها
+        const from = urlParams.get('from');
+        if (from === 'dashboard') {
+            router.visit(route('dashboard'));
+            return;
+        }
+
         const fromExpanded = urlParams.get('from_expanded');
-        const expanded = fromExpanded || String(subDepartment.department_id);
+        
+        // إذا كان هناك جهة محددة للرجوع إليها في صفحة التوزيع
+        if (fromExpanded) {
+            router.visit(route('departments.index', { expanded: fromExpanded }));
+            return;
+        }
+
+        // إذا كان لديه تاريخ في المتصفح، يرجع خطوة للخلف
+        if (window.history.length > 1) {
+            window.history.back();
+            return;
+        }
+
+        // الحالات الأخرى يرجع لصفحة الجهات كافتراضي
+        const expanded = String(subDepartment.department_id);
         router.visit(route('departments.index', { expanded }));
     };
 
@@ -333,12 +355,12 @@ export default function SubDepartmentDetail({
         <DashboardLayout>
             <div className="space-y-4 sm:space-y-5 md:space-y-6" dir="rtl">
                 <PageGradientHeader
-                    title={`قوة ${subDepartment.name}`}
-                    description={`عرض الأفراد والبيانات التفصيلية لجهة ${subDepartment.name}`}
+                    title={`قوة ${toArabicNumerals(subDepartment.name)}`}
+                    description={`عرض الأفراد والبيانات التفصيلية لجهة ${toArabicNumerals(subDepartment.name)}`}
                 >
                     <div className="flex w-full items-center justify-between gap-6 text-right">
                         <div className="text-right flex-1">
-                            <h1 className="text-3xl text-white">قوة {subDepartment.name}</h1>
+                            <h1 className="text-3xl text-white">قوة {toArabicNumerals(subDepartment.name)}</h1>
                             <p className="text-lg text-blue-100 dark:text-blue-200">
                                 {subDepartment.department?.name}
                             </p>
@@ -356,19 +378,30 @@ export default function SubDepartmentDetail({
                             {internalSections.map((section) => (
                                 <Card
                                     key={section.id}
-                                    className="border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md transition-all duration-300 cursor-pointer overflow-hidden group"
+                                    className={`border transition-all duration-300 cursor-pointer overflow-hidden group ${
+                                        subDepartmentFilter === String(section.id) 
+                                        ? 'border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/30' 
+                                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md'
+                                    }`}
                                     onClick={() => {
                                         setSubDepartmentFilter(String(section.id));
-                                        setShowFilter(true);
                                     }}
                                 >
                                     <div className="p-4 flex items-center justify-between gap-3">
                                         <div className="text-right flex-1 truncate">
-                                            <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 transition-colors truncate">
-                                                {section.name}
+                                            <h3 className={`text-sm font-bold transition-colors truncate ${
+                                                subDepartmentFilter === String(section.id)
+                                                ? 'text-blue-700'
+                                                : 'text-slate-800 dark:text-slate-100 group-hover:text-blue-600'
+                                            }`}>
+                                                {toArabicNumerals(section.name)}
                                             </h3>
                                         </div>
-                                        <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 px-3 py-1 rounded-full text-sm font-mono font-bold">
+                                        <div className={`px-3 py-1 rounded-full text-sm font-mono font-bold transition-colors ${
+                                            subDepartmentFilter === String(section.id)
+                                            ? 'bg-blue-600 text-white'
+                                            : 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400'
+                                        }`}>
                                             {toArabicNumerals(section.count)}
                                         </div>
                                     </div>
@@ -459,6 +492,34 @@ export default function SubDepartmentDetail({
                                 </div>
                             </div>
                         )}
+
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
+                            <div className="flex flex-wrap items-center gap-2 mb-2 w-full">
+                                {internalSections.length > 0 && (
+                                    <>
+                                        <Button
+                                            variant={subDepartmentFilter === String(subDepartment.id) ? "default" : "outline"}
+                                            size="sm"
+                                            onClick={() => setSubDepartmentFilter(String(subDepartment.id))}
+                                            className={`rounded-xl px-4 py-2 h-9 font-bold transition-all ${subDepartmentFilter === String(subDepartment.id) ? 'bg-blue-600 hover:bg-blue-700 shadow-md' : 'hover:bg-blue-50 hover:text-blue-600'}`}
+                                        >
+                                            الكل
+                                        </Button>
+                                        {internalSections.map((section) => (
+                                            <Button
+                                                key={section.id}
+                                                variant={subDepartmentFilter === String(section.id) ? "default" : "outline"}
+                                                size="sm"
+                                                onClick={() => setSubDepartmentFilter(String(section.id))}
+                                                className={`rounded-xl px-4 py-2 h-9 font-bold transition-all ${subDepartmentFilter === String(section.id) ? 'bg-blue-600 hover:bg-blue-700 shadow-md' : 'hover:bg-blue-50 hover:text-blue-600'}`}
+                                            >
+                                                {toArabicNumerals(section.name)} ({toArabicNumerals(section.count)})
+                                            </Button>
+                                        ))}
+                                    </>
+                                )}
+                            </div>
+                        </div>
 
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
                             <div className="flex gap-4 w-full">
@@ -638,9 +699,9 @@ export default function SubDepartmentDetail({
                                     type: 'GET',
                                     data: (d: any) => {
                                         d.rank_id = filtersRef.current.rank;
-                                        d.sub_department_id = subDepartmentFilter || filtersRef.current.sub_department;
+                                        d.sub_department_id = filtersRef.current.sub_department;
                                         d.department_id = filtersRef.current.department;
-                                        d.governorate_id = governorateFilter || filtersRef.current.governorate;
+                                        d.governorate_id = filtersRef.current.governorate;
                                         d.search = { value: filtersRef.current.search, regex: false };
                                         if (filtersRef.current.status) d.status = filtersRef.current.status;
                                         return d;

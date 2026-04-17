@@ -472,7 +472,7 @@ export default function SecondmentsIndex() {
 
     useEffect(() => {
         refreshCounts();
-    }, []);
+    }, [countMode]);
 
     // قراءة التاب من الـ URL عند تحميل الصفحة
     useEffect(() => {
@@ -488,13 +488,17 @@ export default function SecondmentsIndex() {
         if (countMode === 'all') {
             return totalCounts[ledgerId] ?? 0;
         }
+        
         if (!statistics) return 0;
-        const map: Record<string, number> = {
-            'internal-delegation-ledger': statistics.internal_secondment,
-            'external-delegation-ledger': statistics.external_secondment,
-            'foreign-ministry-secondment-ledger': statistics.foreign_secondment,
+
+        const ledgerToStatMap: Record<string, keyof PersonnelStatistics> = {
+            'internal-delegation-ledger': 'internal_secondment',
+            'external-delegation-ledger': 'external_secondment',
+            'foreign-ministry-secondment-ledger': 'foreign_secondment',
         };
-        return map[ledgerId] ?? 0;
+
+        const statKey = ledgerToStatMap[ledgerId];
+        return statKey ? (statistics[statKey] as number) : 0;
     };
 
     // الاستماع لزر Backspace وتحديث التابة من ה URL

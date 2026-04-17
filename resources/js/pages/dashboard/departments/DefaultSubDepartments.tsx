@@ -62,7 +62,11 @@ export default function DefaultSubDepartments() {
                             <Card
                                 key={sub.id}
                                 className="cursor-pointer hover:shadow-xl transition-all duration-300 hover:-translate-y-1 border-2 shadow-lg bg-white dark:bg-slate-800"
-                                onClick={() => router.visit(route('sub-department.show', { id: sub.id }))}
+                                onClick={() => {
+                                    const urlParams = new URLSearchParams(window.location.search);
+                                    const from = urlParams.get('from');
+                                    router.visit(route('sub-department.show', { id: sub.id, from }));
+                                }}
                             >
                                 <CardContent className="p-6">
                                     <div className="flex flex-col items-center text-center gap-4">

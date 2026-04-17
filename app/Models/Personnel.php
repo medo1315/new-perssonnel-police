@@ -71,13 +71,13 @@ class Personnel extends Model
     ];
 
     protected $casts = [
-        'birth_date' => 'date',
-        'hire_date' => 'date',
-        'confirmation_decision_date' => 'date',
-        'confirmation_date_after_extension' => 'date',
-        'trustees_appointment' => 'date',
-        'trustees_confirmation_date' => 'date',
-        'trustees_confirmation_after_extension' => 'date',
+        'birth_date' => 'date:Y-m-d',
+        'hire_date' => 'date:Y-m-d',
+        'confirmation_decision_date' => 'date:Y-m-d',
+        'confirmation_date_after_extension' => 'date:Y-m-d',
+        'trustees_appointment' => 'date:Y-m-d',
+        'trustees_confirmation_date' => 'date:Y-m-d',
+        'trustees_confirmation_after_extension' => 'date:Y-m-d',
         'officer_candidate_nominee' => 'boolean',
         'first_extension' => 'boolean',
         'second_extension' => 'boolean',
@@ -87,10 +87,10 @@ class Personnel extends Model
         'children_count' => 'integer',
         'seniority_graduation_year' => 'integer',
         'trustees_seniority_graduation_year' => 'integer',
-        'license_start_date' => 'date',
-        'license_expiry_date' => 'date',
+        'license_start_date' => 'date:Y-m-d',
+        'license_expiry_date' => 'date:Y-m-d',
         'is_driver' => 'boolean',
-        'last_promotion_date' => 'date',
+        'last_promotion_date' => 'date:Y-m-d',
     ];
 
     public function getActivitylogOptions(): LogOptions

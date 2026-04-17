@@ -23,7 +23,6 @@ class DepartmentsFromExcelSeeder extends Seeder
             'المعهد',
             'الاشغال',
             'الاتصال',
-            'السجن',
             'المطبخ',
             'المالية',
             'ش.إدارية',

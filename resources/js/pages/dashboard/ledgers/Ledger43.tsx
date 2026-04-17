@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { toArabicNumerals } from '@/lib/utils';
 import * as XLSX from 'xlsx';
+import { Loader2, Clock } from 'lucide-react';
 
 interface SubDepartment {
     id: number;
@@ -32,16 +33,18 @@ interface PersonnelDay {
 }
 
 const STATUS_COLORS: Record<string, { bg: string; text: string; border: string }> = {
-    'حاضر': { bg: 'linear-gradient(to bottom right, #10b981, #059669)', text: '#ffffff', border: '#047857' }, // emerald
-    'غ':    { bg: 'linear-gradient(to bottom right, #f59e0b, #d97706)', text: '#ffffff', border: '#b45309' }, // amber
-    'ج':    { bg: 'linear-gradient(to bottom right, #f97316, #ea580c)', text: '#ffffff', border: '#c2410c' }, // orange
-    'ر':    { bg: 'linear-gradient(to bottom right, #6366f1, #4f46e5)', text: '#ffffff', border: '#4338ca' }, // indigo
-    'م':    { bg: 'linear-gradient(to bottom right, #14b8a6, #0d9488)', text: '#ffffff', border: '#0f766e' }, // teal
-    'ندب':  { bg: 'linear-gradient(to bottom right, #3b82f6, #2563eb)', text: '#ffffff', border: '#1d4ed8' }, // blue
-    'فرق':  { bg: 'linear-gradient(to bottom right, #8b5cf6, #7c3aed)', text: '#ffffff', border: '#6d28d9' }, // violet
+    'حاضر': { bg: 'linear-gradient(to bottom right, #06885dff, #0c8040ff)', text: '#ffffff', border: '#047857' }, // emerald
+    'غ': { bg: 'linear-gradient(to bottom right, #f59e0b, #ffb026ff)', text: '#ffffff', border: '#e9c41fff' }, // amber
+    'ج': { bg: 'linear-gradient(to bottom right, #f97316, #f96916ff)', text: '#ffffff', border: '#af3607ff' }, // orange
+    'ر': { bg: 'linear-gradient(to bottom right, #6366f1, #281f8aff)', text: '#ffffff', border: '#281f8aff' }, // indigo
+    'م': { bg: 'linear-gradient(to bottom right, #46c2adff, #46c2adff)', text: '#ffffff', border: '#0f766e' }, // teal
+    'ندب': { bg: 'linear-gradient(to bottom right, #3b82f6, #3b82f6)', text: '#ffffff', border: '#1d4ed8' }, // blue
+    'فرق': { bg: 'linear-gradient(to bottom right, #8b5cf6, #633fb9ff)', text: '#ffffff', border: '#6d28d9' }, // violet
     'إيقاف': { bg: 'linear-gradient(to bottom right, #d946ef, #c026d3)', text: '#ffffff', border: '#a21caf' }, // fuchsia
-    'مستشفى': { bg: 'linear-gradient(to bottom right, #ef4444, #dc2626)', text: '#ffffff', border: '#b91c1c' }, // red
+    'اجازه مرضي': { bg: 'linear-gradient(to bottom right, #ef4444, #dc2626)', text: '#ffffff', border: '#b91c1c' }, // red
     'منقطع': { bg: 'linear-gradient(to bottom right, #7f1d1d, #450a0a)', text: '#ffffff', border: '#450a0a' }, // dark red
+    'مستشفى': { bg: 'linear-gradient(to bottom right, #00405eff, #00554eff)', text: '#ffffff', border: '#00554eff' }, // sky blue
+
 };
 
 const STATUS_PRINT_SYMBOLS: Record<string, string> = {
@@ -53,8 +56,10 @@ const STATUS_PRINT_SYMBOLS: Record<string, string> = {
     'ندب': 'ندب',
     'فرق': 'فرق',
     'إيقاف': 'إيقاف',
-    'مستشفى': 'مست',
+    'اجازه مرضي': 'ج.م',
     'منقطع': 'منق',
+    'مستشفى': 'مست',
+
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -66,8 +71,10 @@ const STATUS_LABELS: Record<string, string> = {
     'ندب': 'إنتداب',
     'فرق': 'فرقة',
     'إيقاف': 'موقوف',
-    'مستشفى': 'مستشفى',
+    'اجازه مرضي': 'اجازه مرضي',
     'منقطع': 'منقطع',
+    'مستشفى': 'مستشفى',
+
 };
 
 const ARABIC_MONTHS = [
@@ -78,6 +85,7 @@ const ARABIC_MONTHS = [
 export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
     const [personnel, setPersonnel] = useState<PersonnelDay[]>([]);
     const [loading, setLoading] = useState(false);
+    const [dailyLoading, setDailyLoading] = useState(false);
     const [daysInMonth, setDaysInMonth] = useState(30);
     const [selectedSubDept, setSelectedSubDept] = useState('');
     const [selectedMonth, setSelectedMonth] = useState(() => {
@@ -136,6 +144,354 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
         }
     }, [selectedSubDept, selectedMonth]);
 
+    const handleDailyPreview = async () => {
+        setDailyLoading(true);
+        try {
+            // Default to tomorrow for daily summary
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const todayDate = tomorrow.toISOString().split('T')[0];
+            const response = await fetch(route('reports.ledger43.daily-summary') + '?date=' + todayDate, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'include'
+            });
+            const result = await response.json();
+            if (!result.success) throw new Error(result.message);
+
+            let { sub_departments, stats, date } = result;
+            // Exclude unwanted departments
+            sub_departments = sub_departments.filter((sd: any) => sd.name !== 'ش.إدارية' && sd.name !== 'الوكلاء');
+            const printDate = new Date(date);
+            const dateStr = toArabicNumerals(printDate.getDate()) + ' / ' + toArabicNumerals(printDate.getMonth() + 1) + ' / ' + toArabicNumerals(printDate.getFullYear());
+            const dayName = new Intl.DateTimeFormat('ar-EG', { weekday: 'long' }).format(printDate);
+
+            const printWindow = window.open('', '_blank');
+            if (!printWindow) return;
+
+            // Ordering and Grouping: force specific departments under headers
+            const presidentialIds = [38, 29, 4, 21, 41, 42, 22, 28, 11, 43, 44, 45, 9, 13, 10, 23];
+            const centersIds = [20, 8, 12, 14, 15, 16, 17, 18, 19, 7, 3, 24, 5, 6, 25];
+
+            const nameMapping: Record<string, string> = {
+                '2م': '٢م',
+                '3م': '٣م',
+                'المركز الاول': 'م١',
+                'المركز الثانى': 'م٢',
+                'المركز الثاني': 'م٢',
+                'الأهداف الحيوية': 'الأهداف الحيوية',
+                'المركز الثالث': 'الأهداف الحيوية',
+                'المركز الرابع': 'م٤',
+                'المركز الخامس': 'م٥',
+                'الاشغال': 'الأشغال + المشروعات',
+                'السجن': 'السجن س . د',
+                'إ.\u0627\u0644\u062a\u062f\u0631\u064a\u0628': 'إدارة التدريب'
+            };
+
+            const groups: Record<number, any[]> = {};
+            const roots: any[] = [];
+
+            const getDisplayName = (sd: any) => nameMapping[sd.name] || sd.name;
+
+            // 1. Initialize 'الرئاسة' root
+            const riasRoot = { id: -1, name: 'الرئــــــــــــــــــــــــــــــــاســـــــــــــــــــــــــة', parent_id: null };
+            roots.push(riasRoot);
+            groups[-1] = sub_departments
+                .filter((sd: any) => presidentialIds.includes(sd.id))
+                .sort((a: any, b: any) => presidentialIds.indexOf(a.id) - presidentialIds.indexOf(b.id))
+                .map((sd: any) => ({ ...sd, name: getDisplayName(sd) }));
+
+            // 2. Initialize 'المراكــــــــــــــــــــز والخدمـــــــــــــــــــــــــــــات' root
+            const centersRoot = { id: -2, name: '', parent_id: null };
+            roots.push(centersRoot);
+            groups[-2] = sub_departments
+                .filter((sd: any) => centersIds.includes(sd.id))
+                .sort((a: any, b: any) => centersIds.indexOf(a.id) - centersIds.indexOf(b.id))
+                .map((sd: any) => ({ ...sd, name: getDisplayName(sd) }));
+
+            const processedIds = new Set([...presidentialIds, ...centersIds, 29, 38]);
+
+            // 3. Process other sub-departments
+            sub_departments.forEach((sd: any) => {
+                if (processedIds.has(sd.id)) return;
+                const mappedSd = { ...sd, name: getDisplayName(sd) };
+
+                if (mappedSd.parent_id && !processedIds.has(mappedSd.parent_id)) {
+                    if (!groups[mappedSd.parent_id]) groups[mappedSd.parent_id] = [];
+                    groups[mappedSd.parent_id].push(mappedSd);
+                } else {
+                    roots.push(mappedSd);
+                }
+            });
+
+            let tableRows = '';
+            let grandTotal = {
+                force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0,
+                intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0
+            };
+
+            const renderRow = (sd: any, indent = false, isChild = false, useColspan = false) => {
+                const s = stats[sd.id] || {
+                    force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0,
+                    intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0
+                };
+
+                if (!groups[sd.id]) {
+                    Object.keys(grandTotal).forEach(key => {
+                        (grandTotal as any)[key] += (s as any)[key];
+                    });
+                }
+
+                const formatCell = (val: number) => val === 0 ? '-' : toArabicNumerals(val);
+
+                return `
+                    <tr>
+                        ${useColspan ? `<td colspan="2" style="border:1px solid #000; padding:4px; text-align:right; padding-right:10px; font-weight:bold; white-space:nowrap">${sd.name}</td>` : ''}
+                        ${!isChild && !useColspan ? `<td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold;">-</td>` : ''}
+                        ${!useColspan ? `<td style="border:1px solid #000; padding:4px; text-align:${indent ? 'right' : 'center'}; font-weight:${indent ? 'normal' : 'bold'}; padding-right:${indent ? '10px' : '4px'}; white-space:nowrap">${sd.name}</td>` : ''}
+
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.force)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.annual)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.emergency)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.sick)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.rest)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.absent)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.suspended)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.hospital)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.intMis)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.extMis)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.pkMis)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.intDeg)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.extDeg)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.forMin)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.team)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(s.outside)}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(s.net)}</td>
+                    </tr>
+                `;
+            };
+
+            const formatCell = (val: number) => val === 0 ? '-' : toArabicNumerals(val);
+
+            roots.forEach(root => {
+                const children = groups[root.id] || [];
+                if (children.length > 0 && root.name !== '') {
+                    const subTotal = children.reduce((acc: any, child: any) => {
+                        const s = stats[child.id] || {};
+                        Object.keys(acc).forEach(key => {
+                            acc[key] += (s as any)[key] || 0;
+                        });
+                        return acc;
+                    }, {
+                        force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0,
+                        intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0
+                    });
+
+                    // First child row with the spanned parent cell
+                    const firstChild = children[0];
+                    const fs = stats[firstChild.id] || { force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0, intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0 };
+
+                    if (!groups[firstChild.id]) {
+                        Object.keys(grandTotal).forEach(key => {
+                            (grandTotal as any)[key] += (fs as any)[key];
+                        });
+                    }
+
+                    tableRows += `
+                        <tr>
+                            <td rowspan="${children.length + 1}" style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; writing-mode: vertical-rl; transform: rotate(180deg); background:#fef3c7">${root.name}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:right; padding-right:10px">${firstChild.name}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.force)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.annual)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.emergency)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.sick)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.rest)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.absent)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.suspended)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.hospital)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.intMis)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.extMis)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.pkMis)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.intDeg)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.extDeg)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.forMin)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.team)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(fs.outside)}</td>
+                            <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(fs.net)}</td>
+                        </tr>
+                    `;
+
+                    children.slice(1).forEach(child => {
+                        tableRows += renderRow(child, true, true);
+                    });
+
+                    tableRows += `
+                        <tr style="background:#e5e7eb; font-weight:bold">
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">إجمالي</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.force)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.annual)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.emergency)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.sick)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.rest)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.absent)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.suspended)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.hospital)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.intMis)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.extMis)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.pkMis)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.intDeg)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.extDeg)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.forMin)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.team)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(subTotal.outside)}</td>
+                            <td style="border:2px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(subTotal.net)}</td>
+                        </tr>
+                    `;
+                } else if (children.length > 0 && root.name === '') {
+                    // Flattened group
+                    children.forEach((child: any) => {
+                        tableRows += renderRow(child, false, false, true);
+                    });
+                } else {
+                    // Solo row
+                    tableRows += renderRow(root, false, false, true);
+                }
+            });
+
+            // Grand Total Row
+            tableRows += `
+                <tr style="background:#cccccc; font-weight:900; font-size:14px">
+                    <td colspan="2" style="border:2px solid #000; padding:6px; text-align:center;">الإجمالي</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.force)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.annual)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.emergency)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.sick)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.rest)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.absent)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.suspended)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.hospital)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.intMis)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.extMis)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.pkMis)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.intDeg)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.extDeg)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.forMin)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.team)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.outside)}</td>
+                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.net)}</td>
+                </tr>
+            `;
+
+            printWindow.document.write(`
+                <html dir="rtl">
+                <head>
+                    <meta charset="UTF-8">
+                    <title>يومية أفراد قوة الإدارة - ${date}</title>
+                    <style>
+                        * { margin: 0; padding: 0; box-sizing: border-box; }
+                        body {
+                            font-family: 'Arial', 'Tahoma', sans-serif;
+                            background: #fff;
+                            margin: 0;
+                            padding: 0;
+                            padding-top: 30mm; /* Forced 3cm gap */
+                        }
+                        #wrapper {
+                            transform-origin: top center;
+                            width: max-content;
+                            margin: 0 auto;
+                        }
+                        h2 { text-align: center; margin-bottom: 12px; font-size: 18px; font-weight: 900; text-decoration: underline; }
+                        table { border-collapse: collapse; border: 2px solid #000; margin: 0 auto; width: auto; }
+                        th { border: 1px solid #000; background: #f0f0f0; padding: 5px 4px; font-weight: bold; text-align: center; font-size: 12px; white-space: nowrap; }
+                        td { border: 1px solid #000; padding: 5px 4px; text-align: center; font-size: 12px; white-space: nowrap; }
+                        td.dept { text-align: right; padding-right: 8px; }
+                        tr.sub-total td { background: #e8e8e8; font-weight: bold; font-size: 13px; }
+                        tr.grand-total td { background: #c0c0c0; font-weight: 900; font-size: 14px; }
+                        @media print {
+                            .no-print { display: none !important; }
+                            @page { size: A4 portrait; margin: 0; }
+                            body { padding-top: 30mm; }
+                            #wrapper { margin: 0 auto; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="no-print" style="position:fixed;top:8px;left:8px;display:flex;gap:8px;z-index:999">
+                        <button onclick="window.print()" style="padding:8px 16px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px">طباعة</button>
+                        <button onclick="window.close()" style="padding:8px 16px;background:#64748b;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px">إغلاق</button>
+                    </div>
+
+                    <div id="wrapper">
+                        <h2>يومية أفراد قوة الإدارة عن يوم ( ${dayName} ) الموافق ${dateStr} م</h2>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th rowspan="2" colspan="2" style="width:1px">الجهـة</th>
+                                    <th rowspan="2">القوة</th>
+                                    <th colspan="2">اجازة</th>
+                                    <th rowspan="2">مرضى</th>
+                                    <th rowspan="2">راحة</th>
+                                    <th rowspan="2">غياب</th>
+                                    <th rowspan="2">ايقاف</th>
+                                    <th rowspan="2">مستشفى</th>
+                                    <th colspan="3">مأمورية</th>
+                                    <th colspan="3">انتداب</th>
+                                    <th rowspan="2">فرقة</th>
+                                    <th rowspan="2">خارج</th>
+                                    <th rowspan="2">صافى</th>
+                                </tr>
+                                <tr>
+                                    <th>دورية</th>
+                                    <th>طارئة</th>
+                                    <th>داخلية</th>
+                                    <th>خارجية</th>
+                                    <th>حفظ سلام</th>
+                                    <th>داخلي</th>
+                                    <th>خارجي</th>
+                                    <th>وزارة خارجية</th>
+                                </tr>
+                            </thead>
+                            <tbody>${tableRows}</tbody>
+                        </table>
+                    </div>
+
+                    <script>
+                        function fitToPage() {
+                            var wrapper = document.getElementById('wrapper');
+                            var vw = document.documentElement.clientWidth;
+                            var vh = document.documentElement.clientHeight;
+                            var ww = wrapper.offsetWidth;
+                            var wh = wrapper.offsetHeight;
+                            var scale = Math.min((vw - 40) / ww, (vh - 40) / wh);
+                            wrapper.style.transform = 'scale(' + scale + ')';
+                            wrapper.style.transformOrigin = 'top center';
+                        }
+                        window.onload = fitToPage;
+                        window.onresize = fitToPage;
+                        window.onbeforeprint = function() {
+                            var wrapper = document.getElementById('wrapper');
+                            var pw = 720; // Approx 190mm
+                            var ph = 950; // Approx 250mm (A4 297mm - 30mm top - 17mm bottom)
+                            var ww = wrapper.offsetWidth;
+                            var wh = wrapper.offsetHeight;
+                            var scale = Math.min(pw / ww, ph / wh);
+                            wrapper.style.transform = 'scale(' + scale + ')';
+                            wrapper.style.transformOrigin = 'top center';
+                        };
+                        window.onafterprint = fitToPage;
+                    <\/script>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+        } catch (err) {
+            console.error('Error fetching daily summary:', err);
+            alert('حدث خطأ أثناء تحميل معاينة اليومية');
+        } finally {
+            setDailyLoading(false);
+        }
+    };
+
     const handlePrint = () => {
         const printWindow = window.open('', '_blank');
         if (!printWindow) return;
@@ -144,7 +500,7 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
             `<th style="border:1px solid #000; padding:2px; text-align:center; font-weight:bold; font-size:11px; min-width:30px; writing-mode: horizontal-tb;">${toArabicNumerals(i + 1)}</th>`
         ).join('');
 
-        const totalHeaders = Object.keys(STATUS_COLORS).map(status => 
+        const totalHeaders = Object.keys(STATUS_COLORS).map(status =>
             `<th style="border:1px solid #000; padding:2px; text-align:center; font-weight:bold; font-size:10px; min-width:30px; background:${STATUS_COLORS[status].bg}; color:${STATUS_COLORS[status].text}" title="${STATUS_LABELS[status] || status}">${STATUS_PRINT_SYMBOLS[status]}</th>`
         ).join('');
 
@@ -241,7 +597,7 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                 'الاسم': p.name,
                 'الدرجة': p.rank || '-',
             };
-            
+
             const activeDaysStatuses = Array.from({ length: daysInMonth }, (_, i) => {
                 const s = p.days[String(i + 1)];
                 return s !== undefined ? s : 'حاضر';
@@ -256,7 +612,7 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
             for (let d = 1; d <= daysInMonth; d++) {
                 row[toArabicNumerals(d)] = activeDaysStatuses[d - 1] || 'غير مسجل';
             }
-            
+
             Object.keys(STATUS_COLORS).forEach(status => {
                 row[`إجمالي (${STATUS_LABELS[status] || status})`] = counts[status] ? toArabicNumerals(counts[status]) : '';
             });
@@ -333,10 +689,11 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                 />
                             </div>
                             <div className="flex items-center gap-2 pb-0.5">
+
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="rounded-xl gap-2 h-9 px-4 text-xs font-bold border-slate-200 text-slate-600 hover:bg-white hover:text-blue-600 hover:border-blue-200 transition-all"
+                                    className="rounded-xl gap-2 h-9 px-4 text-xs font-bold border-slate-200 text-emerald-600 hover:bg-white hover:text-blue-600 hover:border-blue-200 transition-all"
                                     onClick={handleExportExcel}
                                     disabled={personnel.length === 0}
                                 >
@@ -345,11 +702,20 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    className="rounded-xl gap-2 h-9 px-4 text-xs font-bold border-slate-200 text-slate-600 hover:bg-white hover:text-blue-600 hover:border-blue-200 transition-all"
+                                    className="rounded-xl gap-2 h-9 px-4 text-xs font-bold border-slate-200 text-amber-600 hover:bg-white hover:text-amber-700 hover:border-amber-200 transition-all shadow-sm"
+                                    onClick={handleDailyPreview}
+                                    disabled={dailyLoading}
+                                >
+                                    {dailyLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />} معاينة اليومية
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="rounded-xl gap-2 h-9 px-4 text-xs font-bold border-slate-200 text-blue-600 hover:bg-white hover:text-blue-700 hover:border-blue-200 transition-all shadow-sm"
                                     onClick={handlePrint}
                                     disabled={personnel.length === 0}
                                 >
-                                    <Printer className="w-4 h-4 text-blue-600" /> طباعة
+                                    <Printer className="w-4 h-4" /> طباعة دفتر ٤٣
                                 </Button>
                             </div>
                         </div>
@@ -373,9 +739,9 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                         {personnel.length > 0 && (
                             <div className="flex flex-wrap items-center justify-start gap-3 mt-4 text-[13px] font-bold">
                                 {Object.entries(STATUS_COLORS).map(([status, colors]) => (
-                                    <div 
-                                        key={status} 
-                                        className="flex items-center gap-2 px-3.5 py-1.5 rounded-full shadow-sm" 
+                                    <div
+                                        key={status}
+                                        className="flex items-center gap-2 px-3.5 py-1.5 rounded-full shadow-sm"
                                         style={{ background: colors.bg, border: `1px solid ${colors.border}`, color: colors.text }}
                                     >
                                         <span>{STATUS_PRINT_SYMBOLS[status] || status}</span>
@@ -503,9 +869,9 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                                 <th key={`head-day-${i + 1}`} className="border-b-2 border-slate-300">{toArabicNumerals(i + 1)}</th>
                                             ))}
                                             {Object.entries(STATUS_COLORS).map(([status, colors], i) => (
-                                                <th 
-                                                    key={`head-total-${status}`} 
-                                                    className="border-b-2 border-slate-300 text-[0.7rem] break-words leading-tight" 
+                                                <th
+                                                    key={`head-total-${status}`}
+                                                    className="border-b-2 border-slate-300 text-[0.7rem] break-words leading-tight"
                                                     style={{ background: colors.bg, color: colors.text, minWidth: '38px', borderLeft: i === 0 ? '2px solid #cbd5e1' : undefined }}
                                                     title={STATUS_LABELS[status] || status}
                                                 >
@@ -542,7 +908,7 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                                         </div>
                                                         <div className="text-xs text-slate-500 font-bold">{person.rank}</div>
                                                     </td>
-                                                    
+
                                                     {activeDaysStatuses.map((status, i) => {
                                                         const colors = status ? (STATUS_COLORS[status] || STATUS_COLORS['حاضر']) : { bg: '#ffffff', text: '#94a3b8', border: '#f1f5f9' };
                                                         const symbol = status ? (STATUS_PRINT_SYMBOLS[status] || status) : '-';
@@ -550,11 +916,11 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                                             <td
                                                                 key={`day-${i + 1}`}
                                                                 className="day-cell"
-                                                                style={{ 
-                                                                    background: colors.bg, 
-                                                                    color: colors.text, 
+                                                                style={{
+                                                                    background: colors.bg,
+                                                                    color: colors.text,
                                                                     borderBottomColor: colors.border,
-                                                                    ...( !status ? { cursor: 'default', transform: 'none', boxShadow: 'none' } : {} )
+                                                                    ...(!status ? { cursor: 'default', transform: 'none', boxShadow: 'none' } : {})
                                                                 }}
                                                                 title={`${person.name} — يوم ${toArabicNumerals(i + 1)}: ${status || 'لم يتم التسجيل بعد'}`}
                                                             >
@@ -569,8 +935,8 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                                             <td
                                                                 key={`total-${status}`}
                                                                 className="total-cell font-bold"
-                                                                style={{ 
-                                                                    background: count > 0 ? colors.bg : 'white', 
+                                                                style={{
+                                                                    background: count > 0 ? colors.bg : 'white',
                                                                     color: count > 0 ? colors.text : '#cbd5e1',
                                                                     borderLeft: i === 0 ? '2px solid #cbd5e1' : undefined
                                                                 }}

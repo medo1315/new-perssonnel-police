@@ -49,26 +49,41 @@ export function formatDateArabic(dateStr: string | Date | undefined | null): str
         day = String(dateStr.getDate()).padStart(2, '0');
     } else {
         const dateValue = String(dateStr).trim();
-        // Match YYYY-MM-DD or YYYY/MM/DD
-        let match = dateValue.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-        if (match) {
-            year = match[1];
-            month = match[2].padStart(2, '0');
-            day = match[3].padStart(2, '0');
-        } else {
-            // Match DD-MM-YYYY or DD/MM/YYYY
-            match = dateValue.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
-            if (match) {
-                day = match[1].padStart(2, '0');
-                month = match[2].padStart(2, '0');
-                year = match[3];
-            } else {
-                // Fallback to Date object
-                const date = new Date(dateValue);
-                if (isNaN(date.getTime())) return toArabicNumerals(dateValue);
+        
+        // If it looks like an ISO string (contains T), parse it as a Date first
+        // to get the correct local components.
+        if (dateValue.includes('T')) {
+            const date = new Date(dateValue);
+            if (!isNaN(date.getTime())) {
                 year = date.getFullYear();
                 month = String(date.getMonth() + 1).padStart(2, '0');
                 day = String(date.getDate()).padStart(2, '0');
+            }
+        }
+        
+        // If not already set by ISO parsing, try regex
+        if (!year) {
+            // Match YYYY-MM-DD or YYYY/MM/DD exactly (no trailing characters like T...)
+            let match = dateValue.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+            if (match) {
+                year = match[1];
+                month = match[2].padStart(2, '0');
+                day = match[3].padStart(2, '0');
+            } else {
+                // Match DD-MM-YYYY or DD/MM/YYYY exactly
+                match = dateValue.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
+                if (match) {
+                    day = match[1].padStart(2, '0');
+                    month = match[2].padStart(2, '0');
+                    year = match[3];
+                } else {
+                    // Fallback to Date object for any other format
+                    const date = new Date(dateValue);
+                    if (isNaN(date.getTime())) return toArabicNumerals(dateValue);
+                    year = date.getFullYear();
+                    month = String(date.getMonth() + 1).padStart(2, '0');
+                    day = String(date.getDate()).padStart(2, '0');
+                }
             }
         }
     }

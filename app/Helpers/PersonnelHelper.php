@@ -79,6 +79,8 @@ class PersonnelHelper
             self::initializeFieldCache();
         }
 
+
+
         foreach (self::$fieldCache as $config) {
             $ledgerId = $config['ledger_id'];
             $fromId = $config['from_id'];
@@ -155,16 +157,17 @@ class PersonnelHelper
                 if (in_array($normLabel, $compatibleStatuses)) {
                     $secondary = null;
                     
-                    // 1. Check for active rest
+
+                    // 2. Check for active rest
                     if ($rest = Rest::query()->where('personnel_id', $personnelId)->activeOn($today)->orderByDesc('to_date')->first()) {
                         $secondary = 'راحة';
                         if ($rest->to_date) $secondary .= ' حتى ' . \App\Helpers\ArabicHelper::arabicDigits(optional($rest->to_date)->format('Y/m/d'));
                     } 
-                    // 2. Check for absence
+                    // 3. Check for absence
                     elseif (DB::table('absences')->where('personnel_id', $personnelId)->where('date', $today)->exists()) {
                         $secondary = 'غياب';
                     }
-                    // 3. Check for vacations
+                    // 4. Check for vacations
                     else {
                         // Check annual/emergency/sick/special leave ledgers
                         $vacationLedgers = ['annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger'];
@@ -202,6 +205,8 @@ class PersonnelHelper
                 ];
             }
         }
+
+
 
         // Check for active rest (lower priority than ledgers)
         $activeRest = Rest::query()

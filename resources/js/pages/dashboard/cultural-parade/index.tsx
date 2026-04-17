@@ -42,6 +42,10 @@ export default function CulturalParadePage() {
     const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
     const [participantsDialogOpen, setParticipantsDialogOpen] = useState(false);
     const [currentParticipants, setCurrentParticipants] = useState<any[]>([]);
+    const [notesDialogOpen, setNotesDialogOpen] = useState(false);
+    const [currentNotes, setCurrentNotes] = useState('');
+    const [reasonDialogOpen, setReasonDialogOpen] = useState(false);
+    const [currentReason, setCurrentReason] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const tableRef = useRef<any>(null);
     const searchRef = useRef('');
@@ -220,6 +224,30 @@ export default function CulturalParadePage() {
                         setCurrentParticipants(data);
                         setParticipantsDialogOpen(true);
                     } catch (e) { console.error('Error parsing participants data', e); }
+                }
+                return;
+            }
+
+            const viewNotesBtn = target.closest<HTMLButtonElement>('.view-notes-btn');
+            if (viewNotesBtn) {
+                const notes = viewNotesBtn.getAttribute('data-notes');
+                if (notes) {
+                    try {
+                        setCurrentNotes(decodeURIComponent(notes));
+                        setNotesDialogOpen(true);
+                    } catch (e) { console.error('Error decoding notes data', e); }
+                }
+                return;
+            }
+
+            const viewReasonBtn = target.closest<HTMLButtonElement>('.view-reason-btn');
+            if (viewReasonBtn) {
+                const reason = viewReasonBtn.getAttribute('data-reason');
+                if (reason) {
+                    try {
+                        setCurrentReason(decodeURIComponent(reason));
+                        setReasonDialogOpen(true);
+                    } catch (e) { console.error('Error decoding reason data', e); }
                 }
                 return;
             }
@@ -479,6 +507,62 @@ export default function CulturalParadePage() {
                                 <p>لا يوجد مشاركين مسجلين</p>
                             </div>
                         )}
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Notes View Dialog */}
+            <Dialog open={notesDialogOpen} onOpenChange={setNotesDialogOpen}>
+                <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
+                    <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                        <DialogTitle className="text-right text-xl font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" className="lucide lucide-file-text">
+                                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />
+                            </svg>
+                            الملاحظات التفصيلية
+                        </DialogTitle>
+                    </DialogHeader>
+                    <div className="mt-6 p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 min-h-[200px] max-h-[60vh] overflow-y-auto">
+                        <p className="text-slate-700 dark:text-slate-200 text-lg leading-relaxed whitespace-pre-wrap text-right break-words">
+                            {currentNotes || 'لا توجد ملاحظات مسجلة.'}
+                        </p>
+                    </div>
+                    <div className="flex justify-end mt-4">
+                        <Button
+                            variant="outline"
+                            onClick={() => setNotesDialogOpen(false)}
+                            className="rounded-xl px-8"
+                        >
+                            إغلاق
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Reason View Dialog */}
+            <Dialog open={reasonDialogOpen} onOpenChange={setReasonDialogOpen}>
+                <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
+                    <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                        <DialogTitle className="text-right text-xl font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" className="lucide lucide-file-text">
+                                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />
+                            </svg>
+                            التفاصيل
+                        </DialogTitle>
+                    </DialogHeader>
+                    <div className="mt-6 p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 min-h-[200px] max-h-[60vh] overflow-y-auto">
+                        <p className="text-slate-700 dark:text-slate-200 text-lg leading-relaxed whitespace-pre-wrap text-right break-words">
+                            {currentReason || 'لا توجد تفاصيل مسجلة.'}
+                        </p>
+                    </div>
+                    <div className="flex justify-end mt-4">
+                        <Button
+                            variant="outline"
+                            onClick={() => setReasonDialogOpen(false)}
+                            className="rounded-xl px-8"
+                        >
+                            إغلاق
+                        </Button>
                     </div>
                 </DialogContent>
             </Dialog>

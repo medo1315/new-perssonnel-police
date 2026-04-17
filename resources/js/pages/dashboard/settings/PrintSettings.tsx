@@ -178,56 +178,7 @@ export default function PrintSettings({ departments, defaultDepartment, systemLo
                             </CardContent>
                         </Card>
 
-                        {/* Preview Card */}
-                        <Card className="border-none shadow-xl bg-slate-50 dark:bg-slate-800 overflow-hidden">
-                            <CardHeader className="bg-slate-200/50 dark:bg-slate-700/50 p-4">
-                                <CardTitle className="text-lg font-bold flex items-center gap-2">
-                                    <Layout className="w-5 h-5 flex-shrink-0" />
-                                    معاينة الترويسة
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="p-2">
-                                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-4 shadow-inner min-h-[200px] flex flex-col scale-[0.85] origin-top">
-                                    <div className="flex justify-between items-start mb-4">
-                                        <div className="w-16 h-16 border border-dashed border-slate-300 rounded-lg flex items-center justify-center overflow-hidden">
-                                            {deptData.header_right_type === 'image' && deptData.header_right_content ? (
-                                                <img src={deptData.header_right_content.startsWith('data:') ? deptData.header_right_content : `/storage/${deptData.header_right_content}`} className="w-full h-full object-cover" />
-                                            ) : <span className="text-[8px] text-center">{deptData.header_right_content || 'يمين'}</span>}
-                                        </div>
-                                        <div className="flex-1 px-2 text-center">
-                                            <p className="text-[10px] font-bold leading-tight whitespace-pre-line">
-                                                {deptData.header_center_text || 'نص العنوان الأوسط'}
-                                            </p>
-                                        </div>
-                                        <div className="w-16 h-16 border border-dashed border-slate-300 rounded-lg flex items-center justify-center overflow-hidden">
-                                            {deptData.header_left_type === 'image' && deptData.header_left_content ? (
-                                                <img src={deptData.header_left_content.startsWith('data:') ? deptData.header_left_content : `/storage/${deptData.header_left_content}`} className="w-full h-full object-cover" />
-                                            ) : <span className="text-[8px] text-center">{deptData.header_left_content || 'يسار'}</span>}
-                                        </div>
-                                    </div>
-                                    <div className="mt-12 flex justify-between items-end border-t border-slate-100 pt-6 px-4">
-                                        <div className="text-center space-y-1">
-                                            <p className="text-[10px] font-bold">{deptData.signatures.right.label}</p>
-                                            <div className="h-16 w-24 mx-auto overflow-hidden">
-                                                {deptData.signatures.right.image && (
-                                                    <img src={deptData.signatures.right.image.startsWith('data:') ? deptData.signatures.right.image : `/storage/${deptData.signatures.right.image}`} className="w-full h-full object-contain" />
-                                                )}
-                                            </div>
-                                            <p className="text-[10px] font-bold">{deptData.signatures.right.name}</p>
-                                        </div>
-                                        <div className="text-center space-y-1">
-                                            <p className="text-[10px] font-bold">{deptData.signatures.left.label}</p>
-                                            <div className="h-16 w-24 mx-auto overflow-hidden">
-                                                {deptData.signatures.left.image && (
-                                                    <img src={deptData.signatures.left.image.startsWith('data:') ? deptData.signatures.left.image : `/storage/${deptData.signatures.left.image}`} className="w-full h-full object-contain" />
-                                                )}
-                                            </div>
-                                            <p className="text-[10px] font-bold">{deptData.signatures.left.name}</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
+
                     </div>
 
                     {/* Main Content: Tabs */}

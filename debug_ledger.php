@@ -1,40 +1,43 @@
 <?php
-require __DIR__ . '/vendor/autoload.php';
-$app = require_once __DIR__ . '/bootstrap/app.php';
+require 'vendor/autoload.php';
+$app = require_once 'bootstrap/app.php';
 $kernel = $app->make(Illuminate\Contracts\Console\Kernel::class);
 $kernel->bootstrap();
 
-use App\Models\LedgerDefinition;
-use App\Models\LedgerEntry;
-use App\Models\LedgerField;
-use App\Models\Personnel;
-use App\Models\Team;
+use Illuminate\Support\Facades\DB;
 
-$ledgerId = 'promotion-training-groups-ledger';
-$ledgerDef = LedgerDefinition::with('fields')->find($ledgerId);
+$date = date('Y-m-d', strtotime('+1 day'));
+$l = 'sick-leave-ledger';
 
-echo "Ledger: " . ($ledgerDef ? $ledgerDef->name : "NOT FOUND") . "\n";
-if ($ledgerDef) {
-    echo "Fields:\n";
-    foreach ($ledgerDef->fields as $field) {
-        echo "- ID: {$field->id}, Key: {$field->key}, Label: {$field->label}\n";
+$fF = DB::table('ledger_fields')->where('ledger_id', $l)->where('key', 'fromDate')->value('id');
+$fT = DB::table('ledger_fields')->where('ledger_id', $l)->where('key', 'toDate')->value('id');
+
+$es = DB::table('ledger_entries')->where('ledger_id', $l)->get();
+$count = 0;
+foreach($es as $e) {
+    $vs = DB::table('ledger_entry_values')->where('entry_id', $e->id)->get();
+    $f = $vs->where('field_id', $fF)->first()->value_date ?? null;
+    $t = $vs->where('field_id', $fT)->first()->value_date ?? null;
+    if($f && $f <= $date && (!$t || $t >= $date)) {
+        $count++;
     }
 }
 
-// Check some persons from the image
-$policeNumbers = ['712934', '714291', '328028', '328355'];
-foreach ($policeNumbers as $num) {
-    $p = Personnel::where('police_number', $num)->first();
-    if ($p) {
-        echo "\nPerson: {$p->name} ({$num})\n";
-        $entries = LedgerEntry::where('person_id', $p->id)->where('ledger_id', $ledgerId)->get();
-        echo "Entries in '{$ledgerId}': " . $entries->count() . "\n";
-        foreach ($entries as $entry) {
-            echo "  Entry ID: {$entry->id}, Serial: {$entry->serial_number}, Team ID: " . ($entry->team_id ?? "NULL") . "\n";
-            $val = $entry->values()->whereHas('field', function($q) { $q->where('key', 'result'); })->first();
-            echo "  Result Value: " . ($val ? ($val->value_string ?? "EMPTY STRING") : "NOT FOUND") . "\n";
-        }
-    } else {
-        echo "\nPerson with number {$num} not found.\n";
+echo "Sick for Tomorrow ($date): $count\n";
+
+$l2 = 'disease-reporting-ledger';
+$fF2 = DB::table('ledger_fields')->where('ledger_id', $l2)->where('key', 'diseaseReportingDate')->value('id');
+$fT2 = DB::table('ledger_fields')->where('ledger_id', $l2)->where('key', 'returnToWorkDate')->value('id');
+
+$es2 = DB::table('ledger_entries')->where('ledger_id', $l2)->get();
+$count2 = 0;
+foreach($es2 as $e) {
+    $vs = DB::table('ledger_entry_values')->where('entry_id', $e->id)->get();
+    $f = $vs->where('field_id', $fF2)->first()->value_date ?? null;
+    $t = $vs->where('field_id', $fT2)->first()->value_date ?? null;
+    if($f && $f <= $date && (!$t || $t >= $date)) {
+        $count2++;
     }
 }
+
+echo "Disease for Tomorrow ($date): $count2\n";

@@ -32,7 +32,7 @@ class PersonController extends Controller
 
         $ranks = Rank::all();
         $departments = Department::all();
-        $subdepartments = SubDepartment::all();
+        $subdepartments = SubDepartment::with('parent')->get();
         $governates = Governate::all();
         
         $personnelQuery = Personnel::query();
@@ -90,6 +90,7 @@ class PersonController extends Controller
         // $activeTeamTypeSql = "(SELECT t.type FROM team_personnel tp JOIN teams t ON tp.team_id = t.id WHERE tp.personnel_id = personnel.id AND t.status = 'active' LIMIT 1)";
         $activeTeamEndDateSql = "(SELECT t.end_date FROM team_personnel tp JOIN teams t ON tp.team_id = t.id WHERE tp.personnel_id = personnel.id AND t.status = 'active' LIMIT 1)";
         $secondaryStatusSql = \App\Helpers\PersonnelHelper::secondaryStatusSql($today);
+        $secondaryStatusNoDateSql = \App\Helpers\PersonnelHelper::secondaryStatusSql($today, false);
 
 
         // SQL Fragment for Status Label
@@ -183,6 +184,96 @@ class PersonController extends Controller
             END
         ";
 
+        $statusLabelNoDateSql = "
+            CASE 
+                WHEN {$activeTeamExistsSql} THEN 'فرقة'
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'absent-personnel-ledger' AND v1.field_id = {$fields['absF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['absT']} AND v2.value_date <= '{$today}')) THEN 'منقطع'
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'suspended-personnel-ledger' AND v1.field_id = {$fields['susF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['susT']} AND v2.value_date <= '{$today}')) THEN 'موقوف'
+                WHEN EXISTS (SELECT 1 FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id IN ('major-penalties-ledger', 'minor-penalties-ledger') AND v.value_date = '{$today}') THEN 'جزاء اليوم'
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND (v2.field_id = {$fields['intDepT']}) AND v2.value_date <= '{$today}')) THEN CONCAT('ندب داخلي', {$secondaryStatusNoDateSql})
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND (v2.field_id = {$fields['extDepT']}) AND v2.value_date <= '{$today}')) THEN CONCAT('ندب خارجي', {$secondaryStatusNoDateSql})
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} AND v2.value_date <= '{$today}')) THEN CONCAT('ندب وزارة الخارجية', {$secondaryStatusNoDateSql})
+                WHEN EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'peacekeeping-mission-ledger' AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['peaceT']} AND v2.value_date <= '{$today}')) THEN CONCAT('مأمورية قوات حفظ السلام', {$secondaryStatusNoDateSql})
+                WHEN EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}') THEN 'غياب'
+                WHEN EXISTS (
+                    SELECT 1 FROM ledger_entries le 
+                    JOIN ledger_entry_values v1 ON le.id = v1.entry_id 
+                    JOIN ledger_entry_values v2 ON le.id = v2.entry_id 
+                    WHERE le.person_id = personnel.id 
+                    AND (
+                        (le.ledger_id = 'annual-leave-ledger' AND v1.field_id = {$fields['annF']} AND v2.field_id = {$fields['annT']}) OR
+                        (le.ledger_id = 'emergency-leave-ledger' AND v1.field_id = {$fields['emgF']} AND v2.field_id = {$fields['emgT']}) OR
+                        (le.ledger_id = 'sick-leave-ledger' AND v1.field_id = {$fields['sckF']} AND v2.field_id = {$fields['sckT']}) OR
+                        (le.ledger_id = 'special-leave-ledger' AND v1.field_id = {$fields['spcF']} AND v2.field_id = {$fields['spcT']})
+                    )
+                    AND v1.value_date <= '{$today}' AND (v2.value_date IS NULL OR v2.value_date > '{$today}')
+                ) THEN 'أجازة'
+                WHEN EXISTS (
+                    SELECT 1 FROM ledger_entries le 
+                    INNER JOIN ledger_entry_values v_from ON le.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom'))
+                    LEFT JOIN ledger_entry_values v_to ON le.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo'))
+                    WHERE le.person_id = personnel.id 
+                    AND (le.ledger_id LIKE '%training%' OR le.ledger_id LIKE '%teams%')
+                    AND v_from.value_date <= '{$today}'
+                    AND (v_to.value_date IS NULL OR v_to.value_date > '{$today}')
+                    AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '')
+                ) THEN (
+                    SELECT ld.name FROM ledger_entries le2
+                    JOIN ledger_definitions ld ON le2.ledger_id = ld.id
+                    INNER JOIN ledger_entry_values v_from ON le2.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom'))
+                    LEFT JOIN ledger_entry_values v_to ON le2.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo'))
+                    WHERE le2.person_id = personnel.id 
+                    AND (le2.ledger_id LIKE '%training%' OR le2.ledger_id LIKE '%teams%')
+                    AND v_from.value_date <= '{$today}'
+                    AND (v_to.value_date IS NULL OR v_to.value_date > '{$today}')
+                    AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le2.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '')
+                    LIMIT 1
+                )
+                WHEN EXISTS (
+                    SELECT 1 FROM ledger_entries m_le 
+                    JOIN ledger_fields m_lf_from ON m_le.ledger_id = m_lf_from.ledger_id AND m_lf_from.`key` IN ('travelDate', 'departureDate')
+                    JOIN ledger_entry_values m_v_from ON m_le.id = m_v_from.entry_id AND m_lf_from.id = m_v_from.field_id
+                    LEFT JOIN ledger_fields m_lf_to ON m_le.ledger_id = m_lf_to.ledger_id AND m_lf_to.`key` = 'returnDate'
+                    LEFT JOIN ledger_entry_values m_v_to ON m_le.id = m_v_to.entry_id AND m_lf_to.id = m_v_to.field_id
+                    WHERE m_le.person_id = personnel.id 
+                    AND (m_le.ledger_id LIKE '%mission%' AND m_le.ledger_id != 'peacekeeping-mission-ledger')
+                    AND m_v_from.value_date <= '{$today}'
+                    AND (m_v_to.value_date IS NULL OR m_v_to.value_date > '{$today}')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM ledger_entry_values m_v_res 
+                        JOIN ledger_fields m_lf_res ON m_le.ledger_id = m_lf_res.ledger_id AND m_lf_res.`key` IN ('result')
+                        WHERE m_v_res.entry_id = m_le.id AND m_v_res.field_id = m_lf_res.id AND m_v_res.value_string IS NOT NULL AND m_v_res.value_string != ''
+                    )
+                ) THEN (
+                    SELECT 
+                        CASE 
+                            WHEN m_le2.ledger_id = 'internal-mission-ledger' THEN CONCAT('مأمورية داخلية', {$secondaryStatusNoDateSql})
+                            WHEN m_le2.ledger_id = 'external-mission-ledger' THEN CONCAT('مأمورية خارجية', {$secondaryStatusNoDateSql})
+                            WHEN m_le2.ledger_id = 'peacekeeping-mission-ledger' THEN CONCAT('حفظ سلام', {$secondaryStatusNoDateSql})
+                            WHEN m_le2.ledger_id = 'daily-mission-ledger' THEN CONCAT('مأمورية يومية', {$secondaryStatusNoDateSql})
+                            ELSE CONCAT('مأمورية', {$secondaryStatusNoDateSql})
+                        END
+                    FROM ledger_entries m_le2
+                    JOIN ledger_fields m_lf2_from ON m_le2.ledger_id = m_lf2_from.ledger_id AND m_lf2_from.`key` IN ('travelDate', 'departureDate')
+                    JOIN ledger_entry_values m_v2_from ON m_le2.id = m_v2_from.entry_id AND m_lf2_from.id = m_v2_from.field_id
+                    LEFT JOIN ledger_fields m_lf2_to ON m_le2.ledger_id = m_lf2_to.ledger_id AND m_lf2_to.`key` = 'returnDate'
+                    LEFT JOIN ledger_entry_values m_v2_to ON m_le2.id = m_v2_to.entry_id AND m_lf2_to.id = m_v2_to.field_id
+                    WHERE m_le2.person_id = personnel.id 
+                    AND (m_le2.ledger_id LIKE '%mission%')
+                    AND m_v2_from.value_date <= '{$today}'
+                    AND (m_v2_to.value_date IS NULL OR m_v2_to.value_date > '{$today}')
+                    AND NOT EXISTS (
+                        SELECT 1 FROM ledger_entry_values m_v2_res 
+                        JOIN ledger_fields m_lf2_res ON m_le2.ledger_id = m_lf2_res.ledger_id AND m_lf2_res.`key` IN ('result')
+                        WHERE m_v2_res.entry_id = m_le2.id AND m_v2_res.field_id = m_lf2_res.id AND m_v2_res.value_string IS NOT NULL AND m_v2_res.value_string != ''
+                    )
+                    LIMIT 1
+                )
+                WHEN EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND rests.from_date <= '{$today}' AND (rests.to_date IS NULL OR rests.to_date >= '{$today}')) THEN 'راحة'
+                ELSE 'في العمل'
+            END
+        ";
+
         // SQL Fragment for Ledger ID
         $statusLedgerSql = "
             CASE 
@@ -246,6 +337,7 @@ class PersonController extends Controller
                     )
                     LIMIT 1
                 )
+                WHEN EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND rests.from_date <= '{$today}' AND (rests.to_date IS NULL OR rests.to_date >= '{$today}')) THEN 'rest'
                 ELSE NULL
             END
         ";
@@ -300,6 +392,7 @@ class PersonController extends Controller
                     AND (m_v2_to.value_date IS NULL OR m_v2_to.value_date > '{$today}')
                     LIMIT 1
                 )
+                WHEN EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND rests.from_date <= '{$today}' AND (rests.to_date IS NULL OR rests.to_date >= '{$today}')) THEN (SELECT to_date FROM rests WHERE personnel_id = personnel.id AND from_date <= '{$today}' AND (to_date IS NULL OR to_date >= '{$today}') LIMIT 1)
                 ELSE NULL
             END
         ";
@@ -423,7 +516,9 @@ class PersonController extends Controller
             $query->where('personnel.police_number', 'like', '%' . $request->input('police_number') . '%');
         }
         if ($request->filled('department_id')) $query->where('personnel.department_id', $request->input('department_id'));
-        if ($request->filled('sub_department_id')) $query->where('personnel.sub_department_id', $request->input('sub_department_id'));
+        if ($request->filled('sub_department_id')) {
+            $query->whereIn('personnel.sub_department_id', SubDepartment::getRecursiveIds($request->input('sub_department_id')));
+        }
         if ($request->filled('rank_id')) {
             $rankInput = $request->input('rank_id');
             if (is_numeric($rankInput)) $query->where('personnel.rank_id', $rankInput);
@@ -438,12 +533,31 @@ class PersonController extends Controller
         }
         if ($request->filled('status')) {
             $status = $request->input('status');
-            if ($status === 'مأمورية') {
-                $query->whereRaw("({$statusLabelSql}) IN ('مأمورية داخلية', 'مأمورية خارجية', 'حفظ سلام', 'مأمورية', 'مأمورية قوات حفظ السلام')");
-            } elseif ($status === 'إنتداب') {
-                $query->whereRaw("({$statusLabelSql}) IN ('ندب داخلي', 'ندب خارجي', 'ندب وزارة الخارجية', 'إنتداب')");
+            $normStatus = \App\Helpers\ArabicHelper::normalize($status);
+
+            if (str_contains($normStatus, \App\Helpers\ArabicHelper::normalize('مأمورية'))) {
+                $query->whereRaw("({$statusLabelNoDateSql}) LIKE ?", ['%مأمورية%']);
+                
+                // If it has a secondary status (e.g. "مأمورية - أجازة")
+                if (str_contains($normStatus, \App\Helpers\ArabicHelper::normalize('أجازة'))) {
+                    $query->whereRaw("({$statusLabelNoDateSql}) LIKE ?", ['%أجازة%']);
+                } elseif (str_contains($normStatus, \App\Helpers\ArabicHelper::normalize('راحة'))) {
+                    $query->whereRaw("({$statusLabelNoDateSql}) LIKE ?", ['%راحة%']);
+                } elseif (str_contains($normStatus, \App\Helpers\ArabicHelper::normalize('غياب'))) {
+                    $query->whereRaw("({$statusLabelNoDateSql}) LIKE ?", ['%غياب%']);
+                }
+            } elseif (str_contains($normStatus, \App\Helpers\ArabicHelper::normalize('ندب')) || str_contains($normStatus, \App\Helpers\ArabicHelper::normalize('إنتداب'))) {
+                $query->whereRaw("(({$statusLabelNoDateSql}) LIKE ? OR ({$statusLabelNoDateSql}) LIKE ?)", ['%ندب%', '%إنتداب%']);
+                
+                if (str_contains($normStatus, \App\Helpers\ArabicHelper::normalize('أجازة'))) {
+                    $query->whereRaw("({$statusLabelNoDateSql}) LIKE ?", ['%أجازة%']);
+                } elseif (str_contains($normStatus, \App\Helpers\ArabicHelper::normalize('راحة'))) {
+                    $query->whereRaw("({$statusLabelNoDateSql}) LIKE ?", ['%راحة%']);
+                } elseif (str_contains($normStatus, \App\Helpers\ArabicHelper::normalize('غياب'))) {
+                    $query->whereRaw("({$statusLabelNoDateSql}) LIKE ?", ['%غياب%']);
+                }
             } else {
-                $query->whereRaw("({$statusLabelSql}) = ?", [$status]);
+                $query->whereRaw("({$statusLabelNoDateSql}) = ?", [$status]);
             }
         }
         if ($request->filled('order_by_rank') && $request->input('order_by_rank') == 'true') {
@@ -462,6 +576,7 @@ class PersonController extends Controller
                 
                 $label = $row->status_label;
                 $ledgerId = $row->status_ledger_id;
+
 
                 if ($ledgerId === 'internal-mission-ledger' || $label === 'مأمورية داخلية') return route('missions.index') . '?tab=internal&search=' . urlencode($row->name);
                 if ($ledgerId === 'external-mission-ledger' || $label === 'مأمورية خارجية') return route('missions.index') . '?tab=external&search=' . urlencode($row->name);
@@ -501,16 +616,19 @@ class PersonController extends Controller
                 return [
                     'label' => $row->status_label,
                     'color' => match(true) {
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('سجن')) => 'rose',
                         str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('فرقة')) => 'violet',
                         str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('منقطع')) => 'red',
-                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('غياب')) && !str_contains($normLabel, ' - ') => 'amber',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('غياب')) => 'amber',
                         str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('موقوف')) => 'fuchsia',
                         str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('جزاء اليوم')) => 'red',
-                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('أجازة')) && !str_contains($normLabel, ' - ') => 'orange',
-                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('ندب')) => 'blue',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('أجازة')) => 'orange',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('ندب')) || str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('إنتداب')) => 'blue',
                         str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('إعارة')) => 'blue',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('مأمورية يومية')) => 'cyan',
                         str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('مأمورية')) => 'teal',
                         str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('حفظ سلام')) => 'teal',
+                        str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('راحة')) => 'indigo',
                         str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('في العمل')) => 'emerald',
                         default => 'slate'
                     },
@@ -903,7 +1021,9 @@ class PersonController extends Controller
             $query->where('personnel.police_number', 'like', '%' . $request->input('police_number') . '%');
         }
         if ($request->filled('department_id')) $query->where('personnel.department_id', $request->input('department_id'));
-        if ($request->filled('sub_department_id')) $query->where('personnel.sub_department_id', $request->input('sub_department_id'));
+        if ($request->filled('sub_department_id')) {
+            $query->whereIn('personnel.sub_department_id', SubDepartment::getRecursiveIds($request->input('sub_department_id')));
+        }
         if ($request->filled('rank_id')) {
             $rankInput = $request->input('rank_id');
             if (is_numeric($rankInput)) $query->where('personnel.rank_id', $rankInput);
@@ -972,8 +1092,8 @@ class PersonController extends Controller
     {
         $ranks = Rank::all();
         $governates = Governate::all();
-        $departments = Department::with('subDepartments:id,name,department_id')->get();
-        $defaultDepartment = Department::with('subDepartments:id,name,department_id')->where('default', true)->first();
+        $departments = Department::with('subDepartments:id,name,department_id,parent_id')->get();
+        $defaultDepartment = Department::with('subDepartments:id,name,department_id,parent_id')->where('default', true)->first();
         return Inertia::render('dashboard/persons/add', [
             'ranks' => $ranks,
             'governates' => $governates,

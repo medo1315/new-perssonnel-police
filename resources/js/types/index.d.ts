@@ -69,9 +69,11 @@ export interface SubDepartment {
     id: number;
     name: string;
     department_id: number;
+    parent_id?: number | null;
     created_at?: string;
     updated_at?: string;
     personnel_count?: number;
+    total_personnel_count?: number;
 }
 export interface Governate {
     id: number,

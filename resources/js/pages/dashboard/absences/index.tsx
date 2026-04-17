@@ -36,6 +36,7 @@ interface DefaultDepartmentOption {
 interface SubDepartmentOption {
     id: number;
     name: string;
+    parent_id?: number | null;
 }
 
 interface AbsenceRecord {
@@ -49,12 +50,16 @@ interface AbsenceRecord {
     department_name: string;
     sub_department_name: string | null;
     date: string;
+    return_date?: string | null;
     is_active: boolean;
     created_at: string;
 }
 
 interface Props {
-    defaultDepartment: DefaultDepartmentOption | null;
+    defaultDepartment: {
+        id: number;
+        name: string;
+    } | null;
     defaultSubDepartments: SubDepartmentOption[];
     counts: {
         current: number;
@@ -279,23 +284,43 @@ export default function AbsencesIndex({
         return defaultSubDepartments.find((subDepartment) => String(subDepartment.id) === subDepartmentFilter)?.name || '';
     }, [defaultSubDepartments, subDepartmentFilter]);
 
+    const getFamilyIds = useMemo(() => {
+        if (!subDepartmentFilter) return null;
+        const filterId = Number(subDepartmentFilter);
+        const ids = [filterId];
+        
+        const findChildren = (parentId: number) => {
+            defaultSubDepartments.forEach(sd => {
+                if (sd.parent_id === parentId) {
+                    ids.push(sd.id);
+                    findChildren(sd.id);
+                }
+            });
+        };
+        
+        findChildren(filterId);
+        return ids;
+    }, [subDepartmentFilter, defaultSubDepartments]);
+
     const filteredCurrentAbsences = useMemo(() => {
         return currentAbsences.filter((record) => {
-            const matchesSubDepartment = !subDepartmentFilter || String(record.sub_department_id || '') === subDepartmentFilter;
+            const matchesSubDepartment = !subDepartmentFilter || 
+                (record.sub_department_id && getFamilyIds?.includes(Number(record.sub_department_id)));
             return matchesSubDepartment && matchesDateRange(record, fromDateFilter, toDateFilter);
         });
-    }, [currentAbsences, fromDateFilter, subDepartmentFilter, toDateFilter]);
+    }, [currentAbsences, fromDateFilter, subDepartmentFilter, toDateFilter, getFamilyIds]);
 
     const filteredHistory = useMemo(() => {
         return absenceHistory.filter((record) => {
-            const matchesSubDepartment = !subDepartmentFilter || String(record.sub_department_id || '') === subDepartmentFilter;
+            const matchesSubDepartment = !subDepartmentFilter || 
+                (record.sub_department_id && getFamilyIds?.includes(Number(record.sub_department_id)));
             const matchesStatus = historyStatusFilter === 'all'
                 || (historyStatusFilter === 'active' && record.is_active)
                 || (historyStatusFilter === 'ended' && !record.is_active);
 
             return matchesSubDepartment && matchesStatus && matchesDateRange(record, fromDateFilter, toDateFilter);
         });
-    }, [fromDateFilter, historyStatusFilter, absenceHistory, subDepartmentFilter, toDateFilter]);
+    }, [fromDateFilter, historyStatusFilter, absenceHistory, subDepartmentFilter, toDateFilter, getFamilyIds]);
 
     const hasActiveFilters = Boolean(
         search.trim()

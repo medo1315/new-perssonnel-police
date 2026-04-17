@@ -184,7 +184,7 @@ export default function AddPersonnel() {
         if (subDepartments.length) {
             return subDepartments.map((subDept) => ({
                 value: String(subDept.id),
-                label: subDept.name,
+                label: subDept.parent_id ? `-- ${subDept.name}` : subDept.name,
             }));
         }
         return [];

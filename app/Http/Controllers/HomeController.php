@@ -9,6 +9,8 @@ use App\Models\LedgerEntry;
 use App\Models\LedgerEntryValue;
 use App\Models\LedgerField;
 use App\Models\Rest;
+use App\Models\Absence;
+use App\Models\Hospital;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
@@ -173,16 +175,39 @@ class HomeController extends Controller
         // Get sub-department stats for default department
         $subDepartmentStats = [];
         if ($defaultDept) {
-            $subDepartmentStats = SubDepartment::where('department_id', $defaultDeptId)
+            $allSubDepts = SubDepartment::where('department_id', $defaultDeptId)
                 ->withCount('personnels')
-                ->get()
-                ->map(function ($sub) {
-                    return [
-                        'id' => $sub->id,
-                        'name' => $sub->name,
-                        'personnels_count' => $sub->personnels_count,
-                    ];
-                });
+                ->get();
+
+            $subDepartmentStats = $allSubDepts->whereNull('parent_id')->map(function ($sub) use ($allSubDepts) {
+                // Get all descendant IDs recursively
+                $descendantIds = $sub->getAllDescendantIds();
+                $allIds = array_merge([$sub->id], $descendantIds);
+                
+                // Sum personnels_count for all these IDs
+                $totalCount = $allSubDepts->whereIn('id', $allIds)->sum('personnels_count');
+                
+                // We keep the breakdown as immediate children for UI clarity, 
+                // but their counts should ALSO be recursive if they have children?
+                // The current UI shows breakdown: [{name, count}].
+                // Let's make the breakdown counts recursive too.
+                
+                return [
+                    'id' => $sub->id,
+                    'name' => $sub->name,
+                    'personnels_count' => $totalCount,
+                    'breakdown' => $allSubDepts->where('parent_id', $sub->id)->map(function($child) use ($allSubDepts) {
+                        $childDescendants = $child->getAllDescendantIds();
+                        $childAllIds = array_merge([$child->id], $childDescendants);
+                        $childTotalCount = $allSubDepts->whereIn('id', $childAllIds)->sum('personnels_count');
+                        
+                        return [
+                            'name' => $child->name,
+                            'count' => $childTotalCount,
+                        ];
+                    })->values()->all(),
+                ];
+            })->values();
         }
 
         return Inertia::render('dashboard/Dashboard', [
@@ -417,9 +442,10 @@ class HomeController extends Controller
                         ->first();
 
                     if ($rest) {
-                        $data['fromDate'] = $rest->from_date?->format('Y-m-d');
-                        $data['toDate'] = $rest->to_date?->format('Y-m-d');
+                        $data['fromDate'] = $rest->from_date ? \Carbon\Carbon::parse($rest->from_date)->format('Y-m-d') : null;
+                        $data['toDate'] = $rest->to_date ? \Carbon\Carbon::parse($rest->to_date)->format('Y-m-d') : null;
                     }
+
                 } elseif ($dateFields) {
                     $entry = LedgerEntry::where('ledger_id', $dateFields['ledger_id'])
                         ->where('person_id', $person->id)
@@ -454,8 +480,31 @@ class HomeController extends Controller
                             ->where('field_id', $dateFields['fromField']->id)->first();
                         $toVal = LedgerEntryValue::where('entry_id', $entry->id)
                             ->where('field_id', $dateFields['toField']->id)->first();
-                        $data['fromDate'] = $fromVal && $fromVal->value_date ? $fromVal->value_date->format('Y-m-d') : null;
-                        $data['toDate'] = $toVal && $toVal->value_date ? $toVal->value_date->format('Y-m-d') : null;
+                        $data['fromDate'] = $fromVal && $fromVal->value_date ? \Carbon\Carbon::parse($fromVal->value_date)->format('Y-m-d') : null;
+                        $data['toDate'] = $toVal && $toVal->value_date ? \Carbon\Carbon::parse($toVal->value_date)->format('Y-m-d') : null;
+                    }
+                } elseif ($category === 'hospital') {
+                    $hospital = Hospital::where('personnel_id', $person->id)
+                        ->whereDate('start_date', '<=', $today)
+                        ->where(function ($q) use ($today) {
+                            $q->whereNull('end_date')
+                                ->orWhereDate('end_date', '>=', $today);
+                        })
+                        ->orderByDesc('id')
+                        ->first();
+
+                    if ($hospital) {
+                        $data['fromDate'] = $hospital->start_date ? \Carbon\Carbon::parse($hospital->start_date)->format('Y-m-d') : null;
+                        $data['toDate'] = $hospital->end_date ? \Carbon\Carbon::parse($hospital->end_date)->format('Y-m-d') : null;
+                    }
+                } elseif ($category === 'absent') {
+                    $absence = Absence::where('personnel_id', $person->id)
+                        ->whereDate('date', $today)
+                        ->orderByDesc('id')
+                        ->first();
+                    
+                    if ($absence) {
+                        $data['fromDate'] = $absence->date ? \Carbon\Carbon::parse($absence->date)->format('Y-m-d') : null;
                     }
                 }
 
@@ -504,6 +553,28 @@ class HomeController extends Controller
 
             return Personnel::whereIn('id', $restQuery->select('personnel_id'));
         }
+
+        if ($category === 'hospital') {
+            $hospitalQuery = Hospital::whereDate('start_date', '<=', $today)
+                ->where(function ($q) use ($today) {
+                    $q->whereNull('end_date')
+                        ->orWhereDate('end_date', '>=', $today);
+                });
+            if ($defaultDeptId) {
+                $hospitalQuery->where('department_id', $defaultDeptId);
+            }
+            return Personnel::whereIn('id', $hospitalQuery->select('personnel_id'));
+        }
+
+        if ($category === 'absent') {
+            $absenceQuery = Absence::whereDate('date', $today);
+            if ($defaultDeptId) {
+                $absenceQuery->where('department_id', $defaultDeptId);
+            }
+            return Personnel::whereIn('id', $absenceQuery->select('personnel_id'));
+        }
+
+
 
         if (isset($categoryToLedger[$category])) {
             $config = $categoryToLedger[$category];
@@ -1221,11 +1292,23 @@ class HomeController extends Controller
         // 4. اجازات خاصة
         $stats['special_leave'] = $countActiveEntries('special-leave-ledger', 'durationFrom', 'durationTo');
 
-        // 5. غياب
-        $stats['absent'] = $countActiveEntries('absent-personnel-ledger', 'absenceDate', 'returnDate');
+        // 5. غياب (Today)
+        $absenceQuery = Absence::whereDate('date', $today);
+        if ($departmentId) {
+            $absenceQuery->where('department_id', $departmentId);
+        }
+        $stats['absent'] = $absenceQuery->distinct('personnel_id')->count('personnel_id');
 
-        // 6. مستشفى
-        $stats['hospital'] = $countActiveEntries('disease-reporting-ledger', 'diseaseReportingDate', 'returnToWorkDate'); 
+        // 6. مستشفى (Ongoing)
+        $hospitalQuery = Hospital::whereDate('start_date', '<=', $today)
+            ->where(function ($q) use ($today) {
+                $q->whereNull('end_date')
+                    ->orWhereDate('end_date', '>=', $today);
+            });
+        if ($departmentId) {
+            $hospitalQuery->where('department_id', $departmentId);
+        }
+        $stats['hospital'] = $hospitalQuery->distinct('personnel_id')->count('personnel_id');
 
         // 6. ايقاف
         $returnField = LedgerField::where('ledger_id', 'suspended-personnel-ledger')->where('key', 'returnToWorkDate')->first();
@@ -1280,10 +1363,11 @@ class HomeController extends Controller
         }
 
 
+
         // 8. انتداب
-        $stats['internal_secondment'] = $countActiveEntries('internal-delegation-ledger', ['delegationFrom', 'departureDate'], ['delegationTo', 'returnDate'], true);
-        $stats['external_secondment'] = $countActiveEntries('external-delegation-ledger', ['delegationFrom', 'departureDate'], ['delegationTo', 'returnDate'], true);
-        $stats['foreign_secondment'] = $countActiveEntries('foreign-ministry-secondment-ledger', ['secondmentStartDate', 'departureDate'], ['secondmentEndDate', 'returnDate'], true);
+        $stats['internal_secondment'] = $countActiveEntries('internal-delegation-ledger', ['delegationFrom', 'departureDate'], ['delegationTo', 'returnDate'], false);
+        $stats['external_secondment'] = $countActiveEntries('external-delegation-ledger', ['delegationFrom', 'departureDate'], ['delegationTo', 'returnDate'], false);
+        $stats['foreign_secondment'] = $countActiveEntries('foreign-ministry-secondment-ledger', ['secondmentStartDate', 'departureDate'], ['secondmentEndDate', 'returnDate'], false);
 
         // 9. فرق (الفرق النشطة من موديول الفرق)
         $teamsCount = Personnel::whereHas('teams', function($q) {
@@ -1317,6 +1401,7 @@ class HomeController extends Controller
                                   - $stats['external_secondment']
                                   - $stats['foreign_secondment']
                                   - $stats['teams']
+
                                   - $stats['abroad'];
 
         return $stats;

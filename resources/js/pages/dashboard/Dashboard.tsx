@@ -55,7 +55,8 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
     statistics.suspension +
     totalMissions +
     totalSecondments +
-    statistics.teams;
+    statistics.teams +
+    0;
 
   const data = [
     { label: 'اجازات دوري', value: statistics.annual_leave, color: '#f97316', category: 'annual_leave' },
@@ -64,6 +65,7 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
     { label: 'اجازات خاصة', value: statistics.special_leave, color: '#a855f7', category: 'special_leave' },
     { label: 'راحات', value: statistics.rest, color: '#6366f1', onEdit: () => router.visit(route('rests.index')), category: 'rest' },
     { label: 'غياب', value: statistics.absent, color: '#1f2937', category: 'absent' },
+
     { label: 'مستشفى', value: statistics.hospital, color: '#ec4899', category: 'hospital' },
     { label: 'ايقاف', value: statistics.suspension, color: '#78350f', category: 'suspension' },
     { label: 'مأمورية', value: totalMissions, color: '#06b6d4', category: 'internal_mission' }, // Assuming we show combined for missions
@@ -238,7 +240,9 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
             {otherCategories.map((item: any, index: number) => (
               <div
                 key={index}
-                onClick={() => onCategoryClick(item.category || '', item.label)}
+                onClick={() => {
+                  onCategoryClick(item.category || '', item.label);
+                }}
                 className={`flex flex-col items-center justify-center p-3 rounded-xl bg-slate-50/50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 transition-all group/item cursor-pointer hover:bg-white dark:hover:bg-slate-700 hover:shadow-lg hover:scale-[1.02]`}
               >
                 <div className="flex items-center gap-2 mb-2 w-full justify-center">
@@ -249,19 +253,7 @@ function DonutChart({ statistics, onCategoryClick }: DonutChartProps) {
                   <span className="text-[11px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 truncate max-w-[80%]">
                     {item.label}
                   </span>
-                  {item.category === 'rest' && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-4 w-4 bg-slate-100 dark:bg-slate-800 rounded-full"
-                      onClick={(e: React.MouseEvent) => {
-                        e.stopPropagation();
-                        item.onEdit?.();
-                      }}
-                    >
-                      <Calendar className="w-2.5 h-2.5" />
-                    </Button>
-                  )}
+
                 </div>
                 <div className="flex flex-col items-center">
                   <span className="text-xl sm:text-2xl font-black text-slate-700 dark:text-slate-200 leading-none mb-1">
@@ -355,7 +347,7 @@ export default function Dashboard() {
     { label: 'تقرير النفقة', page: route('reports.alimony'), icon: Banknote, color: 'text-amber-600', bgColor: 'bg-amber-50', darkBg: 'dark:bg-amber-900/20', permission: 'view-ledgers' },
     { label: 'تقرير المرضى', page: route('reports.disease'), icon: Stethoscope, color: 'text-blue-600', bgColor: 'bg-blue-50', darkBg: 'dark:bg-blue-900/20', permission: 'view-ledgers' },
     { label: 'الشكاوى', page: route('reports.complaints'), icon: MessageSquareWarning, color: 'text-rose-600', bgColor: 'bg-rose-50', darkBg: 'dark:bg-rose-900/20', permission: 'view-ledgers' },
-    { label: 'الأحكام القضائية', page: route('reports.judicial'), icon: Gavel, color: 'text-cyan-600', bgColor: 'bg-cyan-50', darkBg: 'dark:bg-cyan-900/20', permission: 'view-ledgers' },
+    { label: 'الأحكام القضائية', page: route('reports.judicial'), icon: MessageSquareWarning, color: 'text-cyan-600', bgColor: 'bg-cyan-50', darkBg: 'dark:bg-cyan-900/20', permission: 'view-ledgers' },
     { label: 'توزيع القوة', page: route('departments.index'), icon: LayoutDashboard, color: 'text-emerald-600', bgColor: 'bg-emerald-50', darkBg: 'dark:bg-emerald-900/20', permission: 'view-department-overview' },
     { label: 'النسخ الاحتياطي', page: route('backup.index'), icon: Database, color: 'text-purple-600', bgColor: 'bg-purple-50', darkBg: 'dark:bg-purple-900/20', permission: 'manage-backup' },
   ].filter(link => !link.permission || can(link.permission));
@@ -486,7 +478,7 @@ export default function Dashboard() {
                   variant="outline"
                   size="sm"
                   className="gap-2 text-xs h-8 border-slate-200 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                  onClick={() => router.visit(route('departments.default-sub-departments'))}
+                  onClick={() => router.visit(route('departments.default-sub-departments', { from: 'dashboard' }))}
                 >
                   عرض الكل
                 </Button>
@@ -499,12 +491,22 @@ export default function Dashboard() {
                   .map((sub: any) => (
                     <div
                       key={sub.id}
-                      onClick={() => router.visit(route('sub-department.show', { id: sub.id }))}
+                      onClick={() => router.visit(route('sub-department.show', { id: sub.id, from: 'dashboard' }))}
                       className="flex flex-col items-center justify-center p-4 rounded-xl bg-slate-50/50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 transition-all cursor-pointer hover:bg-white dark:hover:bg-slate-700 hover:shadow-lg hover:scale-[1.02]"
                     >
                       <span className="text-xs font-bold text-slate-600 dark:text-slate-300 text-center mb-2 line-clamp-2">
-                        {sub.name}
+                        {toArabicNumerals(sub.name)}
                       </span>
+                      
+                      {sub.breakdown && sub.breakdown.length > 0 && (
+                        <div className="flex flex-wrap justify-center gap-1 mb-3">
+                          {sub.breakdown.map((b: any, i: number) => (
+                            <span key={i} className="text-[9px] font-bold bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-1.5 py-0.5 rounded-md border border-indigo-100 dark:border-indigo-800/50">
+                              {toArabicNumerals(b.name)}: {toArabicNumerals(b.count)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                       <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400 leading-none mb-1">
                         {toArabicNumerals(sub.personnels_count || 0)}
                       </span>
@@ -521,5 +523,3 @@ export default function Dashboard() {
     </DashboardLayout>
   );
 }
-
-

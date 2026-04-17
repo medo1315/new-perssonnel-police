@@ -67,6 +67,7 @@ export default function DepartmentOverview() {
   } = useForm({
     name: '',
     department_id: '',
+    parent_id: '',
   });
 
   // Memoized options for the select component
@@ -111,11 +112,31 @@ export default function DepartmentOverview() {
         toast.success('تم إضافة الجهة الفرعية بنجاح');
         resetSub();
         setOpenAddSubDialog(false);
+        setSelectedParentSubDepartment(null);
       },
       onError: () => {
         toast.error('تعذر إضافة الجهة الفرعية، يرجى التحقق من الحقول');
       },
     });
+  };
+
+  const [selectedParentSubDepartment, setSelectedParentSubDepartment] = useState<SubDepartment | null>(null);
+
+  const handleAddChild = (sub: SubDepartment) => {
+    setSubData({
+      name: '',
+      department_id: String(sub.department_id),
+      parent_id: String(sub.id),
+    });
+    setSelectedParentSubDepartment(sub);
+    setOpenAddSubDialog(true);
+  };
+  
+  const [expandedSubDepartments, setExpandedSubDepartments] = useState<number[]>([]);
+  const toggleSubDepartment = (subId: number) => {
+    setExpandedSubDepartments(prev => 
+      prev.includes(subId) ? prev.filter(id => id !== subId) : [...prev, subId]
+    );
   };
 
   const {
@@ -290,7 +311,10 @@ export default function DepartmentOverview() {
   };
 
   const handleSubDialogChange = (open: boolean) => {
-    if (!open) resetSub();
+    if (!open) {
+      resetSub();
+      setSelectedParentSubDepartment(null);
+    }
     setOpenAddSubDialog(open);
   };
 
@@ -448,7 +472,11 @@ export default function DepartmentOverview() {
                       >
                         <form onSubmit={handleSubmitSub}>
                           <DialogHeader className="text-right">
-                            <DialogTitle className="mr-4 text-right text-xl">إضافة قسم فرعي</DialogTitle>
+                            <DialogTitle className="mr-4 text-right text-xl">
+                              {selectedParentSubDepartment 
+                                ? `إضافة قسم فرعي لـ (${selectedParentSubDepartment.name})` 
+                                : 'إضافة قسم فرعي'}
+                            </DialogTitle>
                             <DialogDescription className="mr-4 text-right">
                               أدخل اسم الجهة الفرعية واختر الجهة الرئيسية التابعة له.
                             </DialogDescription>
@@ -471,27 +499,35 @@ export default function DepartmentOverview() {
                               {subErrors.name && <p className="text-sm text-red-600 text-right">{subErrors.name}</p>}
                             </div>
 
-                            <div className="space-y-2">
-                              <Label htmlFor="department_id" className="text-right block">
-                                الجهة الرئيسية <span className="text-red-500">*</span>
-                              </Label>
-                              <select
-                                id="department_id"
-                                name="department_id"
-                                value={subData.department_id}
-                                onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSubData('department_id', e.target.value)}
-                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-right"
-                                required
-                              >
-                                <option value="">اختر الجهة الرئيسية...</option>
-                                {departments.map((dept: Department) => (
-                                  <option key={dept.id} value={dept.id}>
-                                    {dept.name}
-                                  </option>
-                                ))}
-                              </select>
-                              {subErrors.department_id && <p className="text-sm text-red-600 text-right">{subErrors.department_id}</p>}
-                            </div>
+                            {!selectedParentSubDepartment && (
+                              <div className="space-y-2">
+                                <Label htmlFor="department_id" className="text-right block">
+                                  الجهة الرئيسية <span className="text-red-500">*</span>
+                                </Label>
+                                <select
+                                  id="department_id"
+                                  name="department_id"
+                                  value={subData.department_id}
+                                  onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSubData('department_id', e.target.value)}
+                                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-right"
+                                  required
+                                >
+                                  <option value="">اختر الجهة الرئيسية...</option>
+                                  {departments.map((dept: Department) => (
+                                    <option key={dept.id} value={dept.id}>
+                                      {dept.name}
+                                    </option>
+                                  ))}
+                                </select>
+                                {subErrors.department_id && <p className="text-sm text-red-600 text-right">{subErrors.department_id}</p>}
+                              </div>
+                            )}
+
+                            {selectedParentSubDepartment && (
+                                <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-blue-800 dark:text-blue-200 text-sm">
+                                    سيتم إضافة هذا القسم تحت: <strong>{selectedParentSubDepartment.name}</strong>
+                                </div>
+                            )}
                           </div>
 
                           <DialogFooter className="gap-2">
@@ -680,61 +716,138 @@ export default function DepartmentOverview() {
                               const subCount = department.sub_departments?.length ?? 0;
                               const gridCols = 'lg:grid-cols-4';
                               return (
-                                <div className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 ${gridCols} gap-3 p-1`}>
-                                  {[...department.sub_departments!]
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 p-1">
+                                  {department.sub_departments!
+                                    .filter(s => !s.parent_id) // Only top-level sub-departments
                                     .sort((a, b) => (b.personnel_count || 0) - (a.personnel_count || 0))
-                                    .map((sub: SubDepartment) => (
-                                      <div
-                                        key={sub.id}
-                                        className="group flex items-center justify-between gap-3 p-4 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-600 hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md transition-all duration-200 cursor-pointer"
-                                        onClick={() => {
-                                          router.visit(route('sub-department.show', { id: sub.id }));
-                                        }}
-                                      >
-                                        {/* Right Side: Name */}
-                                        <div className="flex-1 text-right">
-                                          <p className="text-sm font-medium text-slate-700 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                                            {sub.name}
-                                          </p>
-                                        </div>
+                                    .map((sub: SubDepartment) => {
+                                      const children = department.sub_departments!.filter(s => s.parent_id === sub.id);
+                                      const isSubExpanded = expandedSubDepartments.includes(sub.id);
+                                      
+                                      return (
+                                        <div key={sub.id} className="space-y-2">
+                                          <div
+                                            className={`group flex items-center justify-between gap-3 p-4 bg-white dark:bg-slate-800 rounded-lg border ${isSubExpanded ? 'border-blue-500' : 'border-slate-200 dark:border-slate-600'} hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md transition-all duration-200 cursor-pointer`}
+                                            onClick={() => router.visit(route('sub-department.show', { id: sub.id }))}
+                                          >
+                                            {/* Right Side: Name */}
+                                            <div className="flex-1 text-right flex items-center gap-2">
+                                              {children.length > 0 && (
+                                                <div 
+                                                  className="text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/30 p-1 rounded-md transition-colors"
+                                                  onClick={(e: React.MouseEvent) => {
+                                                    e.stopPropagation();
+                                                    toggleSubDepartment(sub.id);
+                                                  }}
+                                                >
+                                                  {isSubExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                                                </div>
+                                              )}
+                                              <p className="text-sm font-bold text-slate-700 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                                                {sub.name}
+                                              </p>
+                                            </div>
 
-                                        {/* Action Buttons - Only show in edit mode */}
-                                        {editMode && (
-                                          <div className="flex items-center gap-1">
-                                            <Button
-                                              variant="outline"
-                                              size="sm"
-                                              onClick={(e: React.MouseEvent) => {
-                                                e.stopPropagation();
-                                                handleSubEdit(sub);
-                                              }}
-                                              className="h-6 w-6 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/20"
-                                            >
-                                              <Edit className="w-3 h-3" />
-                                            </Button>
-                                            <Button
-                                              variant="outline"
-                                              size="sm"
-                                              onClick={(e: React.MouseEvent) => {
-                                                e.stopPropagation();
-                                                handleSubDelete(sub);
-                                              }}
-                                              className="h-6 w-6 p-0 text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-900/20"
-                                            >
-                                              <Trash2 className="w-3 h-3" />
-                                            </Button>
-                                          </div>
-                                        )}
+                                            {/* Action Buttons - Only show in edit mode */}
+                                            {editMode && (
+                                              <div className="flex items-center gap-1">
+                                                <Button
+                                                  variant="ghost"
+                                                  size="sm"
+                                                  onClick={(e: React.MouseEvent) => {
+                                                    e.stopPropagation();
+                                                    handleAddChild(sub);
+                                                  }}
+                                                  className="h-7 px-2 text-green-600 hover:text-green-700 hover:bg-green-50 dark:hover:bg-green-900/20 gap-1 text-[10px]"
+                                                >
+                                                  <Plus className="w-3 h-3" />
+                                                  إضافة فرع
+                                                </Button>
+                                                <Button
+                                                  variant="ghost"
+                                                  size="sm"
+                                                  onClick={(e: React.MouseEvent) => {
+                                                    e.stopPropagation();
+                                                    handleSubEdit(sub);
+                                                  }}
+                                                  className="h-7 w-7 p-0 text-blue-600 hover:text-blue-700"
+                                                >
+                                                  <Edit className="w-3 h-3" />
+                                                </Button>
+                                                <Button
+                                                  variant="ghost"
+                                                  size="sm"
+                                                  onClick={(e: React.MouseEvent) => {
+                                                    e.stopPropagation();
+                                                    handleSubDelete(sub);
+                                                  }}
+                                                  className="h-7 w-7 p-0 text-red-600 hover:text-red-700"
+                                                >
+                                                  <Trash2 className="w-3 h-3" />
+                                                </Button>
+                                              </div>
+                                            )}
 
-                                        {/* Left Side: Count */}
-                                        <div className="flex items-center gap-2">
-                                          <div className="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-3 py-1.5 rounded-full text-sm font-mono font-bold min-w-[3rem] text-center">
-                                            {toArabicNumerals(sub.personnel_count ?? 0)}
+                                            {/* Left Side: Count */}
+                                            <div className="flex items-center gap-2">
+                                              <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 px-2 py-1 rounded-full text-xs font-mono font-bold min-w-[2.5rem] text-center border border-blue-100 dark:border-blue-800">
+                                                {toArabicNumerals(sub.total_personnel_count ?? 0)}
+                                              </div>
+                                            </div>
                                           </div>
-                                          <span className="text-xs text-slate-500 dark:text-slate-400">فرد</span>
+                                          
+                                          {/* Children Render */}
+                                          {isSubExpanded && children.length > 0 && (
+                                            <div className="mr-6 border-r-2 border-blue-100 dark:border-blue-900 pr-4 space-y-2 py-2">
+                                              {children.map(child => (
+                                                <div
+                                                  key={child.id}
+                                                  className="group flex items-center justify-between gap-3 p-3 bg-slate-50 dark:bg-slate-700/30 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-300 transition-all cursor-pointer"
+                                                  onClick={() => router.visit(route('sub-department.show', { id: child.id }))}
+                                                >
+                                                  <div className="flex-1 text-right">
+                                                    <p className="text-xs font-medium text-slate-600 dark:text-slate-300 group-hover:text-blue-600 transition-colors">
+                                                      {child.name}
+                                                    </p>
+                                                  </div>
+                                                  
+                                                  {editMode && (
+                                                    <div className="flex items-center gap-1">
+                                                      <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={(e: React.MouseEvent) => {
+                                                          e.stopPropagation();
+                                                          handleSubEdit(child);
+                                                        }}
+                                                        className="h-6 w-6 p-0 text-blue-600"
+                                                      >
+                                                        <Edit className="w-3 h-3" />
+                                                      </Button>
+                                                      <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        onClick={(e: React.MouseEvent) => {
+                                                          e.stopPropagation();
+                                                          handleSubDelete(child);
+                                                        }}
+                                                        className="h-6 w-6 p-0 text-red-600"
+                                                      >
+                                                        <Trash2 className="w-3 h-3" />
+                                                      </Button>
+                                                    </div>
+                                                  )}
+                                                  
+                                                  <div className="bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                                    {toArabicNumerals(child.personnel_count ?? 0)}
+                                                  </div>
+                                                </div>
+                                              ))}
+                                            </div>
+                                          )}
                                         </div>
-                                      </div>
-                                    ))}
+                                      );
+                                    })}
                                 </div>
                               );
                             })()}

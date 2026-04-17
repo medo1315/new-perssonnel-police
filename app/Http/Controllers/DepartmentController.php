@@ -12,10 +12,22 @@ class DepartmentController extends Controller
     public function index()
     {
         $departments = Department::with(['subDepartments' => function($query) {
-                $query->select('id', 'name', 'department_id');
+                $query->withCount('personnels');
             }])
             ->orderByDesc('default')
             ->get();
+
+        foreach ($departments as $dept) {
+            $allSubDepts = $dept->subDepartments;
+            
+            foreach ($allSubDepts as $sub) {
+                // Recursively get all descendant IDs for THIS sub-department
+                $recursiveIds = $sub->getAllDescendantIds();
+                
+                // Sum the personnel counts of all descendant sub-departments (including self)
+                $sub->total_personnel_count = $allSubDepts->whereIn('id', $recursiveIds)->sum('personnels_count');
+            }
+        }
 
         return Inertia::render('dashboard/departments/DepartmentOverview', [
             'departments' => $departments,
@@ -55,6 +67,7 @@ class DepartmentController extends Controller
         $data = $request->validate([
             'name' => 'required|string|max:255',
             'department_id' => 'required|exists:departments,id',
+            'parent_id' => 'nullable|exists:sub_departments,id',
         ]);
 
         SubDepartment::create($data);
@@ -89,9 +102,23 @@ class DepartmentController extends Controller
     {
         $department = Department::findOrFail($id);
         
-        // Check if department has personnel
-        if ($department->personnel_count > 0) {
-            return redirect()->route('departments.index')->withErrors(['error' => 'لا يمكن حذف جهة بها أفراد']);
+        $defaultDept = Department::where('default', true)->where('id', '!=', $id)->first();
+        if (!$defaultDept) {
+            $defaultDept = Department::where('id', '!=', $id)->first();
+        }
+
+        if ($defaultDept) {
+            // Move personnel to the alternative department
+            \App\Models\Personnel::where('department_id', $id)->update([
+                'department_id' => $defaultDept->id,
+                'sub_department_id' => null // Clear sub-department since they moved departments
+            ]);
+        } else {
+            // If this is the last department, we might still have problems due to NOT NULL constraint
+            // But usually there is more than one. If not, we block.
+            if (\App\Models\Personnel::where('department_id', $id)->exists()) {
+                return redirect()->route('departments.index')->withErrors(['error' => 'لا يمكن حذف آخر جهة موجودة وبها أفراد']);
+            }
         }
 
         // Delete sub-departments first
@@ -117,10 +144,10 @@ class DepartmentController extends Controller
     {
         $subDepartment = SubDepartment::findOrFail($id);
         
-        // Check if sub-department has personnel
-        if ($subDepartment->personnel_count > 0) {
-            return redirect()->route('departments.index')->withErrors(['error' => 'لا يمكن حذف قسم به أفراد']);
-        }
+        // Unassign personnel from this sub-department (they stay in the parent department)
+        \App\Models\Personnel::where('sub_department_id', $id)->update([
+            'sub_department_id' => null
+        ]);
 
         $subDepartment->delete();
 
@@ -145,6 +172,16 @@ class DepartmentController extends Controller
     {
         $subDepartment = SubDepartment::with('department:id,name')
             ->findOrFail($id);
+            
+        $children = SubDepartment::where('parent_id', $id)->get()->map(function($child) {
+            return [
+                'id' => $child->id,
+                'name' => $child->name,
+                'count' => \App\Models\Personnel::whereIn('sub_department_id', $child->getAllDescendantIds())->count(),
+            ];
+        });
+
+        $totalPersonnelCount = \App\Models\Personnel::whereIn('sub_department_id', SubDepartment::getRecursiveIds($id))->count();
 
         return Inertia::render('dashboard/departments/SubDepartmentDetail', [
             'subDepartment' => $subDepartment,
@@ -152,8 +189,8 @@ class DepartmentController extends Controller
             'departments' => \App\Models\Department::orderByDesc('default')->get(),
             'subdepartments' => \App\Models\SubDepartment::all(),
             'governates' => \App\Models\Governate::all(),
-            'personnel_count' => \App\Models\Personnel::where('sub_department_id', $id)->count(),
-            'internalSections' => [], // Keeping this for now if needed later
+            'personnel_count' => $totalPersonnelCount,
+            'internalSections' => $children,
         ]);
     }
 
@@ -165,9 +202,19 @@ class DepartmentController extends Controller
             return redirect()->route('departments.index')->withErrors(['error' => 'لا توجد جهة افتراضية محددة']);
         }
 
-        $subDepartments = SubDepartment::where('department_id', $department->id)
+        $allSubDepts = SubDepartment::where('department_id', $department->id)
             ->withCount('personnels')
             ->get();
+
+        $subDepartments = $allSubDepts->whereNull('parent_id')->map(function ($sub) use ($allSubDepts) {
+            $recursiveIds = $sub->getAllDescendantIds();
+            $totalCount = $allSubDepts->whereIn('id', $recursiveIds)->sum('personnels_count');
+            return [
+                'id' => $sub->id,
+                'name' => $sub->name,
+                'personnels_count' => $totalCount,
+            ];
+        })->values();
 
         return Inertia::render('dashboard/departments/DefaultSubDepartments', [
             'department' => $department,

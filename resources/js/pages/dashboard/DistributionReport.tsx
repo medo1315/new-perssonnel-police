@@ -283,16 +283,17 @@ export default function DistributionReport({ statistics, print_settings }: PageP
                         <table style={{ width: '100%', borderCollapse: 'collapse', border: border2Black, tableLayout: 'fixed' }}>
                             <thead>
                                 <tr style={{ backgroundColor: '#f8fafc' }}>
-                                    <th rowSpan={2} style={{ ...thBase, width: '9%', fontSize: 15, fontWeight: 'bold' }}>بيان القوة</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '12%', fontSize: 15, fontWeight: 'bold' }}>بيان القوة</th>
                                     <th colSpan={3} style={{ ...thBase, fontSize: 16, fontWeight: 'bold' }}>الأجازات والراحات</th>
-                                    <th rowSpan={2} style={{ ...thBase, width: '7%', fontSize: 15, fontWeight: 'bold' }}>غياب</th>
-                                    <th rowSpan={2} style={{ ...thBase, width: '9%', fontSize: 15, fontWeight: 'bold' }}>مستشفى</th>
-                                    <th rowSpan={2} style={{ ...thBase, width: '7%', fontSize: 15, fontWeight: 'bold' }}>ايقاف</th>
-                                    <th rowSpan={2} style={{ ...thBase, width: '9%', fontSize: 15, fontWeight: 'bold' }}>مأمورية</th>
-                                    <th rowSpan={2} style={{ ...thBase, width: '8%', fontSize: 15, fontWeight: 'bold' }}>انتداب</th>
-                                    <th rowSpan={2} style={{ ...thBase, width: '7%', fontSize: 15, fontWeight: 'bold' }}>فرق</th>
-                                    <th rowSpan={2} style={{ ...thBase, width: '10%', fontSize: 15, fontWeight: 'bold' }}>الخارج</th>
-                                    <th rowSpan={2} style={{ ...thBase, width: '12%', fontSize: 15, fontWeight: 'bold' }}>الموجود فعلي</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '6%', fontSize: 14, fontWeight: 'bold' }}>غياب</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '8%', fontSize: 14, fontWeight: 'bold' }}>مستشفى</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '6%', fontSize: 14, fontWeight: 'bold' }}>ايقاف</th>
+
+                                    <th rowSpan={2} style={{ ...thBase, width: '8%', fontSize: 14, fontWeight: 'bold' }}>مأمورية</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '7%', fontSize: 14, fontWeight: 'bold' }}>انتداب</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '6%', fontSize: 14, fontWeight: 'bold' }}>فرق</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '9%', fontSize: 14, fontWeight: 'bold' }}>الخارج</th>
+                                    <th rowSpan={2} style={{ ...thBase, width: '13%', fontSize: 14, fontWeight: 'bold' }}>الموجود فعلي</th>
                                 </tr>
                                 <tr style={{ backgroundColor: '#f8fafc' }}>
                                     <th style={{ ...thBase, width: '8%', fontSize: 13 }}>د.ط</th>
@@ -306,14 +307,15 @@ export default function DistributionReport({ statistics, print_settings }: PageP
                                     <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.annual_leave + statistics.emergency_leave + statistics.special_leave)}</td>
                                     <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.sick_leave)}</td>
                                     <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.rest)}</td>
-                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.absent)}</td>
-                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.hospital)}</td>
-                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.suspension)}</td>
-                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(totalMissions)}</td>
-                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(totalSecondments)}</td>
-                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.teams)}</td>
-                                    <td style={{ ...tdHighlight, fontSize: 24 }}>{toArabicNumerals(abroadCount)}</td>
-                                    <td style={{ ...tdHighlight, fontSize: 24 }}>{toArabicNumerals(statistics.actual_present)}</td>
+                                    <td style={{ ...cellBase, fontSize: 18 }}>{toArabicNumerals(statistics.absent)}</td>
+                                    <td style={{ ...cellBase, fontSize: 18 }}>{toArabicNumerals(statistics.hospital)}</td>
+                                    <td style={{ ...cellBase, fontSize: 18 }}>{toArabicNumerals(statistics.suspension)}</td>
+
+                                    <td style={{ ...cellBase, fontSize: 18 }}>{toArabicNumerals(totalMissions)}</td>
+                                    <td style={{ ...cellBase, fontSize: 18 }}>{toArabicNumerals(totalSecondments)}</td>
+                                    <td style={{ ...cellBase, fontSize: 18 }}>{toArabicNumerals(statistics.teams)}</td>
+                                    <td style={{ ...tdHighlight, fontSize: 22 }}>{toArabicNumerals(abroadCount)}</td>
+                                    <td style={{ ...tdHighlight, fontSize: 22 }}>{toArabicNumerals(statistics.actual_present)}</td>
                                 </tr>
                             </tbody>
                         </table>
