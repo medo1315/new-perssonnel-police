@@ -2,14 +2,12 @@
 
 namespace App\Helpers;
 
-use App\Models\LedgerEntry;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
-use App\Models\Rest;
 
 class PersonnelHelper
 {
-    private static $fieldCache = null;
+    private static $statusFieldIds = null;
 
     /**
      * الحالات التي يُسمح فيها بإضافة قيود (راحة / غياب / أجازة) دون رفض.
@@ -73,164 +71,109 @@ class PersonnelHelper
     public static function getCurrentStatus($personnelId, $targetDate = null)
     {
         $today = $targetDate ? Carbon::parse($targetDate)->format('Y-m-d') : Carbon::today()->format('Y-m-d');
+        $fields = self::getStatusFieldIds();
 
-        
-        if (self::$fieldCache === null) {
-            self::initializeFieldCache();
-        }
+        $activeTeamExistsSql = "EXISTS (SELECT 1 FROM team_personnel tp JOIN teams t ON tp.team_id = t.id WHERE tp.personnel_id = personnel.id AND t.status = 'active')";
+        $activeTeamEndDateSql = "(SELECT t.end_date FROM team_personnel tp JOIN teams t ON tp.team_id = t.id WHERE tp.personnel_id = personnel.id AND t.status = 'active' LIMIT 1)";
+        $secondaryStatusSql = self::secondaryStatusSql($today, false);
 
+        $absentSql = "EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'absent-personnel-ledger' AND v1.field_id = {$fields['absF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['absT']} AND v2.value_date <= '{$today}'))";
+        $suspendedSql = "EXISTS (SELECT 1 FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'suspended-personnel-ledger' AND v1.field_id = {$fields['susF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['susT']} AND v2.value_date <= '{$today}'))";
+        $penaltyTodaySql = "EXISTS (SELECT 1 FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id IN ('major-penalties-ledger', 'minor-penalties-ledger') AND v.value_date = '{$today}')";
+        $internalDelegationSql = "EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['intDegF']} OR v1.field_id = {$fields['intDepF']})) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['intDegF']} OR v1.field_id = {$fields['intDepF']}) AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['intDepT']} AND v2.value_date <= '{$today}'))";
+        $externalDelegationSql = "EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['extDegF']} OR v1.field_id = {$fields['extDepF']})) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['extDegF']} OR v1.field_id = {$fields['extDepF']}) AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['extDepT']} AND v2.value_date <= '{$today}'))";
+        $foreignMinistrySql = "EXISTS (SELECT 1 FROM ledger_entries le WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND v1.field_id = {$fields['forMinF']}) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND v1.field_id = {$fields['forMinF']} AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} AND v2.value_date <= '{$today}'))";
+        $absenceSql = "EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND absences.date = '{$today}')";
+        $vacationSql = "EXISTS (SELECT 1 FROM ledger_entries le JOIN ledger_entry_values v1 ON le.id = v1.entry_id JOIN ledger_entry_values v2 ON le.id = v2.entry_id WHERE le.person_id = personnel.id AND ((le.ledger_id = 'annual-leave-ledger' AND v1.field_id = {$fields['annF']} AND v2.field_id = {$fields['annT']}) OR (le.ledger_id = 'emergency-leave-ledger' AND v1.field_id = {$fields['emgF']} AND v2.field_id = {$fields['emgT']}) OR (le.ledger_id = 'sick-leave-ledger' AND v1.field_id = {$fields['sckF']} AND v2.field_id = {$fields['sckT']}) OR (le.ledger_id = 'special-leave-ledger' AND v1.field_id = {$fields['spcF']} AND v2.field_id = {$fields['spcT']})) AND v1.value_date <= '{$today}' AND (v2.value_date IS NULL OR v2.value_date > '{$today}'))";
+        $trainingSql = "EXISTS (SELECT 1 FROM ledger_entries le INNER JOIN ledger_entry_values v_from ON le.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom')) LEFT JOIN ledger_entry_values v_to ON le.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo')) WHERE le.person_id = personnel.id AND (le.ledger_id LIKE '%training%' OR le.ledger_id LIKE '%teams%') AND v_from.value_date <= '{$today}' AND ((v_to.value_date IS NULL AND le.ledger_id NOT LIKE '%teams%') OR v_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != ''))";
+        $missionSql = "EXISTS (SELECT 1 FROM ledger_entries m_le JOIN ledger_fields m_lf_from ON m_le.ledger_id = m_lf_from.ledger_id AND m_lf_from.`key` IN ('travelDate', 'departureDate') JOIN ledger_entry_values m_v_from ON m_le.id = m_v_from.entry_id AND m_lf_from.id = m_v_from.field_id LEFT JOIN ledger_fields m_lf_to ON m_le.ledger_id = m_lf_to.ledger_id AND m_lf_to.`key` = 'returnDate' LEFT JOIN ledger_entry_values m_v_to ON m_le.id = m_v_to.entry_id AND m_lf_to.id = m_v_to.field_id WHERE m_le.person_id = personnel.id AND (m_le.ledger_id LIKE '%mission%') AND m_v_from.value_date <= '{$today}' AND (m_v_to.value_date IS NULL OR m_v_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values m_v_res JOIN ledger_fields m_lf_res ON m_le.ledger_id = m_lf_res.ledger_id AND m_lf_res.`key` IN ('result') WHERE m_v_res.entry_id = m_le.id AND m_v_res.field_id = m_lf_res.id AND m_v_res.value_string IS NOT NULL AND m_v_res.value_string != ''))";
+        $restSql = "EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND rests.from_date <= '{$today}' AND (rests.to_date IS NULL OR rests.to_date >= '{$today}'))";
 
+        $trainingLabelSql = "(SELECT ld.name FROM ledger_entries le2 JOIN ledger_definitions ld ON le2.ledger_id = ld.id INNER JOIN ledger_entry_values v_from ON le2.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom')) LEFT JOIN ledger_entry_values v_to ON le2.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo')) WHERE le2.person_id = personnel.id AND (le2.ledger_id LIKE '%training%' OR le2.ledger_id LIKE '%teams%') AND v_from.value_date <= '{$today}' AND ((v_to.value_date IS NULL AND le2.ledger_id NOT LIKE '%teams%') OR v_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le2.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '') LIMIT 1)";
+        $trainingLedgerSql = "(SELECT le2.ledger_id FROM ledger_entries le2 INNER JOIN ledger_entry_values v_from ON le2.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom')) LEFT JOIN ledger_entry_values v_to ON le2.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo')) WHERE le2.person_id = personnel.id AND (le2.ledger_id LIKE '%training%' OR le2.ledger_id LIKE '%teams%') AND v_from.value_date <= '{$today}' AND ((v_to.value_date IS NULL AND le2.ledger_id NOT LIKE '%teams%') OR v_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le2.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '') LIMIT 1)";
+        $trainingUntilSql = "(SELECT v_to.value_date FROM ledger_entries le2 INNER JOIN ledger_entry_values v_from ON le2.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom')) LEFT JOIN ledger_entry_values v_to ON le2.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo')) WHERE le2.person_id = personnel.id AND (le2.ledger_id LIKE '%training%' OR le2.ledger_id LIKE '%teams%') AND v_from.value_date <= '{$today}' AND ((v_to.value_date IS NULL AND le2.ledger_id NOT LIKE '%teams%') OR v_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le2.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '') LIMIT 1)";
 
-        foreach (self::$fieldCache as $config) {
-            $ledgerId = $config['ledger_id'];
-            $fromId = $config['from_id'];
-            $toId = $config['to_id'];
-            $resultId = $config['result_id'] ?? null;
+        $missionLabelSql = "(SELECT CASE WHEN m_le2.ledger_id IN ('internal-mission-ledger', 'external-mission-ledger', 'peacekeeping-mission-ledger') THEN CONCAT('مأمورية', {$secondaryStatusSql}) WHEN m_le2.ledger_id = 'daily-mission-ledger' THEN CONCAT('مأمورية يومية', {$secondaryStatusSql}) ELSE CONCAT('مأمورية', {$secondaryStatusSql}) END FROM ledger_entries m_le2 JOIN ledger_fields m_lf2_from ON m_le2.ledger_id = m_lf2_from.ledger_id AND m_lf2_from.`key` IN ('travelDate', 'departureDate') JOIN ledger_entry_values m_v2_from ON m_le2.id = m_v2_from.entry_id AND m_lf2_from.id = m_v2_from.field_id LEFT JOIN ledger_fields m_lf2_to ON m_le2.ledger_id = m_lf2_to.ledger_id AND m_lf2_to.`key` = 'returnDate' LEFT JOIN ledger_entry_values m_v2_to ON m_le2.id = m_v2_to.entry_id AND m_lf2_to.id = m_v2_to.field_id WHERE m_le2.person_id = personnel.id AND (m_le2.ledger_id LIKE '%mission%') AND m_v2_from.value_date <= '{$today}' AND (m_v2_to.value_date IS NULL OR m_v2_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values m_v2_res JOIN ledger_fields m_lf2_res ON m_le2.ledger_id = m_lf2_res.ledger_id AND m_lf2_res.`key` IN ('result') WHERE m_v2_res.entry_id = m_le2.id AND m_v2_res.field_id = m_lf2_res.id AND m_v2_res.value_string IS NOT NULL AND m_v2_res.value_string != '') LIMIT 1)";
+        $missionLedgerSql = "(SELECT m_le2.ledger_id FROM ledger_entries m_le2 JOIN ledger_fields m_lf2_from ON m_le2.ledger_id = m_lf2_from.ledger_id AND m_lf2_from.`key` IN ('travelDate', 'departureDate') JOIN ledger_entry_values m_v2_from ON m_le2.id = m_v2_from.entry_id AND m_lf2_from.id = m_v2_from.field_id LEFT JOIN ledger_fields m_lf2_to ON m_le2.ledger_id = m_lf2_to.ledger_id AND m_lf2_to.`key` = 'returnDate' LEFT JOIN ledger_entry_values m_v2_to ON m_le2.id = m_v2_to.entry_id AND m_lf2_to.id = m_v2_to.field_id WHERE m_le2.person_id = personnel.id AND (m_le2.ledger_id LIKE '%mission%') AND m_v2_from.value_date <= '{$today}' AND (m_v2_to.value_date IS NULL OR m_v2_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values m_v2_res JOIN ledger_fields m_lf2_res ON m_le2.ledger_id = m_lf2_res.ledger_id AND m_lf2_res.`key` IN ('result') WHERE m_v2_res.entry_id = m_le2.id AND m_v2_res.field_id = m_lf2_res.id AND m_v2_res.value_string IS NOT NULL AND m_v2_res.value_string != '') LIMIT 1)";
+        $missionUntilSql = "(SELECT m_v2_to.value_date FROM ledger_entries m_le2 JOIN ledger_fields m_lf2_from ON m_le2.ledger_id = m_lf2_from.ledger_id AND m_lf2_from.`key` IN ('travelDate', 'departureDate') JOIN ledger_entry_values m_v2_from ON m_le2.id = m_v2_from.entry_id AND m_lf2_from.id = m_v2_from.field_id LEFT JOIN ledger_fields m_lf2_to ON m_le2.ledger_id = m_lf2_to.ledger_id AND m_lf2_to.`key` = 'returnDate' LEFT JOIN ledger_entry_values m_v2_to ON m_le2.id = m_v2_to.entry_id AND m_lf2_to.id = m_v2_to.field_id WHERE m_le2.person_id = personnel.id AND (m_le2.ledger_id LIKE '%mission%') AND m_v2_from.value_date <= '{$today}' AND (m_v2_to.value_date IS NULL OR m_v2_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values m_v2_res JOIN ledger_fields m_lf2_res ON m_le2.ledger_id = m_lf2_res.ledger_id AND m_lf2_res.`key` IN ('result') WHERE m_v2_res.entry_id = m_le2.id AND m_v2_res.field_id = m_lf2_res.id AND m_v2_res.value_string IS NOT NULL AND m_v2_res.value_string != '') LIMIT 1)";
+        $penaltyLedgerSql = "(SELECT le.ledger_id FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id IN ('major-penalties-ledger', 'minor-penalties-ledger') AND v.value_date = '{$today}' LIMIT 1)";
 
-            // Fast query to check if there is an overlapping entry
-            $query = DB::table('ledger_entries as le')
-                ->join('ledger_entry_values as v_from', function($join) use ($fromId) {
-                    $join->on('le.id', '=', 'v_from.entry_id')
-                         ->where('v_from.field_id', '=', $fromId);
-                })
-                ->leftJoin('ledger_entry_values as v_to', function($join) use ($toId) {
-                    $join->on('le.id', '=', 'v_to.entry_id')
-                         ->where('v_to.field_id', '=', $toId);
-                })
-                ->where('le.person_id', $personnelId)
-                ->where('le.ledger_id', $ledgerId)
-                ->whereDate('v_from.value_date', '<=', $today);
+        $absentUntilSql = "(SELECT v2.value_date FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id LEFT JOIN ledger_entry_values v2 ON v2.entry_id = le.id AND v2.field_id = {$fields['absT']} WHERE le.person_id = personnel.id AND le.ledger_id = 'absent-personnel-ledger' AND v1.field_id = {$fields['absF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v3 WHERE v3.entry_id = le.id AND v3.field_id = {$fields['absT']} AND v3.value_date <= '{$today}') LIMIT 1)";
+        $suspendedUntilSql = "(SELECT v2.value_date FROM ledger_entry_values v1 JOIN ledger_entries le ON v1.entry_id = le.id LEFT JOIN ledger_entry_values v2 ON v2.entry_id = le.id AND v2.field_id = {$fields['susT']} WHERE le.person_id = personnel.id AND le.ledger_id = 'suspended-personnel-ledger' AND v1.field_id = {$fields['susF']} AND v1.value_date <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v3 WHERE v3.entry_id = le.id AND v3.field_id = {$fields['susT']} AND v3.value_date <= '{$today}') LIMIT 1)";
+        $internalDelegationUntilSql = "(SELECT v2.value_date FROM ledger_entries le LEFT JOIN ledger_entry_values v2 ON v2.entry_id = le.id AND v2.field_id = {$fields['intDepT']} WHERE le.person_id = personnel.id AND le.ledger_id = 'internal-delegation-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['intDegF']} OR v1.field_id = {$fields['intDepF']})) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['intDegF']} OR v1.field_id = {$fields['intDepF']}) AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v3 WHERE v3.entry_id = le.id AND v3.field_id = {$fields['intDepT']} AND v3.value_date <= '{$today}') LIMIT 1)";
+        $externalDelegationUntilSql = "(SELECT v2.value_date FROM ledger_entries le LEFT JOIN ledger_entry_values v2 ON v2.entry_id = le.id AND v2.field_id = {$fields['extDepT']} WHERE le.person_id = personnel.id AND le.ledger_id = 'external-delegation-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['extDegF']} OR v1.field_id = {$fields['extDepF']})) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND (v1.field_id = {$fields['extDegF']} OR v1.field_id = {$fields['extDepF']}) AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v3 WHERE v3.entry_id = le.id AND v3.field_id = {$fields['extDepT']} AND v3.value_date <= '{$today}') LIMIT 1)";
+        $foreignMinistryUntilSql = "(SELECT v2.value_date FROM ledger_entries le LEFT JOIN ledger_entry_values v2 ON v2.entry_id = le.id AND v2.field_id = {$fields['forMinT']} WHERE le.person_id = personnel.id AND le.ledger_id = 'foreign-ministry-secondment-ledger' AND le.is_archived = false AND (NOT EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND v1.field_id = {$fields['forMinF']}) OR EXISTS (SELECT 1 FROM ledger_entry_values v1 WHERE v1.entry_id = le.id AND v1.field_id = {$fields['forMinF']} AND v1.value_date <= '{$today}')) AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v3 WHERE v3.entry_id = le.id AND v3.field_id = {$fields['forMinT']} AND v3.value_date <= '{$today}') LIMIT 1)";
+        $vacationUntilSql = "(SELECT v2b.value_date FROM ledger_entries le2 JOIN ledger_entry_values v1b ON le2.id = v1b.entry_id JOIN ledger_entry_values v2b ON le2.id = v2b.entry_id WHERE le2.person_id = personnel.id AND ((le2.ledger_id = 'annual-leave-ledger' AND v1b.field_id = {$fields['annF']} AND v2b.field_id = {$fields['annT']}) OR (le2.ledger_id = 'emergency-leave-ledger' AND v1b.field_id = {$fields['emgF']} AND v2b.field_id = {$fields['emgT']}) OR (le2.ledger_id = 'sick-leave-ledger' AND v1b.field_id = {$fields['sckF']} AND v2b.field_id = {$fields['sckT']}) OR (le2.ledger_id = 'special-leave-ledger' AND v1b.field_id = {$fields['spcF']} AND v2b.field_id = {$fields['spcT']})) AND v1b.value_date <= '{$today}' AND (v2b.value_date IS NULL OR v2b.value_date > '{$today}') LIMIT 1)";
+        $restUntilSql = "(SELECT r.to_date FROM rests r WHERE r.personnel_id = personnel.id AND r.from_date <= '{$today}' AND (r.to_date IS NULL OR r.to_date >= '{$today}') ORDER BY r.to_date DESC LIMIT 1)";
 
-            // If a result field exists, filter out completed entries (those with a result)
-            if ($resultId) {
-                $query->leftJoin('ledger_entry_values as v_res', function($join) use ($resultId) {
-                    $join->on('le.id', '=', 'v_res.entry_id')
-                         ->where('v_res.field_id', '=', $resultId);
-                })
-                ->where(function($q) {
-                    $q->whereNull('v_res.value_string')
-                      ->orWhere('v_res.value_string', '=', '');
-                });
-            }
+        $statusLabelSql = "
+            CASE
+                WHEN {$activeTeamExistsSql} THEN 'فرقة'
+                WHEN {$absentSql} THEN 'منقطع'
+                WHEN {$suspendedSql} THEN 'موقوف'
+                WHEN {$penaltyTodaySql} THEN 'جزاء اليوم'
+                WHEN {$internalDelegationSql} THEN CONCAT('ندب داخلي', {$secondaryStatusSql})
+                WHEN {$externalDelegationSql} THEN CONCAT('ندب خارجي', {$secondaryStatusSql})
+                WHEN {$foreignMinistrySql} THEN CONCAT('ندب وزارة الخارجية', {$secondaryStatusSql})
+                WHEN {$absenceSql} THEN 'غياب'
+                WHEN {$vacationSql} THEN 'أجازة'
+                WHEN {$trainingSql} THEN {$trainingLabelSql}
+                WHEN {$missionSql} THEN {$missionLabelSql}
+                WHEN {$restSql} THEN 'راحة'
+                ELSE 'في العمل'
+            END
+        ";
 
-            $ongoingTypes = ['منقطع', 'مأمورية داخلية', 'مأمورية خارجية', 'حفظ سلام', 'ندب داخلي', 'ندب خارجي', 'إعارة خارجية', 'فرقة', 'موقوف'];
-            if (in_array($config['type'], $ongoingTypes)) {
-                // For these types, if returnDate is null or > today, they are in that state
-                $query->where(function($q) use ($today) {
-                    $q->whereDate('v_to.value_date', '>', $today)
-                      ->orWhereNull('v_to.value_date');
-                });
-            } else {
-                $query->whereDate('v_to.value_date', '>', $today);
-            }
+        $statusLedgerSql = "
+            CASE
+                WHEN {$activeTeamExistsSql} THEN 'team'
+                WHEN {$absentSql} THEN 'absent-personnel-ledger'
+                WHEN {$suspendedSql} THEN 'suspended-personnel-ledger'
+                WHEN {$penaltyTodaySql} THEN {$penaltyLedgerSql}
+                WHEN {$internalDelegationSql} THEN 'internal-delegation-ledger'
+                WHEN {$externalDelegationSql} THEN 'external-delegation-ledger'
+                WHEN {$foreignMinistrySql} THEN 'foreign-ministry-secondment-ledger'
+                WHEN {$absenceSql} THEN 'absence'
+                WHEN {$vacationSql} THEN (SELECT le2.ledger_id FROM ledger_entries le2 JOIN ledger_entry_values v1b ON le2.id = v1b.entry_id JOIN ledger_entry_values v2b ON le2.id = v2b.entry_id WHERE le2.person_id = personnel.id AND ((le2.ledger_id = 'annual-leave-ledger' AND v1b.field_id = {$fields['annF']} AND v2b.field_id = {$fields['annT']}) OR (le2.ledger_id = 'emergency-leave-ledger' AND v1b.field_id = {$fields['emgF']} AND v2b.field_id = {$fields['emgT']}) OR (le2.ledger_id = 'sick-leave-ledger' AND v1b.field_id = {$fields['sckF']} AND v2b.field_id = {$fields['sckT']}) OR (le2.ledger_id = 'special-leave-ledger' AND v1b.field_id = {$fields['spcF']} AND v2b.field_id = {$fields['spcT']})) AND v1b.value_date <= '{$today}' AND (v2b.value_date IS NULL OR v2b.value_date > '{$today}') LIMIT 1)
+                WHEN {$trainingSql} THEN {$trainingLedgerSql}
+                WHEN {$missionSql} THEN {$missionLedgerSql}
+                WHEN {$restSql} THEN 'rest'
+                ELSE NULL
+            END
+        ";
 
-            $result = $query->select('v_to.value_date as to_date')->first();
+        $statusUntilSql = "
+            CASE
+                WHEN {$activeTeamExistsSql} THEN {$activeTeamEndDateSql}
+                WHEN {$absentSql} THEN {$absentUntilSql}
+                WHEN {$suspendedSql} THEN {$suspendedUntilSql}
+                WHEN {$internalDelegationSql} THEN {$internalDelegationUntilSql}
+                WHEN {$externalDelegationSql} THEN {$externalDelegationUntilSql}
+                WHEN {$foreignMinistrySql} THEN {$foreignMinistryUntilSql}
+                WHEN {$vacationSql} THEN {$vacationUntilSql}
+                WHEN {$trainingSql} THEN {$trainingUntilSql}
+                WHEN {$missionSql} THEN {$missionUntilSql}
+                WHEN {$restSql} THEN {$restUntilSql}
+                ELSE NULL
+            END
+        ";
 
-            if ($result) {
-                $targetUrl = null;
-                switch ($config['type']) {
-                    case 'مأمورية داخلية': $targetUrl = route('missions.index') . '?tab=internal'; break;
-                    case 'مأمورية خارجية': $targetUrl = route('missions.index') . '?tab=external'; break;
-                    case 'حفظ سلام': $targetUrl = route('missions.index') . '?tab=peacekeeping'; break;
-                    case 'مأمورية يومية': $targetUrl = route('missions.index') . '?tab=daily'; break;
-                    case 'ندب داخلي': $targetUrl = route('secondments.index') . '?tab=internal-delegation-ledger'; break;
-                    case 'ندب خارجي': $targetUrl = route('secondments.index') . '?tab=external-delegation-ledger'; break;
-                    case 'إعارة خارجية': $targetUrl = route('secondments.index') . '?tab=foreign-ministry-secondment-ledger'; break;
-                    case 'أجازة': $targetUrl = route('vacations.index'); break;
-                    case 'فرقة': 
-                    case 'فرقة تخصصية': 
-                    case 'حصر الفرق التعليمية (أمناء ومساعدين)':
-                    case 'حصر الفرق التعليمية (ضباط)':
-                    case 'حصر الفرق التعليمية (مجندين)':
-                        $targetUrl = route('teams.index') . '?tab=teams'; break;
-                    default: $targetUrl = route('ledgers.view', ['id' => $ledgerId]);
-                }
-
-                $label = $config['type'];
-                
-                // For compatible statuses, check for secondary conditions (Rest, Absence, Vacations)
-                $normLabel = \App\Helpers\ArabicHelper::normalize($label);
-                $compatibleStatuses = array_map(fn($s) => \App\Helpers\ArabicHelper::normalize($s), [
-                    'ندب داخلي', 'ندب خارجي', 'إعارة خارجية', 'مأمورية داخلية', 'مأمورية خارجية', 'حفظ سلام', 'مأمورية يومية'
-                ]);
-
-                if (in_array($normLabel, $compatibleStatuses)) {
-                    $secondary = null;
-                    
-
-                    // 2. Check for active rest
-                    if ($rest = Rest::query()->where('personnel_id', $personnelId)->activeOn($today)->orderByDesc('to_date')->first()) {
-                        $secondary = 'راحة';
-                        if ($rest->to_date) $secondary .= ' حتى ' . \App\Helpers\ArabicHelper::arabicDigits(optional($rest->to_date)->format('Y/m/d'));
-                    } 
-                    // 3. Check for absence
-                    elseif (DB::table('absences')->where('personnel_id', $personnelId)->where('date', $today)->exists()) {
-                        $secondary = 'غياب';
-                    }
-                    // 4. Check for vacations
-                    else {
-                        // Check annual/emergency/sick/special leave ledgers
-                        $vacationLedgers = ['annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger'];
-                        $vacation = DB::table('ledger_entries as le_sec')
-                            ->join('ledger_entry_values as v1', 'le_sec.id', '=', 'v1.entry_id')
-                            ->join('ledger_entry_values as v2', 'le_sec.id', '=', 'v2.entry_id')
-                            ->where('le_sec.person_id', $personnelId)
-                            ->whereIn('le_sec.ledger_id', $vacationLedgers)
-                            ->where('v1.field_id', '>', 0) 
-                            ->whereDate('v1.value_date', '<=', $today)
-                            ->where(function($q) use ($today) {
-                                $q->whereDate('v2.value_date', '>', $today)
-                                  ->orWhereNull('v2.value_date');
-                            })
-                            ->select('v2.value_date as to_date')
-                            ->first();
-                        
-                        if ($vacation) {
-                            $secondary = 'أجازة';
-                            if ($vacation->to_date) $secondary .= ' حتى ' . \App\Helpers\ArabicHelper::arabicDigits(\Carbon\Carbon::parse($vacation->to_date)->format('Y/m/d'));
-                        }
-                    }
-
-                    if ($secondary) {
-                        $label .= ' - ' . $secondary;
-                    }
-                }
-
-                return [
-                    'label' => $label,
-                    'color' => $config['color'],
-                    'until' => $result->to_date,
-                    'ledger_id' => $ledgerId,
-                    'target_url' => $targetUrl
-                ];
-            }
-        }
-
-
-
-        // Check for active rest (lower priority than ledgers)
-        $activeRest = Rest::query()
-            ->where('personnel_id', $personnelId)
-            ->activeOn($today)
-            ->orderByDesc('to_date')
+        $status = DB::table('personnel')
+            ->where('personnel.id', $personnelId)
+            ->selectRaw("({$statusLabelSql}) as label")
+            ->selectRaw("({$statusLedgerSql}) as ledger_id")
+            ->selectRaw("({$statusUntilSql}) as status_until")
             ->first();
 
-        if ($activeRest) {
-            return [
-                'label' => 'راحة',
-                'color' => 'indigo',
-                'until' => optional($activeRest->to_date)->format('Y-m-d'),
-                'ledger_id' => 'rest',
-                'target_url' => route('rests.index') . '?tab=current',
-            ];
-        }
-
+        $label = $status->label ?? 'في العمل';
+        $ledgerId = $status->ledger_id ?? null;
 
         return [
-            'label' => 'في العمل',
-            'color' => 'slate',
-            'ledger_id' => null,
-            'target_url' => null
+            'label' => $label,
+            'color' => self::resolveStatusColor($label),
+            'until' => $status->status_until ?? null,
+            'ledger_id' => $ledgerId,
+            'target_url' => self::resolveStatusTargetUrl($label, $ledgerId),
         ];
     }
 
@@ -266,62 +209,113 @@ class PersonnelHelper
         END)";
     }
 
-    private static function initializeFieldCache()
+    private static function getStatusFieldIds()
     {
-        $ledgerConfigs = [
-            // Absence (High priority)
-            ['id' => 'absent-personnel-ledger', 'type' => 'منقطع', 'color' => 'amber', 'from' => 'absenceDate', 'to' => 'returnDate'],
+        if (self::$statusFieldIds !== null) {
+            return self::$statusFieldIds;
+        }
 
-            // Suspended
-            ['id' => 'suspended-personnel-ledger', 'type' => 'موقوف', 'color' => 'fuchsia', 'from' => 'hireDate', 'to' => 'returnToWorkDate'],
+        $f = fn($ledgerId, $key) => DB::table('ledger_fields')
+            ->where('ledger_id', $ledgerId)
+            ->where('key', $key)
+            ->value('id') ?? 0;
 
-            // Penalties (Very high priority for awareness)
-            ['id' => 'major-penalties-ledger', 'type' => 'جزاء كبري', 'color' => 'red', 'from' => 'date', 'to' => 'date'],
-            ['id' => 'minor-penalties-ledger', 'type' => 'جزاء صغري', 'color' => 'orange', 'from' => 'penaltyDate', 'to' => 'penaltyDate'],
-            
-            // Secondments (Delegations)
-            ['id' => 'internal-delegation-ledger', 'type' => 'ندب داخلي', 'color' => 'blue', 'from' => 'delegationFrom', 'to' => 'delegationTo'],
-            ['id' => 'external-delegation-ledger', 'type' => 'ندب خارجي', 'color' => 'blue', 'from' => 'delegationFrom', 'to' => 'delegationTo'],
-            ['id' => 'foreign-ministry-secondment-ledger', 'type' => 'إعارة خارجية', 'color' => 'blue', 'from' => 'secondmentStartDate', 'to' => 'secondmentEndDate'],
-
-            // Vacations
-            ['id' => 'annual-leave-ledger', 'type' => 'أجازة', 'color' => 'red', 'from' => 'fromDate', 'to' => 'toDate'],
-            ['id' => 'emergency-leave-ledger', 'type' => 'أجازة', 'color' => 'red', 'from' => 'fromDate', 'to' => 'toDate'],
-            ['id' => 'sick-leave-ledger', 'type' => 'أجازة', 'color' => 'red', 'from' => 'fromDate', 'to' => 'toDate'],
-            ['id' => 'special-leave-ledger', 'type' => 'أجازة', 'color' => 'red', 'from' => 'durationFrom', 'to' => 'durationTo'],
-            
-            // Courses/Teams (Highest priority in this category)
-            ['id' => 'promotion-training-groups-ledger', 'type' => 'فرقة', 'color' => 'blue', 'from' => 'startDate', 'to' => 'endDate', 'result' => 'result'],
-            ['id' => 'specialized-training-courses-ledger', 'type' => 'فرقة تخصصية', 'color' => 'blue', 'from' => 'courseStartDate', 'to' => 'courseStartDate'], // Some don't have end date in seeder
-            ['id' => 'educational-teams-assistants-ledger', 'type' => 'حصر الفرق التعليمية (أمناء ومساعدين)', 'color' => 'slate', 'from' => 'durationFrom', 'to' => 'durationTo'],
-            ['id' => 'educational-teams-officers-ledger', 'type' => 'حصر الفرق التعليمية (ضباط)', 'color' => 'slate', 'from' => 'durationFrom', 'to' => 'durationTo'],
-            ['id' => 'educational-teams-soldiers-ledger', 'type' => 'حصر الفرق التعليمية (مجندين)', 'color' => 'slate', 'from' => 'durationFrom', 'to' => 'durationTo'],
-            
-            // Missions
-            ['id' => 'daily-mission-ledger', 'type' => 'مأمورية يومية', 'color' => 'blue', 'from' => 'travelDate', 'to' => 'returnDate'],
-            ['id' => 'internal-mission-ledger', 'type' => 'مأمورية داخلية', 'color' => 'emerald', 'from' => 'travelDate', 'to' => 'returnDate'],
-            ['id' => 'external-mission-ledger', 'type' => 'مأمورية خارجية', 'color' => 'teal', 'from' => 'travelDate', 'to' => 'returnDate'],
-            ['id' => 'peacekeeping-mission-ledger', 'type' => 'حفظ سلام', 'color' => 'purple', 'from' => 'travelDate', 'to' => 'returnDate'],
+        self::$statusFieldIds = [
+            'absF' => $f('absent-personnel-ledger', 'absenceDate'),
+            'absT' => $f('absent-personnel-ledger', 'returnDate'),
+            'susF' => $f('suspended-personnel-ledger', 'hireDate'),
+            'susT' => $f('suspended-personnel-ledger', 'returnToWorkDate'),
+            'intDegF' => $f('internal-delegation-ledger', 'delegationFrom'),
+            'intDepF' => $f('internal-delegation-ledger', 'departureDate'),
+            'intDepT' => $f('internal-delegation-ledger', 'returnDate'),
+            'extDegF' => $f('external-delegation-ledger', 'delegationFrom'),
+            'extDepF' => $f('external-delegation-ledger', 'departureDate'),
+            'extDepT' => $f('external-delegation-ledger', 'returnDate'),
+            'forMinF' => $f('foreign-ministry-secondment-ledger', 'secondmentStartDate'),
+            'forMinT' => $f('foreign-ministry-secondment-ledger', 'secondmentEndDate'),
+            'annF' => $f('annual-leave-ledger', 'fromDate'),
+            'annT' => $f('annual-leave-ledger', 'toDate'),
+            'emgF' => $f('emergency-leave-ledger', 'fromDate'),
+            'emgT' => $f('emergency-leave-ledger', 'toDate'),
+            'sckF' => $f('sick-leave-ledger', 'fromDate'),
+            'sckT' => $f('sick-leave-ledger', 'toDate'),
+            'spcF' => $f('special-leave-ledger', 'durationFrom'),
+            'spcT' => $f('special-leave-ledger', 'durationTo'),
         ];
 
-        self::$fieldCache = [];
+        return self::$statusFieldIds;
+    }
 
-        foreach ($ledgerConfigs as $config) {
-            $ledgerId = $config['id'];
-            $fId = DB::table('ledger_fields')->where('ledger_id', $ledgerId)->where('key', $config['from'])->value('id');
-            $tId = DB::table('ledger_fields')->where('ledger_id', $ledgerId)->where('key', $config['to'])->value('id');
-            $resId = isset($config['result']) ? DB::table('ledger_fields')->where('ledger_id', $ledgerId)->where('key', $config['result'])->value('id') : null;
-            
-            if ($fId && $tId) {
-                self::$fieldCache[] = [
-                    'ledger_id' => $ledgerId,
-                    'type' => $config['type'],
-                    'color' => $config['color'],
-                    'from_id' => $fId,
-                    'to_id' => $tId,
-                    'result_id' => $resId
-                ];
-            }
+    private static function resolveStatusColor($label)
+    {
+        $normLabel = \App\Helpers\ArabicHelper::normalize($label ?? '');
+
+        return match (true) {
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('فرقة')) => 'violet',
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('منقطع')) => 'red',
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('غياب')) => 'amber',
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('موقوف')) => 'fuchsia',
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('جزاء اليوم')) => 'red',
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('أجازة')) => 'orange',
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('ندب')) || str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('إنتداب')) => 'blue',
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('مأمورية يومية')) => 'cyan',
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('مأمورية')) => 'teal',
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('راحة')) => 'indigo',
+            str_contains($normLabel, \App\Helpers\ArabicHelper::normalize('في العمل')) => 'emerald',
+            default => 'slate',
+        };
+    }
+
+    private static function resolveStatusTargetUrl($label, $ledgerId)
+    {
+        if ($label === 'في العمل' || empty($ledgerId)) {
+            return null;
         }
+
+        if ($ledgerId === 'absence') {
+            return route('absences.index');
+        }
+
+        if ($ledgerId === 'rest') {
+            return route('rests.index') . '?tab=current';
+        }
+
+        if ($ledgerId === 'internal-mission-ledger') {
+            return route('missions.index') . '?tab=internal';
+        }
+
+        if ($ledgerId === 'external-mission-ledger') {
+            return route('missions.index') . '?tab=external';
+        }
+
+        if ($ledgerId === 'peacekeeping-mission-ledger') {
+            return route('missions.index') . '?tab=peacekeeping';
+        }
+
+        if ($ledgerId === 'daily-mission-ledger') {
+            return route('missions.index') . '?tab=daily';
+        }
+
+        if ($ledgerId === 'internal-delegation-ledger') {
+            return route('secondments.index') . '?tab=internal-delegation-ledger';
+        }
+
+        if ($ledgerId === 'external-delegation-ledger') {
+            return route('secondments.index') . '?tab=external-delegation-ledger';
+        }
+
+        if ($ledgerId === 'foreign-ministry-secondment-ledger') {
+            return route('secondments.index') . '?tab=foreign-ministry-secondment-ledger';
+        }
+
+        if (str_contains((string) $ledgerId, 'leave-ledger') || $label === 'أجازة') {
+            return route('vacations.index');
+        }
+
+        if ($ledgerId === 'team' || str_contains((string) $ledgerId, 'training') || str_contains((string) $ledgerId, 'teams') || str_contains((string) $label, 'فرقة')) {
+            return route('teams.index') . '?tab=teams';
+        }
+
+        return route('ledgers.view', ['id' => $ledgerId]);
     }
 }
