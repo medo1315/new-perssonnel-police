@@ -1,7 +1,7 @@
 import * as React from "react";
-import { format, parse, isValid } from "date-fns";
+import { format, isValid } from "date-fns";
 import { arSA } from "date-fns/locale";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn, toArabicNumerals } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,13 +10,14 @@ import {
     PopoverTrigger,
 } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+import { ReactSelect, type SelectOption } from "@/components/ui/react-select-wrapper";
 
 // react-date-range imports
 import { Calendar } from "react-date-range";
 import "react-date-range/dist/styles.css";
 import "react-date-range/dist/theme/default.css";
 
-// Minimal CSS overrides strictly for RTL and dark mode wrapper support to use original package styling
+// Minimal CSS overrides for RTL plus clearer visual states on the calendar
 const calendarStyles = `
   /* Main Container */
   .rdrCalendarWrapper {
@@ -48,6 +49,88 @@ const calendarStyles = `
       justify-content: center !important;
       padding: 0 !important;
   }
+
+  /* Stronger typography and clearer day states */
+  .rdrWeekDay {
+      color: #475569;
+      font-size: 10px !important;
+      font-weight: 700 !important;
+  }
+  .rdrDay {
+      color: #1d4ed8 !important;
+  }
+  .rdrDayNumber {
+      top: 4px !important;
+      bottom: 4px !important;
+  }
+  .rdrDayNumber span {
+      color: #0f172a !important;
+      font-size: 14px !important;
+      font-weight: 700 !important;
+      line-height: 1 !important;
+      position: relative;
+      z-index: 1;
+  }
+  .rdrDay:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrDayNumber span {
+      color: #1e293b !important;
+  }
+  .rdrDayPassive .rdrDayNumber span {
+      color: #cbd5e1 !important;
+      font-weight: 600 !important;
+  }
+  .rdrDayDisabled {
+      background-color: #f8fafc !important;
+  }
+  .rdrDayDisabled .rdrDayNumber span {
+      color: #cbd5e1 !important;
+      font-weight: 600 !important;
+  }
+  .rdrCalendarWrapper:not(.rdrDateRangeWrapper) .rdrDayHovered .rdrDayNumber:after {
+      border: 1px solid #93c5fd !important;
+      background: #f8fbff !important;
+      box-shadow: none !important;
+      z-index: 0;
+  }
+  .rdrCalendarWrapper:not(.rdrDateRangeWrapper) .rdrDayHovered .rdrSelected ~ .rdrDayNumber:after,
+  .rdrCalendarWrapper:not(.rdrDateRangeWrapper) .rdrDayHovered .rdrStartEdge ~ .rdrDayNumber:after,
+  .rdrCalendarWrapper:not(.rdrDateRangeWrapper) .rdrDayHovered .rdrEndEdge ~ .rdrDayNumber:after {
+      display: none !important;
+  }
+  .rdrDayToday:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrDayNumber span {
+      color: #2563eb !important;
+      font-weight: 700 !important;
+  }
+  .rdrDayToday .rdrDayNumber span:after {
+      background: #93c5fd !important;
+      width: 14px !important;
+      height: 2px !important;
+  }
+  .rdrDayToday:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrSelected ~ .rdrDayNumber span:after,
+  .rdrDayToday:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrStartEdge ~ .rdrDayNumber span:after,
+  .rdrDayToday:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrEndEdge ~ .rdrDayNumber span:after {
+      background: #ffffff !important;
+  }
+  .rdrSelected,
+  .rdrStartEdge,
+  .rdrEndEdge {
+      background: #2563eb !important;
+      box-shadow: none !important;
+  }
+  .rdrInRange {
+      background: #eff6ff !important;
+  }
+  .rdrDay:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrSelected ~ .rdrDayNumber span,
+  .rdrDay:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrStartEdge ~ .rdrDayNumber span,
+  .rdrDay:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrEndEdge ~ .rdrDayNumber span {
+      color: #ffffff !important;
+      font-weight: 700 !important;
+      text-shadow: none !important;
+  }
+  .rdrInRange ~ .rdrDayNumber span {
+      color: #1d4ed8 !important;
+      font-weight: 700 !important;
+  }
+
   .dark .rdrPprevButton i {
       border-color: transparent currentcolor transparent transparent !important;
   }
@@ -85,19 +168,64 @@ const calendarStyles = `
       color: #f1f5f9;
   }
   
-  /* Force text colors in dark mode to not be overridden by inline styles */
+  /* Dark mode colors */
+  .dark .rdrDay {
+      color: #60a5fa !important;
+  }
   .dark .rdrDayNumber span {
-      color: #f1f5f9 !important;
+      color: #e2e8f0 !important;
   }
   .dark .rdrDayPassive .rdrDayNumber span {
       color: #475569 !important;
   }
+  .dark .rdrDayDisabled {
+      background-color: #0f172a !important;
+  }
+  .dark .rdrDayDisabled .rdrDayNumber span {
+      color: #334155 !important;
+  }
+  .dark .rdrCalendarWrapper:not(.rdrDateRangeWrapper) .rdrDayHovered .rdrDayNumber:after {
+      border-color: #60a5fa !important;
+      background: rgba(37, 99, 235, 0.14) !important;
+      box-shadow: none !important;
+      z-index: 0;
+  }
+  .dark .rdrCalendarWrapper:not(.rdrDateRangeWrapper) .rdrDayHovered .rdrSelected ~ .rdrDayNumber:after,
+  .dark .rdrCalendarWrapper:not(.rdrDateRangeWrapper) .rdrDayHovered .rdrStartEdge ~ .rdrDayNumber:after,
+  .dark .rdrCalendarWrapper:not(.rdrDateRangeWrapper) .rdrDayHovered .rdrEndEdge ~ .rdrDayNumber:after {
+      display: none !important;
+  }
   .dark .rdrDayToday:not(.rdrDayPassive) .rdrDayNumber span {
       color: #60a5fa !important; /* Brighter blue for "Today" in dark mode */
   }
-  .dark .rdrSelected ~ .rdrDayNumber span,
+  .dark .rdrDayToday .rdrDayNumber span:after {
+      background: #60a5fa !important;
+      width: 14px !important;
+      height: 2px !important;
+  }
+  .dark .rdrDayToday:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrSelected ~ .rdrDayNumber span:after,
+  .dark .rdrDayToday:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrStartEdge ~ .rdrDayNumber span:after,
+  .dark .rdrDayToday:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrEndEdge ~ .rdrDayNumber span:after {
+      background: #ffffff !important;
+  }
+  .dark .rdrSelected,
+  .dark .rdrStartEdge,
+  .dark .rdrEndEdge {
+      background: #2563eb !important;
+      box-shadow: none !important;
+  }
+  .dark .rdrInRange {
+      background: rgba(37, 99, 235, 0.2) !important;
+  }
+  .dark .rdrDay:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrSelected ~ .rdrDayNumber span,
+  .dark .rdrDay:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrStartEdge ~ .rdrDayNumber span,
+  .dark .rdrDay:not(.rdrDayPassive):not(.rdrDayDisabled) .rdrEndEdge ~ .rdrDayNumber span,
   .dark .rdrDayToday:not(.rdrDayPassive) .rdrSelected ~ .rdrDayNumber span {
       color: #ffffff !important;
+  }
+  .dark .rdrInRange ~ .rdrDayNumber span {
+      color: #bfdbfe !important;
+      font-weight: 800 !important;
   }
   .dark .rdrWeekDay {
       color: #94a3b8;
@@ -114,6 +242,18 @@ const calendarStyles = `
   .dark .rdrDayStartPreview, .dark .rdrDayInPreview, .dark .rdrDayEndPreview {
       background: transparent !important;
   }
+
+  .date-picker-nav-select .react-select__clear-indicator {
+      display: none !important;
+  }
+  .date-picker-nav-select .react-select__single-value,
+  .date-picker-nav-select .react-select__option {
+      font-size: 0.875rem !important;
+      font-weight: 700 !important;
+  }
+  .date-picker-nav-select .react-select__menu {
+      text-align: right !important;
+  }
 `;
 
 interface MyDatePickerProps {
@@ -123,6 +263,13 @@ interface MyDatePickerProps {
     className?: string;
     disabled?: boolean;
 }
+
+type CalendarChangeMode = "set" | "monthOffset" | "setMonth" | "setYear";
+
+type CalendarNavigatorProps = {
+    minDate?: Date;
+    maxDate?: Date;
+};
 
 // Helper to convert Arabic digits to Latin digits
 const toLatinNumerals = (str: string) => {
@@ -134,7 +281,9 @@ const toLatinNumerals = (str: string) => {
 const parseLocalDate = (dateStr: string) => {
     if (!dateStr) return undefined;
 
-    let year, month, day;
+    let year: number | undefined;
+    let month: number | undefined;
+    let day: number | undefined;
 
     // If it's a full ISO string from Laravel (contains T)
     if (dateStr.includes('T')) {
@@ -169,6 +318,10 @@ const parseLocalDate = (dateStr: string) => {
         }
     }
 
+    if (year === undefined || month === undefined || day === undefined) {
+        return undefined;
+    }
+
     const date = new Date(year, month, day, 12, 0, 0);
     return isValid(date) ? date : undefined;
 };
@@ -194,6 +347,113 @@ export function MyDatePicker({
     const [inputValue, setInputValue] = React.useState("");
     const [open, setOpen] = React.useState(false);
     const inputRef = React.useRef<HTMLInputElement>(null);
+
+    const scrollCurrentNavOptionIntoView = React.useCallback(() => {
+        if (typeof document === "undefined") {
+            return;
+        }
+
+        window.requestAnimationFrame(() => {
+            const menuLists = Array.from(document.querySelectorAll<HTMLElement>(".react-select__menu-list"));
+            const activeMenuList = menuLists.find((menuList) => menuList.querySelector(".react-select__option--is-selected"));
+            const selectedOption = activeMenuList?.querySelector<HTMLElement>(".react-select__option--is-selected");
+
+            if (!activeMenuList || !selectedOption) {
+                return;
+            }
+
+            const targetScrollTop =
+                selectedOption.offsetTop - activeMenuList.clientHeight / 2 + selectedOption.clientHeight / 2;
+
+            activeMenuList.scrollTop = Math.max(targetScrollTop, 0);
+        });
+    }, []);
+
+    const renderCalendarNavigator = React.useCallback(
+        (
+            focusedDate: Date,
+            changeShownDate: (value: number | Date, mode?: CalendarChangeMode) => void,
+            props: CalendarNavigatorProps
+        ) => {
+            const monthOptions: SelectOption[] = Array.from({ length: 12 }, (_, monthIndex) => ({
+                value: String(monthIndex),
+                label: format(new Date(focusedDate.getFullYear(), monthIndex, 1), "LLLL", { locale: arSA }),
+            }));
+
+            const lowerYearLimit = (props.minDate ?? new Date(1900, 0, 1)).getFullYear();
+            const upperYearLimit = (props.maxDate ?? new Date(2100, 11, 31)).getFullYear();
+            const yearOptions: SelectOption[] = Array.from({ length: upperYearLimit - lowerYearLimit + 1 }, (_, index) => {
+                const year = lowerYearLimit + index;
+                return {
+                    value: String(year),
+                    label: toArabicNumerals(String(year)),
+                };
+            });
+
+            const isPrevDisabled =
+                !!props.minDate &&
+                focusedDate.getFullYear() === props.minDate.getFullYear() &&
+                focusedDate.getMonth() === props.minDate.getMonth();
+
+            const isNextDisabled =
+                !!props.maxDate &&
+                focusedDate.getFullYear() === props.maxDate.getFullYear() &&
+                focusedDate.getMonth() === props.maxDate.getMonth();
+
+            return (
+                <div className="flex items-center justify-between gap-2 px-3 py-3" dir="rtl">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={isPrevDisabled}
+                        onClick={() => changeShownDate(-1, "monthOffset")}
+                        className="h-8 w-8 rounded-xl bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                    >
+                        <ChevronRight className="h-4 w-4" />
+                    </Button>
+
+                    <div className="flex flex-1 items-center justify-center gap-2">
+                        <div className="w-[128px]">
+                            <ReactSelect
+                                value={String(focusedDate.getMonth())}
+                                onChange={(value) => changeShownDate(Number(value), "setMonth")}
+                                onMenuOpen={scrollCurrentNavOptionIntoView}
+                                options={monthOptions}
+                                placeholder="الشهر"
+                                className="date-picker-nav-select"
+                                menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+                            />
+                        </div>
+
+                        <div className="w-[116px]">
+                            <ReactSelect
+                                value={String(focusedDate.getFullYear())}
+                                onChange={(value) => changeShownDate(Number(value), "setYear")}
+                                onMenuOpen={scrollCurrentNavOptionIntoView}
+                                options={yearOptions}
+                                placeholder="السنة"
+                                className="date-picker-nav-select"
+                                menuPortalTarget={typeof document !== "undefined" ? document.body : null}
+                            />
+                        </div>
+                    </div>
+
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={isNextDisabled}
+                        onClick={() => changeShownDate(1, "monthOffset")}
+                        className="h-8 w-8 rounded-xl bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                </div>
+            );
+        },
+        [scrollCurrentNavOptionIntoView]
+    );
 
     // Update internal state when value prop changes
     React.useEffect(() => {
@@ -235,7 +495,7 @@ export function MyDatePicker({
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const input = e.target;
         let selectionStart = input.selectionStart || 0;
-        let rawVal = input.value;
+        const rawVal = input.value;
 
         // Preserve numbers and slashes natively typed by user
         let latinRaw = toLatinNumerals(rawVal).replace(/[-.]/g, '/').replace(/[^\d/]/g, '').replace(/\/+/g, '/');
@@ -286,7 +546,7 @@ export function MyDatePicker({
         }
 
         // Limit to maximum of 3 segments
-        let masked = parts.slice(0, 3).join('/');
+        const masked = parts.slice(0, 3).join('/');
 
         setInputValue(masked);
 
@@ -378,6 +638,8 @@ export function MyDatePicker({
                         locale={arSA}
                         weekdayDisplayFormat="iiii" /* Force full day names */
                         showMonthAndYearPickers={true}
+                        dayContentRenderer={(day) => <span>{toArabicNumerals(String(day.getDate()))}</span>}
+                        navigatorRenderer={renderCalendarNavigator}
                         className="bg-white dark:bg-slate-900"
                     />
                 </PopoverContent>
@@ -385,4 +647,3 @@ export function MyDatePicker({
         </div>
     );
 }
-

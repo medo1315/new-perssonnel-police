@@ -1131,6 +1131,7 @@ class PersonController extends Controller
     public function search(Request $request)
     {
         $search = $request->input('search', '');
+        $firstNameOnly = filter_var($request->input('first_name_only', false), FILTER_VALIDATE_BOOLEAN);
 
         if (empty($search)) {
             return response()->json(['data' => []]);
@@ -1145,8 +1146,15 @@ class PersonController extends Controller
             $query->where('department_id', $defaultDeptId);
         }
 
-        $query->where(function($q) use ($search) {
-            \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'name', $search);
+        $query->where(function($q) use ($search, $firstNameOnly) {
+            if ($firstNameOnly) {
+                // Assuming exact prefix matching for the first name using LIKE
+                $q->where('name', 'like', $search . ' %')
+                  ->orWhere('name', 'like', $search);
+            } else {
+                \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'name', $search);
+            }
+            
             $q->orWhere('police_number', 'like', "%{$search}%")
               ->orWhere('id', 'like', "%{$search}%")
               ->orWhere('excel_m', 'like', "%{$search}%");

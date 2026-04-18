@@ -22,6 +22,16 @@ class HomeController extends Controller
 {
     public function home()
     {
+        return Inertia::render('dashboard/Dashboard', $this->getDashboardProps());
+    }
+
+    public function homeTest()
+    {
+        return Inertia::render('dashboard/DashboardTest', $this->getDashboardProps());
+    }
+
+    private function getDashboardProps()
+    {
         // Get default department
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
@@ -210,7 +220,17 @@ class HomeController extends Controller
             })->values();
         }
 
-        return Inertia::render('dashboard/Dashboard', [
+        $ledgerCountsQuery = LedgerEntry::select('ledger_id', DB::raw('count(id) as total'))
+            ->where('is_archived', 0);
+            
+        if ($defaultDeptId) {
+            $ledgerCountsQuery->whereIn('person_id', function($q) use ($defaultDeptId) {
+                $q->select('id')->from('personnel')->where('department_id', $defaultDeptId);
+            });
+        }
+        $ledgersCounts = $ledgerCountsQuery->groupBy('ledger_id')->pluck('total', 'ledger_id')->toArray();
+
+        return [
             'personnel_total' => $personnel_total,
             'drivers_total' => $drivers_total,
             'today_leaves_count' => $totalLeavesCount,
@@ -220,8 +240,8 @@ class HomeController extends Controller
             'statistics' => $statistics,
             'default_department' => $defaultDept ? ['id' => $defaultDept->id, 'name' => $defaultDept->name] : null,
             'sub_department_stats' => $subDepartmentStats,
-        ]);
-
+            'ledgers_counts' => $ledgersCounts,
+        ];
     }
 
     public function updateDailyStatistic(Request $request)

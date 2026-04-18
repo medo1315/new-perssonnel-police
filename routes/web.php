@@ -32,6 +32,7 @@ Route::middleware(['auth'])->group(function () {
     // Dashboard - requires view-dashboard permission
     Route::controller(HomeController::class)->group(function () {
         Route::get('dashboard','home')->name('dashboard')->middleware('permission:view-dashboard');
+        Route::get('dashboard/test','homeTest')->name('dashboard.test')->middleware('permission:view-dashboard');
         Route::get('dashboard/leaves','leaves')->name('dashboard.leaves')->middleware('permission:view-dashboard');
         Route::get('dashboard/evaluation','evaluation')->name('dashboard.evaluation')->middleware('permission:view-dashboard');
         Route::get('dashboard/evaluation/report','evaluationReport')->name('dashboard.evaluation.report')->middleware('permission:view-dashboard');

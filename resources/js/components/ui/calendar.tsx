@@ -4,7 +4,7 @@ import * as React from "react";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
 import { DayPicker } from "react-day-picker";
 import { format, setMonth, setYear, startOfToday } from "date-fns";
-import { toArabicNumerals } from "@/lib/utils";
+import { toArabicNumerals } from "../../lib/utils";
 
 import { cn } from "./utils";
 import { buttonVariants } from "./button";
@@ -62,7 +62,7 @@ function Calendar({
         onMonthChange={handleMonthChange}
         showOutsideDays={showOutsideDays}
         className={cn("p-2", className)}
-        dir="rtl"
+        dir="ltr"
         formatters={{
           formatDay: (day) => toArabicNumerals(day.getDate()),
         }}
@@ -99,12 +99,12 @@ function Calendar({
           MonthCaption: ({ calendarMonth }) => {
             const displayMonth = calendarMonth.date;
             return (
-              <div className="space-y-2 mb-2 p-1">
+              <div className="space-y-2 mb-2 p-1" dir="rtl">
                 <div className="flex items-center justify-between gap-1 bg-slate-50 dark:bg-slate-800/50 p-1 rounded-lg border border-slate-100 dark:border-slate-800">
                   <div className="flex items-center">
                     <button
                       type="button"
-                      onClick={() => handleMonthChange(new Date(month.getFullYear(), month.getMonth() - 1))}
+                      onClick={() => handleMonthChange(new Date(month.getFullYear(), month.getMonth() + 1))}
                       className={cn(
                         buttonVariants({ variant: "ghost", size: "icon" }),
                         "size-6 rounded-md hover:bg-white dark:hover:bg-slate-800 transition-all"
@@ -114,7 +114,7 @@ function Calendar({
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleMonthChange(new Date(month.getFullYear(), month.getMonth() + 1))}
+                      onClick={() => handleMonthChange(new Date(month.getFullYear(), month.getMonth() - 1))}
                       className={cn(
                         buttonVariants({ variant: "ghost", size: "icon" }),
                         "size-6 rounded-md hover:bg-white dark:hover:bg-slate-800 transition-all"
@@ -146,7 +146,7 @@ function Calendar({
                       onValueChange={(val) => handleMonthChange(setYear(displayMonth, parseInt(val)))}
                     >
                       <SelectTrigger className="h-6 border-none bg-transparent hover:bg-white dark:hover:bg-slate-800 rounded-md font-bold text-[10px] shadow-none px-1 pr-3 min-w-[55px]">
-                        <SelectValue />
+                        <SelectValue>{toArabicNumerals(displayMonth.getFullYear())}</SelectValue>
                       </SelectTrigger>
                       <SelectContent className="rounded-lg border-slate-100 dark:border-slate-800 max-h-[200px]">
                         {years.map((y) => (
