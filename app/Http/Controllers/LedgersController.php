@@ -321,6 +321,7 @@ class LedgersController extends Controller
             
             $defaultDept = \App\Models\Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+            $rankCategoryId = $request->input('rank_category_id');
 
             // Build Base Query with Joins for Speed (Person data often needed for sorting/searching)
             $query = LedgerEntry::query()
@@ -336,6 +337,10 @@ class LedgersController extends Controller
                     $q->where('personnel.department_id', $defaultDeptId)
                       ->orWhereNull('ledger_entries.person_id');
                 });
+            }
+
+            if (!empty($rankCategoryId)) {
+                $query->where('ranks.rank_category_id', $rankCategoryId);
             }
 
             // 1. Dynamic Column Subqueries - Flatten Values for Zero N+1 Lookups
@@ -354,10 +359,28 @@ class LedgersController extends Controller
             $status = $request->input('status');
             $today = date('Y-m-d');
 
-            if ($status === 'archive') {
-                $query->where('ledger_entries.is_archived', true);
+            if ($id === 'disease-reporting-ledger') {
+                // Archive is determined by returnToWorkDate: archived = date exists AND <= today
+                $returnToWorkField = $ledger->fields->where('key', 'returnToWorkDate')->first();
+                if ($returnToWorkField) {
+                    if ($status === 'archive') {
+                        $query->whereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$returnToWorkField->id} AND v.value_date IS NOT NULL AND v.value_date <= '{$today}')");
+                    } else {
+                        $query->whereRaw("NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$returnToWorkField->id} AND v.value_date IS NOT NULL AND v.value_date <= '{$today}')");
+                    }
+                } else {
+                    if ($status === 'archive') {
+                        $query->where('ledger_entries.is_archived', true);
+                    } else {
+                        $query->where('ledger_entries.is_archived', false);
+                    }
+                }
             } else {
-                $query->where('ledger_entries.is_archived', false);
+                if ($status === 'archive') {
+                    $query->where('ledger_entries.is_archived', true);
+                } else {
+                    $query->where('ledger_entries.is_archived', false);
+                }
             }
 
             // Filter by active_today
@@ -600,8 +623,18 @@ class LedgersController extends Controller
             }
 
             // Calculate Counts for Badges (SARIYA vs ARCHIVE)
-            $activeCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', false);
-            $archiveCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', true);
+            if ($id === 'disease-reporting-ledger') {
+                $returnToWorkField = $ledger->fields->where('key', 'returnToWorkDate')->first();
+                $activeCountQuery = LedgerEntry::where('ledger_id', $id);
+                $archiveCountQuery = LedgerEntry::where('ledger_id', $id);
+                if ($returnToWorkField) {
+                    $activeCountQuery->whereRaw("NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$returnToWorkField->id} AND v.value_date IS NOT NULL AND v.value_date <= '{$today}')");
+                    $archiveCountQuery->whereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$returnToWorkField->id} AND v.value_date IS NOT NULL AND v.value_date <= '{$today}')");
+                }
+            } else {
+                $activeCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', false);
+                $archiveCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', true);
+            }
 
             if ($defaultDeptId) {
                 $activeCountQuery->where(function($q) use ($defaultDeptId) {
@@ -621,6 +654,15 @@ class LedgersController extends Controller
                 $pid = $request->input('person_id');
                 $activeCountQuery->where('person_id', $pid);
                 $archiveCountQuery->where('person_id', $pid);
+            }
+
+            if (!empty($rankCategoryId)) {
+                $activeCountQuery->whereHas('person.rank', function($q) use ($rankCategoryId) {
+                    $q->where('rank_category_id', $rankCategoryId);
+                });
+                $archiveCountQuery->whereHas('person.rank', function($q) use ($rankCategoryId) {
+                    $q->where('rank_category_id', $rankCategoryId);
+                });
             }
 
             $activeCount = $activeCountQuery->count();

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { useDeferredValue, useEffect, useState, useRef } from 'react';
 import { Head, router, usePage } from '@inertiajs/react';
-import { Award, BookOpen, ChevronDown, ChevronLeft, EyeOff, Loader2, Printer, Search, Sparkles, TrendingUp, Globe, GraduationCap, Repeat, Calendar, Users, type LucideIcon, X } from 'lucide-react';
+import { Award, BookOpen, ChevronDown, ChevronLeft, EyeOff, Loader2, Printer, Search, Sparkles, TrendingUp, Globe, GraduationCap, Repeat, Calendar, Users, FileText, Activity, ShieldAlert, Pill, type LucideIcon, X } from 'lucide-react';
 import { route } from 'ziggy-js';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -97,7 +97,7 @@ function QuickLaunchButton({
 
 function NavigationTile({
     item,
-    group,
+    group: _group,
     unreadCount,
 }: {
     item: DashboardNavigationItem;
@@ -105,25 +105,28 @@ function NavigationTile({
     unreadCount: number;
 }) {
     const Icon = item.icon;
-    const styles = dashboardNavigationGroupStyles[group.key];
     const shouldShowUnread = item.routeName === 'notifications' && unreadCount > 0;
+    const popupIconBgClass = premiumGoldCardTheme.iconBg;
+    const popupIconColorClass = premiumGoldCardTheme.iconColor;
 
     return (
         <button
             type="button"
             onClick={() => router.visit(item.href)}
-            className="group flex min-h-[68px] items-center justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-3 py-3 text-right transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50 hover:shadow-sm"
+            className={`group flex min-h-[68px] items-center justify-between gap-3 rounded-2xl border bg-white px-3 py-3 text-right transition-all hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-sm ${premiumGoldPopupBorderClass}`}
         >
             <div className="flex flex-1 items-center justify-start gap-3">
-                <div className={`rounded-xl p-2.5 ${styles.hubIconBgClass}`}>
-                    <Icon className={`h-4 w-4 ${styles.hubIconClass}`} />
+                <div className={`rounded-xl p-2.5 ${popupIconBgClass}`}>
+                    <Icon className={`h-4 w-4 ${popupIconColorClass}`} />
                 </div>
 
                 <div className="min-w-0 text-right">
                     <div className="flex items-center justify-start gap-2">
                         <p className="truncate text-lg font-bold text-slate-900">{item.label}</p>
                         {shouldShowUnread && (
-                            <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                            <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold shadow-sm ${premiumGoldPopupBadgeClass}`}
+                            >
                                 {toArabicNumerals(unreadCount)}
                             </span>
                         )}
@@ -187,6 +190,37 @@ type SpecializedShortcutGroup = {
     items: SpecializedShortcutItem[];
 };
 
+type DashboardQuickCard = {
+    title: string;
+    description: string;
+    icon: LucideIcon;
+    route: string;
+    iconBg: string;
+    iconColor: string;
+    borderColor: string;
+    statValue: number | null;
+    statLabel: string | null;
+    previewLabels?: string[];
+    isDialog?: boolean;
+};
+
+const premiumGoldShortcutTheme = {
+    borderClass: 'border-[#E7C979]/80',
+    iconBgClass: 'bg-[linear-gradient(135deg,#FFF8D6_0%,#F4DC8A_52%,#D4A63B_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_8px_18px_-12px_rgba(161,114,15,0.55)]',
+    iconClass: 'text-[#7A5412]',
+    badgeClass: 'border border-[#E7C979]/70 bg-[linear-gradient(135deg,#FFF4C2_0%,#E8C56A_100%)] text-[#7A5412]',
+} as const;
+
+const premiumGoldCardTheme = {
+    iconBg: 'bg-[linear-gradient(135deg,#FFF8D6_0%,#F4DC8A_52%,#D4A63B_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_10px_22px_-14px_rgba(161,114,15,0.55)]',
+    iconColor: 'text-[#7A5412]',
+    borderColor: 'border-[#E7C979]/90',
+} as const;
+
+const premiumGoldPopupBorderClass = 'border-[#E7C979]/70 hover:border-[#D4A63B]/80';
+const premiumGoldPopupBadgeClass =
+    'border border-[#E7C979]/70 bg-[linear-gradient(135deg,#FFF4C2_0%,#E8C56A_100%)] text-[#7A5412]';
+
 function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
     return [
         {
@@ -194,10 +228,7 @@ function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
             title: 'التقارير السرية',
             description: 'الوصول المباشر لدفاتر التقارير السرية والتظلمات المرتبطة بها.',
             icon: EyeOff,
-            borderClass: 'border-blue-200/80',
-            iconBgClass: 'bg-blue-100',
-            iconClass: 'text-blue-700',
-            badgeClass: 'bg-blue-100 text-blue-700',
+            ...premiumGoldShortcutTheme,
             items: [
                 {
                     key: 'secret-reports-appeal-ledger',
@@ -222,10 +253,7 @@ function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
             title: 'الترقيات',
             description: 'دفاتر وسجل الترقيات مع مسارات التأهيل للدرجة الأعلى.',
             icon: TrendingUp,
-            borderClass: 'border-blue-200/80',
-            iconBgClass: 'bg-blue-100',
-            iconClass: 'text-blue-700',
-            badgeClass: 'bg-blue-100 text-blue-700',
+            ...premiumGoldShortcutTheme,
             items: [
                 {
                     key: 'postponed-promotions-ledger',
@@ -282,10 +310,7 @@ function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
             title: 'العلاوات',
             description: 'دفاتر العلاوات الرئيسية والتشجيعية والحالات المحرومة.',
             icon: Award,
-            borderClass: 'border-blue-200/80',
-            iconBgClass: 'bg-blue-100',
-            iconClass: 'text-blue-700',
-            badgeClass: 'bg-blue-100 text-blue-700',
+            ...premiumGoldShortcutTheme,
             items: [
                 {
                     key: 'bonuses-register-ledger',
@@ -323,10 +348,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
             title: 'التنقلات',
             description: 'دفتر التنقلات العامة والداخلية',
             icon: Repeat,
-            borderClass: 'border-blue-200/80',
-            iconBgClass: 'bg-blue-100',
-            iconClass: 'text-blue-700',
-            badgeClass: 'bg-blue-100 text-blue-700',
+            ...premiumGoldShortcutTheme,
             items: [
                 {
                     key: 'external-departments-transfers-ledger',
@@ -367,10 +389,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
             title: 'الانتساب للجامعات',
             description: 'دفتر قيد الدارسين والمنتسبين',
             icon: GraduationCap,
-            borderClass: 'border-blue-200/80',
-            iconBgClass: 'bg-blue-100',
-            iconClass: 'text-blue-700',
-            badgeClass: 'bg-blue-100 text-blue-700',
+            ...premiumGoldShortcutTheme,
             items: [
                 {
                     key: 'university-enrollment-ledger',
@@ -395,10 +414,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
             title: 'مأموريات وحفظ السلام والخارجيه',
             description: 'سجل قوات حفظ السلام والبعثات',
             icon: Globe,
-            borderClass: 'border-blue-200/80',
-            iconBgClass: 'bg-blue-100',
-            iconClass: 'text-blue-700',
-            badgeClass: 'bg-blue-100 text-blue-700',
+            ...premiumGoldShortcutTheme,
             items: [
                 {
                     key: 'peacekeeping-mission-ledger',
@@ -431,6 +447,199 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'daily-mission-ledger' }),
                     permission: 'view-ledgers',
+                }
+            ]
+        }
+    ];
+}
+
+function getTeamsShortcutGroups(): SpecializedShortcutGroup[] {
+    return [
+        {
+            key: 'teams-general',
+            title: 'الفرق',
+            description: 'إدارة وتوزيع الفرق',
+            icon: Users,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'teams.index',
+                    label: 'إدارة الفرق',
+                    description: 'شاشة إدارة وتوزيع الفرق.',
+                    icon: Users,
+                    href: route('teams.index'),
+                    permission: 'view-teams',
+                }
+            ]
+        },
+        {
+            key: 'cultural-parade',
+            title: 'الطابور الثقافي',
+            description: 'إدارة الطابور وإدخالاته',
+            icon: BookOpen,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'cultural-parade.index',
+                    label: 'الطابور الثقافي',
+                    description: 'إدارة الطابور الثقافي اليومي.',
+                    icon: BookOpen,
+                    href: route('cultural-parade.index'),
+                    permission: 'view-cultural-parade',
+                }
+            ]
+        },
+        {
+            key: 'training-teams-ledgers',
+            title: 'دفاتر الفرق التدريبية',
+            description: 'دفاتر الفرق والدورات',
+            icon: BookOpen,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'general-periodic-training-category-one-ledger',
+                    label: 'الفئة الأولى',
+                    description: 'سجل حصر الأفراد التدريب الدوري العام.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'general-periodic-training-category-one-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'general-periodic-training-category-two-ledger',
+                    label: 'الفئة الثانية',
+                    description: 'سجل حصر الأفراد التدريب الدوري العام.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'general-periodic-training-category-two-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'general-periodic-training-category-three-ledger',
+                    label: 'الفئة الثالثة وكبار السن',
+                    description: 'حصر الأفراد تدريب دوري.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'general-periodic-training-category-three-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'specialized-training-courses-ledger',
+                    label: 'الفرق التخصصية',
+                    description: 'دفتر الحاصلين على فرق تخصصية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'specialized-training-courses-ledger' }),
+                    permission: 'view-ledgers',
+                }
+            ]
+        },
+        {
+            key: 'teams-inventory',
+            title: 'حصر الفرق التعليمية',
+            description: 'التقارير الخاصة بحصر الفرق',
+            icon: FileText,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'educational-teams-soldiers-ledger',
+                    label: 'حصر الفرق التعليمية (جنود)',
+                    description: 'سجل حصر الفرق التعليمية للجنود.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'educational-teams-soldiers-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'educational-teams-officers-ledger',
+                    label: 'حصر الفرق التعليمية (صف)',
+                    description: 'سجل حصر الفرق التعليمية للصف.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'educational-teams-officers-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'educational-teams-assistants-ledger',
+                    label: 'حصر الفرق التعليمية (أمناء ومساعدين)',
+                    description: 'سجل حصر الفرق التعليمية للأمناء والمساعدين.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'educational-teams-assistants-ledger' }),
+                    permission: 'view-ledgers',
+                }
+            ]
+        }
+    ];
+}
+
+function getSickShortcutGroups(): SpecializedShortcutGroup[] {
+    return [
+        {
+            key: 'medical-affairs',
+            title: 'الشئون الطبية',
+            description: 'السجلات والإجراءات الطبية',
+            icon: Activity,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'disease-reporting-ledger',
+                    label: 'الإبلاغ بالمرضى',
+                    description: 'تسجيل ومتابعة الإبلاغ عن مرضى الأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'disease-reporting-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'medical-decisions-ledger',
+                    label: 'القرارات الطبية',
+                    description: 'تسجيل ومتابعة الأفراد العاملين بالقرارات الطبية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'medical-decisions-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'work-injuries-ledger',
+                    label: 'إصابات العمل',
+                    description: 'تسجيل ومتابعة إصابات العمل للأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'work-injuries-ledger' }),
+                    permission: 'view-ledgers',
+                }
+            ]
+        },
+        {
+            key: 'weapon-banned',
+            title: 'الممنوعين من حمل السلاح مرضي',
+            description: 'حصر الممنوعين من السلاح طبياً',
+            icon: ShieldAlert,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'weapons-ban-medical-ledger',
+                    label: 'ممنوعين من حمل السلاح',
+                    description: 'حصر الممنوعين من السلاح طبياً',
+                    icon: ShieldAlert,
+                    href: route('ledgers.view', { id: 'weapons-ban-medical-ledger' }),
+                    permission: 'view-ledgers',
+                }
+            ]
+        },
+        {
+            key: 'sick-leaves',
+            title: 'الاجازات مرضي',
+            description: 'إدارة الاجازات المرضية',
+            icon: Pill,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'sick-leave-ledger',
+                    label: 'دفتر الاجازات المرضي',
+                    description: 'سجل حصر الاجازات المرضية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'sick-leave-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'medical-active-report',
+                    label: 'المرضى الحاليين',
+                    description: 'تقرير الحالات المرضية النشطة.',
+                    icon: Activity,
+                    href: route('reports.medical'),
+                    permission: 'view-dashboard',
                 }
             ]
         }
@@ -506,6 +715,8 @@ function SpecializedShortcutGroupCard({
     const { ledgers_counts } = usePage<any>().props;
     const Icon = group.icon;
     const navigableItems = getSpecializedShortcutNavigableItems(group.items);
+    const popupIconBgClass = premiumGoldCardTheme.iconBg;
+    const popupIconColorClass = premiumGoldCardTheme.iconColor;
 
     return (
         <Card className={`gap-0 overflow-hidden border bg-white shadow-sm transition-all ${group.borderClass}`}>
@@ -514,8 +725,8 @@ function SpecializedShortcutGroupCard({
                     <div className="flex flex-col items-start justify-start gap-4 w-full">
                         <div className="flex items-center gap-2">
 
-                        <div className={`rounded-2xl p-3 shadow-sm ${group.iconBgClass}`}>
-                            <Icon className={`h-6 w-6 ${group.iconClass}`} />
+                        <div className={`rounded-2xl p-3 shadow-sm ${popupIconBgClass}`}>
+                            <Icon className={`h-6 w-6 ${popupIconColorClass}`} />
                         </div>
 
                         <div className="flex-1 text-right">
@@ -542,11 +753,13 @@ function SpecializedShortcutGroupCard({
                                             e.stopPropagation();
                                             router.visit(navigableItem.href);
                                         }}
-                                        className="group/btn flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-3 py-2.5 pr-4 text-[13px] font-bold text-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:bg-slate-50 hover:shadow-md active:scale-[0.98] w-full"
+                                        className={`group/btn flex w-full items-center justify-between gap-3 rounded-2xl border bg-white px-3 py-2.5 pr-4 text-[13px] font-bold text-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md active:scale-[0.98] ${premiumGoldPopupBorderClass}`}
                                     >
                                         <div className="flex flex-1 items-center justify-start gap-3 overflow-hidden ml-2">
                                             {navigableItem.href?.includes('/ledgers/') && (
-                                                <span className="shrink-0 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-extrabold text-blue-700 group-hover/btn:bg-blue-200 group-hover/btn:text-blue-700 transition-colors">
+                                                <span
+                                                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold shadow-sm transition-colors ${premiumGoldPopupBadgeClass}`}
+                                                >
                                                     {toArabicNumerals((ledgers_counts && ledgers_counts[navigableItem.key]) || 0)}
                                                 </span>
                                             )}
@@ -593,11 +806,25 @@ export default function DashboardTest() {
     }, []);
 
     const navigationGroups = filterDashboardNavigationGroups(getDashboardNavigationGroups(), can, 'hub');
-    const [expandedGroups, setExpandedGroups] = useState<ExpandedGroupsState>(() =>
-        mapExpandedGroups(navigationGroups, () => false),
-    );
-    const [isSpecializedSectionExpanded, setIsSpecializedSectionExpanded] = useState(false);
-    const [isSecondarySectionExpanded, setIsSecondarySectionExpanded] = useState(false);
+    const [expandedGroups, setExpandedGroups] = useState<ExpandedGroupsState>(() => {
+        try {
+            const stored = sessionStorage.getItem('dashboard_expandedGroups');
+            if (stored) return JSON.parse(stored);
+        } catch (e) {}
+        return mapExpandedGroups(navigationGroups, () => false);
+    });
+    const [isSpecializedSectionExpanded, setIsSpecializedSectionExpanded] = useState(() => sessionStorage.getItem('dashboard_isSpecializedSectionExpanded') === 'true');
+    const [isSecondarySectionExpanded, setIsSecondarySectionExpanded] = useState(() => sessionStorage.getItem('dashboard_isSecondarySectionExpanded') === 'true');
+    const [isTeamsSectionExpanded, setIsTeamsSectionExpanded] = useState(() => sessionStorage.getItem('dashboard_isTeamsSectionExpanded') === 'true');
+    const [isSickSectionExpanded, setIsSickSectionExpanded] = useState(() => sessionStorage.getItem('dashboard_isSickSectionExpanded') === 'true');
+
+    useEffect(() => {
+        sessionStorage.setItem('dashboard_expandedGroups', JSON.stringify(expandedGroups));
+        sessionStorage.setItem('dashboard_isSpecializedSectionExpanded', isSpecializedSectionExpanded.toString());
+        sessionStorage.setItem('dashboard_isSecondarySectionExpanded', isSecondarySectionExpanded.toString());
+        sessionStorage.setItem('dashboard_isTeamsSectionExpanded', isTeamsSectionExpanded.toString());
+        sessionStorage.setItem('dashboard_isSickSectionExpanded', isSickSectionExpanded.toString());
+    }, [expandedGroups, isSpecializedSectionExpanded, isSecondarySectionExpanded, isTeamsSectionExpanded, isSickSectionExpanded]);
 
     const filteredGroups = navigationGroups.filter(g => g.key === 'main');
 
@@ -640,6 +867,58 @@ export default function DashboardTest() {
         (sum, group) => sum + countSpecializedShortcutItems(group.items),
         0,
     );
+
+    const teamsShortcutGroups = filterSpecializedShortcutGroups(getTeamsShortcutGroups(), can);
+    const teamsSectionPreviewTitles = teamsShortcutGroups.slice(0, 3).map((group) => group.title);
+    const remainingTeamsGroupsCount = teamsShortcutGroups.length - teamsSectionPreviewTitles.length;
+
+    const sickShortcutGroups = filterSpecializedShortcutGroups(getSickShortcutGroups(), can);
+    const sickSectionPreviewTitles = sickShortcutGroups.slice(0, 3).map((group) => group.title);
+    const remainingSickGroupsCount = sickShortcutGroups.length - sickSectionPreviewTitles.length;
+
+    const quickSummaryCards: DashboardQuickCard[] = [
+        {
+            title: 'دفـــــتـــــر ٤٣',
+            description: 'عرض ومراجعة التمام اليومي',
+            icon: BookOpen,
+            route: 'reports.ledger43',
+            ...premiumGoldCardTheme,
+            statValue: null,
+            statLabel: null,
+            previewLabels: ['دفتر 43', 'اليومية'],
+        },
+        {
+            title: 'الأجـــــــــازات',
+            description: 'إدارة وتسكين أجازات الأفراد',
+            icon: Calendar,
+            route: 'vacations.index',
+            ...premiumGoldCardTheme,
+            statValue: today_leaves_count ?? 0,
+            statLabel: 'أجازات اليوم',
+            previewLabels: ['دورية', 'خاصة', 'مرضية', 'طارئة'],
+        },
+        {
+            title: 'الـــــفـــــرق',
+            description: 'متابعة وتوزيع الفرق التعليمية',
+            icon: Users,
+            route: 'teams.index',
+            ...premiumGoldCardTheme,
+            statValue: statistics?.teams ?? 0,
+            statLabel: 'الفرق الحالية',
+            isDialog: true,
+        },
+        {
+            title: 'مــرضــي',
+            description: 'إدارة الشئون الطبية والممنوعين طبياً',
+            icon: Activity,
+            route: 'sick.index',
+            ...premiumGoldCardTheme,
+            statValue: null,
+            statLabel: 'متابعة مرضي',
+            previewLabels: ['شئون طبية', 'ممنوعين من السلاح', 'أجازات'],
+            isDialog: true,
+        },
+    ];
 
     const totalFilteredLinks = filteredGroups.reduce((sum, group) => sum + group.items.length, 0);
     const shouldShowPersonnelResults = canUsePersonnelLookup && personnelSearchQuery.trim().length >= 2;
@@ -753,12 +1032,12 @@ export default function DashboardTest() {
 
     return (
         <DashboardLayout>
-            <Head title="بوابة النظام" />
+            <Head title="بوابة النظام"/>
 
-            <div className="relative space-y-4 pb-4" dir="rtl">
+            <div className="relative space-y-4" dir="rtl">
                 <PageGradientHeader
                     title={default_department ? `بوابة النظام - ${default_department.name}` : 'بوابة النظام'}
-                    description="صفحة دخول أخف للوصول السريع لمعظم أجزاء النظام وبحث فوري في قاعدة البيانات."
+                    // description="صفحة دخول لمعظم أجزاء النظام وبحث فوري في قاعدة البيانات."
                     className="mb-6"
                 />
                 
@@ -850,224 +1129,7 @@ export default function DashboardTest() {
                             </div>
                         </CardContent>
                     
-                
-
-                <div className="grid grid-cols-3 gap-4 sm:grid-cols-3 xl:grid-cols-3">
-                    {[
-                        {
-                            title: 'دفتر ٤٣',
-                            description: 'عرض ومراجعة التمام اليومي',
-                            icon: BookOpen,
-                            route: 'reports.ledger43',
-                            iconBg: 'bg-blue-100',
-                            iconColor: 'text-blue-600',
-                            borderColor: 'border-blue-200/60',
-                            statValue: null,
-                            statLabel: null,
-                        },
-                        {
-                            title: 'الأجازات',
-                            description: 'إدارة وتسكين أجازات الأفراد',
-                            icon: Calendar,
-                            route: 'vacations.index',
-                            iconBg: 'bg-blue-100',
-                            iconColor: 'text-blue-600',
-                            borderColor: 'border-blue-200/60',
-                            statValue: today_leaves_count ?? 0,
-                            statLabel: 'أجازات اليوم',
-                        },
-                        {
-                            title: 'الفرق',
-                            description: 'متابعة وتوزيع الفرق التعليمية',
-                            icon: Users,
-                            route: 'teams.index',
-                            iconBg: 'bg-blue-100',
-                            iconColor: 'text-blue-600',
-                            borderColor: 'border-blue-200/60',
-                            statValue: statistics?.teams ?? 0,
-                            statLabel: 'الفرق الحالية',
-                        }
-                    ].map((card, idx) => (
-                        <button
-                            key={`quick-card-${idx}`}
-                            type="button"
-                            onClick={() => router.visit(route(card.route))}
-                            className={`group flex flex-col items-start justify-between rounded-[28px] border bg-white p-5 text-right cursor-pointer shadow-[0_8px_30px_-12px_rgba(0,0,0,0.12)] transition-all hover:-translate-y-1 hover:shadow-[0_20px_40px_-16px_rgba(0,0,0,0.15)] ${card.borderColor}`}
-                        >
-                            <div className="flex w-full items-start justify-between">
-                                <div className={`mb-4 flex h-12 w-12 items-center justify-center rounded-2xl ${card.iconBg}`}>
-                                    <card.icon className={`h-6 w-6 ${card.iconColor}`} />
-                                </div>
-                                <div className="mt-1 flex h-8 w-8 items-center justify-center rounded-full bg-slate-50 text-slate-400 transition-colors group-hover:bg-slate-100 group-hover:text-slate-700">
-                                    <ChevronLeft className="h-4 w-4" />
-                                </div>
-                            </div>
-                            <div className="flex items-center justify-between w-full">
-                                <div className="">
-                                    <h3 className="block text-lg font-black leading-tight text-slate-900">{card.title}</h3>
-                                    <p className="mt-1.5 block text-xs leading-relaxed text-slate-500 font-medium">{card.description}</p>
-                                </div>
-                            {card.statValue !== null && (
-                                <div className="mt-4 flex flex-col w-full items-end gap-2">
-                                    <span className={`rounded-xl px-2.5 py-1 text-xs font-bold leading-none ${card.iconBg} ${card.iconColor}`}>
-                                        {toArabicNumerals(card.statValue)}
-                                    </span>
-                                    <span className="text-xs font-semibold text-slate-500">{card.statLabel}</span>
-                                </div>
-                            )}
-                            </div>
-                        </button>
-                    ))}
-                </div>
                 <div className="grid grid-cols-3 gap-4 2xl:grid-cols-2">
-                {specializedShortcutGroups.length > 0 && (
-                    <Dialog open={isSpecializedSectionExpanded} onOpenChange={setIsSpecializedSectionExpanded}>
-                        <Card className="gap-0 overflow-hidden rounded-[28px] border-blue-200/90 bg-white/90 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.35)]">
-                            <DialogTrigger asChild>
-                                <button
-                                    type="button"
-                                    className={`w-full text-right transition-colors ${
-                                        isSpecializedSectionExpanded
-                                            ? 'bg-slate-50/80'
-                                            : 'bg-slate-50/65 hover:bg-slate-50/85'
-                                    }`}
-                                >
-                                    <div className="px-4 py-4 sm:px-5 cursor-pointer">
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div className="flex  flex-1 items-start justify-start gap-3">
-                                                <div className="rounded-xl bg-blue-100 p-2.5">
-                                                    <Sparkles className="h-5 w-5 text-blue-700" />
-                                                </div>
-
-                                                <div className="flex-1 text-right">
-                                                    <div className="flex items-center justify-start gap-2">
-                                                        <span className="text-lg font-black text-slate-900 sm:text-lg">
-                                                            التقارير السرية والترقيات والعلاوات
-                                                        </span>
-                                                        <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-bold text-blue-700">
-                                                            {toArabicNumerals(totalSpecializedShortcutItems)}
-                                                        </span>
-                                                    </div>
-                                                    <p className="mt-1 text-xs leading-5 text-slate-500">
-                                                        وصول مباشر للدفاتر المطلوبة بدون المرور على قائمة الدفاتر بالكامل.
-                                                    </p>
-
-                                                    <div className="mt-3 flex flex-wrap justify-start gap-2">
-                                                        {specializedSectionPreviewTitles.map((title) => (
-                                                            <span
-                                                                key={`specialized-preview-${title}`}
-                                                                className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
-                                                            >
-                                                                {title}
-                                                            </span>
-                                                        ))}
-                                                        {remainingSpecializedGroupsCount > 0 && (
-                                                            <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                                                +{toArabicNumerals(remainingSpecializedGroupsCount)}
-                                                            </span>
-                                                        )}
-                                                        
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </button>
-                            </DialogTrigger>
-
-                            <DialogContent 
-                                className="max-h-[85vh] overflow-y-auto !max-w-[1300px]" 
-                                style={{ maxWidth: '1300px', width: '95vw' }}
-                                dir="rtl"
-                            >
-                                <DialogHeader>
-                                    <DialogTitle className="text-2xl font-black text-slate-900 mb-2">
-                                        التقارير السرية والترقيات والعلاوات
-                                    </DialogTitle>
-                                </DialogHeader>
-                                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 mt-4 pb-4">
-                                    {specializedShortcutGroups.map((group) => (
-                                        <SpecializedShortcutGroupCard key={group.key} group={group} />
-                                    ))}
-                                </div>
-                            </DialogContent>
-                        </Card>
-                    </Dialog>
-                )}
-
-                {secondaryShortcutGroups.length > 0 && (
-                    <Dialog open={isSecondarySectionExpanded} onOpenChange={setIsSecondarySectionExpanded}>
-                        <Card className="gap-0 overflow-hidden rounded-[28px] border-blue-200/90 bg-white/90 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.35)]">
-                            <DialogTrigger asChild>
-                                <button
-                                    type="button"
-                                    className={`w-full text-right transition-colors ${
-                                        isSecondarySectionExpanded
-                                            ? 'bg-slate-50/80'
-                                            : 'bg-slate-50/65 hover:bg-slate-50/85'
-                                    }`}
-                                >
-                                    <div className="px-4 py-4 sm:px-5 cursor-pointer">
-                                        <div className="flex items-start justify-between gap-3">
-                                            <div className="flex flex-1 items-start justify-start gap-3">
-                                                <div className="rounded-xl bg-blue-100 p-2.5">
-                                                    <Repeat className="h-5 w-5 text-blue-700" />
-                                                </div>
-
-                                                <div className="flex-1 text-right">
-                                                    <div className="flex items-center justify-start gap-2">
-                                                        <span className="text-lg font-black text-slate-900 sm:text-lg">
-                                                            التنقلات والاعارة والجامعات
-                                                        </span>
-                                                        <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-bold text-blue-700">
-                                                            {toArabicNumerals(totalSecondaryShortcutItems)}
-                                                        </span>
-                                                    </div>
-                                                    <p className="mt-1 text-xs leading-5 text-slate-500">
-                                                        وصول مباشر لحركة التنقلات والخارجية.
-                                                    </p>
-
-                                                    <div className="mt-3 flex flex-wrap justify-start gap-2">
-                                                        {secondarySectionPreviewTitles.map((title) => (
-                                                            <span
-                                                                key={`secondary-preview-${title}`}
-                                                                className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
-                                                            >
-                                                                {title}
-                                                            </span>
-                                                        ))}
-                                                        {remainingSecondaryGroupsCount > 0 && (
-                                                            <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                                                +{toArabicNumerals(remainingSecondaryGroupsCount)}
-                                                            </span>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </button>
-                            </DialogTrigger>
-
-                            <DialogContent 
-                                className="max-h-[85vh] overflow-y-auto !max-w-[950px]" 
-                                style={{ maxWidth: '950px', width: '90vw' }}
-                                dir="rtl"
-                            >
-                                <DialogHeader>
-                                    <DialogTitle className="text-2xl font-black text-slate-900 mb-2">
-                                        التنقلات والاعارة والجمعات
-                                    </DialogTitle>
-                                </DialogHeader>
-                                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 mt-4 pb-4">
-                                    {secondaryShortcutGroups.map((group) => (
-                                        <SpecializedShortcutGroupCard key={group.key} group={group} />
-                                    ))}
-                                </div>
-                            </DialogContent>
-                        </Card>
-                    </Dialog>
-                )}
 
                 {filteredGroups.length > 0 ? (
                     <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
@@ -1077,23 +1139,26 @@ export default function DashboardTest() {
                             const previewItems = group.items.slice(0, 3);
                             const remainingItemsCount = group.items.length - previewItems.length;
                             const isExpanded = Boolean(expandedGroups[group.key]);
+                            const summaryIconBgClass = group.key === 'main' ? premiumGoldCardTheme.iconBg : styles.hubIconBgClass;
+                            const summaryIconColorClass = group.key === 'main' ? premiumGoldCardTheme.iconColor : styles.hubIconClass;
+                            const summaryCardBorderClass = group.key === 'main' ? premiumGoldCardTheme.borderColor : styles.hubBorderClass;
 
                             return (
-                                <Dialog key={group.key}>
+                                <Dialog key={group.key} open={isExpanded} onOpenChange={(open) => setGroupExpanded(group.key, open)}>
                                     <Card
                                         id={`dashboard-group-${group.key}`}
-                                        className={`scroll-mt-28 gap-0 overflow-hidden rounded-[28px] border-slate-200/90 bg-white/90 shadow-[0_16px_40px_-34px_rgba(15,23,42,0.4)] transition-all ${styles.hubBorderClass} hover:shadow-md cursor-pointer`}
+                                        className={`scroll-mt-28 gap-0 overflow-hidden rounded-[28px] border bg-white/90 shadow-[0_16px_40px_-34px_rgba(15,23,42,0.4)] ${summaryCardBorderClass}`}
                                     >
                                         <DialogTrigger asChild>
                                             <button
                                                 type="button"
-                                                className="w-full text-right transition-colors bg-slate-50/65 hover:bg-slate-50/85"
+                                                className="w-full text-right transition-colors bg-slate-50/65 hover:bg-slate-50/85 cursor-pointer"
                                             >
                                                 <div className="px-4 py-4 sm:px-5">
                                                     <div className="flex items-start justify-between gap-3">
                                                         <div className="flex flex-1 items-start justify-start gap-3">
-                                                            <div className={`rounded-2xl p-2.5 ${styles.hubIconBgClass}`}>
-                                                                <GroupIcon className={`h-5 w-5 ${styles.hubIconClass}`} />
+                                                            <div className={`rounded-2xl p-2.5 ${summaryIconBgClass}`}>
+                                                                <GroupIcon className={`h-5 w-5 ${summaryIconColorClass}`} />
                                                             </div>
 
                                                             <div className="flex-1 text-right">
@@ -1101,11 +1166,11 @@ export default function DashboardTest() {
                                                                     <span className="text-lg font-black text-slate-900">
                                                                         {group.title}
                                                                     </span>
-                                                                    <span
+                                                                    {/* <span
                                                                         className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${styles.hubBadgeClass}`}
                                                                     >
                                                                         {toArabicNumerals(group.items.length)}
-                                                                    </span>
+                                                                    </span> */}
                                                                 </div>
                                                                 <p className="mt-1 text-xs leading-5 text-slate-500">
                                                                     {group.description}
@@ -1134,14 +1199,14 @@ export default function DashboardTest() {
                                         </DialogTrigger>
 
                                         <DialogContent 
-                                            className="max-h-[85vh] overflow-y-auto !max-w-[1300px]" 
-                                            style={{ maxWidth: '1300px', width: '95vw' }}
+                                            className="max-h-[95vh] overflow-y-auto !max-w-[1800px]" 
+                                            style={{ maxWidth: '1800px', width: '98vw' }}
                                             dir="rtl"
                                         >
                                             <DialogHeader>
                                                 <DialogTitle className="text-2xl font-black text-slate-900 mb-4 flex items-center gap-3">
-                                                    <div className={`rounded-2xl p-2.5 ${styles.hubIconBgClass}`}>
-                                                        <GroupIcon className={`h-6 w-6 ${styles.hubIconClass}`} />
+                                                    <div className={`rounded-2xl p-2.5 ${summaryIconBgClass}`}>
+                                                        <GroupIcon className={`h-6 w-6 ${summaryIconColorClass}`} />
                                                     </div>
                                                     {group.title}
                                                 </DialogTitle>
@@ -1181,7 +1246,280 @@ export default function DashboardTest() {
                         </CardContent>
                     </Card>
                 )} 
+
+                {specializedShortcutGroups.length > 0 && (
+                    <Dialog open={isSpecializedSectionExpanded} onOpenChange={setIsSpecializedSectionExpanded}>
+                        <Card className={`gap-0 overflow-hidden rounded-[28px] border bg-white/90 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.35)] ${premiumGoldCardTheme.borderColor}`}>
+                            <DialogTrigger asChild>
+                                <button
+                                    type="button"
+                                    className={`w-full text-right transition-colors ${
+                                        isSpecializedSectionExpanded
+                                            ? 'bg-slate-50/80'
+                                            : 'bg-slate-50/65 hover:bg-slate-50/85'
+                                    }`}
+                                >
+                                    <div className="px-4 py-4 sm:px-5 cursor-pointer">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="flex  flex-1 items-start justify-start gap-3">
+                                                <div className={`rounded-xl p-2.5 ${premiumGoldCardTheme.iconBg}`}>
+                                                    <Sparkles className={`h-5 w-5 ${premiumGoldCardTheme.iconColor}`} />
+                                                </div>
+
+                                                <div className="flex-1 text-right">
+                                                    <div className="flex items-center justify-start gap-2">
+                                                        <span className="text-lg font-black text-slate-900 sm:text-lg">
+                                                            التقارير السرية والترقيات والعلاوات
+                                                        </span>
+                                                        {/* <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-bold text-blue-700">
+                                                            {toArabicNumerals(totalSpecializedShortcutItems)}
+                                                        </span> */}
+                                                    </div>
+                                                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                                                        وصول مباشر لدفاتر التقارير السرية والترقيات والعلاوات.
+                                                    </p>
+
+                                                    <div className="mt-3 flex flex-wrap justify-start gap-2">
+                                                        {specializedSectionPreviewTitles.map((title) => (
+                                                            <span
+                                                                key={`specialized-preview-${title}`}
+                                                                className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+                                                            >
+                                                                {title}
+                                                            </span>
+                                                        ))}
+                                                        {remainingSpecializedGroupsCount > 0 && (
+                                                            <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                                +{toArabicNumerals(remainingSpecializedGroupsCount)}
+                                                            </span>
+                                                        )}
+                                                        
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </button>
+                            </DialogTrigger>
+
+                            <DialogContent 
+                                className="max-h-[95vh] overflow-y-auto !max-w-[1800px]" 
+                                style={{ maxWidth: '1800px', width: '98vw' }}
+                                dir="rtl"
+                            >
+                                <DialogHeader>
+                                    <DialogTitle className="text-2xl font-black text-slate-900 mb-2">
+                                        التقارير السرية والترقيات والعلاوات
+                                    </DialogTitle>
+                                </DialogHeader>
+                                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 mt-4 pb-4">
+                                    {specializedShortcutGroups.map((group) => (
+                                        <SpecializedShortcutGroupCard key={group.key} group={group} />
+                                    ))}
+                                </div>
+                            </DialogContent>
+                        </Card>
+                    </Dialog>
+                )}
+
+                {secondaryShortcutGroups.length > 0 && (
+                    <Dialog open={isSecondarySectionExpanded} onOpenChange={setIsSecondarySectionExpanded}>
+                        <Card className={`gap-0 overflow-hidden rounded-[28px] border bg-white/90 shadow-[0_18px_45px_-32px_rgba(15,23,42,0.35)] ${premiumGoldCardTheme.borderColor}`}>
+                            <DialogTrigger asChild>
+                                <button
+                                    type="button"
+                                    className={`w-full text-right transition-colors ${
+                                        isSecondarySectionExpanded
+                                            ? 'bg-slate-50/80'
+                                            : 'bg-slate-50/65 hover:bg-slate-50/85'
+                                    }`}
+                                >
+                                    <div className="px-4 py-4 sm:px-5 cursor-pointer">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="flex flex-1 items-start justify-start gap-3">
+                                                <div className={`rounded-xl p-2.5 ${premiumGoldCardTheme.iconBg}`}>
+                                                    <Repeat className={`h-5 w-5 ${premiumGoldCardTheme.iconColor}`} />
+                                                </div>
+
+                                                <div className="flex-1 text-right">
+                                                    <div className="flex items-center justify-start gap-2">
+                                                        <span className="text-lg font-black text-slate-900 sm:text-lg">
+                                                            التنقلات والاعارة والجامعات
+                                                        </span>
+                                                        {/* <span className="rounded-full bg-blue-100 px-2.5 py-1 text-[10px] font-bold text-blue-700">
+                                                            {toArabicNumerals(totalSecondaryShortcutItems)}
+                                                        </span> */}
+                                                    </div>
+                                                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                                                        وصول مباشر لحركة التنقلات والخارجية.
+                                                    </p>
+
+                                                    <div className="mt-3 flex flex-wrap justify-start gap-2">
+                                                        {secondarySectionPreviewTitles.map((title) => (
+                                                            <span
+                                                                key={`secondary-preview-${title}`}
+                                                                className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+                                                            >
+                                                                {title}
+                                                            </span>
+                                                        ))}
+                                                        {remainingSecondaryGroupsCount > 0 && (
+                                                            <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                                +{toArabicNumerals(remainingSecondaryGroupsCount)}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </button>
+                            </DialogTrigger>
+
+                            <DialogContent 
+                                className="max-h-[95vh] overflow-y-auto !max-w-[1800px]" 
+                                style={{ maxWidth: '1800px', width: '98vw' }}
+                                dir="rtl"
+                            >
+                                <DialogHeader>
+                                    <DialogTitle className="text-2xl font-black text-slate-900 mb-2">
+                                        التنقلات والاعارة والجامعات
+                                    </DialogTitle>
+                                </DialogHeader>
+                                <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 mt-4 pb-4">
+                                    {secondaryShortcutGroups.map((group) => (
+                                        <SpecializedShortcutGroupCard key={group.key} group={group} />
+                                    ))}
+                                </div>
+                            </DialogContent>
+                        </Card>
+                    </Dialog>
+                )}
+
+
                 </div>
+
+                <div className="grid grid-cols-3 gap-4 sm:grid-cols-3 xl:grid-cols-3">
+                    {quickSummaryCards.map((card, idx) => {
+                        const cardElement = (
+                            <button
+                                key={`quick-card-${idx}`}
+                                type="button"
+                                onClick={() => !card.isDialog && router.visit(route(card.route))}
+                                className={`group flex bg-slate-50/65 hover:bg-slate-50/85 flex-col items-start justify-between rounded-[28px] border p-4 text-right cursor-pointer shadow-[0_8px_30px_-12px_rgba(0,0,0,0.12)] w-full h-full ${card.borderColor}`}
+                            >
+                                <div className="flex w-full items-start gap-3">
+                                    <div className={`mb-4 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${card.iconBg}`}>
+                                        <card.icon className={`h-6 w-6 ${card.iconColor}`} />
+                                    </div>
+                                    <div className="flex-1 text-right">
+                                        <div className="flex gap-3 items-center">
+                                            <h3 className="block text-lg font-black leading-tight text-slate-900">{card.title}</h3>
+                                            {/* {card.statValue !== null && (
+                                                <div >
+                                                    <span className={`rounded-xl px-2.5 py-1 text-xs font-bold leading-none ${card.iconBg} ${card.iconColor}`}>
+                                                        {toArabicNumerals(card.statValue)}
+                                                    </span>
+                                                </div>
+                                            )} */}
+                                        </div>
+                                        <p className="mt-1.5 block text-xs leading-relaxed text-slate-500 font-medium">{card.description}</p>
+                                        
+                                        {card.route === 'teams.index' && card.isDialog && teamsShortcutGroups.length > 0 && (
+                                            <div className="mt-4 flex flex-wrap justify-start gap-2">
+                                                {teamsSectionPreviewTitles.map((title) => (
+                                                    <span
+                                                        key={`teams-preview-${title}`}
+                                                        className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+                                                    >
+                                                        {title}
+                                                    </span>
+                                                ))}
+                                                {remainingTeamsGroupsCount > 0 && (
+                                                    <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                        +{toArabicNumerals(remainingTeamsGroupsCount)}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {card.previewLabels && card.previewLabels.length > 0 && (
+                                            <div className="mt-4 flex flex-wrap justify-start gap-2">
+                                                {card.previewLabels.map((lbl, idx) => (
+                                                    <span
+                                                        key={`card-lbl-${idx}`}
+                                                        className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+                                                    >
+                                                        {lbl}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </button>
+                        );
+
+                        if (card.isDialog && card.route === 'teams.index' && teamsShortcutGroups.length > 0) {
+                            return (
+                                <Dialog key={`quick-card-dialog-${idx}`} open={isTeamsSectionExpanded} onOpenChange={setIsTeamsSectionExpanded}>
+                                    <DialogTrigger asChild>
+                                        {cardElement}
+                                    </DialogTrigger>
+                                    <DialogContent 
+                                        className="max-h-[95vh] overflow-y-auto !max-w-[1800px]" 
+                                        style={{ maxWidth: '1800px', width: '98vw' }}
+                                        dir="rtl"
+                                    >
+                                        <DialogHeader>
+                                            <DialogTitle className="text-2xl font-black text-slate-900 mb-2">
+                                                {card.title}
+                                            </DialogTitle>
+                                        </DialogHeader>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-4 pb-4">
+                                            {teamsShortcutGroups.map((group) => (
+                                                <SpecializedShortcutGroupCard key={group.key} group={group} />
+                                            ))}
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+                            );
+                        }
+
+                        if (card.isDialog && card.route === 'sick.index' && sickShortcutGroups.length > 0) {
+                            return (
+                                <Dialog key={`quick-card-dialog-sick-${idx}`} open={isSickSectionExpanded} onOpenChange={setIsSickSectionExpanded}>
+                                    <DialogTrigger asChild>
+                                        {cardElement}
+                                    </DialogTrigger>
+                                    <DialogContent 
+                                        className="max-h-[95vh] overflow-y-auto !max-w-[1800px]" 
+                                        style={{ maxWidth: '1800px', width: '98vw' }}
+                                        dir="rtl"
+                                    >
+                                        <DialogHeader>
+                                            <DialogTitle className="text-2xl font-black text-slate-900 mb-2 flex items-center gap-3">
+                                                <div className={`rounded-2xl p-2.5 ${premiumGoldCardTheme.iconBg}`}>
+                                                    <Activity className={`h-6 w-6 ${premiumGoldCardTheme.iconColor}`} />
+                                                </div>
+                                                {card.title}
+                                            </DialogTitle>
+                                        </DialogHeader>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4 pb-4">
+                                            {sickShortcutGroups.map((group) => (
+                                                <SpecializedShortcutGroupCard key={group.key} group={group} />
+                                            ))}
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+                            );
+                        }
+
+                        return cardElement;
+                    })}
+                </div>
+                
+                
             </div>
         </DashboardLayout>
     );

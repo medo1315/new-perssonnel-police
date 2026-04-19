@@ -1,6 +1,7 @@
 import { toArabicNumerals, normalizeArabic, formatDateArabic } from '@/lib/utils';
 import React, { useMemo, useRef } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
+import { route } from 'ziggy-js';
 import './PrintStyles.css';
 import logoP from '../../../assets/logoP.png';
 import Picture2 from '../../../assets/Picture2.jpg';
@@ -64,6 +65,49 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
 
     // Cache for textToImage to avoid repeated canvas operations
     const textImageCache = useRef<Record<string, Uint8Array>>({});
+
+    const getReturnUrl = () => {
+        if (!document.referrer) {
+            return route('personnel.view', person.id);
+        }
+
+        try {
+            const referrerUrl = new URL(document.referrer);
+
+            if (referrerUrl.origin !== window.location.origin) {
+                return route('personnel.view', person.id);
+            }
+
+            return `${referrerUrl.pathname}${referrerUrl.search}${referrerUrl.hash}`;
+        } catch {
+            return route('personnel.view', person.id);
+        }
+    };
+
+    const handleReturn = () => {
+        if (window.history.length > 1) {
+            window.history.back();
+            return;
+        }
+
+        window.location.href = getReturnUrl();
+    };
+
+    const handleClose = () => {
+        if (window.opener && !window.opener.closed) {
+            window.close();
+
+            window.setTimeout(() => {
+                if (!window.closed) {
+                    handleReturn();
+                }
+            }, 150);
+
+            return;
+        }
+
+        handleReturn();
+    };
 
     // Helper to render Arabic text to image bytes for PDF embedding
     const textToImage = async (
@@ -197,6 +241,7 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
             <html dir="rtl">
             <head>
                 <title>سجل الدفاتر - ${person.name}</title>
+                <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
                 <style>
                     @page { 
                         size: A4 portrait; 
@@ -208,7 +253,7 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                     @page:first { 
                         margin-top: 0; 
                     }
-                    body { font-family: 'Arial', sans-serif; margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; width: 210mm; }
+                    body { font-family: 'Cairo', 'Arial', sans-serif; margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; width: 210mm; }
                     .report-content { width: 210mm; min-height: 297mm; position: relative; padding: 40mm 15mm 15mm; box-sizing: border-box; }
                     table { width: 100%; border-collapse: collapse; border: 2.5px solid #000; table-layout: fixed; }
                     th { border: 1.2px solid #000; background: #edf2f7 !important; padding: 14px 8px; font-weight: bold; font-size: 16px; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -293,19 +338,21 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
     };
 
     return (
-        <div className="min-h-screen bg-slate-100 p-8 no-print-bg" dir="rtl">
+        <div className="min-h-screen bg-slate-100 p-8 no-print-bg" dir="rtl" style={{ fontFamily: "'Cairo', sans-serif" }}>
             <Head title={`سجل - ${person.name}`} />
 
             {/* Toolbar - Same as PrintPreview */}
             <div className="no-print bg-white rounded-xl shadow-sm border border-slate-200 p-4 mb-6 flex items-center justify-between sticky top-6 z-50 max-w-[1400px] mx-auto">
                 <div className="flex items-center gap-4">
-                    <button onClick={() => window.history.back()} className="p-2 hover:bg-slate-100 rounded-lg transition-colors" title="العودة">
+                    <button onClick={handleReturn} className="p-2 hover:bg-slate-100 rounded-lg transition-colors" title="العودة">
                         <ArrowRight className="w-5 h-5" />
                     </button>
-                    <button onClick={() => window.close()} className="p-2 hover:bg-red-50 rounded-lg transition-colors text-red-600" title="إغلاق">
+                    <button onClick={handleClose} className="p-2 hover:bg-red-50 rounded-lg transition-colors text-red-600" title="إغلاق">
                         <X className="w-5 h-5" />
                     </button>
-                    <h1 className="text-xl font-bold text-slate-800">معاينة سجل الدفاتر - {person.name}</h1>
+                    <h1 className="text-xl font-bold text-slate-800">
+                        معاينة بيـــان الحـــالـــة الوظيفية - <Link href={route('personnel.view', person.id)} className="text-blue-600 hover:text-blue-800 hover:underline cursor-pointer">{person.name}</Link>
+                    </h1>
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -361,17 +408,21 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                             style={{ width: '210mm', minHeight: '297mm', position: 'relative', padding: '40mm 15mm 15mm', boxSizing: 'border-box' }}>
 
                             {/* Header */}
-                            <div className="report-header text-center mb-10 border-b-2 border-black pb-4">
-                                <h2 className="text-2xl font-bold inline-block border-b-2 border-black pb-1 px-8">سجل الدفاتر</h2>
+                            <div className="report-header text-center-im mb-10 pb-4">
+                                <h2 className="text-2xl font-black inline-block border-b-2 border-black pb-1 px-8">بيـــان الحـــالـــة الوظيفية</h2>
                             </div>
 
                             {/* Personnel Info Section */}
                             <div className="mb-8 text-black border-2 border-black p-4 rounded-lg bg-slate-50">
-                                <div className="grid grid-cols-2 gap-y-4">
-                                    <div className="flex gap-2"><span className="font-black text-xl">الاســــــــم:</span><span className="text-2xl font-black">{person.name}</span></div>
-                                    <div className="flex gap-2"><span className="font-black text-xl">رقم الشرطة :</span><span className="text-2xl font-black">{toArabicNumerals(person.police_number)}</span></div>
-                                    <div className="flex gap-2"><span className="font-black text-xl">الدرجــــــة :</span><span className="text-2xl font-black">{person.rank || '-'}</span></div>
-                                    <div className="flex gap-2"><span className="font-black text-xl">جهة العمل :</span><span className="text-2xl font-black">{person.sub_department || '-'}</span></div>
+                                <div className="flex justify-between">
+                                    <div className="flex flex-col gap-3">
+                                        <div className="flex gap-2"><span className="font-black text-lg">الاســــــــم:</span><Link href={route('personnel.view', person.id)} className="text-lg font-bold hover:text-blue-600 hover:underline print:text-black print:no-underline">{person.name}</Link></div>
+                                        <div className="flex gap-2"><span className="font-black text-lg">الدرجــــــة :</span><span className="text-lg font-bold">{person.rank || '-'}</span></div>
+                                    </div>
+                                    <div className="flex flex-col gap-3">
+                                        <div className="flex gap-2"><span className="font-black text-lg">رقم الشرطة :</span><span className="text-lg font-bold">{toArabicNumerals(person.police_number)}</span></div>
+                                        <div className="flex gap-2"><span className="font-black text-lg">جهة العمل :</span><span className="text-lg font-bold">{person.sub_department || '-'}</span></div>
+                                    </div>
                                 </div>
                             </div>
 
@@ -453,6 +504,8 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
             </div>
             <style dangerouslySetInnerHTML={{
                 __html: `
+                @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+
                 /* Global CSS Variables Fix for Print */
                 @media print {
                     @page {

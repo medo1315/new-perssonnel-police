@@ -448,7 +448,7 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
                                     <th>حفظ سلام</th>
                                     <th>داخلي</th>
                                     <th>خارجي</th>
-                                    <th>وزارة خارجية</th>
+                                    <th>الخارجية</th>
                                 </tr>
                             </thead>
                             <tbody>${tableRows}</tbody>

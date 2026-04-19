@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Shield, Users, Star, Award, Medal, Crown, Zap, Target, ArrowLeft, Plus, Pencil, Trash2 } from 'lucide-react';
 import rankcat1 from '../../../assets/ran-cat-1.png'
@@ -45,7 +45,6 @@ export default function RankOverview() {
   const { can } = usePermissions();
   const { url, props } = usePage<any>();
   const { auth, rankCategories = [] } = props;
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const RANK_CATEGORIES = rankCategories;
   const [openAddDialog, setOpenAddDialog] = useState(false);
   const [openEditCategoryDialog, setOpenEditCategoryDialog] = useState(false);
@@ -66,47 +65,10 @@ export default function RankOverview() {
   const [deleteRankId, setDeleteRankId] = useState<number | null>(null);
   const [deleteRankTitle, setDeleteRankTitle] = useState<string>('');
 
-  // Read category from URL and sync on history changes
-  useEffect(() => {
-    const handlePopState = () => {
-      const params = new URLSearchParams(window.location.search);
-      const catId = params.get('category');
-      setSelectedCategory(catId);
-    };
-
-    // Run once on mount
-    handlePopState();
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
-  // إضافة مستمع لزر Backspace للرجوع للخلف
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // التحقق مما إذا كان المستخدم يكتب في حقل إدخال حالياً
-      const target = e.target as HTMLElement;
-      const isInput = target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable ||
-        target.closest('.select-container'); // التحقق من القوائم المنسدلة
-
-      if (e.key === 'Backspace' && !isInput) {
-        // إذا كنا داخل فئة محددة، نعود للفئات أولاً
-        if (selectedCategory) {
-          e.preventDefault();
-          handleBackToCategories();
-        } else {
-          // وإلا نعود للصفحة السابقة في المتصفح
-          e.preventDefault();
-          window.history.back();
-        }
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedCategory]);
+  // Derive selectedCategory from Inertia URL to keep history natively in sync
+  const [urlPath, urlQuery] = url.split('?');
+  const params = new URLSearchParams(urlQuery || '');
+  const selectedCategory = params.get('category');
 
   // حساب إجمالي عدد الأفراد من كل الفئات
   const totalPersonnel = RANK_CATEGORIES.reduce((total: number, category: RankCategory) => {
@@ -294,17 +256,23 @@ export default function RankOverview() {
   };
 
   const handleCategoryClick = (categoryId: string) => {
-    setSelectedCategory(String(categoryId));
-    const newUrl = new URL(window.location.href);
-    newUrl.searchParams.set('category', categoryId);
-    window.history.pushState({}, '', newUrl.toString());
+    router.get(
+      route('rank-overview'),
+      { category: categoryId },
+      { preserveState: true, preserveScroll: true }
+    );
+  };
+
+  const handleSecretReportsByCategory = (category: RankCategory) => {
+    router.visit(route('ledgers.view', {
+      id: 'secret-reports-ledger',
+      rank_category_id: category.id,
+      rank_category_title: category.title,
+    }));
   };
 
   const handleBackToCategories = () => {
-    setSelectedCategory(null);
-    const newUrl = new URL(window.location.href);
-    newUrl.searchParams.delete('category');
-    window.history.pushState({}, '', newUrl.toString());
+    router.get(route('rank-overview'), {}, { replace: true });
   };
 
   const currentCategory = RANK_CATEGORIES.find((cat: any) => String(cat.id) === String(selectedCategory));
@@ -686,6 +654,21 @@ export default function RankOverview() {
                                 {count > 0 ? <span>{toArabicNumerals(count)} فرد</span> : <span>لا يوجد</span>}
                               </Badge>
                             </div>
+
+                            {can('view-ledgers') && can('view-ledger-entries') && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full rounded-xl border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleSecretReportsByCategory(category);
+                                }}
+                              >
+                                <Target className="w-4 h-4 ml-2" />
+                                دفتر التقارير السرية
+                              </Button>
+                            )}
 
                             <div className={`absolute bottom-0 left-0 right-0 h-1 bg-blue-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
                           </CardContent>

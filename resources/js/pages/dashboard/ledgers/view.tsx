@@ -40,6 +40,11 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
 
   const { props } = usePage();
   const ledger = (props as any).ledger as LedgerDefinition;
+  const locationSearch = typeof window !== 'undefined' ? window.location.search : '';
+  const currentUrlParams = useMemo(() => new URLSearchParams(locationSearch), [locationSearch]);
+  const activeTodayView = currentUrlParams.get('view') === 'active_today';
+  const activeRankCategoryId = currentUrlParams.get('rank_category_id') || '';
+  const activeRankCategoryTitle = currentUrlParams.get('rank_category_title') || (activeRankCategoryId ? `فئة رقم ${toArabicNumerals(activeRankCategoryId)}` : '');
 
   const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
   const [alternateLedger, setAlternateLedger] = useState<LedgerDefinition | null>(null);
@@ -216,6 +221,11 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
           d.person_id = personId;
         }
 
+        const rankCategoryId = urlParams.get('rank_category_id');
+        if (rankCategoryId) {
+          d.rank_category_id = rankCategoryId;
+        }
+
         d.status = currentTab;
 
         const view = urlParams.get('view');
@@ -318,6 +328,14 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     if (personId) {
       params.append('person_id', personId);
     }
+    const rankCategoryId = urlParams.get('rank_category_id');
+    if (rankCategoryId) {
+      params.append('rank_category_id', rankCategoryId);
+    }
+    params.append('status', currentTab);
+    if (urlParams.get('view') === 'active_today') {
+      params.append('active_today', 'true');
+    }
 
     // Fetch all for export
     fetch(`/api/ledgers/${ledger.id}/entries?${params.toString()}`)
@@ -330,7 +348,18 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
       })
       .catch(err => toast.error('فشل تصدير البيانات'));
 
-  }, [ledger, fieldFilters]);
+  }, [ledger, fieldFilters, currentTab]);
+
+  const handleClearRankCategoryFilter = useCallback(() => {
+    if (typeof window === 'undefined') return;
+
+    const url = new URL(window.location.href);
+    url.searchParams.delete('rank_category_id');
+    url.searchParams.delete('rank_category_title');
+
+    const nextSearch = url.searchParams.toString();
+    router.visit(nextSearch ? `${url.pathname}?${nextSearch}` : url.pathname);
+  }, []);
 
   const handleCloseDialog = useCallback(() => {
     setRegisterDialogOpen(false);
@@ -590,7 +619,23 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                     <Badge variant="secondary" className="px-3 py-1">
                       السجلات
                     </Badge>
-                    {new URLSearchParams(window.location.search).get('view') === 'active_today' && (
+                    {activeRankCategoryId && (
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="default" className="px-3 py-1 bg-blue-600 hover:bg-blue-700 border-0 flex items-center gap-1.5">
+                          <ShieldAlert className="w-3.5 h-3.5" />
+                          فئة الدرجة: {activeRankCategoryTitle}
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2 text-xs text-slate-500 hover:text-blue-600"
+                          onClick={handleClearRankCategoryFilter}
+                        >
+                          عرض الكل
+                        </Button>
+                      </div>
+                    )}
+                    {activeTodayView && (
                       <div className="flex items-center gap-1.5">
                         <Badge variant="default" className="px-3 py-1 bg-amber-500 hover:bg-amber-600 border-0 flex items-center gap-1.5 animate-pulse">
                           <TrendingUp className="w-3.5 h-3.5" />
@@ -712,7 +757,10 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                       })
                       .map(field => {
                         const isActive = fieldFilters[field.key] === 'IS_EMPTY';
-                        const label = (ledger.id === 'absent-personnel-ledger' && field.key === 'returnDate')
+                        const label = (
+                          (ledger.id === 'absent-personnel-ledger' && field.key === 'returnDate') ||
+                          (ledger.id === 'disease-reporting-ledger' && field.key === 'returnToWorkDate')
+                        )
                           ? 'الأرشيف'
                           : `${field.label} (غير مسجل)`;
 
