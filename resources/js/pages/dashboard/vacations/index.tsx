@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { Head, router } from '@inertiajs/react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Plus, Calendar, Users, Clock, AlertCircle, FileText, Filter, Pencil, Trash2, X, ArrowRight } from 'lucide-react';
+import { Plus, Calendar, Users, Clock, AlertCircle, FileText, Filter, Pencil, Trash2, X, ArrowRight, BookOpen } from 'lucide-react';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -37,6 +37,7 @@ interface Props {
         sick: number;
         emergency: number;
         special: number;
+        hajj: number;
     };
     activeEntries: VacationEntry[];
     fromDate: string;
@@ -46,8 +47,17 @@ interface Props {
         sick: string;
         emergency: string;
         special: string;
+        hajj: string;
     };
 }
+
+type VacationStatCard = {
+    title: string;
+    icon: typeof Calendar;
+    color: string;
+    shadow: string;
+    count: number;
+};
 
 export default function VacationsIndex({ counts, activeEntries, fromDate, toDate, ledgerNames }: Props) {
     const { can } = usePermissions();
@@ -150,11 +160,18 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         }] : []),
     ];
 
-    const statCards = [
+    const statCards: VacationStatCard[] = [
         { title: ledgerNames.annual, count: counts.annual, icon: Calendar, color: 'from-blue-500 to-blue-600', shadow: 'shadow-blue-500/20' },
         { title: ledgerNames.emergency, count: counts.emergency, icon: Clock, color: 'from-orange-500 to-orange-600', shadow: 'shadow-orange-500/20' },
         { title: ledgerNames.sick, count: counts.sick, icon: AlertCircle, color: 'from-red-500 to-red-600', shadow: 'shadow-red-500/20' },
         { title: ledgerNames.special, count: counts.special, icon: FileText, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20' },
+        {
+            title: ledgerNames.hajj,
+            icon: BookOpen,
+            color: 'from-emerald-500 to-teal-600',
+            shadow: 'shadow-emerald-500/20',
+            count: counts.hajj,
+        },
     ];
 
     const [search, setSearch] = useState(() => {
@@ -257,7 +274,8 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         router.get(route('vacations.index'), params, { preserveState: true });
     };
 
-    const handleCardClick = (typeLabel: string) => {
+    const handleCardClick = (card: VacationStatCard) => {
+        const typeLabel = card.title;
         if (activeType === typeLabel) {
             setActiveType(null); // Toggle off if clicking the same card
         } else {
@@ -294,13 +312,13 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
 
 
                 {/* Stat Cards Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-5 lg:grid-cols-5 gap-6">
                     {statCards.map((stat, index) => {
                         const isActive = activeType === stat.title;
                         return (
                             <Card
                                 key={index}
-                                onClick={() => handleCardClick(stat.title)}
+                                onClick={() => handleCardClick(stat)}
                                 className={`overflow-hidden border-2 transition-all duration-300 cursor-pointer hover:scale-[1.02] shadow-xl ${isActive
                                     ? 'border-blue-500 ring-2 ring-blue-500/20'
                                     : 'border-transparent'
@@ -314,7 +332,9 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
                                         </div>
                                         <div className="flex flex-col items-end">
                                             <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{stat.title}</span>
-                                            <span className="text-3xl font-black text-slate-900 dark:text-slate-100">{toArabicNumerals(stat.count)}</span>
+                                            <span className="text-3xl font-black text-slate-900 dark:text-slate-100">
+                                                {toArabicNumerals(stat.count)}
+                                            </span>
                                         </div>
                                     </div>
                                     {isActive && (

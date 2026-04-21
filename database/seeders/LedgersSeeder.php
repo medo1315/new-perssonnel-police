@@ -136,6 +136,7 @@ class LedgersSeeder extends Seeder
                     ['id' => 'mentalPatientsDecision', 'label' => 'مرضى نفسيين', 'type' => 'text'],
                     ['id' => 'weaponsBan', 'label' => 'ممنوع من حمل السلاح', 'type' => 'boolean'],
                     ['id' => 'announcementDate', 'label' => 'تاريخ اعلان الفرد بنتيجة القومسيون', 'type' => 'date'],
+                    ['id' => 'returnDate', 'label' => 'تاريخ العودة', 'type' => 'date'],
                 ],
             ],
 

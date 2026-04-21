@@ -24,7 +24,6 @@ class UpdateMilitaryCardsLedgerSeeder extends Seeder
             'issuanceDate' => 9,
             'expirationDate' => 10,
             'receiptDate' => 11,
-            'signature' => 12,
         ];
 
         foreach ($fieldsConfig as $key => $order) {
@@ -50,7 +49,6 @@ class UpdateMilitaryCardsLedgerSeeder extends Seeder
                     'issuanceDate' => 'تاريخ صدورها',
                     'expirationDate' => 'تاريخ انتهائها',
                     'receiptDate' => 'تاريخ استلامه',
-                    'signature' => 'توقيع الفرد',
                 ];
 
                 LedgerField::create([

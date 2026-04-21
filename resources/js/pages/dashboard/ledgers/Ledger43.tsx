@@ -22,6 +22,8 @@ interface SubDepartment {
 interface Props {
     defaultDepartment: { id: number; name: string } | null;
     subDepartments: SubDepartment[];
+    initialSubDept?: string;
+    initialMonth?: string;
 }
 
 interface PersonnelDay {
@@ -82,13 +84,14 @@ const ARABIC_MONTHS = [
     'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
 ];
 
-export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
+export default function Ledger43({ defaultDepartment, subDepartments, initialSubDept, initialMonth }: Props) {
     const [personnel, setPersonnel] = useState<PersonnelDay[]>([]);
     const [loading, setLoading] = useState(false);
     const [dailyLoading, setDailyLoading] = useState(false);
     const [daysInMonth, setDaysInMonth] = useState(30);
-    const [selectedSubDept, setSelectedSubDept] = useState('');
+    const [selectedSubDept, setSelectedSubDept] = useState(initialSubDept || '');
     const [selectedMonth, setSelectedMonth] = useState(() => {
+        if (initialMonth) return initialMonth;
         const now = new Date();
         return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     });
@@ -142,6 +145,20 @@ export default function Ledger43({ defaultDepartment, subDepartments }: Props) {
         if (selectedSubDept) {
             fetchData();
         }
+    }, [selectedSubDept, selectedMonth]);
+
+    // Sync state with URL
+    useEffect(() => {
+        const params: any = {};
+        if (selectedSubDept) params.sub_department_id = selectedSubDept;
+        if (selectedMonth) params.month = selectedMonth;
+
+        router.get(route('reports.ledger43'), params, {
+            preserveState: true,
+            preserveScroll: true,
+            replace: true,
+            only: [], // Don't re-fetch props from server
+        });
     }, [selectedSubDept, selectedMonth]);
 
     const handleDailyPreview = async () => {

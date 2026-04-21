@@ -18,6 +18,5 @@ return [
         ['id' => 'issuanceDate', 'label' => 'تاريخ صدورها', 'type' => 'date'],
         ['id' => 'expirationDate', 'label' => 'تاريخ انتهائها', 'type' => 'date'],
         ['id' => 'receiptDate', 'label' => 'تاريخ استلامه', 'type' => 'date'],
-        ['id' => 'signature', 'label' => 'توقيع الفرد', 'type' => 'text'],
     ],
 ];

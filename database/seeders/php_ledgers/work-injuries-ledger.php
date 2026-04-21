@@ -33,5 +33,6 @@ return [
         ['id' => 'committeeAmountPiasters', 'label' => 'قيمة النسبة المقررة (قرش)', 'type' => 'number'],
         
         ['id' => 'notificationDate', 'label' => 'تاريخ اعلان الفرد بقرار اللجنة الطبية', 'type' => 'date'],
+        ['id' => 'returnDate', 'label' => 'تاريخ العودة', 'type' => 'date'],
     ],
 ];

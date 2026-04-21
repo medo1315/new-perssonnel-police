@@ -508,6 +508,120 @@ class TeamController extends Controller
         ]);
     }
 
+    public function periodicTrainingReport()
+    {
+        return Inertia::render('dashboard/teams/PeriodicTrainingReport', [
+            'ledgers' => $this->getPeriodicTrainingReportLedgers(),
+            'departments' => \App\Models\SubDepartment::orderBy('name')->get(),
+            'rankCategories' => \App\Models\RankCategory::orderBy('order')->get(),
+            'ranks' => \App\Models\Rank::orderBy('order')->get(),
+            'print_settings' => \App\Models\Department::where('default', true)->first(),
+        ]);
+    }
+
+    public function periodicTrainingReportData(Request $request)
+    {
+        $ledgers = $this->getPeriodicTrainingReportLedgers();
+        $ledgerIds = array_column($ledgers, 'id');
+
+        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+        $categoryId = $request->integer('category_id') ?: null;
+        $rankId = $request->integer('rank_id') ?: null;
+        $deptId = $request->integer('dept_id') ?: null;
+
+        $buildPersonnelQuery = function () use ($defaultDeptId, $categoryId, $rankId, $deptId) {
+            $query = Personnel::query()
+                ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
+                ->select('personnel.*')
+                ->with(['rank', 'subDepartment'])
+                ->orderBy('ranks.order')
+                ->orderBy('personnel.name');
+
+            if ($defaultDeptId) {
+                $query->where('personnel.department_id', $defaultDeptId);
+            }
+
+            if (!empty($categoryId)) {
+                $query->whereHas('rank', function ($q) use ($categoryId) {
+                    $q->where('rank_category_id', $categoryId);
+                });
+            }
+
+            if (!empty($rankId)) {
+                $query->where('personnel.rank_id', $rankId);
+            }
+
+            if (!empty($deptId)) {
+                $query->where('personnel.sub_department_id', $deptId);
+            }
+
+            return $query;
+        };
+
+        $allPersonnel = $buildPersonnelQuery()->get();
+        $allPersonnelIds = $allPersonnel->pluck('id')->all();
+
+        $entries = empty($allPersonnelIds)
+            ? collect()
+            : LedgerEntry::whereIn('ledger_id', $ledgerIds)
+                ->whereIn('person_id', $allPersonnelIds)
+                ->with('values.field')
+                ->orderByDesc('id')
+                ->get();
+
+        $entriesByPersonAndLedger = [];
+        foreach ($entries as $entry) {
+            $entriesByPersonAndLedger[$entry->person_id][$entry->ledger_id][] = $entry;
+        }
+
+        $allPersonnelData = $allPersonnel->map(function ($person) use ($ledgers, $entriesByPersonAndLedger) {
+            $trainingLedgers = [];
+
+            foreach ($ledgers as $ledger) {
+                $ledgerEntries = $entriesByPersonAndLedger[$person->id][$ledger['id']] ?? [];
+                $trainingLedgers[$ledger['id']] = $this->buildPeriodicTrainingLedgerSummary($ledgerEntries);
+            }
+
+            return [
+                'id' => $person->id,
+                'name' => $person->name,
+                'police_number' => $person->police_number,
+                'rank' => $person->rank ? ['title' => $person->rank->title] : null,
+                'sub_department' => $person->subDepartment ? ['name' => $person->subDepartment->name] : null,
+                'training_ledgers' => $trainingLedgers,
+            ];
+        })->values();
+
+        $participantsData = $allPersonnelData->filter(function ($person) use ($ledgers) {
+            foreach ($ledgers as $ledger) {
+                if (!empty($person['training_ledgers'][$ledger['id']]['enrolled'])) {
+                    return true;
+                }
+            }
+
+            return false;
+        })->values();
+
+        $totalAbsentPersonnel = $allPersonnelData->filter(function ($person) use ($ledgers) {
+            foreach ($ledgers as $ledger) {
+                if (!empty($person['training_ledgers'][$ledger['id']]['enrolled'])) {
+                    return false;
+                }
+            }
+
+            return true;
+        })->values();
+
+        return response()->json([
+            'ledgers' => $ledgers,
+            'allPersonnel' => $allPersonnelData,
+            'participants' => $participantsData,
+            'totalAbsentPersonnel' => $totalAbsentPersonnel,
+        ]);
+    }
+
     public function personnelByType($type)
     {
         $defaultDept = \App\Models\Department::where('default', true)->first();
@@ -899,5 +1013,133 @@ class TeamController extends Controller
 
         // Default to Soldiers Ledger
         return 'educational-teams-soldiers-ledger';
+    }
+
+    protected function getPeriodicTrainingReportLedgers(): array
+    {
+        return [
+            [
+                'id' => 'general-periodic-training-category-one-ledger',
+                'label' => 'الفئة الأولى',
+                'name' => 'الفئة الأولى',
+            ],
+            [
+                'id' => 'general-periodic-training-category-two-ledger',
+                'label' => 'الفئة الثانية',
+                'name' => 'الفئة الثانية',
+            ],
+            [
+                'id' => 'general-periodic-training-category-three-ledger',
+                'label' => 'الفئة الثالثة وكبار السن',
+                'name' => 'الفئة الثالثة وكبار السن',
+            ],
+        ];
+    }
+
+    protected function buildPeriodicTrainingLedgerSummary(array $entries): array
+    {
+        if (empty($entries)) {
+            return [
+                'enrolled' => false,
+                'entries_count' => 0,
+                'latest_cycle_label' => null,
+                'latest_cycle_date' => null,
+                'latest_cycle_score' => null,
+            ];
+        }
+
+        $latestEntry = $entries[0];
+        $values = $this->mapPeriodicTrainingEntryValues($latestEntry);
+        $latestCycle = $this->extractPeriodicTrainingCycleSummary($values);
+
+        return [
+            'enrolled' => true,
+            'entries_count' => count($entries),
+            'latest_cycle_label' => $latestCycle['label'],
+            'latest_cycle_date' => $latestCycle['date'],
+            'latest_cycle_score' => $latestCycle['score'],
+        ];
+    }
+
+    protected function mapPeriodicTrainingEntryValues(LedgerEntry $entry): array
+    {
+        $values = [];
+
+        foreach ($entry->values as $value) {
+            if (!$value->field) {
+                continue;
+            }
+
+            $field = $value->field;
+
+            switch ($field->type) {
+                case 'number':
+                    $values[$field->key] = $value->value_number !== null ? (float) $value->value_number : ($value->value_string ?: null);
+                    break;
+                case 'date':
+                    $values[$field->key] = $value->value_date ? $value->value_date->format('Y-m-d') : ($value->value_string ?: null);
+                    break;
+                default:
+                    $values[$field->key] = $value->value_string;
+                    break;
+            }
+        }
+
+        return $values;
+    }
+
+    protected function extractPeriodicTrainingCycleSummary(array $values): array
+    {
+        $candidates = [];
+
+        $basicTrainingDate = $this->normalizePeriodicTrainingDate($values['basicTrainingTo'] ?? null);
+        if ($basicTrainingDate) {
+            $candidates[] = [
+                'label' => 'تدريب أساسي',
+                'date' => $basicTrainingDate,
+                'score' => null,
+            ];
+        }
+
+        for ($i = 1; $i <= 9; $i++) {
+            $courseDate = $this->normalizePeriodicTrainingDate($values["course{$i}Date"] ?? null);
+            if (!$courseDate) {
+                continue;
+            }
+
+            $score = $values["course{$i}Score"] ?? null;
+            $candidates[] = [
+                'label' => "الدورة {$i}",
+                'date' => $courseDate,
+                'score' => $score !== null && $score !== '' ? (string) $score : null,
+            ];
+        }
+
+        usort($candidates, function ($a, $b) {
+            return strcmp($b['date'], $a['date']);
+        });
+
+        $latest = $candidates[0] ?? null;
+
+        return [
+            'label' => $latest['label'] ?? null,
+            'date' => $latest['date'] ?? null,
+            'score' => $latest['score'] ?? null,
+        ];
+    }
+
+    protected function normalizePeriodicTrainingDate($value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d');
+        }
+
+        $timestamp = strtotime((string) $value);
+
+        return $timestamp === false ? null : date('Y-m-d', $timestamp);
     }
 }

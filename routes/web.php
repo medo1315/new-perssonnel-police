@@ -37,6 +37,9 @@ Route::middleware(['auth'])->group(function () {
         Route::get('dashboard/evaluation','evaluation')->name('dashboard.evaluation')->middleware('permission:view-dashboard');
         Route::get('dashboard/evaluation/report','evaluationReport')->name('dashboard.evaluation.report')->middleware('permission:view-dashboard');
         Route::get('api/dashboard/evaluation','evaluationData')->name('dashboard.evaluation.data')->middleware('permission:view-dashboard');
+        Route::get('dashboard/evaluation-summary','evaluationSummary')->name('dashboard.evaluation-summary')->middleware('permission:view-dashboard');
+        Route::get('dashboard/evaluation-summary/report','evaluationSummaryReport')->name('dashboard.evaluation-summary.report')->middleware('permission:view-dashboard');
+        Route::get('api/dashboard/evaluation-summary','evaluationSummaryData')->name('dashboard.evaluation-summary.data')->middleware('permission:view-dashboard');
         Route::get('api/dashboard/statistics','getStatistics')->name('dashboard.statistics')->middleware('permission:view-dashboard');
         Route::get('dashboard/distribution/report','distributionReport')->name('dashboard.distribution.report')->middleware('permission:view-dashboard');
         Route::post('dashboard/daily-statistic','updateDailyStatistic')->name('dashboard.daily-statistic.store')->middleware('permission:view-dashboard');
@@ -383,7 +386,9 @@ Route::middleware(['auth'])->group(function () {
     Route::controller(TeamController::class)->group(function () {
         Route::get('teams', 'index')->name('teams.index')->middleware('permission:view-teams');
         Route::get('teams/report', 'teamsReport')->name('teams.report')->middleware('permission:view-teams');
+        Route::get('teams/periodic-training-report', 'periodicTrainingReport')->name('teams.periodic-training-report')->middleware('permission:view-teams');
         Route::get('api/teams/report-data', 'teamsReportData')->name('teams.report-data')->middleware('permission:view-teams');
+        Route::get('api/teams/periodic-training-report-data', 'periodicTrainingReportData')->name('teams.periodic-training-report-data')->middleware('permission:view-teams');
         Route::get('api/teams/data', 'data')->name('teams.data')->middleware('permission:view-teams');
         Route::get('api/teams/statistics', 'statistics')->name('teams.statistics')->middleware('permission:view-teams');
         Route::get('api/teams/personnel-search', 'searchPersonnel')->name('teams.personnel-search')->middleware('permission:view-teams');

@@ -26,6 +26,8 @@ class MasterLedgersUpdateSeeder extends Seeder
             FixVacationAndRemainingLedgersSeeder::class,
             FixWorkUnitSortOrderAcrossLedgersSeeder::class,
             RefineMissionsAndSalariesLedgersSeeder::class,
+            AddReturnDateToMedicalDecisionsLedgerSeeder::class,
+            AddReturnDateToWorkInjuriesLedgerSeeder::class,
             UpdateAlimonyLedgerWorkUnitSeeder::class,
             UpdateAnnualLeaveLedgerSeeder::class,
             UpdateBonusesRegisterLedgerWorkUnitSeeder::class,

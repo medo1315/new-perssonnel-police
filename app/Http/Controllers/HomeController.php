@@ -409,6 +409,232 @@ class HomeController extends Controller
         ]);
     }
 
+    public function evaluationSummary()
+    {
+        return Inertia::render('dashboard/evaluation-summary', [
+            'lastThreeYears' => $this->getEvaluationSummaryYears(),
+            'ranks' => \App\Models\Rank::all(['id', 'title']),
+            'departments' => \App\Models\Department::all(['id', 'name']),
+            'subdepartments' => \App\Models\SubDepartment::all(['id', 'name']),
+        ]);
+    }
+
+    public function evaluationSummaryData(Request $request)
+    {
+        $years = $this->getEvaluationSummaryYears();
+        $query = $this->buildEvaluationSummaryBaseQuery($request, $years);
+
+        $dataTable = DataTables::of($query)->addIndexColumn()
+            ->addColumn('rank', function ($row) {
+                return $row->rank_title ?: 'غير محدد';
+            })
+            ->orderColumn('rank', 'ranks.title $1')
+            ->addColumn('department', function ($row) {
+                return $row->dept_name ?: 'غير محدد';
+            })
+            ->orderColumn('department', 'departments.name $1')
+            ->addColumn('sub_department', function ($row) {
+                return $row->sub_dept_name ?: 'غير محدد';
+            })
+            ->orderColumn('sub_department', 'sub_departments.name $1')
+            ->editColumn('hire_date', function ($row) {
+                return $row->hire_date ? $row->hire_date->format('Y-m-d') : null;
+            })
+            ->orderColumn('hire_date', 'personnel.hire_date $1')
+            ->filter(function($q) use ($request) {
+                $searchTerm = $this->getEvaluationSummarySearchTerm($request);
+
+                if ($searchTerm) {
+                    $this->applyEvaluationSummarySearch($q, $searchTerm);
+                }
+            });
+
+        foreach ($years as $year) {
+            $dataTable->editColumn('eval_' . $year, function ($row) use ($year) {
+                return $this->formatEvaluationSummaryValue($row->{'eval_' . $year} ?? null);
+            });
+        }
+
+        return $dataTable->make(true);
+    }
+
+    public function evaluationSummaryReport(Request $request)
+    {
+        $years = $this->getEvaluationSummaryYears();
+        $query = $this->buildEvaluationSummaryBaseQuery($request, $years);
+        $searchTerm = $this->getEvaluationSummarySearchTerm($request);
+
+        if ($searchTerm) {
+            $this->applyEvaluationSummarySearch($query, $searchTerm);
+        }
+
+        $personnel = $query
+            ->orderBy('personnel.name')
+            ->get()
+            ->map(function ($person) use ($years) {
+                return $this->mapEvaluationSummaryRow($person, $years);
+            })
+            ->values();
+
+        if ($request->get('format') === 'json' || $request->wantsJson()) {
+            return response()->json([
+                'personnel' => $personnel,
+                'lastThreeYears' => $years,
+            ]);
+        }
+
+        $defaultDept = Department::where('default', true)->first();
+
+        return Inertia::render('dashboard/EvaluationSummaryReport', [
+            'personnel' => $personnel,
+            'lastThreeYears' => $years,
+            'print_settings' => $defaultDept,
+        ]);
+    }
+
+    private function getEvaluationSummaryYears(): array
+    {
+        $currentYear = now()->year-1;
+
+        return range($currentYear, $currentYear - 2);
+    }
+
+    private function getEvaluationSummaryLedgerFields(string $ledgerId = 'secret-reports-ledger'): array
+    {
+        return [
+            'yearField' => LedgerField::where('ledger_id', $ledgerId)->where('key', 'year')->first(),
+            'scoreField' => LedgerField::where('ledger_id', $ledgerId)->where('key', 'score')->first(),
+            'evaluationField' => LedgerField::where('ledger_id', $ledgerId)->where('key', 'evaluation')->first(),
+        ];
+    }
+
+    private function buildEvaluationSummaryBaseQuery(Request $request, array $years)
+    {
+        $ledgerId = 'secret-reports-ledger';
+        $fields = $this->getEvaluationSummaryLedgerFields($ledgerId);
+        $yearField = $fields['yearField'];
+        $scoreField = $fields['scoreField'];
+        $evaluationField = $fields['evaluationField'];
+
+        $query = Personnel::query()
+            ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
+            ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
+            ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
+            ->select([
+                'personnel.*',
+                'ranks.title as rank_title',
+                'departments.name as dept_name',
+                'sub_departments.name as sub_dept_name',
+            ]);
+
+        if ($request->filled('rank_id')) {
+            $query->where('personnel.rank_id', $request->rank_id);
+        }
+
+        if ($request->filled('department_id')) {
+            $query->where('personnel.department_id', $request->department_id);
+        }
+
+        if ($request->filled('sub_department_id')) {
+            $query->where('personnel.sub_department_id', $request->sub_department_id);
+        }
+
+        if ($yearField) {
+            $scoreFieldId = $scoreField?->id ?? 0;
+            $evaluationFieldId = $evaluationField?->id ?? 0;
+
+            foreach ($years as $year) {
+                $query->addSelect([
+                    'eval_' . $year => LedgerEntry::query()
+                        ->selectRaw(
+                            "COALESCE(
+                                (SELECT COALESCE(lev_score.value_number, lev_score.value_string) FROM ledger_entry_values lev_score WHERE lev_score.entry_id = ledger_entries.id AND lev_score.field_id = ? LIMIT 1),
+                                (SELECT COALESCE(lev_eval.value_number, lev_eval.value_string) FROM ledger_entry_values lev_eval WHERE lev_eval.entry_id = ledger_entries.id AND lev_eval.field_id = ? LIMIT 1)
+                            )",
+                            [$scoreFieldId, $evaluationFieldId]
+                        )
+                        ->where('ledger_entries.ledger_id', $ledgerId)
+                        ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                        ->whereExists(function($q) use ($yearField, $year) {
+                            $q->select(DB::raw(1))
+                              ->from('ledger_entry_values as y_val')
+                              ->whereColumn('y_val.entry_id', 'ledger_entries.id')
+                              ->where('y_val.field_id', $yearField->id)
+                              ->where('y_val.value_string', (string) $year);
+                        })
+                        ->orderByDesc('ledger_entries.id')
+                        ->limit(1),
+                ]);
+            }
+        }
+
+        return $query;
+    }
+
+    private function getEvaluationSummarySearchTerm(Request $request): ?string
+    {
+        $searchTerm = $request->input('search');
+
+        if (is_array($searchTerm)) {
+            $searchTerm = $searchTerm['value'] ?? null;
+        }
+
+        if (!is_string($searchTerm) || trim($searchTerm) === '') {
+            $searchTerm = $request->input('search.value');
+        }
+
+        if (!is_string($searchTerm)) {
+            return null;
+        }
+
+        $searchTerm = trim($searchTerm);
+
+        return $searchTerm !== '' ? $searchTerm : null;
+    }
+
+    private function applyEvaluationSummarySearch($query, string $searchTerm): void
+    {
+        $query->where(function($sub) use ($searchTerm) {
+            \App\Helpers\ArabicHelper::wrapSearchQuery($sub, 'personnel.name', $searchTerm);
+            $sub->orWhere('personnel.police_number', 'like', '%' . $searchTerm . '%');
+            $sub->orWhere('ranks.title', 'like', '%' . $searchTerm . '%');
+            $sub->orWhere('departments.name', 'like', '%' . $searchTerm . '%');
+            $sub->orWhere('sub_departments.name', 'like', '%' . $searchTerm . '%');
+        });
+    }
+
+    private function formatEvaluationSummaryValue($value)
+    {
+        if ($value === null || $value === '') {
+            return '-';
+        }
+
+        if (is_numeric($value)) {
+            return $value == (int) $value ? (int) $value : (float) $value;
+        }
+
+        return $value;
+    }
+
+    private function mapEvaluationSummaryRow($person, array $years): array
+    {
+        $row = [
+            'id' => $person->id,
+            'name' => $person->name,
+            'police_number' => $person->police_number,
+            'rank' => $person->rank_title ?: 'غير محدد',
+            'department' => $person->dept_name ?: 'غير محدد',
+            'sub_department' => $person->sub_dept_name ?: 'غير محدد',
+            'hire_date' => $person->hire_date ? $person->hire_date->format('Y-m-d') : null,
+        ];
+
+        foreach ($years as $year) {
+            $row['eval_' . $year] = $this->formatEvaluationSummaryValue($person->{'eval_' . $year} ?? null);
+        }
+
+        return $row;
+    }
+
     public function getStatistics()
     {
         $defaultDept = Department::where('default', true)->first();

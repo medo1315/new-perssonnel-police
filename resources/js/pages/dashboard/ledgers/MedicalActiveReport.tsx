@@ -160,8 +160,8 @@ export default function MedicalActiveReport({ ledger }: Props) {
                     if (updated) setSelectedPerson(updated);
                 }
             }
-        } catch (error) {
-            toast.error('حدث خطأ أثناء العملية');
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'حدث خطأ أثناء العملية');
         }
     };
 
@@ -617,8 +617,10 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                         {
                                             title: 'الحالة', data: null, className: 'text-center',
                                             render: (_: any, __: any, row: any) => {
-                                                const isExp = row.renewalDate && row.renewalDate < new Date().toISOString().split('T')[0];
-                                                if (row.is_archived || isExp) return '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold">مؤرشف</span>';
+                                                const today = new Date().toISOString().split('T')[0];
+                                                const isReturned = row.returnDate && row.returnDate <= today;
+                                                const isExp = row.renewalDate && row.renewalDate < today;
+                                                if (row.is_archived || isReturned || isExp) return '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold">مؤرشف</span>';
                                                 return '<span class="px-2 py-0.5 bg-green-100 text-green-700 rounded text-[10px] font-bold">ساري</span>';
                                             }
                                         },
@@ -688,4 +690,3 @@ export default function MedicalActiveReport({ ledger }: Props) {
         </DashboardLayout>
     );
 }
-

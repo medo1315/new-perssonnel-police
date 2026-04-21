@@ -170,6 +170,7 @@ type SpecializedShortcutItem = {
     description: string;
     icon: LucideIcon;
     href?: string;
+    countKey?: string;
     permission?: string;
     children?: SpecializedShortcutItem[];
 };
@@ -221,6 +222,103 @@ const premiumGoldPopupBorderClass = 'border-[#E7C979]/70 hover:border-[#D4A63B]/
 const premiumGoldPopupBadgeClass =
     'border border-[#E7C979]/70 bg-[linear-gradient(135deg,#FFF4C2_0%,#E8C56A_100%)] text-[#7A5412]';
 
+function getGeneralShortcutGroups(): SpecializedShortcutGroup[] {
+    return [
+        {
+            key: 'general-military-cards',
+            title: 'البطاقات العسكرية',
+            description: 'الوصول المباشر لدفاتر البطاقات العسكرية.',
+            icon: BookOpen,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'military-cards-ledger',
+                    label: 'البطاقات العسكرية',
+                    description: 'متابعة استخراج وتسليم البطاقات العسكرية للأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'military-cards-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+        {
+            key: 'general-budget-ledgers',
+            title: 'الميزانية',
+            description: 'الوصول السريع لدفاتر الرواتب الإضافية المرتبطة بالميزانية.',
+            icon: FileText,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'additional-salaries-ledger',
+                    label: 'قيد الرواتب الإضافية',
+                    description: 'متابعة الرواتب الإضافية للأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'additional-salaries-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'professionals-additional-salaries-ledger',
+                    label: 'الرواتب الإضافية للمهنيين',
+                    description: 'متابعة الرواتب الإضافية للمهنيين.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'professionals-additional-salaries-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+        {
+            key: 'general-drivers-and-conscripts',
+            title: 'السائقين والمجندين',
+            description: 'دفاتر السائقين والمجندين المرتبطة بالعمل بهيئة الشرطة.',
+            icon: Users,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'conscripts-police-applications-ledger',
+                    label: 'المجندين الراغبين للعمل بهيئة الشرطة',
+                    description: 'تسجيل ومتابعة طلبات المجندين الراغبين للعمل بهيئة الشرطة.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'conscripts-police-applications-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'drivers-booklets-delivery-ledger',
+                    label: 'تسليم كراسات السائقين افراد',
+                    description: 'متابعة تسليم كراسات السائقين للأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'drivers-booklets-delivery-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'drivers-ledger',
+                    label: 'الأفــــــــــــراد الســــــائقين',
+                    description: 'متابعة بيانات الأفراد السائقين.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'drivers-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+        {
+            key: 'general-outgoing',
+            title: 'الصادر',
+            description: 'الوصول المباشر لدفتر الصادر.',
+            icon: FileText,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'outgoing-mail-ledger',
+                    label: 'الصــــــــــادر',
+                    description: 'تسجيل ومتابعة الخطابات الصادرة.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'outgoing-mail-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+    ];
+}
+
 function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
     return [
         {
@@ -232,7 +330,7 @@ function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
             items: [
                 {
                     key: 'secret-reports-appeal-ledger',
-                    label: 'دفتر التظلم من التقارير السرية',
+                    label: 'التظلم من التقارير السرية',
                     description: 'متابعة التظلمات ونتائجها داخل دفتر مستقل.',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'secret-reports-appeal-ledger' }),
@@ -240,12 +338,20 @@ function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 },
                 {
                     key: 'secret-reports-ledger',
-                    label: 'دفتـــــــر التقاريــــــــــر السريــــــــــــة',
+                    label: 'التقاريــــــــــر السريــــــــــــة',
                     description: 'عرض وإدارة درجات التقارير السرية السنوية.',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'secret-reports-ledger' }),
                     permission: 'view-ledgers',
                 },
+                {
+                    key: 'evaluation-summary',
+                    label: 'ملخص التقييم',
+                    description: 'عرض وإدارة درجات التقارير السرية السنوية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'evaluation-summary' }),
+                    permission: 'view-ledgers',
+                }
             ],
         },
         {
@@ -273,7 +379,7 @@ function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 },
                 {
                     key: 'promotion-training-groups',
-                    label: 'دفاتر التأهيل للترقي للدرجة الأعلى',
+                    label: 'التأهيل للترقي للدرجة الأعلى',
                     description: 'دفاتر المرشحين وفرق التأهيل الخاصة بالترقي.',
                     icon: BookOpen,
                     children: [
@@ -295,7 +401,7 @@ function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                         },
                         {
                             key: 'promotion-training-groups-ledger',
-                            label: 'دفتر فرق التأهيل للترقي',
+                            label: 'فرق التأهيل للترقي',
                             description: 'متابعة فرق وبرامج التأهيل للترقي.',
                             icon: BookOpen,
                             href: route('ledgers.view', { id: 'promotion-training-groups-ledger' }),
@@ -322,7 +428,7 @@ function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 },
                 {
                     key: 'incentive-bonuses-ledger',
-                    label: 'دفتــــــــــر العـــلاوات التشجيعيــــة',
+                    label: 'العـــلاوات التشجيعيــــة',
                     description: 'متابعة سجل العلاوات التشجيعية مباشرة.',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'incentive-bonuses-ledger' }),
@@ -353,7 +459,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 {
                     key: 'external-departments-transfers-ledger',
                     label: 'التنقلات الخارجية',
-                    description: 'دفتر التنقلات الخارجية',
+                    description: 'التنقلات الخارجية',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'external-departments-transfers-ledger' }),
                     permission: 'view-ledgers',
@@ -361,7 +467,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 {
                     key: 'internal-transfers-ledger',
                     label: 'التنقلات الداخلية',
-                    description: 'دفتر التنقلات الداخلية',
+                    description: 'التنقلات الداخلية',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'internal-transfers-ledger' }),
                     permission: 'view-ledgers',
@@ -369,7 +475,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 {
                     key: 'external-delegation-ledger',
                     label: 'الندب الخارجي',
-                    description: 'دفتر الندب الخارجي',
+                    description: 'الندب الخارجي',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'external-delegation-ledger' }),
                     permission: 'view-ledgers',
@@ -377,7 +483,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 {
                     key: 'internal-delegation-ledger',
                     label: 'الندب الداخلي',
-                    description: 'دفتر الندب الداخلي',
+                    description: 'الندب الداخلي',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'internal-delegation-ledger' }),
                     permission: 'view-ledgers',
@@ -387,7 +493,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
         {
             key: 'universities',
             title: 'الانتساب للجامعات',
-            description: 'دفتر قيد الدارسين والمنتسبين',
+            description: 'الانتساب للجامعات',
             icon: GraduationCap,
             ...premiumGoldShortcutTheme,
             items: [
@@ -427,7 +533,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 {
                     key: 'external-mission-ledger',
                     label: 'المأموريات الخارجية',
-                    description: 'دفتر المأموريات الخارجية',
+                    description: 'المأموريات الخارجية',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'external-mission-ledger' }),
                     permission: 'view-ledgers',
@@ -435,7 +541,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 {
                     key: 'internal-mission-ledger',
                     label: 'المأموريات الداخلية',
-                    description: 'دفتر المأموريات الداخلية',
+                    description: 'المأموريات الداخلية',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'internal-mission-ledger' }),
                     permission: 'view-ledgers',
@@ -443,7 +549,7 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 {
                     key: 'daily-mission-ledger',
                     label: 'المأموريات اليومية',
-                    description: 'دفتر المأموريات اليومية',
+                    description: 'المأموريات اليومية',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'daily-mission-ledger' }),
                     permission: 'view-ledgers',
@@ -491,11 +597,19 @@ function getTeamsShortcutGroups(): SpecializedShortcutGroup[] {
         },
         {
             key: 'training-teams-ledgers',
-            title: 'دفاتر الفرق التدريبية',
-            description: 'دفاتر الفرق والدورات',
+            title: 'الفرق التدريبية',
+            description: 'الفرق والدورات',
             icon: BookOpen,
             ...premiumGoldShortcutTheme,
             items: [
+                {
+                    key: 'teams.periodic-training-report',
+                    label: 'تقرير الفئات الثلاث',
+                    description: 'تقرير موحد للفئة الأولى والثانية والثالثة وكبار السن.',
+                    icon: FileText,
+                    href: route('teams.periodic-training-report'),
+                    permission: 'view-teams',
+                },
                 {
                     key: 'general-periodic-training-category-one-ledger',
                     label: 'الفئة الأولى',
@@ -521,9 +635,17 @@ function getTeamsShortcutGroups(): SpecializedShortcutGroup[] {
                     permission: 'view-ledgers',
                 },
                 {
+                    key: 'periodic-training-completion-ledger',
+                    label: 'إتمام التدريب الدوري والتكراري',
+                    description: 'سجل حصر الأفراد الذين أتموا التدريب الدوري العام والتكراري.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'periodic-training-completion-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
                     key: 'specialized-training-courses-ledger',
                     label: 'الفرق التخصصية',
-                    description: 'دفتر الحاصلين على فرق تخصصية.',
+                    description: 'الحاصلين على فرق تخصصية.',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'specialized-training-courses-ledger' }),
                     permission: 'view-ledgers',
@@ -627,7 +749,7 @@ function getSickShortcutGroups(): SpecializedShortcutGroup[] {
             items: [
                 {
                     key: 'sick-leave-ledger',
-                    label: 'دفتر الاجازات المرضي',
+                    label: ' الاجازات المرضي',
                     description: 'سجل حصر الاجازات المرضية.',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'sick-leave-ledger' }),
@@ -643,6 +765,366 @@ function getSickShortcutGroups(): SpecializedShortcutGroup[] {
                 }
             ]
         }
+    ];
+}
+
+function getServiceTerminationShortcutGroups(): SpecializedShortcutGroup[] {
+    return [
+        {
+            key: 'service-termination',
+            title: 'إنهاء الخدمة',
+            description: 'دفاتر إنهاء الخدمة بمختلف الأسباب والإجراءات المرتبطة بها.',
+            icon: FileText,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'service-termination-ledger',
+                    label: 'النقل لوظيفة مدنية وعدم اللياقة الطبية',
+                    description: 'دفتر إنهاء الخدمة للنقل لوظيفة مدنية وعدم اللياقة الطبية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'service-termination-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'service-termination-retirement-ledger',
+                    label: 'بلوغ السن القانوني وأسباب أخرى',
+                    description: 'دفتر إنهاء الخدمة لبلوغ السن القانوني وأسباب أخرى.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'service-termination-retirement-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'service-termination-death-ledger',
+                    label: 'الوفاة والإصابة والاستشهاد',
+                    description: 'دفتر إنهاء الخدمة للوفاة والوفاة الإصابية والاستشهاد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'service-termination-death-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'service-termination-absence-ledger',
+                    label: 'الانقطاع عن العمل',
+                    description: 'دفتر إنهاء الخدمة بسبب الانقطاع عن العمل.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'service-termination-absence-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'service-termination-resignation-ledger',
+                    label: 'الاستقالة',
+                    description: 'دفتر إنهاء الخدمة للأفراد بسبب الاستقالة.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'service-termination-resignation-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'service-termination-evaluation-ledger',
+                    label: 'إنهاء الخدمة للتقييم',
+                    description: 'دفتر إنهاء الخدمة للتقييم مع بيانات المعاش والخدمة الفعلية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'service-termination-evaluation-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+        {
+            key: 'pensions',
+            title: 'المعاشات',
+            description: 'دفاتر المعاشات والمنهي خدمتهم وإرسال ملفاتهم.',
+            icon: Award,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'pensions-register-ledger',
+                    label: 'دفتر قيد أفراد المعاشات والمنهي خدمتهم',
+                    description: 'متابعة قيد أفراد المعاشات والمنهي خدمتهم.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'pensions-register-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+    ];
+}
+
+function getDeviantsAndSecretMonitoringShortcutGroups(): SpecializedShortcutGroup[] {
+    return [
+        {
+            key: 'deviants-affairs-follow-up',
+            title: 'شئون المنحرفين',
+            description: 'دفاتر المتابعة والانضباط والشكاوى والقضايا المرتبطة بشئون المنحرفين.',
+            icon: ShieldAlert,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'suspended-personnel-ledger',
+                    label: 'الموقوفين عن العمل',
+                    description: 'دفتر قيد الموقوفين عن العمل وإجراءات الوقف.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'suspended-personnel-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'absent-personnel-ledger',
+                    label: 'المنقطعين عن العمل',
+                    description: 'دفتر قيد الأفراد المنقطعين عن العمل.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'absent-personnel-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'reserve-transfer-ledger',
+                    label: 'المحالين للاحتياط',
+                    description: 'دفتر المحالين للاحتياط وقرارات النقل.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'reserve-transfer-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                // {
+                //     key: 'complaints-ledger',
+                //     label: 'الشكاوى',
+                //     description: 'دفتر قيد الشكاوى ومتابعة بياناتها.',
+                //     icon: BookOpen,
+                //     href: route('ledgers.view', { id: 'complaints-ledger' }),
+                //     permission: 'view-ledgers',
+                // },
+                {
+                    key: 'judicial-follow-up-ledger',
+                    label: 'المتابعة القضائية',
+                    description: 'دفتر المتابعة القضائية في الدعاوى الجنائية والمدنية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'judicial-follow-up-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+        {
+            key: 'penalties-ledgers-shortcuts',
+            title: 'الجزاءات ومحوها',
+            description: 'دفاتر الجزاءات ومحوها كما تظهر في صفحة تصنيف الدفاتر.',
+            icon: ShieldAlert,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'minor-penalties-ledger',
+                    label: ' الجزاءات الصغرى',
+                    description: 'تسجيل ومتابعة الجزاءات الصغرى للأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'minor-penalties-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'major-penalties-ledger',
+                    label: ' الجزاءات الكبرى',
+                    description: 'تسجيل ومتابعة الجزاءات الكبرى للأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'major-penalties-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'penalties-clearance-ledger',
+                    label: ' محو الجزاءات الإدارية',
+                    description: 'متابعة قرارات محو الجزاءات الإدارية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'penalties-clearance-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'financial-deduction-ledger',
+                    label: ' الخصم المالي',
+                    description: 'تسجيل الخصومات المالية والجزاءات الموقعة على الأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'financial-deduction-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'memorandum-census-ledger',
+                    label: ' حصر المذكرات',
+                    description: 'تسجيل ومتابعة حصر المذكرات.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'memorandum-census-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+        {
+            key: 'deviants-affairs-restrictions',
+            title: 'قيود وإجراءات',
+            description: 'دفاتر المنع المالي والإداري ومنع حمل السلاح.',
+            icon: FileText,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'weapons-ban-criminal-ledger',
+                    label: 'ممنوعين من حمل السلاح جنائي',
+                    description: 'دفتر قيد الأفراد الممنوعين من حمل السلاح لأسباب جنائية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'weapons-ban-criminal-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'weapons-ban-political-ledger',
+                    label: 'ممنوعين من حمل السلاح سياسي',
+                    description: 'دفتر قيد الأفراد الممنوعين من حمل السلاح لأسباب سياسية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'weapons-ban-political-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'alimony-ledger',
+                    label: 'النفقة الشرعية',
+                    description: 'دفتر النفقة الشرعية ومتابعة الأحكام والمستحقين.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'alimony-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'monthly-installments-ledger',
+                    label: 'القروض والأقساط',
+                    description: 'دفتر القروض والأقساط المستحقة للأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'monthly-installments-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'reports.complaints',
+                    label: ' الشكاوى',
+                    description: 'عرض ومتابعة دفتر الشكاوى من الصفحة المتخصصة.',
+                    icon: BookOpen,
+                    href: route('reports.complaints'),
+                    countKey: 'complaints-ledger',
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'disciplinary-cases-register-ledger',
+                    label: 'قيد الدعاوى التأديبية',
+                    description: 'مسلسل قيد الدعاوى التأديبية الابتدائية وبيانات الإحالة والقيد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'disciplinary-cases-register-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+        {
+            key: 'secret-monitoring-shortcuts',
+            title: 'الملاحظة السرية',
+            description: 'الوصول إلى شاشة الملاحظة السرية ودفتر القيد المرتبط بها.',
+            icon: EyeOff,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'secret-monitoring.index',
+                    label: 'شاشة الملاحظة السرية',
+                    description: 'متابعة الأفراد الموضوعين تحت الملاحظة السرية من الشاشة المخصصة.',
+                    icon: EyeOff,
+                    href: route('secret-monitoring.index'),
+                    permission: 'view-secret-monitoring',
+                },
+                {
+                    key: 'secret-observation-ledger',
+                    label: ' الملاحظة السرية',
+                    description: 'دفتر قيد الأفراد الموضوعين تحت الملاحظة السرية.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'secret-observation-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+    ];
+}
+
+function getAppointmentAndEvaluationsShortcutGroups(): SpecializedShortcutGroup[] {
+    return [
+        {
+            key: 'appointment-confirmation-replacement',
+            title: 'التعيين والتثبيت والإحلال',
+            description: 'دفاتر التعيين والتثبيت والإحلال والاختبار المرتبطة بها.',
+            icon: FileText,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'appointment-confirmation-service-ledger',
+                    label: 'التعيين والتثبيت بالخدمة',
+                    description: 'متابعة قرارات التعيين والتثبيت بالخدمة للأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'appointment-confirmation-service-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'probation-period-ledger',
+                    label: 'الموضوعين تحت الاختبار والمرجأ تثبيتهم',
+                    description: 'متابعة الأفراد الموضوعين تحت الاختبار أو المرجأ تثبيتهم.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'probation-period-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'police-sergeants-replacement-ledger',
+                    label: 'الإحلال محل السادة الضباط',
+                    description: 'دفتر حصر أمناء الشرطة الصادر لهم قرار بالإحلال محل السادة الضباط.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'police-sergeants-replacement-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'officers-delegated-work-ledger',
+                    label: 'الأمناء المسند إليهم بعض أعمال السادة الضباط',
+                    description: 'تسجيل ومتابعة الأمناء المسند إليهم بعض أعمال السادة الضباط.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'officers-delegated-work-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
+        {
+            key: 'evaluations-shortcuts',
+            title: 'التقييمات',
+            description: 'الوصول المباشر لصفحات وتقارير ودفاتر التقييمات.',
+            icon: Award,
+            ...premiumGoldShortcutTheme,
+            items: [
+                {
+                    key: 'dashboard.evaluation',
+                    label: 'المستحقون للتقييم',
+                    description: 'تقرير المستحقين للتقييم السنوي.',
+                    icon: FileText,
+                    href: route('dashboard.evaluation'),
+                    permission: 'view-dashboard',
+                },
+                {
+                    key: 'dashboard.evaluation-summary',
+                    label: 'ملخص التقييمات',
+                    description: 'عرض آخر ثلاث سنوات من التقييمات لكل الأفراد.',
+                    icon: FileText,
+                    href: route('dashboard.evaluation-summary'),
+                    permission: 'view-dashboard',
+                },
+                // {
+                //     key: 'secret-reports-ledger',
+                //     label: 'دفتر التقارير السرية',
+                //     description: 'متابعة درجات التقارير السرية السنوية.',
+                //     icon: BookOpen,
+                //     href: route('ledgers.view', { id: 'secret-reports-ledger' }),
+                //     permission: 'view-ledgers',
+                // },
+                {
+                    key: 'evaluations-ledger',
+                    label: 'التقييمات',
+                    description: 'قيد ومتابعة بيانات التقييمات للأفراد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'evaluations-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'evaluation-confirmation-ledger',
+                    label: 'التقييم والتثبيت',
+                    description: 'متابعة التقييم والتثبيت للأفراد داخل دفتر واحد.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'evaluation-confirmation-ledger' }),
+                    permission: 'view-ledgers',
+                },
+            ],
+        },
     ];
 }
 
@@ -744,7 +1226,12 @@ function SpecializedShortcutGroupCard({
 
                         <div className="w-full mt-2">
                             <div className="flex flex-col gap-2.5 w-full">
-                                {navigableItems.map((navigableItem) => (
+                                {navigableItems.map((navigableItem) => {
+                                    const countKey =
+                                        navigableItem.countKey ??
+                                        (navigableItem.href?.includes('/ledgers/') ? navigableItem.key : null);
+
+                                    return (
                                     <button
                                         type="button"
                                         key={`${group.key}-link-${navigableItem.key}`}
@@ -756,11 +1243,11 @@ function SpecializedShortcutGroupCard({
                                         className={`group/btn flex w-full items-center justify-between gap-3 rounded-2xl border bg-white px-3 py-2.5 pr-4 text-[13px] font-bold text-slate-700 shadow-[0_1px_3px_rgba(0,0,0,0.03)] transition-all hover:-translate-y-0.5 hover:bg-slate-50 hover:shadow-md active:scale-[0.98] ${premiumGoldPopupBorderClass}`}
                                     >
                                         <div className="flex flex-1 items-center justify-start gap-3 overflow-hidden ml-2">
-                                            {navigableItem.href?.includes('/ledgers/') && (
+                                            {countKey && (
                                                 <span
                                                     className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold shadow-sm transition-colors ${premiumGoldPopupBadgeClass}`}
                                                 >
-                                                    {toArabicNumerals((ledgers_counts && ledgers_counts[navigableItem.key]) || 0)}
+                                                    {toArabicNumerals((ledgers_counts && ledgers_counts[countKey]) || 0)}
                                                 </span>
                                             )}
                                             <span className="truncate tracking-wide">{navigableItem.label}</span>
@@ -769,7 +1256,8 @@ function SpecializedShortcutGroupCard({
                                             <ChevronLeft className="h-4 w-4 transition-transform group-hover/btn:-translate-x-[3px]" />
                                         </div>
                                     </button>
-                                ))}
+                                    );
+                                })}
                             </div>
                         </div>
                     </div>
@@ -817,6 +1305,14 @@ export default function DashboardTest() {
     const [isSecondarySectionExpanded, setIsSecondarySectionExpanded] = useState(() => sessionStorage.getItem('dashboard_isSecondarySectionExpanded') === 'true');
     const [isTeamsSectionExpanded, setIsTeamsSectionExpanded] = useState(() => sessionStorage.getItem('dashboard_isTeamsSectionExpanded') === 'true');
     const [isSickSectionExpanded, setIsSickSectionExpanded] = useState(() => sessionStorage.getItem('dashboard_isSickSectionExpanded') === 'true');
+    const [isServiceTerminationSectionExpanded, setIsServiceTerminationSectionExpanded] = useState(() => sessionStorage.getItem('dashboard_isServiceTerminationSectionExpanded') === 'true');
+    const [isDeviantsSectionExpanded, setIsDeviantsSectionExpanded] = useState(() => sessionStorage.getItem('dashboard_isDeviantsSectionExpanded') === 'true');
+    const [isAppointmentEvaluationsSectionExpanded, setIsAppointmentEvaluationsSectionExpanded] = useState(
+        () => sessionStorage.getItem('dashboard_isAppointmentEvaluationsSectionExpanded') === 'true',
+    );
+    const [isGeneralSectionExpanded, setIsGeneralSectionExpanded] = useState(
+        () => sessionStorage.getItem('dashboard_isGeneralSectionExpanded') === 'true',
+    );
 
     useEffect(() => {
         sessionStorage.setItem('dashboard_expandedGroups', JSON.stringify(expandedGroups));
@@ -824,7 +1320,24 @@ export default function DashboardTest() {
         sessionStorage.setItem('dashboard_isSecondarySectionExpanded', isSecondarySectionExpanded.toString());
         sessionStorage.setItem('dashboard_isTeamsSectionExpanded', isTeamsSectionExpanded.toString());
         sessionStorage.setItem('dashboard_isSickSectionExpanded', isSickSectionExpanded.toString());
-    }, [expandedGroups, isSpecializedSectionExpanded, isSecondarySectionExpanded, isTeamsSectionExpanded, isSickSectionExpanded]);
+        sessionStorage.setItem('dashboard_isServiceTerminationSectionExpanded', isServiceTerminationSectionExpanded.toString());
+        sessionStorage.setItem('dashboard_isDeviantsSectionExpanded', isDeviantsSectionExpanded.toString());
+        sessionStorage.setItem(
+            'dashboard_isAppointmentEvaluationsSectionExpanded',
+            isAppointmentEvaluationsSectionExpanded.toString(),
+        );
+        sessionStorage.setItem('dashboard_isGeneralSectionExpanded', isGeneralSectionExpanded.toString());
+    }, [
+        expandedGroups,
+        isSpecializedSectionExpanded,
+        isSecondarySectionExpanded,
+        isTeamsSectionExpanded,
+        isSickSectionExpanded,
+        isServiceTerminationSectionExpanded,
+        isDeviantsSectionExpanded,
+        isAppointmentEvaluationsSectionExpanded,
+        isGeneralSectionExpanded,
+    ]);
 
     const filteredGroups = navigationGroups.filter(g => g.key === 'main');
 
@@ -876,6 +1389,25 @@ export default function DashboardTest() {
     const sickSectionPreviewTitles = sickShortcutGroups.slice(0, 3).map((group) => group.title);
     const remainingSickGroupsCount = sickShortcutGroups.length - sickSectionPreviewTitles.length;
 
+    const serviceTerminationShortcutGroups = filterSpecializedShortcutGroups(getServiceTerminationShortcutGroups(), can);
+    const serviceTerminationSectionPreviewTitles = serviceTerminationShortcutGroups.slice(0, 3).map((group) => group.title);
+    const remainingServiceTerminationGroupsCount = serviceTerminationShortcutGroups.length - serviceTerminationSectionPreviewTitles.length;
+
+    const deviantsShortcutGroups = filterSpecializedShortcutGroups(getDeviantsAndSecretMonitoringShortcutGroups(), can);
+    const deviantsSectionPreviewTitles = deviantsShortcutGroups.slice(0, 3).map((group) => group.title);
+    const remainingDeviantsGroupsCount = deviantsShortcutGroups.length - deviantsSectionPreviewTitles.length;
+
+    const appointmentEvaluationsShortcutGroups = filterSpecializedShortcutGroups(getAppointmentAndEvaluationsShortcutGroups(), can);
+    const appointmentEvaluationsSectionPreviewTitles = appointmentEvaluationsShortcutGroups
+        .slice(0, 3)
+        .map((group) => group.title);
+    const remainingAppointmentEvaluationsGroupsCount =
+        appointmentEvaluationsShortcutGroups.length - appointmentEvaluationsSectionPreviewTitles.length;
+
+    const generalPopupGroups = filterSpecializedShortcutGroups(getGeneralShortcutGroups(), can);
+    const generalSectionPreviewTitles = generalPopupGroups.slice(0, 4).map((group) => group.title);
+    const remainingGeneralGroupsCount = generalPopupGroups.length - generalSectionPreviewTitles.length;
+
     const quickSummaryCards: DashboardQuickCard[] = [
         {
             title: 'دفـــــتـــــر ٤٣',
@@ -916,6 +1448,46 @@ export default function DashboardTest() {
             statValue: null,
             statLabel: 'متابعة مرضي',
             previewLabels: ['شئون طبية', 'ممنوعين من السلاح', 'أجازات'],
+            isDialog: true,
+        },
+        {
+            title: 'انتهاء الخدمة والمعاش',
+            description: 'دفاتر إنهاء الخدمة والمعاشات في مكان واحد.',
+            icon: FileText,
+            route: 'service-termination.dialog',
+            ...premiumGoldCardTheme,
+            statValue: null,
+            statLabel: null,
+            isDialog: true,
+        },
+        {
+            title: 'شئون المنحرفين والملاحظة السرية',
+            description: 'وصول مباشر لدفاتر شئون المنحرفين وشاشة الملاحظة السرية.',
+            icon: ShieldAlert,
+            route: 'deviants-secret-monitoring.dialog',
+            ...premiumGoldCardTheme,
+            statValue: null,
+            statLabel: null,
+            isDialog: true,
+        },
+        {
+            title: 'التعيين والتثبيت والتقييمات',
+            description: 'وصول مباشر لدفاتر التعيين والتثبيت والإحلال وصفحات التقييمات.',
+            icon: Award,
+            route: 'appointment-evaluations.dialog',
+            ...premiumGoldCardTheme,
+            statValue: null,
+            statLabel: null,
+            isDialog: true,
+        },
+        {
+            title: 'عام',
+            description: 'وصول مباشر لأهم شاشات النظام العامة والأساسية.',
+            icon: Sparkles,
+            route: 'general.dialog',
+            ...premiumGoldCardTheme,
+            statValue: null,
+            statLabel: null,
             isDialog: true,
         },
     ];
@@ -1443,6 +2015,80 @@ export default function DashboardTest() {
                                             </div>
                                         )}
 
+                                        {card.route === 'service-termination.dialog' && card.isDialog && serviceTerminationShortcutGroups.length > 0 && (
+                                            <div className="mt-4 flex flex-wrap justify-start gap-2">
+                                                {serviceTerminationSectionPreviewTitles.map((title) => (
+                                                    <span
+                                                        key={`service-termination-preview-${title}`}
+                                                        className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+                                                    >
+                                                        {title}
+                                                    </span>
+                                                ))}
+                                                {remainingServiceTerminationGroupsCount > 0 && (
+                                                    <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                        +{toArabicNumerals(remainingServiceTerminationGroupsCount)}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {card.route === 'general.dialog' && card.isDialog && generalPopupGroups.length > 0 && (
+                                            <div className="mt-4 flex flex-wrap justify-start gap-2">
+                                                {generalSectionPreviewTitles.map((title) => (
+                                                    <span
+                                                        key={`general-preview-${title}`}
+                                                        className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+                                                    >
+                                                        {title}
+                                                    </span>
+                                                ))}
+                                                {remainingGeneralGroupsCount > 0 && (
+                                                    <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                        +{toArabicNumerals(remainingGeneralGroupsCount)}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {card.route === 'deviants-secret-monitoring.dialog' && card.isDialog && deviantsShortcutGroups.length > 0 && (
+                                            <div className="mt-4 flex flex-wrap justify-start gap-2">
+                                                {deviantsSectionPreviewTitles.map((title) => (
+                                                    <span
+                                                        key={`deviants-preview-${title}`}
+                                                        className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+                                                    >
+                                                        {title}
+                                                    </span>
+                                                ))}
+                                                {remainingDeviantsGroupsCount > 0 && (
+                                                    <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                        +{toArabicNumerals(remainingDeviantsGroupsCount)}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {card.route === 'appointment-evaluations.dialog' &&
+                                            card.isDialog &&
+                                            appointmentEvaluationsShortcutGroups.length > 0 && (
+                                                <div className="mt-4 flex flex-wrap justify-start gap-2">
+                                                    {appointmentEvaluationsSectionPreviewTitles.map((title) => (
+                                                        <span
+                                                            key={`appointment-evaluations-preview-${title}`}
+                                                            className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600"
+                                                        >
+                                                            {title}
+                                                        </span>
+                                                    ))}
+                                                    {remainingAppointmentEvaluationsGroupsCount > 0 && (
+                                                        <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                            +{toArabicNumerals(remainingAppointmentEvaluationsGroupsCount)}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
+
                                         {card.previewLabels && card.previewLabels.length > 0 && (
                                             <div className="mt-4 flex flex-wrap justify-start gap-2">
                                                 {card.previewLabels.map((lbl, idx) => (
@@ -1507,6 +2153,138 @@ export default function DashboardTest() {
                                         </DialogHeader>
                                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-4 pb-4">
                                             {sickShortcutGroups.map((group) => (
+                                                <SpecializedShortcutGroupCard key={group.key} group={group} />
+                                            ))}
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+                            );
+                        }
+
+                        if (card.isDialog && card.route === 'general.dialog' && generalPopupGroups.length > 0) {
+                            return (
+                                <Dialog
+                                    key={`quick-card-dialog-general-${idx}`}
+                                    open={isGeneralSectionExpanded}
+                                    onOpenChange={setIsGeneralSectionExpanded}
+                                >
+                                    <DialogTrigger asChild>
+                                        {cardElement}
+                                    </DialogTrigger>
+                                    <DialogContent
+                                        className="max-h-[95vh] overflow-y-auto !max-w-[1800px]"
+                                        style={{ maxWidth: '1800px', width: '98vw' }}
+                                        dir="rtl"
+                                    >
+                                        <DialogHeader>
+                                            <DialogTitle className="text-2xl font-black text-slate-900 mb-2 flex items-center gap-3">
+                                                <div className={`rounded-2xl p-2.5 ${premiumGoldCardTheme.iconBg}`}>
+                                                    <Sparkles className={`h-6 w-6 ${premiumGoldCardTheme.iconColor}`} />
+                                                </div>
+                                                {card.title}
+                                            </DialogTitle>
+                                        </DialogHeader>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-4 pb-4">
+                                            {generalPopupGroups.map((group) => (
+                                                <SpecializedShortcutGroupCard key={group.key} group={group} />
+                                            ))}
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+                            );
+                        }
+
+                        if (card.isDialog && card.route === 'service-termination.dialog' && serviceTerminationShortcutGroups.length > 0) {
+                            return (
+                                <Dialog
+                                    key={`quick-card-dialog-service-termination-${idx}`}
+                                    open={isServiceTerminationSectionExpanded}
+                                    onOpenChange={setIsServiceTerminationSectionExpanded}
+                                >
+                                    <DialogTrigger asChild>
+                                        {cardElement}
+                                    </DialogTrigger>
+                                    <DialogContent
+                                        className="max-h-[95vh] overflow-y-auto !max-w-[1800px]"
+                                        style={{ maxWidth: '1800px', width: '98vw' }}
+                                        dir="rtl"
+                                    >
+                                        <DialogHeader>
+                                            <DialogTitle className="text-2xl font-black text-slate-900 mb-2 flex items-center gap-3">
+                                                <div className={`rounded-2xl p-2.5 ${premiumGoldCardTheme.iconBg}`}>
+                                                    <FileText className={`h-6 w-6 ${premiumGoldCardTheme.iconColor}`} />
+                                                </div>
+                                                {card.title}
+                                            </DialogTitle>
+                                        </DialogHeader>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4 mt-4 pb-4">
+                                            {serviceTerminationShortcutGroups.map((group) => (
+                                                <SpecializedShortcutGroupCard key={group.key} group={group} />
+                                            ))}
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+                            );
+                        }
+
+                        if (card.isDialog && card.route === 'deviants-secret-monitoring.dialog' && deviantsShortcutGroups.length > 0) {
+                            return (
+                                <Dialog
+                                    key={`quick-card-dialog-deviants-${idx}`}
+                                    open={isDeviantsSectionExpanded}
+                                    onOpenChange={setIsDeviantsSectionExpanded}
+                                >
+                                    <DialogTrigger asChild>
+                                        {cardElement}
+                                    </DialogTrigger>
+                                    <DialogContent
+                                        className="max-h-[95vh] overflow-y-auto !max-w-[1800px]"
+                                        style={{ maxWidth: '1800px', width: '98vw' }}
+                                        dir="rtl"
+                                    >
+                                        <DialogHeader>
+                                            <DialogTitle className="text-2xl font-black text-slate-900 mb-2 flex items-center gap-3">
+                                                <div className={`rounded-2xl p-2.5 ${premiumGoldCardTheme.iconBg}`}>
+                                                    <ShieldAlert className={`h-6 w-6 ${premiumGoldCardTheme.iconColor}`} />
+                                                </div>
+                                                {card.title}
+                                            </DialogTitle>
+                                        </DialogHeader>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mt-4 pb-4">
+                                            {deviantsShortcutGroups.map((group) => (
+                                                <SpecializedShortcutGroupCard key={group.key} group={group} />
+                                            ))}
+                                        </div>
+                                    </DialogContent>
+                                </Dialog>
+                            );
+                        }
+
+                        if (card.isDialog && card.route === 'appointment-evaluations.dialog' && appointmentEvaluationsShortcutGroups.length > 0) {
+                            return (
+                                <Dialog
+                                    key={`quick-card-dialog-appointment-evaluations-${idx}`}
+                                    open={isAppointmentEvaluationsSectionExpanded}
+                                    onOpenChange={setIsAppointmentEvaluationsSectionExpanded}
+                                >
+                                    <DialogTrigger asChild>
+                                        {cardElement}
+                                    </DialogTrigger>
+                                    <DialogContent
+                                        className="max-h-[95vh] overflow-y-auto !max-w-[1800px]"
+                                        style={{ maxWidth: '1800px', width: '98vw' }}
+                                        dir="rtl"
+                                    >
+                                        <DialogHeader>
+                                            <DialogTitle className="text-2xl font-black text-slate-900 mb-2 flex items-center gap-3">
+                                                <div className={`rounded-2xl p-2.5 ${premiumGoldCardTheme.iconBg}`}>
+                                                    <Award className={`h-6 w-6 ${premiumGoldCardTheme.iconColor}`} />
+                                                </div>
+                                                {card.title}
+                                            </DialogTitle>
+                                        </DialogHeader>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-4 mt-4 pb-4">
+                                            {appointmentEvaluationsShortcutGroups.map((group) => (
                                                 <SpecializedShortcutGroupCard key={group.key} group={group} />
                                             ))}
                                         </div>

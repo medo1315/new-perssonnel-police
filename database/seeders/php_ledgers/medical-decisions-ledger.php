@@ -20,6 +20,7 @@ return [
         ['id' => 'lightWorkDecision', 'label' => 'قرار عمل خفيف', 'type' => 'text'],
         ['id' => 'mentalPatientsDecision', 'label' => 'مرضى نفسيين', 'type' => 'text'],
         ['id' => 'announcementDate', 'label' => 'تاريخ اعلان الفرد بنتيجة القومسيون', 'type' => 'date'],
+        ['id' => 'returnDate', 'label' => 'تاريخ العودة', 'type' => 'date'],
         ['id' => 'removeFromWeaponsBan', 'label' => 'إزالة من قائمة الممنوعين من حمل السلاح', 'type' => 'boolean'],
     ],
 ];

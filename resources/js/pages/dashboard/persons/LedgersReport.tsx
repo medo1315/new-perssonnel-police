@@ -66,6 +66,26 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
     // Cache for textToImage to avoid repeated canvas operations
     const textImageCache = useRef<Record<string, Uint8Array>>({});
 
+    React.useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Backspace') {
+                // Don't go back if user is typing in an input or textarea
+                const activeElement = document.activeElement;
+                const isInput = activeElement instanceof HTMLInputElement || 
+                               activeElement instanceof HTMLTextAreaElement ||
+                               (activeElement as HTMLElement)?.isContentEditable;
+
+                if (!isInput) {
+                    e.preventDefault();
+                    handleReturn();
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [person.id]); // handleReturn depends on person.id via getReturnUrl
+
     const getReturnUrl = () => {
         if (!document.referrer) {
             return route('personnel.view', person.id);

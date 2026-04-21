@@ -12,7 +12,7 @@ import {
     SidebarMenuItem,
     SidebarTrigger,
 } from './ui/sidebar';
-import { ChevronDown, ChevronLeft, LogOut, Shield } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ClipboardList, LogOut, Shield } from 'lucide-react';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { Badge } from './ui/badge';
 import {
@@ -59,6 +59,17 @@ export function AppSidebar() {
     };
 
     const visibleGroups = filterDashboardNavigationGroups(getDashboardNavigationGroups(), can, 'sidebar');
+    const evaluationSummaryItem: DashboardNavigationItem | null = can('view-dashboard')
+        ? {
+              group: 'reports',
+              routeName: 'dashboard.evaluation-summary',
+              href: route('dashboard.evaluation-summary'),
+              label: 'ملخص التقييمات',
+              description: 'عرض آخر ثلاث سنوات من التقييمات لكل الأفراد.',
+              icon: ClipboardList,
+              permission: 'view-dashboard',
+          }
+        : null;
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -172,6 +183,50 @@ export function AppSidebar() {
         );
     };
 
+    const renderEvaluationSummaryGroup = () => {
+        if (!evaluationSummaryItem) {
+            return null;
+        }
+
+        const styles = dashboardNavigationGroupStyles.reports;
+        const isOpen = openGroups.reports;
+
+        return (
+            <Collapsible
+                key="reports-direct"
+                open={isOpen}
+                onOpenChange={(value) => setGroupOpen('reports', value)}
+                className="border-b border-slate-200/60 dark:border-slate-700"
+            >
+                <SidebarGroup className="group-data-[collapsible=icon]:p-0">
+                    <CollapsibleTrigger className="w-full group-data-[collapsible=icon]:hidden">
+                        <SidebarGroupLabel
+                            className={`group flex cursor-pointer items-center justify-between rounded-lg px-4 py-2 text-right text-xs font-bold uppercase tracking-wide text-slate-500 transition-all duration-200 dark:text-slate-400 ${styles.sidebarHoverClass}`}
+                        >
+                            <span className="flex-1 text-right text-sm">التقارير</span>
+                            <div
+                                className="ml-2 transition-transform duration-300 ease-in-out"
+                                style={{
+                                    transform: isOpen ? 'rotate(0deg)' : 'rotate(90deg)',
+                                }}
+                            >
+                                <ChevronDown className="h-4 w-4" />
+                            </div>
+                        </SidebarGroupLabel>
+                    </CollapsibleTrigger>
+                    <div className={`mx-2 mb-2 hidden h-1 rounded-full group-data-[collapsible=icon]:block ${styles.sidebarAccentClass}`} />
+                    <CollapsibleContent className="transition-all duration-300 ease-in-out">
+                        <SidebarGroupContent>
+                            <SidebarMenu className="mt-1 space-y-1.5 group-data-[collapsible=icon]:space-y-2">
+                                {renderMenuItem(evaluationSummaryItem)}
+                            </SidebarMenu>
+                        </SidebarGroupContent>
+                    </CollapsibleContent>
+                </SidebarGroup>
+            </Collapsible>
+        );
+    };
+
     return (
         <Sidebar
             collapsible="icon"
@@ -264,6 +319,7 @@ export function AppSidebar() {
 
             <SidebarContent className="px-3 py-1 group-data-[collapsible=icon]:px-1.5 group-data-[collapsible=icon]:py-3">
                 {visibleGroups.map(renderGroup)}
+                {renderEvaluationSummaryGroup()}
             </SidebarContent>
 
             <SidebarFooter className="border-t border-slate-200/80 bg-white/30 p-3 backdrop-blur-sm group-data-[collapsible=icon]:p-2 dark:border-slate-800 dark:bg-slate-900/30">

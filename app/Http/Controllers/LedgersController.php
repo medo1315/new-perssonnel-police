@@ -159,10 +159,33 @@ class LedgersController extends Controller
             $query = LedgerEntry::query()->where('ledger_id', $id);
 
             $status = $request->input('status');
-            if ($status === 'archive') {
-                $query->where('is_archived', true);
-            } elseif ($status !== 'all') {
-                $query->where('is_archived', false);
+            if ($this->usesDateDrivenArchiveLedger($ledger)) {
+                $today = date('Y-m-d');
+                $archiveDateField = $this->getDateDrivenArchiveField($ledger);
+                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $archiveDateField, $today);
+
+                if ($status === 'archive') {
+                    if ($autoArchiveExistsSql) {
+                        $query->where(function($q) use ($autoArchiveExistsSql) {
+                            $q->where('is_archived', true)
+                              ->orWhereRaw($autoArchiveExistsSql);
+                        });
+                    } else {
+                        $query->where('is_archived', true);
+                    }
+                } elseif ($status !== 'all') {
+                    $query->where('is_archived', false);
+
+                    if ($autoArchiveExistsSql) {
+                        $query->whereRaw("NOT {$autoArchiveExistsSql}");
+                    }
+                }
+            } else {
+                if ($status === 'archive') {
+                    $query->where('is_archived', true);
+                } elseif ($status !== 'all') {
+                    $query->where('is_archived', false);
+                }
             }
 
             $defaultDept = \App\Models\Department::where('default', true)->first();
@@ -274,8 +297,29 @@ class LedgersController extends Controller
     {
         try {
             $ledger = LedgerDefinition::with(['fields'])->findOrFail($id);
-            $activeCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', false);
-            $archiveCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', true);
+            $activeCountQuery = LedgerEntry::where('ledger_id', $id);
+            $archiveCountQuery = LedgerEntry::where('ledger_id', $id);
+            $today = date('Y-m-d');
+
+            if ($this->usesDateDrivenArchiveLedger($ledger)) {
+                $archiveDateField = $this->getDateDrivenArchiveField($ledger);
+                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $archiveDateField, $today);
+
+                $activeCountQuery->where('is_archived', false);
+
+                if ($autoArchiveExistsSql) {
+                    $activeCountQuery->whereRaw("NOT {$autoArchiveExistsSql}");
+                    $archiveCountQuery->where(function($q) use ($autoArchiveExistsSql) {
+                        $q->where('is_archived', true)
+                          ->orWhereRaw($autoArchiveExistsSql);
+                    });
+                } else {
+                    $archiveCountQuery->where('is_archived', true);
+                }
+            } else {
+                $activeCountQuery->where('is_archived', false);
+                $archiveCountQuery->where('is_archived', true);
+            }
 
             $defaultDept = \App\Models\Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
@@ -373,6 +417,26 @@ class LedgersController extends Controller
                         $query->where('ledger_entries.is_archived', true);
                     } else {
                         $query->where('ledger_entries.is_archived', false);
+                    }
+                }
+            } elseif ($this->usesDateDrivenArchiveLedger($ledger)) {
+                $archiveDateField = $this->getDateDrivenArchiveField($ledger);
+                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $archiveDateField, $today);
+
+                if ($status === 'archive') {
+                    if ($autoArchiveExistsSql) {
+                        $query->where(function($q) use ($autoArchiveExistsSql) {
+                            $q->where('ledger_entries.is_archived', true)
+                              ->orWhereRaw($autoArchiveExistsSql);
+                        });
+                    } else {
+                        $query->where('ledger_entries.is_archived', true);
+                    }
+                } else {
+                    $query->where('ledger_entries.is_archived', false);
+
+                    if ($autoArchiveExistsSql) {
+                        $query->whereRaw("NOT {$autoArchiveExistsSql}");
                     }
                 }
             } else {
@@ -631,6 +695,21 @@ class LedgersController extends Controller
                     $activeCountQuery->whereRaw("NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$returnToWorkField->id} AND v.value_date IS NOT NULL AND v.value_date <= '{$today}')");
                     $archiveCountQuery->whereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$returnToWorkField->id} AND v.value_date IS NOT NULL AND v.value_date <= '{$today}')");
                 }
+            } elseif ($this->usesDateDrivenArchiveLedger($ledger)) {
+                $archiveDateField = $this->getDateDrivenArchiveField($ledger);
+                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $archiveDateField, $today);
+                $activeCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', false);
+                $archiveCountQuery = LedgerEntry::where('ledger_id', $id);
+
+                if ($autoArchiveExistsSql) {
+                    $activeCountQuery->whereRaw("NOT {$autoArchiveExistsSql}");
+                    $archiveCountQuery->where(function($q) use ($autoArchiveExistsSql) {
+                        $q->where('is_archived', true)
+                          ->orWhereRaw($autoArchiveExistsSql);
+                    });
+                } else {
+                    $archiveCountQuery->where('is_archived', true);
+                }
             } else {
                 $activeCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', false);
                 $archiveCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', true);
@@ -755,11 +834,251 @@ class LedgersController extends Controller
         }
     }
 
+    private function normalizeSecretReportYear($year): ?string
+    {
+        if ($year === null || is_array($year) || is_object($year)) {
+            return null;
+        }
+
+        $year = trim((string) $year);
+        if ($year === '') {
+            return null;
+        }
+
+        $year = strtr($year, [
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+        ]);
+
+        $year = preg_replace('/[\s\x{200E}\x{200F}]+/u', '', $year);
+
+        return $year !== '' ? $year : null;
+    }
+
+    private function getSecretReportYearFromEntry(LedgerField $yearField, LedgerEntry $entry): ?string
+    {
+        $value = LedgerEntryValue::where('entry_id', $entry->id)
+            ->where('field_id', $yearField->id)
+            ->first();
+
+        if (!$value) {
+            return null;
+        }
+
+        return $this->normalizeSecretReportYear($value->value_string ?? $value->value_number ?? $value->value_date);
+    }
+
+    private function resolveSecretReportPersonId(array $data, ?LedgerEntry $entry = null): ?int
+    {
+        if (!empty($data['personId'])) {
+            return (int) $data['personId'];
+        }
+
+        if ($entry && !empty($entry->person_id)) {
+            return (int) $entry->person_id;
+        }
+
+        $policeNumber = $this->normalizeSecretReportYear($data['policeNumber'] ?? null);
+        if ($policeNumber !== null) {
+            $person = Personnel::where('police_number', $policeNumber)->first();
+            if ($person) {
+                return (int) $person->id;
+            }
+        }
+
+        $fullName = trim((string) ($data['fullName'] ?? ''));
+        if ($fullName !== '') {
+            $person = Personnel::where('name', $fullName)->first();
+            if ($person) {
+                return (int) $person->id;
+            }
+        }
+
+        return null;
+    }
+
+    private function hasSecretReportDuplicate(LedgerField $yearField, $personId, ?string $year, ?int $excludeEntryId = null): bool
+    {
+        if (empty($personId) || $year === null) {
+            return false;
+        }
+
+        // Uniqueness in secret reports is enforced across the whole ledger:
+        // same person + same year is blocked whether the older entry is active or archived.
+        $query = LedgerEntry::where('ledger_id', 'secret-reports-ledger')
+            ->where('person_id', $personId)
+            ->with(['values' => function ($q) use ($yearField) {
+                $q->where('field_id', $yearField->id);
+            }]);
+
+        if ($excludeEntryId !== null) {
+            $query->where('id', '!=', $excludeEntryId);
+        }
+
+        return $query->get()->contains(function (LedgerEntry $entry) use ($year) {
+            $value = $entry->values->first();
+            if (!$value) {
+                return false;
+            }
+
+            $existingYear = $this->normalizeSecretReportYear($value->value_string ?? $value->value_number ?? $value->value_date);
+
+            return $existingYear !== null && $existingYear === $year;
+        });
+    }
+
+    private function normalizeLedgerDateValue($value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d');
+        }
+
+        $timestamp = strtotime((string) $value);
+
+        return $timestamp === false ? null : date('Y-m-d', $timestamp);
+    }
+
+    private function getDateDrivenArchiveConfig(LedgerDefinition|string $ledger): ?array
+    {
+        $ledgerId = $ledger instanceof LedgerDefinition ? $ledger->id : $ledger;
+
+        return match ($ledgerId) {
+            'medical-decisions-ledger', 'work-injuries-ledger' => [
+                'field_key' => 'returnDate',
+                'comparison' => 'lte',
+            ],
+            'annual-leave-ledger' => [
+                'field_key' => 'toDate',
+                'comparison' => 'lt',
+            ],
+            default => null,
+        };
+    }
+
+    private function usesDateDrivenArchiveLedger(LedgerDefinition|string $ledger): bool
+    {
+        return $this->getDateDrivenArchiveConfig($ledger) !== null;
+    }
+
+    private function skipsWorkStatusValidationForLedger(LedgerDefinition|string $ledger): bool
+    {
+        $ledgerId = $ledger instanceof LedgerDefinition ? $ledger->id : $ledger;
+
+        return in_array($ledgerId, ['judicial-follow-up-ledger'], true);
+    }
+
+    private function getDateDrivenArchiveField(LedgerDefinition $ledger): ?LedgerField
+    {
+        $config = $this->getDateDrivenArchiveConfig($ledger);
+        if (!$config) {
+            return null;
+        }
+
+        return $ledger->fields->firstWhere('key', $config['field_key']);
+    }
+
+    private function getDateDrivenArchiveValue(LedgerDefinition $ledger, LedgerEntry $entry, array $data = []): ?string
+    {
+        $config = $this->getDateDrivenArchiveConfig($ledger);
+        if (!$config) {
+            return null;
+        }
+
+        if (array_key_exists($config['field_key'], $data)) {
+            return $this->normalizeLedgerDateValue($data[$config['field_key']]);
+        }
+
+        $archiveDateField = $this->getDateDrivenArchiveField($ledger);
+        if (!$archiveDateField) {
+            return null;
+        }
+
+        $value = $entry->relationLoaded('values')
+            ? $entry->values->firstWhere('field_id', $archiveDateField->id)
+            : LedgerEntryValue::where('entry_id', $entry->id)->where('field_id', $archiveDateField->id)->first();
+
+        if (!$value) {
+            return null;
+        }
+
+        return $this->normalizeLedgerDateValue($value->value_date ?? $value->value_string);
+    }
+
+    private function shouldAutoArchiveByDate(LedgerDefinition|string $ledger, ?string $archiveDate, ?string $today = null): bool
+    {
+        if ($archiveDate === null) {
+            return false;
+        }
+
+        $config = $this->getDateDrivenArchiveConfig($ledger);
+        if (!$config) {
+            return false;
+        }
+
+        $today = $today ?: date('Y-m-d');
+
+        return $config['comparison'] === 'lt'
+            ? $archiveDate < $today
+            : $archiveDate <= $today;
+    }
+
+    private function getDateDrivenArchiveExistsSql(LedgerDefinition|string $ledger, ?LedgerField $archiveDateField, string $today): ?string
+    {
+        $config = $this->getDateDrivenArchiveConfig($ledger);
+        if (!$config || !$archiveDateField) {
+            return null;
+        }
+
+        $dateOperator = $config['comparison'] === 'lt' ? '<' : '<=';
+        $stringCutoff = $config['comparison'] === 'lt' ? $today : "{$today}T23:59:59";
+        $stringOperator = $config['comparison'] === 'lt' ? '<' : '<=';
+
+        return "EXISTS (
+            SELECT 1
+            FROM ledger_entry_values v
+            WHERE v.entry_id = ledger_entries.id
+              AND v.field_id = {$archiveDateField->id}
+              AND (
+                    (v.value_date IS NOT NULL AND v.value_date {$dateOperator} '{$today}')
+                 OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string {$stringOperator} '{$stringCutoff}')
+              )
+        )";
+    }
+
+    private function syncDateDrivenArchiveState(LedgerDefinition $ledger, LedgerEntry $entry, array $data = []): void
+    {
+        if (!$this->usesDateDrivenArchiveLedger($ledger)) {
+            return;
+        }
+
+        $archiveDate = $this->getDateDrivenArchiveValue($ledger, $entry, $data);
+        if (!$this->shouldAutoArchiveByDate($ledger, $archiveDate)) {
+            return;
+        }
+
+        if (!$entry->is_archived) {
+            $entry->is_archived = true;
+            $entry->save();
+        }
+    }
+
     public function storeEntry(Request $request, $id)
     {
         try {
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
             $data = $request->all();
+            if ($id == 'secret-reports-ledger') {
+                $resolvedPersonId = $this->resolveSecretReportPersonId($data);
+                if ($resolvedPersonId !== null) {
+                    $data['personId'] = $resolvedPersonId;
+                }
+            }
 
             // Guess the target date from common "from" fields in data
             $targetDate = null;
@@ -783,9 +1102,23 @@ class LedgersController extends Controller
             }
 
             // Validate personnel work status before creating entry
-            if (!empty($data['personId'])) {
+            if (!empty($data['personId']) && !$this->skipsWorkStatusValidationForLedger($id)) {
                 $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($data['personId'], $targetDate);
                 if ($statusError) return $statusError;
+            }
+
+            if ($id === 'secret-reports-ledger' && !empty($data['personId'])) {
+                $yearField = $ledger->fields->firstWhere('key', 'year');
+                $secretReportYear = $yearField
+                    ? $this->normalizeSecretReportYear($data['year'] ?? null)
+                    : null;
+
+                if ($yearField && $secretReportYear !== null && $this->hasSecretReportDuplicate($yearField, $data['personId'], $secretReportYear)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "عفواً: يوجد بالفعل تقرير سري لهذا الفرد عن سنة {$secretReportYear}، سواء كان القيد السابق ساريًا أو مؤرشفًا.",
+                    ], 422);
+                }
             }
 
             // Custom duplicate check for Daily Missions: Prevent same person on same day
@@ -872,6 +1205,7 @@ class LedgersController extends Controller
                 }
             }
 
+            $this->syncDateDrivenArchiveState($ledger, $entry, $data);
             $entry->load('person', 'values.field');
             
             // Create reminder if requested
@@ -919,7 +1253,20 @@ class LedgersController extends Controller
             }
 
             $data = $request->all();
-            $personId = $data['personId'] ?? $entry->person_id;
+
+            if ($id === 'secret-reports-ledger') {
+                $resolvedPersonId = $this->resolveSecretReportPersonId($data, $entry);
+                if ($resolvedPersonId !== null) {
+                    $personId = $resolvedPersonId;
+                    if (array_key_exists('personId', $data)) {
+                        $data['personId'] = $resolvedPersonId;
+                    }
+                } else {
+                    $personId = $data['personId'] ?? $entry->person_id;
+                }
+            } else {
+                $personId = $data['personId'] ?? $entry->person_id;
+            }
 
             // Guess the target date from common "from" fields in data
             $targetDate = null;
@@ -947,9 +1294,30 @@ class LedgersController extends Controller
             // If the same person is kept, their status may be "on mission" due to this very entry,
             // so we must skip the validation to allow editing other fields freely.
             $isPersonChanging = array_key_exists('personId', $data) && (string)$data['personId'] !== (string)$entry->person_id;
-            if (!empty($personId) && $isPersonChanging) {
+            if (!empty($personId) && $isPersonChanging && !$this->skipsWorkStatusValidationForLedger($id)) {
                 $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId, $targetDate);
                 if ($statusError) return $statusError;
+            }
+
+            if ($id === 'secret-reports-ledger' && !empty($personId)) {
+                $yearField = $ledger->fields->firstWhere('key', 'year');
+                $currentSecretReportYear = $yearField ? $this->getSecretReportYearFromEntry($yearField, $entry) : null;
+                $secretReportYear = $yearField
+                    ? $this->normalizeSecretReportYear($data['year'] ?? $currentSecretReportYear)
+                    : null;
+                $isArchiveOnlySecretReportUpdate = empty(array_diff(array_keys($data), ['is_archived']));
+
+                if (
+                    $yearField &&
+                    $secretReportYear !== null &&
+                    !$isArchiveOnlySecretReportUpdate &&
+                    $this->hasSecretReportDuplicate($yearField, $personId, $secretReportYear, (int)$entry->id)
+                ) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "عفواً: يوجد بالفعل تقرير سري آخر لهذا الفرد عن سنة {$secretReportYear}، سواء كان القيد السابق ساريًا أو مؤرشفًا.",
+                    ], 422);
+                }
             }
 
             // Custom duplicate check for Daily Missions on update
@@ -987,6 +1355,24 @@ class LedgersController extends Controller
                             ], 422);
                         }
                     }
+                }
+            }
+
+            if (
+                $this->usesDateDrivenArchiveLedger($ledger) &&
+                array_key_exists('is_archived', $data) &&
+                !$data['is_archived']
+            ) {
+                $archiveDate = $this->getDateDrivenArchiveValue($ledger, $entry, $data);
+
+                if ($this->shouldAutoArchiveByDate($ledger, $archiveDate)) {
+                    $archiveDateField = $this->getDateDrivenArchiveField($ledger);
+                    $archiveDateLabel = $archiveDateField?->label ?: 'تاريخ انتهاء القيد';
+
+                    return response()->json([
+                        'success' => false,
+                        'message' => "لا يمكن استعادة هذا القيد لأن {$archiveDateLabel} تم بلوغه بالفعل.",
+                    ], 422);
                 }
             }
 
@@ -1074,6 +1460,7 @@ class LedgersController extends Controller
                 }
             }
 
+            $this->syncDateDrivenArchiveState($ledger, $entry, $data);
             $entry->load('person');
 
             // Create reminder if requested
@@ -1656,7 +2043,6 @@ class LedgersController extends Controller
             $status = $request->input('status', 'active');
             $search = $request->input('search');
             $today = date('Y-m-d');
-            $renewalField = $ledger->fields->where('key', 'renewalDate')->first();
 
             $defaultDept = \App\Models\Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
@@ -1738,8 +2124,13 @@ class LedgersController extends Controller
 
                 // Determine if latest entry is archived
                 $latestEntryData = $formattedEntries->first();
-                $isArchived = $latestEntry->is_archived;
-                
+                $isArchived = (bool) $latestEntry->is_archived;
+                $returnDate = $this->normalizeLedgerDateValue($latestEntryData['returnDate'] ?? null);
+
+                if (!$isArchived && $this->shouldAutoArchiveByDate($ledger, $returnDate, $today)) {
+                    $isArchived = true;
+                }
+
                 if (!$isArchived && !empty($latestEntryData['renewalDate'])) {
                     try {
                         $rDate = new \DateTime($latestEntryData['renewalDate']);
@@ -1866,7 +2257,7 @@ class LedgersController extends Controller
     /**
      * دفتر ٤٣ — Monthly Attendance Page (Inertia render)
      */
-    public function ledger43()
+    public function ledger43(Request $request)
     {
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $subDepartments = [];
@@ -1880,6 +2271,8 @@ class LedgersController extends Controller
         return Inertia::render('dashboard/ledgers/Ledger43', [
             'defaultDepartment' => $defaultDept ? ['id' => $defaultDept->id, 'name' => $defaultDept->name] : null,
             'subDepartments' => $subDepartments,
+            'initialSubDept' => $request->query('sub_department_id'),
+            'initialMonth' => $request->query('month'),
         ]);
     }
 

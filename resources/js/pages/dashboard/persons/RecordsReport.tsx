@@ -99,6 +99,25 @@ export default function RecordsReport({ person, records, print_settings }: PageP
     const previewRef = React.useRef<HTMLDivElement>(null);
     const todayDate = useMemo(() => formatDateArabic(new Date()), []);
 
+    React.useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Backspace') {
+                const activeElement = document.activeElement;
+                const isInput = activeElement instanceof HTMLInputElement || 
+                               activeElement instanceof HTMLTextAreaElement ||
+                               (activeElement as HTMLElement)?.isContentEditable;
+
+                if (!isInput) {
+                    e.preventDefault();
+                    window.history.back();
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, []);
+
     const handleAddImage = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (!file) return;

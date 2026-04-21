@@ -86,6 +86,25 @@ const maritalLabel: Record<string, string> = { single: 'أعزب', married: 'م�
 export default function ProfileReport({ person, print_settings }: PageProps) {
     const todayDate = useMemo(() => formatDateArabic(new Date().toISOString().slice(0, 10)), []);
 
+    React.useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Backspace') {
+                const activeElement = document.activeElement;
+                const isInput = activeElement instanceof HTMLInputElement || 
+                               activeElement instanceof HTMLTextAreaElement ||
+                               (activeElement as HTMLElement)?.isContentEditable;
+
+                if (!isInput) {
+                    e.preventDefault();
+                    window.history.back();
+                }
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, []);
+
     const sections = [
         {
             title: 'المعلومات الأساسية',

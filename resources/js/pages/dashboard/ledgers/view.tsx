@@ -406,7 +406,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
           reloadTable();
         }
       })
-      .catch(() => toast.error('فشل أرشفة القيد'));
+      .catch((error) => toast.error(error.response?.data?.message || 'فشل أرشفة القيد'));
   }, [ledger, reloadTable]);
 
   const handleUnarchive = useCallback((entryId: string) => {
@@ -421,7 +421,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
           reloadTable();
         }
       })
-      .catch(() => toast.error('فشل استعادة القيد'));
+      .catch((error) => toast.error(error.response?.data?.message || 'فشل استعادة القيد'));
   }, [ledger, reloadTable]);
 
   useEffect(() => {
