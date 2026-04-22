@@ -33,6 +33,7 @@ import {
 import { route } from 'ziggy-js';
 import {
     buildDashboardPermission,
+    getDashboardPermissionForItemKey,
     hasCompatibleDashboardPermission,
 } from '@/lib/dashboard-test-permissions';
 
@@ -56,6 +57,7 @@ export interface DashboardNavigationItem {
     icon: LucideIcon;
     permission?: string;
     dashboardPermission?: string;
+    dashboardItemKey?: string;
     keywords?: string[];
     priority?: number;
     showInSidebar?: boolean;
@@ -142,7 +144,7 @@ export const dashboardNavigationGroupStyles: Record<
 };
 
 export function getDashboardNavigationGroups(): DashboardNavigationGroup[] {
-    return [
+    const groups: DashboardNavigationGroup[] = [
         {
             key: 'main',
             title: 'القائمة الرئيسية',
@@ -672,6 +674,17 @@ export function getDashboardNavigationGroups(): DashboardNavigationGroup[] {
             ],
         },
     ];
+
+    return groups.map((group) => ({
+        ...group,
+        items: group.items.map((item) => ({
+            ...item,
+            dashboardPermission:
+                item.dashboardPermission ??
+                getDashboardPermissionForItemKey(item.dashboardItemKey ?? item.routeName) ??
+                undefined,
+        })),
+    }));
 }
 
 export function filterDashboardNavigationGroups(

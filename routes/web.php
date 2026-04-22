@@ -38,7 +38,12 @@ Route::middleware(['auth'])->group(function () {
                 DashboardTestPermissions::permission('main', 'dashboard'),
             ),
         );
-        Route::get('dashboard/test','homeTest')->name('dashboard.test');
+        Route::get('dashboard/test','homeTest')->name('dashboard.test')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                null,
+                DashboardTestPermissions::allPermissionNames(),
+            ),
+        );
         Route::get('dashboard/leaves','leaves')->name('dashboard.leaves')->middleware('permission:view-dashboard');
         Route::get('dashboard/evaluation','evaluation')->name('dashboard.evaluation')->middleware(
             DashboardTestPermissions::compatMiddleware(
@@ -308,7 +313,12 @@ Route::middleware(['auth'])->group(function () {
     // Ledgers Management
     Route::controller(LedgersController::class)->group(function(){
         // View ledgers
-        Route::middleware('permission:view-ledgers')->group(function(){
+        Route::middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-ledgers',
+                DashboardTestPermissions::allPermissionNames(),
+            ),
+        )->group(function(){
             Route::get('ledgers','index')->name('ledgers.index');
             Route::get('ledgers/all','all')->name('ledgers.all');
             Route::get('ledgers/category/{category}','categoryView')->name('ledgers.category');
@@ -317,31 +327,94 @@ Route::middleware(['auth'])->group(function () {
         Route::get('ledgers/{id}','viewLedger')->name('ledgers.view');
 
         // Specialized Reports (Moved out of ledgers. prefix to have separate identity)
-        Route::middleware('permission:view-ledgers')->group(function() {
-            Route::prefix('specialized-reports')->group(function() {
-                Route::get('alimony',[LedgersController::class, 'alimonyReport'])->name('reports.alimony');
-                Route::get('disease-reporting',[LedgersController::class, 'diseaseReportingReport'])->name('reports.disease');
-                Route::get('incentive-bonuses',[LedgersController::class, 'incentiveBonusesReport'])->name('reports.incentive');
-            });
-
-            Route::prefix('api/specialized-reports')->group(function() {
-                Route::get('alimony-data', [LedgersController::class, 'alimonyReportData'])->name('reports.alimony.data');
-                Route::get('disease-reporting-data', [LedgersController::class, 'diseaseReportingReportData'])->name('reports.disease.data');
-                Route::get('incentive-bonuses-data', [LedgersController::class, 'incentiveBonusesReportData'])->name('reports.incentive.data');
-            });
-        });
-
         Route::prefix('specialized-reports')->group(function() {
-            Route::get('medical-active', [LedgersController::class, 'medicalActiveReport'])->name('reports.medical');
-            Route::get('complaints', [LedgersController::class, 'viewLedger'])->defaults('id', 'complaints-ledger')->name('reports.complaints');
-            Route::get('judicial-follow-up', [LedgersController::class, 'viewLedger'])->defaults('id', 'judicial-follow-up-ledger')->name('reports.judicial');
-            Route::get('ledger-43', [LedgersController::class, 'ledger43'])->name('reports.ledger43');
+            Route::get('alimony',[LedgersController::class, 'alimonyReport'])->name('reports.alimony')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('deviants-secret-monitoring', 'alimony-ledger'),
+                ),
+            );
+            Route::get('disease-reporting',[LedgersController::class, 'diseaseReportingReport'])->name('reports.disease')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('sick', 'disease-reporting-ledger'),
+                ),
+            );
+            Route::get('incentive-bonuses',[LedgersController::class, 'incentiveBonusesReport'])->name('reports.incentive')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('specialized', 'incentive-bonuses-ledger'),
+                ),
+            );
         });
 
         Route::prefix('api/specialized-reports')->group(function() {
-            Route::get('medical-active-data', [LedgersController::class, 'medicalActiveReportData'])->name('reports.medical.data');
-            Route::get('ledger-43-data', [LedgersController::class, 'ledger43Data'])->name('reports.ledger43.data');
-            Route::get('ledger-43-daily-summary', [LedgersController::class, 'ledger43DailySummary'])->name('reports.ledger43.daily-summary');
+            Route::get('alimony-data', [LedgersController::class, 'alimonyReportData'])->name('reports.alimony.data')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('deviants-secret-monitoring', 'alimony-ledger'),
+                ),
+            );
+            Route::get('disease-reporting-data', [LedgersController::class, 'diseaseReportingReportData'])->name('reports.disease.data')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('sick', 'disease-reporting-ledger'),
+                ),
+            );
+            Route::get('incentive-bonuses-data', [LedgersController::class, 'incentiveBonusesReportData'])->name('reports.incentive.data')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('specialized', 'incentive-bonuses-ledger'),
+                ),
+            );
+        });
+
+        Route::prefix('specialized-reports')->group(function() {
+            Route::get('medical-active', [LedgersController::class, 'medicalActiveReport'])->name('reports.medical')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('sick', 'medical-active-report'),
+                ),
+            );
+            Route::get('complaints', [LedgersController::class, 'viewLedger'])->defaults('id', 'complaints-ledger')->name('reports.complaints')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('deviants-secret-monitoring', 'reports.complaints'),
+                ),
+            );
+            Route::get('judicial-follow-up', [LedgersController::class, 'viewLedger'])->defaults('id', 'judicial-follow-up-ledger')->name('reports.judicial')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('deviants-secret-monitoring', 'judicial-follow-up-ledger'),
+                ),
+            );
+            Route::get('ledger-43', [LedgersController::class, 'ledger43'])->name('reports.ledger43')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('ledger43', 'reports.ledger43'),
+                ),
+            );
+        });
+
+        Route::prefix('api/specialized-reports')->group(function() {
+            Route::get('medical-active-data', [LedgersController::class, 'medicalActiveReportData'])->name('reports.medical.data')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('sick', 'medical-active-report'),
+                ),
+            );
+            Route::get('ledger-43-data', [LedgersController::class, 'ledger43Data'])->name('reports.ledger43.data')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('ledger43', 'reports.ledger43'),
+                ),
+            );
+            Route::get('ledger-43-daily-summary', [LedgersController::class, 'ledger43DailySummary'])->name('reports.ledger43.daily-summary')->middleware(
+                DashboardTestPermissions::compatMiddleware(
+                    'view-ledgers',
+                    DashboardTestPermissions::permission('ledger43', 'reports.ledger43'),
+                ),
+            );
         });
         
         // View ledger entries

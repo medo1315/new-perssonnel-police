@@ -28,7 +28,7 @@ import { type SharedData } from '@/types';
 import { route } from 'ziggy-js';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
-    buildDashboardPermission,
+    getDashboardPermissionForItemKey,
     hasCompatibleDashboardPermission,
 } from '@/lib/dashboard-test-permissions';
 import {
@@ -63,10 +63,7 @@ export function AppSidebar() {
     };
 
     const visibleGroups = filterDashboardNavigationGroups(getDashboardNavigationGroups(), canAny, 'sidebar');
-    const evaluationSummaryDashboardPermission = buildDashboardPermission(
-        'appointment-evaluations',
-        'dashboard.evaluation-summary',
-    );
+    const evaluationSummaryDashboardPermission = getDashboardPermissionForItemKey('dashboard.evaluation-summary');
     const evaluationSummaryItem: DashboardNavigationItem | null = hasCompatibleDashboardPermission(
         {
             permission: 'view-dashboard',
@@ -82,7 +79,8 @@ export function AppSidebar() {
               description: 'عرض آخر ثلاث سنوات من التقييمات لكل الأفراد.',
               icon: ClipboardList,
               permission: 'view-dashboard',
-              dashboardPermission: evaluationSummaryDashboardPermission,
+              dashboardItemKey: 'dashboard.evaluation-summary',
+              dashboardPermission: evaluationSummaryDashboardPermission ?? undefined,
           }
         : null;
 

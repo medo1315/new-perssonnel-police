@@ -24,10 +24,12 @@ use App\Traits\HasReminders;
 class LedgersController extends Controller
 {
     use HasReminders;
+
     public function index()
     {
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+        $visibleLedgerIds = $this->getVisibleLedgerIds();
 
         $ledgers = LedgerDefinition::with(['fields'])->withCount(['entries' => function($q) use ($defaultDeptId) {
             if ($defaultDeptId) {
@@ -37,16 +39,28 @@ class LedgersController extends Controller
                     })->orWhereNull('person_id');
                 });
             }
-        }])->get();
+        }])
+            ->when(
+                $visibleLedgerIds !== [],
+                fn ($query) => $query->whereIn('id', $visibleLedgerIds),
+                fn ($query) => $query->whereRaw('1 = 0'),
+            )
+            ->get();
 
         return Inertia::render('dashboard/ledgers/grid', [
             'ledgers' => $ledgers
         ]);
     }
+
     public function all(Request $request)
     {
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+        $visibleLedgerIds = $this->getVisibleLedgerIds();
+
+        if ($visibleLedgerIds === []) {
+            return DataTables::of(collect())->make(true);
+        }
 
         $query = LedgerDefinition::with(['fields' => function($q) {
             $q->orderBy('sort_order');
@@ -58,7 +72,7 @@ class LedgersController extends Controller
                     })->orWhereNull('person_id');
                 });
             }
-        }]);
+        }])->whereIn('id', $visibleLedgerIds);
         
         // Apply search filter
         if ($request->has('search.value') && !empty($request->input('search.value'))) {
@@ -73,6 +87,7 @@ class LedgersController extends Controller
         
         return DataTables::of($query)->make(true);  
     }
+
     public function viewLedger($id)
     {
         $this->authorizeDashboardLedgerPageAccess((string) $id);
@@ -104,9 +119,9 @@ class LedgersController extends Controller
     public function categoryView($category)
     {
         $category = urldecode($category);
-        
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+        $visibleLedgerIds = $this->getVisibleLedgerIds();
 
         // Get ledgers in this category
         $ledgers = LedgerDefinition::with(['fields'])
@@ -119,13 +134,21 @@ class LedgersController extends Controller
                     });
                 }
             }])
-            ->where('category', $category)
-            ->orWhere(function($q) use ($category) {
+            ->when(
+                $visibleLedgerIds !== [],
+                fn ($query) => $query->whereIn('id', $visibleLedgerIds),
+                fn ($query) => $query->whereRaw('1 = 0'),
+            )
+            ->where(function($q) use ($category) {
+                $q->where('category', $category);
+
                 if ($category === 'عام') {
-                    $q->whereNull('category')->orWhere('category', '');
+                    $q->orWhereNull('category')->orWhere('category', '');
                 }
             })
             ->get();
+
+        abort_if($ledgers->isEmpty(), 403);
 
         // Get all categories for navigation
         $allLedgers = LedgerDefinition::withCount(['entries' => function($q) use ($defaultDeptId) {
@@ -136,7 +159,13 @@ class LedgersController extends Controller
                     })->orWhereNull('person_id');
                 });
             }
-        }])->get();
+        }])
+            ->when(
+                $visibleLedgerIds !== [],
+                fn ($query) => $query->whereIn('id', $visibleLedgerIds),
+                fn ($query) => $query->whereRaw('1 = 0'),
+            )
+            ->get();
         $categories = $allLedgers->groupBy(function($ledger) {
             return $ledger->category ?: 'عام';
         })->map(function($group, $catName) {
@@ -1080,6 +1109,24 @@ class LedgersController extends Controller
         abort_unless(DashboardTestPermissions::userHasAnyPermission(auth()->user(), $permissions), 403);
     }
 
+    private function userCanSeeLedgerInArchive(string $ledgerId): bool
+    {
+        return DashboardTestPermissions::userHasVisibilityPermission(
+            auth()->user(),
+            'view-ledgers',
+            DashboardTestPermissions::dashboardPermissionForLedger($ledgerId),
+        );
+    }
+
+    private function getVisibleLedgerIds(): array
+    {
+        return LedgerDefinition::query()
+            ->pluck('id')
+            ->filter(fn ($ledgerId) => $this->userCanSeeLedgerInArchive((string) $ledgerId))
+            ->values()
+            ->all();
+    }
+
     private function authorizeDashboardLedgerPageAccess(string $ledgerId): void
     {
         $this->abortUnlessUserHasAnyPermission(
@@ -1868,6 +1915,11 @@ class LedgersController extends Controller
     
     public function alimonyReport()
     {
+        $this->authorizeDashboardFixedRouteAccess(
+            'view-ledgers',
+            DashboardTestPermissions::permission('deviants-secret-monitoring', 'alimony-ledger'),
+        );
+
         $ledger = LedgerDefinition::with(['fields' => function($q) {
             $q->orderBy('sort_order');
         }])->findOrFail('alimony-ledger');
@@ -1880,6 +1932,11 @@ class LedgersController extends Controller
     public function alimonyReportData()
     {
         try {
+            $this->authorizeDashboardFixedRouteAccess(
+                'view-ledgers',
+                DashboardTestPermissions::permission('deviants-secret-monitoring', 'alimony-ledger'),
+            );
+
             $ledger = LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }])->findOrFail('alimony-ledger');
@@ -1951,6 +2008,11 @@ class LedgersController extends Controller
 
     public function diseaseReportingReport()
     {
+        $this->authorizeDashboardFixedRouteAccess(
+            'view-ledgers',
+            DashboardTestPermissions::permission('sick', 'disease-reporting-ledger'),
+        );
+
         $ledger = LedgerDefinition::with(['fields' => function($q) {
             $q->orderBy('sort_order');
         }])->findOrFail('disease-reporting-ledger');
@@ -1963,6 +2025,11 @@ class LedgersController extends Controller
     public function diseaseReportingReportData(Request $request)
     {
         try {
+            $this->authorizeDashboardFixedRouteAccess(
+                'view-ledgers',
+                DashboardTestPermissions::permission('sick', 'disease-reporting-ledger'),
+            );
+
             $ledger = LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }])->findOrFail('disease-reporting-ledger');
@@ -2230,6 +2297,11 @@ class LedgersController extends Controller
 
     public function incentiveBonusesReport()
     {
+        $this->authorizeDashboardFixedRouteAccess(
+            'view-ledgers',
+            DashboardTestPermissions::permission('specialized', 'incentive-bonuses-ledger'),
+        );
+
         $ledger = \App\Models\LedgerDefinition::with(['fields' => function($q) {
             $q->orderBy('sort_order');
         }])->findOrFail('incentive-bonuses-ledger');
@@ -2242,6 +2314,11 @@ class LedgersController extends Controller
     public function incentiveBonusesReportData()
     {
         try {
+            $this->authorizeDashboardFixedRouteAccess(
+                'view-ledgers',
+                DashboardTestPermissions::permission('specialized', 'incentive-bonuses-ledger'),
+            );
+
             $ledger = \App\Models\LedgerDefinition::where('id', 'incentive-bonuses-ledger')
                 ->with(['fields' => function($q) { $q->orderBy('sort_order'); }])
                 ->firstOrFail();

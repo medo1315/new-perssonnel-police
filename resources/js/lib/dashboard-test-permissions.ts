@@ -285,6 +285,21 @@ export function buildDashboardPermission(cardSlug: DashboardTestPermissionCardSl
     return `dashboard.${cardSlug}.${itemKey}`;
 }
 
+const dashboardTestPermissionDefinitions = Object.entries(dashboardTestPermissionCatalog).flatMap(
+    ([cardSlug, category]) =>
+        getDashboardTestCategoryItems(category).map((item) => ({
+            cardSlug: cardSlug as DashboardTestPermissionCardSlug,
+            item,
+            permission: buildDashboardPermission(cardSlug as DashboardTestPermissionCardSlug, item.key),
+        })),
+);
+
+export function getDashboardPermissionForItemKey(itemKey: string): string | null {
+    const definition = dashboardTestPermissionDefinitions.find(({ item }) => item.key === itemKey);
+
+    return definition?.permission ?? null;
+}
+
 export function getCompatibleDashboardPermissions(item: DashboardPermissionAware): string[] {
     if (typeof item.dashboardPermission === 'string' && item.dashboardPermission.trim() !== '') {
         return [item.dashboardPermission];
@@ -324,9 +339,6 @@ export const dashboardTestRolePermissionCategories = Object.fromEntries(
     ]),
 ) as Record<string, { title: string; permissions: string[]; groups?: { title: string; permissions: string[] }[] }>;
 
-export const dashboardTestPermissionNames = Object.entries(dashboardTestPermissionCatalog).flatMap(
-    ([cardSlug, category]) =>
-        getDashboardTestCategoryItems(category).map((item) =>
-            buildDashboardPermission(cardSlug as DashboardTestPermissionCardSlug, item.key),
-        ),
+export const dashboardTestPermissionNames = dashboardTestPermissionDefinitions.map(
+    ({ permission }) => permission,
 );

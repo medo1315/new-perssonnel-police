@@ -187,6 +187,24 @@ class DashboardTestPermissions
         );
     }
 
+    public static function userHasVisibilityPermission(
+        ?Authenticatable $user,
+        array|string|null $legacyPermissions = null,
+        array|string|null $dashboardPermissions = null
+    ): bool {
+        if (!$user) {
+            return false;
+        }
+
+        $preferredPermissions = self::compatPermissions($dashboardPermissions);
+
+        if ($preferredPermissions !== []) {
+            return $user->hasAnyPermission($preferredPermissions);
+        }
+
+        return self::userHasAnyPermission($user, $legacyPermissions);
+    }
+
     public static function userCanAccessDashboardHub(?Authenticatable $user): bool
     {
         if (!$user) {
