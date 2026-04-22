@@ -977,7 +977,7 @@ class LedgersController extends Controller
     {
         $ledgerId = $ledger instanceof LedgerDefinition ? $ledger->id : $ledger;
 
-        return in_array($ledgerId, ['judicial-follow-up-ledger'], true);
+        return in_array($ledgerId, ['judicial-follow-up-ledger','memorandum-census-ledger'], true);
     }
 
     private function getDateDrivenArchiveField(LedgerDefinition $ledger): ?LedgerField

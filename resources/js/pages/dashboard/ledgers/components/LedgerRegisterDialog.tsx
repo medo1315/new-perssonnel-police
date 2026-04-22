@@ -511,9 +511,20 @@ export function LedgerRegisterDialog({
       ledgerHasPersonnelLink && PERSONNEL_AUTOFILL_FIELDS.has(field.key);
     const isSerialNumberField = field.key === 'serialNumber';
     const isAutoSyncedField = ledger?.id === 'medical-decisions-ledger' && field.key === 'announcementDate';
+    const isMedicalWeaponsBanDetailField =
+      ledger?.id === 'medical-decisions-ledger' &&
+      ['banReason', 'duration', 'liftDate'].includes(field.key);
+    const isWeaponsBanChecked =
+      formValues.removeFromWeaponsBan === true ||
+      formValues.removeFromWeaponsBan === 1 ||
+      formValues.removeFromWeaponsBan === '1';
     
     // Hide auto-synced fields from the form display
     if (isAutoSyncedField) {
+      return null;
+    }
+
+    if (isMedicalWeaponsBanDetailField && !isWeaponsBanChecked) {
       return null;
     }
 

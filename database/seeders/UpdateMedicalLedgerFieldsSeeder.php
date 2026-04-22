@@ -21,6 +21,9 @@ class UpdateMedicalLedgerFieldsSeeder extends Seeder
             ['id' => 'decisionDuration', 'label' => 'مده القرار', 'type' => 'number', 'sort_order' => 23],
             ['id' => 'renewalDate', 'label' => 'تاريخ تجديد القرار', 'type' => 'date', 'sort_order' => 24],
             ['id' => 'removeFromWeaponsBan', 'label' => 'إضافة للمنوعين من حمل السلاح', 'type' => 'boolean', 'sort_order' => 25],
+            ['id' => 'banReason', 'label' => 'سبب المنع', 'type' => 'textarea', 'sort_order' => 26],
+            ['id' => 'duration', 'label' => 'مدة المنع', 'type' => 'number', 'sort_order' => 27],
+            ['id' => 'liftDate', 'label' => 'تاريخ الرفع', 'type' => 'date', 'sort_order' => 28],
         ];
 
         // Delete the diagnosis field if it exists

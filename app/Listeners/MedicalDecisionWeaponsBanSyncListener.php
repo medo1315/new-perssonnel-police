@@ -61,15 +61,9 @@ class MedicalDecisionWeaponsBanSyncListener
         $shouldAdd = $banValue && $banValue->value_boolean === true;
 
         if ($shouldAdd) {
-            // Avoid duplicates: only add if not already in the ban ledger
-            $alreadyBanned = LedgerEntry::where('ledger_id', 'weapons-ban-medical-ledger')
+            $existingBanEntry = LedgerEntry::where('ledger_id', 'weapons-ban-medical-ledger')
                 ->where('person_id', $entry->person_id)
-                ->exists();
-
-            if ($alreadyBanned) {
-                Log::info("Person {$entry->person_id} is already in weapons-ban-medical-ledger. Skipping.");
-                return;
-            }
+                ->first();
 
             // Load the weapons-ban-medical-ledger definition with its fields
             $banLedger = LedgerDefinition::with('fields')->find('weapons-ban-medical-ledger');
@@ -78,16 +72,23 @@ class MedicalDecisionWeaponsBanSyncListener
                 return;
             }
 
-            // Helper to get a text value from the medical decision entry by field key
+            // Helper to get the stored value from the medical decision entry by field key
             $getVal = function (string $key) use ($entry, $ledger) {
                 $field = $ledger->fields->firstWhere('key', $key);
                 if (!$field) return null;
                 $val = $entry->values->where('field_id', $field->id)->first();
-                return $val ? $val->value_string : null;
+                if (!$val) return null;
+
+                return match ($field->type) {
+                    'date', 'datetime' => $val->value_date,
+                    'number', 'currency' => $val->value_number,
+                    'boolean' => $val->value_boolean,
+                    default => $val->value_string,
+                };
             };
 
-            // Create the new ban entry
-            $newEntry = LedgerEntry::create([
+            // Create the new ban entry if it does not already exist
+            $targetEntry = $existingBanEntry ?: LedgerEntry::create([
                 'ledger_id' => 'weapons-ban-medical-ledger',
                 'person_id' => $entry->person_id,
             ]);
@@ -99,8 +100,10 @@ class MedicalDecisionWeaponsBanSyncListener
                 'policeNumber' => $getVal('policeNumber'),
                 'unit'         => $getVal('workUnit'),
                 'workUnit'     => $getVal('workUnit'),
-                'banReason'    => 'قرار طبي - ' . ($getVal('medicalCommitteeDecision66') ?? ''),
+                'banReason'    => $getVal('banReason') ?: ('قرار طبي - ' . ($getVal('medicalCommitteeDecision66') ?? '')),
                 'banDate'      => now()->toDateString(),
+                'duration'     => $getVal('duration'),
+                'liftDate'     => $getVal('liftDate'),
             ];
 
             foreach ($banLedger->fields as $banLedgerField) {
@@ -108,20 +111,30 @@ class MedicalDecisionWeaponsBanSyncListener
                 if ($value === null) continue;
 
                 $valueData = [
-                    'entry_id' => $newEntry->id,
+                    'entry_id' => $targetEntry->id,
                     'field_id' => $banLedgerField->id,
                 ];
 
-                if ($banLedgerField->type === 'date') {
+                if ($banLedgerField->type === 'date' || $banLedgerField->type === 'datetime') {
                     $valueData['value_date'] = $value;
+                } elseif ($banLedgerField->type === 'number' || $banLedgerField->type === 'currency') {
+                    $valueData['value_number'] = $value;
+                } elseif ($banLedgerField->type === 'boolean') {
+                    $valueData['value_boolean'] = $value;
                 } else {
                     $valueData['value_string'] = $value;
                 }
 
-                LedgerEntryValue::create($valueData);
+                LedgerEntryValue::updateOrCreate(
+                    [
+                        'entry_id' => $targetEntry->id,
+                        'field_id' => $banLedgerField->id,
+                    ],
+                    $valueData
+                );
             }
 
-            Log::info("Added person {$entry->person_id} to weapons-ban-medical-ledger via medical decision.");
+            Log::info("Synced person {$entry->person_id} to weapons-ban-medical-ledger via medical decision.");
 
         } else {
             // If unchecked, remove the auto-linked ban entry for this person
