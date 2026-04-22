@@ -19,6 +19,11 @@ import {
     type DashboardNavigationGroupKey,
     type DashboardNavigationItem,
 } from '@/lib/dashboard-navigation';
+import {
+    buildDashboardPermission,
+    hasCompatibleDashboardPermission,
+    type DashboardTestPermissionCardSlug,
+} from '@/lib/dashboard-test-permissions';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { toArabicNumerals } from '@/lib/utils';
@@ -172,6 +177,7 @@ type SpecializedShortcutItem = {
     href?: string;
     countKey?: string;
     permission?: string;
+    dashboardPermission?: string;
     children?: SpecializedShortcutItem[];
 };
 
@@ -203,6 +209,8 @@ type DashboardQuickCard = {
     statLabel: string | null;
     previewLabels?: string[];
     isDialog?: boolean;
+    permission?: string;
+    dashboardPermission?: string;
 };
 
 const premiumGoldShortcutTheme = {
@@ -222,8 +230,29 @@ const premiumGoldPopupBorderClass = 'border-[#E7C979]/70 hover:border-[#D4A63B]/
 const premiumGoldPopupBadgeClass =
     'border border-[#E7C979]/70 bg-[linear-gradient(135deg,#FFF4C2_0%,#E8C56A_100%)] text-[#7A5412]';
 
+function applyDashboardPermissionToShortcutItems(
+    cardSlug: DashboardTestPermissionCardSlug,
+    items: SpecializedShortcutItem[],
+): SpecializedShortcutItem[] {
+    return items.map((item) => ({
+        ...item,
+        dashboardPermission: item.href ? buildDashboardPermission(cardSlug, item.key) : item.dashboardPermission,
+        children: item.children ? applyDashboardPermissionToShortcutItems(cardSlug, item.children) : undefined,
+    }));
+}
+
+function applyDashboardPermissionToShortcutGroups(
+    cardSlug: DashboardTestPermissionCardSlug,
+    groups: SpecializedShortcutGroup[],
+): SpecializedShortcutGroup[] {
+    return groups.map((group) => ({
+        ...group,
+        items: applyDashboardPermissionToShortcutItems(cardSlug, group.items),
+    }));
+}
+
 function getGeneralShortcutGroups(): SpecializedShortcutGroup[] {
-    return [
+    return applyDashboardPermissionToShortcutGroups('general', [
         {
             key: 'general-military-cards',
             title: 'البطاقات العسكرية',
@@ -316,11 +345,11 @@ function getGeneralShortcutGroups(): SpecializedShortcutGroup[] {
                 },
             ],
         },
-    ];
+    ]);
 }
 
 function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
-    return [
+    return applyDashboardPermissionToShortcutGroups('specialized', [
         {
             key: 'secret-reports',
             title: 'التقارير السرية',
@@ -444,11 +473,11 @@ function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 },
             ],
         },
-    ];
+    ]);
 }
 
 function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
-    return [
+    return applyDashboardPermissionToShortcutGroups('secondary', [
         {
             key: 'transfers',
             title: 'التنقلات',
@@ -556,11 +585,11 @@ function getSecondarySpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                 }
             ]
         }
-    ];
+    ]);
 }
 
 function getTeamsShortcutGroups(): SpecializedShortcutGroup[] {
-    return [
+    return applyDashboardPermissionToShortcutGroups('teams', [
         {
             key: 'teams-general',
             title: 'الفرق',
@@ -685,11 +714,11 @@ function getTeamsShortcutGroups(): SpecializedShortcutGroup[] {
                 }
             ]
         }
-    ];
+    ]);
 }
 
 function getSickShortcutGroups(): SpecializedShortcutGroup[] {
-    return [
+    return applyDashboardPermissionToShortcutGroups('sick', [
         {
             key: 'medical-affairs',
             title: 'الشئون الطبية',
@@ -761,15 +790,15 @@ function getSickShortcutGroups(): SpecializedShortcutGroup[] {
                     description: 'تقرير الحالات المرضية النشطة.',
                     icon: Activity,
                     href: route('reports.medical'),
-                    permission: 'view-dashboard',
+                    permission: 'view-ledgers',
                 }
             ]
         }
-    ];
+    ]);
 }
 
 function getServiceTerminationShortcutGroups(): SpecializedShortcutGroup[] {
-    return [
+    return applyDashboardPermissionToShortcutGroups('service-termination', [
         {
             key: 'service-termination',
             title: 'إنهاء الخدمة',
@@ -844,11 +873,11 @@ function getServiceTerminationShortcutGroups(): SpecializedShortcutGroup[] {
                 },
             ],
         },
-    ];
+    ]);
 }
 
 function getDeviantsAndSecretMonitoringShortcutGroups(): SpecializedShortcutGroup[] {
-    return [
+    return applyDashboardPermissionToShortcutGroups('deviants-secret-monitoring', [
         {
             key: 'deviants-affairs-follow-up',
             title: 'شئون المنحرفين',
@@ -1030,11 +1059,11 @@ function getDeviantsAndSecretMonitoringShortcutGroups(): SpecializedShortcutGrou
                 },
             ],
         },
-    ];
+    ]);
 }
 
 function getAppointmentAndEvaluationsShortcutGroups(): SpecializedShortcutGroup[] {
-    return [
+    return applyDashboardPermissionToShortcutGroups('appointment-evaluations', [
         {
             key: 'appointment-confirmation-replacement',
             title: 'التعيين والتثبيت والإحلال',
@@ -1125,20 +1154,20 @@ function getAppointmentAndEvaluationsShortcutGroups(): SpecializedShortcutGroup[
                 },
             ],
         },
-    ];
+    ]);
 }
 
 function filterSpecializedShortcutItems(
     items: SpecializedShortcutItem[],
-    hasPermission: (permission: string) => boolean,
+    hasAnyPermission: (permissions: string[]) => boolean,
 ): SpecializedShortcutItem[] {
     return items.flatMap((item) => {
-        if (item.permission && !hasPermission(item.permission)) {
+        if (!hasCompatibleDashboardPermission(item, hasAnyPermission)) {
             return [];
         }
 
         if (item.children) {
-            const children = filterSpecializedShortcutItems(item.children, hasPermission);
+            const children = filterSpecializedShortcutItems(item.children, hasAnyPermission);
 
             if (children.length === 0) {
                 return [];
@@ -1153,12 +1182,12 @@ function filterSpecializedShortcutItems(
 
 function filterSpecializedShortcutGroups(
     groups: SpecializedShortcutGroup[],
-    hasPermission: (permission: string) => boolean,
+    hasAnyPermission: (permissions: string[]) => boolean,
 ): SpecializedShortcutGroup[] {
     return groups
         .map((group) => ({
             ...group,
-            items: filterSpecializedShortcutItems(group.items, hasPermission),
+            items: filterSpecializedShortcutItems(group.items, hasAnyPermission),
         }))
         .filter((group) => group.items.length > 0);
 }
@@ -1268,7 +1297,7 @@ function SpecializedShortcutGroupCard({
 }
 
 export default function DashboardTest() {
-    const { can } = usePermissions();
+    const { can, canAny } = usePermissions();
     const { default_department, globalNotifications, today_leaves_count, statistics, ledgers_counts } = usePage<any>().props;
 
     const canUsePersonnelLookup = can('view-personnel') && can('view-personnel-details');
@@ -1293,7 +1322,7 @@ export default function DashboardTest() {
         };
     }, []);
 
-    const navigationGroups = filterDashboardNavigationGroups(getDashboardNavigationGroups(), can, 'hub');
+    const navigationGroups = filterDashboardNavigationGroups(getDashboardNavigationGroups(), canAny, 'hub');
     const [expandedGroups, setExpandedGroups] = useState<ExpandedGroupsState>(() => {
         try {
             const stored = sessionStorage.getItem('dashboard_expandedGroups');
@@ -1365,7 +1394,7 @@ export default function DashboardTest() {
         })
         .filter((entry): entry is { item: DashboardNavigationItem; group: DashboardNavigationGroup } => entry !== null);
 
-    const specializedShortcutGroups = filterSpecializedShortcutGroups(getSpecializedShortcutGroups(), can);
+    const specializedShortcutGroups = filterSpecializedShortcutGroups(getSpecializedShortcutGroups(), canAny);
     const specializedSectionPreviewTitles = specializedShortcutGroups.slice(0, 2).map((group) => group.title);
     const remainingSpecializedGroupsCount = specializedShortcutGroups.length - specializedSectionPreviewTitles.length;
     const totalSpecializedShortcutItems = specializedShortcutGroups.reduce(
@@ -1373,7 +1402,7 @@ export default function DashboardTest() {
         0,
     );
 
-    const secondaryShortcutGroups = filterSpecializedShortcutGroups(getSecondarySpecializedShortcutGroups(), can);
+    const secondaryShortcutGroups = filterSpecializedShortcutGroups(getSecondarySpecializedShortcutGroups(), canAny);
     const secondarySectionPreviewTitles = secondaryShortcutGroups.slice(0, 3).map((group) => group.title);
     const remainingSecondaryGroupsCount = secondaryShortcutGroups.length - secondarySectionPreviewTitles.length;
     const totalSecondaryShortcutItems = secondaryShortcutGroups.reduce(
@@ -1381,30 +1410,30 @@ export default function DashboardTest() {
         0,
     );
 
-    const teamsShortcutGroups = filterSpecializedShortcutGroups(getTeamsShortcutGroups(), can);
+    const teamsShortcutGroups = filterSpecializedShortcutGroups(getTeamsShortcutGroups(), canAny);
     const teamsSectionPreviewTitles = teamsShortcutGroups.slice(0, 3).map((group) => group.title);
     const remainingTeamsGroupsCount = teamsShortcutGroups.length - teamsSectionPreviewTitles.length;
 
-    const sickShortcutGroups = filterSpecializedShortcutGroups(getSickShortcutGroups(), can);
+    const sickShortcutGroups = filterSpecializedShortcutGroups(getSickShortcutGroups(), canAny);
     const sickSectionPreviewTitles = sickShortcutGroups.slice(0, 3).map((group) => group.title);
     const remainingSickGroupsCount = sickShortcutGroups.length - sickSectionPreviewTitles.length;
 
-    const serviceTerminationShortcutGroups = filterSpecializedShortcutGroups(getServiceTerminationShortcutGroups(), can);
+    const serviceTerminationShortcutGroups = filterSpecializedShortcutGroups(getServiceTerminationShortcutGroups(), canAny);
     const serviceTerminationSectionPreviewTitles = serviceTerminationShortcutGroups.slice(0, 3).map((group) => group.title);
     const remainingServiceTerminationGroupsCount = serviceTerminationShortcutGroups.length - serviceTerminationSectionPreviewTitles.length;
 
-    const deviantsShortcutGroups = filterSpecializedShortcutGroups(getDeviantsAndSecretMonitoringShortcutGroups(), can);
+    const deviantsShortcutGroups = filterSpecializedShortcutGroups(getDeviantsAndSecretMonitoringShortcutGroups(), canAny);
     const deviantsSectionPreviewTitles = deviantsShortcutGroups.slice(0, 3).map((group) => group.title);
     const remainingDeviantsGroupsCount = deviantsShortcutGroups.length - deviantsSectionPreviewTitles.length;
 
-    const appointmentEvaluationsShortcutGroups = filterSpecializedShortcutGroups(getAppointmentAndEvaluationsShortcutGroups(), can);
+    const appointmentEvaluationsShortcutGroups = filterSpecializedShortcutGroups(getAppointmentAndEvaluationsShortcutGroups(), canAny);
     const appointmentEvaluationsSectionPreviewTitles = appointmentEvaluationsShortcutGroups
         .slice(0, 3)
         .map((group) => group.title);
     const remainingAppointmentEvaluationsGroupsCount =
         appointmentEvaluationsShortcutGroups.length - appointmentEvaluationsSectionPreviewTitles.length;
 
-    const generalPopupGroups = filterSpecializedShortcutGroups(getGeneralShortcutGroups(), can);
+    const generalPopupGroups = filterSpecializedShortcutGroups(getGeneralShortcutGroups(), canAny);
     const generalSectionPreviewTitles = generalPopupGroups.slice(0, 4).map((group) => group.title);
     const remainingGeneralGroupsCount = generalPopupGroups.length - generalSectionPreviewTitles.length;
 
@@ -1414,6 +1443,8 @@ export default function DashboardTest() {
             description: 'عرض ومراجعة التمام اليومي',
             icon: BookOpen,
             route: 'reports.ledger43',
+            permission: 'view-ledgers',
+            dashboardPermission: buildDashboardPermission('ledger43', 'reports.ledger43'),
             ...premiumGoldCardTheme,
             statValue: null,
             statLabel: null,
@@ -1424,6 +1455,8 @@ export default function DashboardTest() {
             description: 'إدارة وتسكين أجازات الأفراد',
             icon: Calendar,
             route: 'vacations.index',
+            permission: 'view-vacations',
+            dashboardPermission: buildDashboardPermission('vacations', 'vacations.index'),
             ...premiumGoldCardTheme,
             statValue: today_leaves_count ?? 0,
             statLabel: 'أجازات اليوم',
@@ -1491,6 +1524,23 @@ export default function DashboardTest() {
             isDialog: true,
         },
     ];
+
+    const visibleQuickSummaryCards = quickSummaryCards.filter((card) => {
+        if (card.route === 'teams.index') return teamsShortcutGroups.length > 0;
+        if (card.route === 'sick.index') return sickShortcutGroups.length > 0;
+        if (card.route === 'service-termination.dialog') return serviceTerminationShortcutGroups.length > 0;
+        if (card.route === 'deviants-secret-monitoring.dialog') return deviantsShortcutGroups.length > 0;
+        if (card.route === 'appointment-evaluations.dialog') return appointmentEvaluationsShortcutGroups.length > 0;
+        if (card.route === 'general.dialog') return generalPopupGroups.length > 0;
+
+        return hasCompatibleDashboardPermission(card, canAny);
+    });
+
+    const hasAnyDashboardSections =
+        filteredGroups.length > 0 ||
+        specializedShortcutGroups.length > 0 ||
+        secondaryShortcutGroups.length > 0 ||
+        visibleQuickSummaryCards.length > 0;
 
     const totalFilteredLinks = filteredGroups.reduce((sum, group) => sum + group.items.length, 0);
     const shouldShowPersonnelResults = canUsePersonnelLookup && personnelSearchQuery.trim().length >= 2;
@@ -1701,9 +1751,25 @@ export default function DashboardTest() {
                             </div>
                         </CardContent>
                     
+                {!hasAnyDashboardSections ? (
+                    <Card className="mx-auto max-w-3xl gap-0 rounded-[32px] border-2 border-dashed border-slate-300/80 bg-white/90 shadow-[0_24px_70px_-40px_rgba(15,23,42,0.35)]">
+                        <CardContent className="flex flex-col items-center justify-center gap-5 px-8 py-16 text-center sm:px-12">
+                            <div className="rounded-full bg-slate-100 p-5 shadow-inner shadow-slate-200/70">
+                                <Search className="h-8 w-8 text-slate-500" />
+                            </div>
+                            <div className="space-y-2">
+                                <p className="text-2xl font-black text-slate-900">لا توجد عناصر متاحة</p>
+                                <p className="mx-auto max-w-2xl text-base leading-8 text-slate-500">
+                                    لا يملك هذا الحساب أي صلاحية مفعلة لبطاقات لوحة النظام، لذلك تم إخفاء جميع الأقسام من هذه الصفحة.
+                                </p>
+                            </div>
+                        </CardContent>
+                    </Card>
+                ) : (
+                <>
                 <div className="grid grid-cols-3 gap-4 2xl:grid-cols-2">
 
-                {filteredGroups.length > 0 ? (
+                {filteredGroups.length > 0 && (
                     <div className="grid grid-cols-1 gap-4 2xl:grid-cols-2">
                         {filteredGroups.map((group) => {
                             const styles = dashboardNavigationGroupStyles[group.key];
@@ -1799,24 +1865,6 @@ export default function DashboardTest() {
                             );
                         })}
                     </div>
-
-                ) : (
-                    <Card className="gap-0 rounded-[28px] border-2 border-dashed border-slate-300 bg-white/80 shadow-[0_16px_40px_-34px_rgba(15,23,42,0.4)]">
-                        <CardContent className="flex flex-col items-center justify-center gap-3 p-10 text-center">
-                            <div className="rounded-full bg-slate-100 p-4">
-                                <Search className="h-6 w-6 text-slate-500" />
-                            </div>
-                            <div>
-                                <p className="text-lg font-bold text-slate-900">لا توجد نتائج مطابقة</p>
-                                <p className="mt-1 text-lg text-slate-500">
-                                    جرّب كلمة أقصر أو امسح البحث لعرض كل الروابط المتاحة لك.
-                                </p>
-                            </div>
-                            <Button variant="outline" onClick={clearPersonnelSearch}>
-                                مسح الاستعلام
-                            </Button>
-                        </CardContent>
-                    </Card>
                 )} 
 
                 {specializedShortcutGroups.length > 0 && (
@@ -1971,8 +2019,9 @@ export default function DashboardTest() {
 
                 </div>
 
+                {visibleQuickSummaryCards.length > 0 && (
                 <div className="grid grid-cols-3 gap-4 sm:grid-cols-3 xl:grid-cols-3">
-                    {quickSummaryCards.map((card, idx) => {
+                    {visibleQuickSummaryCards.map((card, idx) => {
                         const cardElement = (
                             <button
                                 key={`quick-card-${idx}`}
@@ -2296,7 +2345,9 @@ export default function DashboardTest() {
                         return cardElement;
                     })}
                 </div>
-                
+                )}
+                </>
+                )}
                 
             </div>
         </DashboardLayout>

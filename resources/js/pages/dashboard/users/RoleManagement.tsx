@@ -28,12 +28,30 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { toast } from 'sonner';
-import { Shield, Database, User, UserX, FileEdit, Settings, Eye, Bell, Plus, Clock } from 'lucide-react';
+import {
+  Shield,
+  Database,
+  User,
+  UserX,
+  FileEdit,
+  Settings,
+  Eye,
+  Bell,
+  Plus,
+  Clock,
+  BookOpen,
+  Calendar,
+  Users,
+  Activity,
+  Award,
+  Sparkles,
+} from 'lucide-react';
 import axios from 'axios';
 import { router } from '@inertiajs/react';
 import { toArabicNumerals } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ShieldAlert } from 'lucide-react';
+import { dashboardTestRolePermissionCategories } from '@/lib/dashboard-test-permissions';
 
 interface Permission {
   name: string;
@@ -49,6 +67,32 @@ interface Role {
   users_count: number;
   created_at: string;
 }
+
+type PermissionCategoryGroup = {
+  title: string;
+  permissions: string[];
+};
+
+type PermissionCategory = {
+  title: string;
+  icon: any;
+  permissions: string[];
+  groups?: PermissionCategoryGroup[];
+};
+
+const DASHBOARD_CARD_CATEGORY_ICONS = {
+  'dashboard-card-main': Database,
+  'dashboard-card-specialized': Award,
+  'dashboard-card-secondary': FileEdit,
+  'dashboard-card-ledger43': BookOpen,
+  'dashboard-card-vacations': Calendar,
+  'dashboard-card-teams': Users,
+  'dashboard-card-sick': Activity,
+  'dashboard-card-service-termination': FileEdit,
+  'dashboard-card-deviants-secret-monitoring': ShieldAlert,
+  'dashboard-card-appointment-evaluations': Award,
+  'dashboard-card-general': Sparkles,
+} as const;
 
 // Permission categories with their permissions
 const PERMISSION_CATEGORIES = {
@@ -255,7 +299,16 @@ const PERMISSION_CATEGORIES = {
       'manage-cultural-parade',
     ]
   },
-};
+  ...Object.fromEntries(
+    Object.entries(dashboardTestRolePermissionCategories).map(([key, category]) => [
+      key,
+      {
+        ...category,
+        icon: DASHBOARD_CARD_CATEGORY_ICONS[key as keyof typeof DASHBOARD_CARD_CATEGORY_ICONS] ?? Database,
+      },
+    ]),
+  ),
+} as const satisfies Record<string, PermissionCategory>;
 
 export function RoleManagement() {
   const { can } = usePermissions();
@@ -482,11 +535,31 @@ export function RoleManagement() {
               </div>
             </AccordionTrigger>
             <AccordionContent className="px-4 pb-4 pt-2">
-              <div className="pr-4 space-y-1">
-                {category.permissions.map(permission => (
-                  <PermissionCheckbox key={permission} permission={permission} />
-                ))}
-              </div>
+              {'groups' in category && category.groups && category.groups.length > 0 ? (
+                <div className="space-y-4">
+                  {category.groups.map((group) => (
+                    <div
+                      key={`${key}-${group.title}`}
+                      className="rounded-xl border border-slate-200 bg-white/70 p-3 dark:border-slate-700 dark:bg-slate-800/60"
+                    >
+                      <div className="mb-2 border-b border-slate-200 pb-2 text-right text-sm font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                        {group.title}
+                      </div>
+                      <div className="space-y-1 pr-2">
+                        {group.permissions.map((permission) => (
+                          <PermissionCheckbox key={permission} permission={permission} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="pr-4 space-y-1">
+                  {category.permissions.map(permission => (
+                    <PermissionCheckbox key={permission} permission={permission} />
+                  ))}
+                </div>
+              )}
             </AccordionContent>
           </AccordionItem>
         );

@@ -23,6 +23,7 @@ use App\Http\Controllers\RestController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\AbsenceController;
 use App\Http\Controllers\HospitalController;
+use App\Support\DashboardTestPermissions;
 
 Route::get('/', function () {
     return redirect()->route('dashboard');
@@ -31,15 +32,50 @@ Route::get('/', function () {
 Route::middleware(['auth'])->group(function () {
     // Dashboard - requires view-dashboard permission
     Route::controller(HomeController::class)->group(function () {
-        Route::get('dashboard','home')->name('dashboard')->middleware('permission:view-dashboard');
-        Route::get('dashboard/test','homeTest')->name('dashboard.test')->middleware('permission:view-dashboard');
+        Route::get('dashboard','home')->name('dashboard')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-dashboard',
+                DashboardTestPermissions::permission('main', 'dashboard'),
+            ),
+        );
+        Route::get('dashboard/test','homeTest')->name('dashboard.test');
         Route::get('dashboard/leaves','leaves')->name('dashboard.leaves')->middleware('permission:view-dashboard');
-        Route::get('dashboard/evaluation','evaluation')->name('dashboard.evaluation')->middleware('permission:view-dashboard');
-        Route::get('dashboard/evaluation/report','evaluationReport')->name('dashboard.evaluation.report')->middleware('permission:view-dashboard');
-        Route::get('api/dashboard/evaluation','evaluationData')->name('dashboard.evaluation.data')->middleware('permission:view-dashboard');
-        Route::get('dashboard/evaluation-summary','evaluationSummary')->name('dashboard.evaluation-summary')->middleware('permission:view-dashboard');
-        Route::get('dashboard/evaluation-summary/report','evaluationSummaryReport')->name('dashboard.evaluation-summary.report')->middleware('permission:view-dashboard');
-        Route::get('api/dashboard/evaluation-summary','evaluationSummaryData')->name('dashboard.evaluation-summary.data')->middleware('permission:view-dashboard');
+        Route::get('dashboard/evaluation','evaluation')->name('dashboard.evaluation')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-dashboard',
+                DashboardTestPermissions::permission('appointment-evaluations', 'dashboard.evaluation'),
+            ),
+        );
+        Route::get('dashboard/evaluation/report','evaluationReport')->name('dashboard.evaluation.report')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-dashboard',
+                DashboardTestPermissions::permission('appointment-evaluations', 'dashboard.evaluation'),
+            ),
+        );
+        Route::get('api/dashboard/evaluation','evaluationData')->name('dashboard.evaluation.data')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-dashboard',
+                DashboardTestPermissions::permission('appointment-evaluations', 'dashboard.evaluation'),
+            ),
+        );
+        Route::get('dashboard/evaluation-summary','evaluationSummary')->name('dashboard.evaluation-summary')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-dashboard',
+                DashboardTestPermissions::permission('appointment-evaluations', 'dashboard.evaluation-summary'),
+            ),
+        );
+        Route::get('dashboard/evaluation-summary/report','evaluationSummaryReport')->name('dashboard.evaluation-summary.report')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-dashboard',
+                DashboardTestPermissions::permission('appointment-evaluations', 'dashboard.evaluation-summary'),
+            ),
+        );
+        Route::get('api/dashboard/evaluation-summary','evaluationSummaryData')->name('dashboard.evaluation-summary.data')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-dashboard',
+                DashboardTestPermissions::permission('appointment-evaluations', 'dashboard.evaluation-summary'),
+            ),
+        );
         Route::get('api/dashboard/statistics','getStatistics')->name('dashboard.statistics')->middleware('permission:view-dashboard');
         Route::get('dashboard/distribution/report','distributionReport')->name('dashboard.distribution.report')->middleware('permission:view-dashboard');
         Route::post('dashboard/daily-statistic','updateDailyStatistic')->name('dashboard.daily-statistic.store')->middleware('permission:view-dashboard');
@@ -50,7 +86,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('api/dashboard/category-personnel', 'getCategoryPersonnel')->name('dashboard.category-personnel')->middleware('permission:view-dashboard');
         
         // Vacations
-        Route::get('vacations', [VacationController::class, 'index'])->name('vacations.index')->middleware('permission:view-vacations');
+        Route::get('vacations', [VacationController::class, 'index'])->name('vacations.index')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-vacations',
+                DashboardTestPermissions::permission('vacations', 'vacations.index'),
+            ),
+        );
         Route::post('vacations/store', [VacationController::class, 'store'])->name('vacations.store')->middleware('permission:add-vacations');
         Route::put('vacations/{id}', [VacationController::class, 'update'])->name('vacations.update')->middleware('permission:edit-vacations');
         Route::delete('vacations/{id}', [VacationController::class, 'destroy'])->name('vacations.destroy')->middleware('permission:delete-vacations');
@@ -91,7 +132,12 @@ Route::middleware(['auth'])->group(function () {
         })->name('secondments.index')->middleware('permission:view-secondments');
 
         // Secret Monitoring
-        Route::get('secret-monitoring', [\App\Http\Controllers\SecretMonitoringController::class, 'index'])->name('secret-monitoring.index')->middleware('permission:view-secret-monitoring');
+        Route::get('secret-monitoring', [\App\Http\Controllers\SecretMonitoringController::class, 'index'])->name('secret-monitoring.index')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-secret-monitoring',
+                DashboardTestPermissions::permission('deviants-secret-monitoring', 'secret-monitoring.index'),
+            ),
+        );
         Route::post('secret-monitoring/store', [\App\Http\Controllers\SecretMonitoringController::class, 'store'])->name('secret-monitoring.store')->middleware('permission:add-secret-monitoring');
         Route::post('secret-monitoring/update/{id}', [\App\Http\Controllers\SecretMonitoringController::class, 'update'])->name('secret-monitoring.update')->middleware('permission:add-secret-monitoring');
         Route::delete('secret-monitoring/destroy/{id}', [\App\Http\Controllers\SecretMonitoringController::class, 'destroy'])->name('secret-monitoring.destroy')->middleware('permission:add-secret-monitoring');
@@ -105,22 +151,47 @@ Route::middleware(['auth'])->group(function () {
             return Inertia::render('dashboard/cultural-parade/index', [
                 'ledger' => $ledger
             ]);
-        })->name('cultural-parade.index')->middleware('permission:view-cultural-parade');
+        })->name('cultural-parade.index')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-cultural-parade',
+                DashboardTestPermissions::permission('teams', 'cultural-parade.index'),
+            ),
+        );
 
         // Promotions
     // Promotions Management (Smart System)
     Route::controller(PromotionController::class)->group(function () {
-        Route::get('promotions', 'index')->name('promotions.index')->middleware('permission:view-ledgers');
-        Route::get('api/promotions/eligible', 'getEligible')->name('api.promotions.eligible')->middleware('permission:view-ledgers');
+        Route::get('promotions', 'index')->name('promotions.index')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-ledgers',
+                DashboardTestPermissions::permission('specialized', 'promotions.index'),
+            ),
+        );
+        Route::get('api/promotions/eligible', 'getEligible')->name('api.promotions.eligible')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-ledgers',
+                DashboardTestPermissions::permission('specialized', 'promotions.index'),
+            ),
+        );
         Route::post('api/promotions/promote', 'promote')->name('api.promotions.promote')->middleware('permission:edit-ledger-entries');
     });
     });
     
     // Rank Management
     Route::controller(RankController::class)->group(function () {
-        Route::get('rank-overview', 'index')->name('rank-overview')->middleware('permission:view-rank-overview');
+        Route::get('rank-overview', 'index')->name('rank-overview')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-rank-overview',
+                DashboardTestPermissions::permission('main', 'rank-overview'),
+            ),
+        );
         Route::post('rank-store','rank_store')->name('rank-store')->middleware('permission:manage-ranks');
-        Route::get('rank-force/{id}', 'rank_force')->name('rank.force')->middleware('permission:view-rank-overview');
+        Route::get('rank-force/{id}', 'rank_force')->name('rank.force')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-rank-overview',
+                DashboardTestPermissions::permission('main', 'rank-overview'),
+            ),
+        );
         Route::post('rank-category/{id}', 'update_category')->name('rank-category.update')->middleware('permission:manage-ranks');
         Route::post('rank-update/{id}', 'rank_update')->name('rank.update')->middleware('permission:manage-ranks');
         Route::delete('rank-destroy/{id}', 'rank_destroy')->name('rank.destroy')->middleware('permission:manage-ranks');
@@ -131,22 +202,34 @@ Route::middleware(['auth'])->group(function () {
 
     Route::controller(PersonController::class)->group(function(){
         // Add personnel
-        Route::middleware('permission:add-personnel')->group(function(){
+        Route::middleware(DashboardTestPermissions::compatMiddleware(
+            'add-personnel',
+            DashboardTestPermissions::permission('main', 'persons.add'),
+        ))->group(function(){
             Route::get('add-person','add')->name('persons.add');
+        });
+
+        Route::middleware('permission:add-personnel')->group(function(){
             Route::post('personnel','store')->name('personnel.store');
         });
         
         // View personnel
-        Route::middleware('permission:view-personnel')->group(function(){
+        Route::middleware(DashboardTestPermissions::compatMiddleware(
+            'view-personnel',
+            DashboardTestPermissions::permission('main', 'persons.index'),
+        ))->group(function(){
             Route::get('personnel','index')->name('persons.index');
             Route::get('personnel/all','all')->name('persons.all');
             Route::get('personnel/stats','stats')->name('persons.stats');
             Route::get('api/personnel', 'search')->name('personnel.search');
             Route::get('personnel/export-pdf', 'exportPdf')->name('personnel.export-pdf');
             Route::get('personnel/print-preview', 'printPreview')->name('personnel.print-preview');
+            Route::post('personnel/export-custom-pdf', 'exportCustomPdf')->name('personnel.export-custom-pdf');
+        });
+
+        Route::middleware('permission:view-personnel')->group(function(){
             Route::get('personnel/inquiry', 'inquiry')->name('personnel.inquiry');
             Route::get('api/personnel/inquiry-data', 'inquiryData')->name('personnel.inquiry.data');
-            Route::post('personnel/export-custom-pdf', 'exportCustomPdf')->name('personnel.export-custom-pdf');
         });
         
         // View personnel details
@@ -180,12 +263,40 @@ Route::middleware(['auth'])->group(function () {
     
     // Department Management
     Route::controller(DepartmentController::class)->group(function(){
-        Route::get('departments','index')->name('departments.index')->middleware('permission:view-department-overview');
+        Route::get('departments','index')->name('departments.index')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-department-overview',
+                DashboardTestPermissions::permission('main', 'departments.index'),
+            ),
+        );
         Route::post('departments/{id}/set-default','setDefault')->name('departments.set-default')->middleware('permission:manage-departments');
-        Route::get('departments/default/sub-departments','defaultSubDepartments')->name('departments.default-sub-departments')->middleware('permission:view-department-overview');
-        Route::get('api/departments/default/sub-departments-list','defaultSubDepartmentsList')->name('departments.default-sub-departments-list')->middleware('permission:view-department-overview');
-        Route::get('departments/{id}','showDepartment')->name('department.show')->middleware('permission:view-department-overview');
-        Route::get('departments/sub/{id}','showSubDepartment')->name('sub-department.show')->middleware('permission:view-department-overview');
+        Route::get('departments/default/sub-departments','defaultSubDepartments')->name('departments.default-sub-departments')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-department-overview',
+                DashboardTestPermissions::permission('main', 'departments.default-sub-departments'),
+            ),
+        );
+        Route::get('api/departments/default/sub-departments-list','defaultSubDepartmentsList')->name('departments.default-sub-departments-list')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-department-overview',
+                DashboardTestPermissions::permission('main', 'departments.default-sub-departments'),
+            ),
+        );
+        Route::get('departments/{id}','showDepartment')->name('department.show')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-department-overview',
+                DashboardTestPermissions::permission('main', 'departments.index'),
+            ),
+        );
+        Route::get('departments/sub/{id}','showSubDepartment')->name('sub-department.show')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-department-overview',
+                [
+                    DashboardTestPermissions::permission('main', 'departments.index'),
+                    DashboardTestPermissions::permission('main', 'departments.default-sub-departments'),
+                ],
+            ),
+        );
         Route::post('store-department','store_department')->name('store-department')->middleware('permission:manage-departments');
         Route::post('store-sub-department','storeSubDepartment')->name('store-sub-department')->middleware('permission:manage-departments');
         Route::put('update-department/{id}','update')->name('update-department')->middleware('permission:manage-departments');
@@ -201,8 +312,9 @@ Route::middleware(['auth'])->group(function () {
             Route::get('ledgers','index')->name('ledgers.index');
             Route::get('ledgers/all','all')->name('ledgers.all');
             Route::get('ledgers/category/{category}','categoryView')->name('ledgers.category');
-            Route::get('ledgers/{id}','viewLedger')->name('ledgers.view');
         });
+
+        Route::get('ledgers/{id}','viewLedger')->name('ledgers.view');
 
         // Specialized Reports (Moved out of ledgers. prefix to have separate identity)
         Route::middleware('permission:view-ledgers')->group(function() {
@@ -210,30 +322,34 @@ Route::middleware(['auth'])->group(function () {
                 Route::get('alimony',[LedgersController::class, 'alimonyReport'])->name('reports.alimony');
                 Route::get('disease-reporting',[LedgersController::class, 'diseaseReportingReport'])->name('reports.disease');
                 Route::get('incentive-bonuses',[LedgersController::class, 'incentiveBonusesReport'])->name('reports.incentive');
-                Route::get('medical-active', [LedgersController::class, 'medicalActiveReport'])->name('reports.medical');
-                Route::get('complaints', [LedgersController::class, 'viewLedger'])->defaults('id', 'complaints-ledger')->name('reports.complaints');
-                Route::get('judicial-follow-up', [LedgersController::class, 'viewLedger'])->defaults('id', 'judicial-follow-up-ledger')->name('reports.judicial');
-                Route::get('ledger-43', [LedgersController::class, 'ledger43'])->name('reports.ledger43');
             });
 
             Route::prefix('api/specialized-reports')->group(function() {
                 Route::get('alimony-data', [LedgersController::class, 'alimonyReportData'])->name('reports.alimony.data');
                 Route::get('disease-reporting-data', [LedgersController::class, 'diseaseReportingReportData'])->name('reports.disease.data');
                 Route::get('incentive-bonuses-data', [LedgersController::class, 'incentiveBonusesReportData'])->name('reports.incentive.data');
-                Route::get('medical-active-data', [LedgersController::class, 'medicalActiveReportData'])->name('reports.medical.data');
-                Route::get('ledger-43-data', [LedgersController::class, 'ledger43Data'])->name('reports.ledger43.data');
-                Route::get('ledger-43-daily-summary', [LedgersController::class, 'ledger43DailySummary'])->name('reports.ledger43.daily-summary');
             });
+        });
+
+        Route::prefix('specialized-reports')->group(function() {
+            Route::get('medical-active', [LedgersController::class, 'medicalActiveReport'])->name('reports.medical');
+            Route::get('complaints', [LedgersController::class, 'viewLedger'])->defaults('id', 'complaints-ledger')->name('reports.complaints');
+            Route::get('judicial-follow-up', [LedgersController::class, 'viewLedger'])->defaults('id', 'judicial-follow-up-ledger')->name('reports.judicial');
+            Route::get('ledger-43', [LedgersController::class, 'ledger43'])->name('reports.ledger43');
+        });
+
+        Route::prefix('api/specialized-reports')->group(function() {
+            Route::get('medical-active-data', [LedgersController::class, 'medicalActiveReportData'])->name('reports.medical.data');
+            Route::get('ledger-43-data', [LedgersController::class, 'ledger43Data'])->name('reports.ledger43.data');
+            Route::get('ledger-43-daily-summary', [LedgersController::class, 'ledger43DailySummary'])->name('reports.ledger43.daily-summary');
         });
         
         // View ledger entries
-        Route::middleware('permission:view-ledger-entries')->group(function(){
-            Route::get('api/ledgers/{id}/entries/count', 'getEntriesCount')->name('ledgers.entries.count');
-            Route::get('api/ledgers/{id}/status-counts', 'getLedgerStatusCounts')->name('ledgers.status-counts');
-            Route::get('api/ledgers/{id}/entries', 'getEntries')->name('ledgers.entries.index');
-            Route::get('api/ledgers/{id}/definition', 'getDefinition')->name('ledgers.definition');
-            Route::get('api/ledgers/{id}/entries/{entryId}', 'getEntry')->name('ledgers.entries.show');
-        });
+        Route::get('api/ledgers/{id}/entries/count', 'getEntriesCount')->name('ledgers.entries.count');
+        Route::get('api/ledgers/{id}/status-counts', 'getLedgerStatusCounts')->name('ledgers.status-counts');
+        Route::get('api/ledgers/{id}/entries', 'getEntries')->name('ledgers.entries.index');
+        Route::get('api/ledgers/{id}/definition', 'getDefinition')->name('ledgers.definition');
+        Route::get('api/ledgers/{id}/entries/{entryId}', 'getEntry')->name('ledgers.entries.show');
         
         // Add ledger entries
         Route::post('api/ledgers/{id}/entries', 'storeEntry')->name('ledgers.entries.store')->middleware('permission:add-ledger-entries');
@@ -384,15 +500,53 @@ Route::middleware(['auth'])->group(function () {
 
     // Teams Management
     Route::controller(TeamController::class)->group(function () {
-        Route::get('teams', 'index')->name('teams.index')->middleware('permission:view-teams');
+        Route::get('teams', 'index')->name('teams.index')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-teams',
+                DashboardTestPermissions::permission('teams', 'teams.index'),
+            ),
+        );
         Route::get('teams/report', 'teamsReport')->name('teams.report')->middleware('permission:view-teams');
-        Route::get('teams/periodic-training-report', 'periodicTrainingReport')->name('teams.periodic-training-report')->middleware('permission:view-teams');
+        Route::get('teams/periodic-training-report', 'periodicTrainingReport')->name('teams.periodic-training-report')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-teams',
+                DashboardTestPermissions::permission('teams', 'teams.periodic-training-report'),
+            ),
+        );
         Route::get('api/teams/report-data', 'teamsReportData')->name('teams.report-data')->middleware('permission:view-teams');
-        Route::get('api/teams/periodic-training-report-data', 'periodicTrainingReportData')->name('teams.periodic-training-report-data')->middleware('permission:view-teams');
-        Route::get('api/teams/data', 'data')->name('teams.data')->middleware('permission:view-teams');
-        Route::get('api/teams/statistics', 'statistics')->name('teams.statistics')->middleware('permission:view-teams');
-        Route::get('api/teams/personnel-search', 'searchPersonnel')->name('teams.personnel-search')->middleware('permission:view-teams');
-        Route::get('api/teams/{team}/members', 'members')->name('teams.members')->middleware('permission:view-teams');
+        Route::get('api/teams/periodic-training-report-data', 'periodicTrainingReportData')->name('teams.periodic-training-report-data')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-teams',
+                DashboardTestPermissions::permission('teams', 'teams.periodic-training-report'),
+            ),
+        );
+        Route::get('api/teams/data', 'data')->name('teams.data')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-teams',
+                DashboardTestPermissions::permission('teams', 'teams.index'),
+            ),
+        );
+        Route::get('api/teams/statistics', 'statistics')->name('teams.statistics')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-teams',
+                DashboardTestPermissions::permission('teams', 'teams.index'),
+            ),
+        );
+        Route::get('api/teams/personnel-search', 'searchPersonnel')->name('teams.personnel-search')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-teams',
+                DashboardTestPermissions::permission('teams', 'teams.index'),
+            ),
+        );
+        Route::get('api/teams/{team}/members', 'members')->name('teams.members')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-teams',
+                [
+                    DashboardTestPermissions::permission('teams', 'teams.index'),
+                    DashboardTestPermissions::permission('teams', 'teams.periodic-training-report'),
+                ],
+            ),
+        );
         Route::post('teams', 'store')->name('teams.store')->middleware('permission:add-teams');
         Route::put('teams/{team}', 'update')->name('teams.update')->middleware('permission:edit-teams');
         Route::delete('teams/{team}', 'destroy')->name('teams.destroy')->middleware('permission:delete-teams');

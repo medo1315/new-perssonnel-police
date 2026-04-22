@@ -28,6 +28,10 @@ import { type SharedData } from '@/types';
 import { route } from 'ziggy-js';
 import { usePermissions } from '@/hooks/usePermissions';
 import {
+    buildDashboardPermission,
+    hasCompatibleDashboardPermission,
+} from '@/lib/dashboard-test-permissions';
+import {
     dashboardNavigationGroupStyles,
     filterDashboardNavigationGroups,
     getDashboardNavigationGroups,
@@ -50,7 +54,7 @@ export function AppSidebar() {
     const page = usePage<SharedData>();
     const { auth } = page.props;
     const user = auth.user;
-    const { can } = usePermissions();
+    const { canAny } = usePermissions();
     const [openGroups, setOpenGroups] = useState(defaultOpenGroups);
 
     const currentPage = page.url.split('?')[0];
@@ -58,8 +62,18 @@ export function AppSidebar() {
         router.post(route('logout'));
     };
 
-    const visibleGroups = filterDashboardNavigationGroups(getDashboardNavigationGroups(), can, 'sidebar');
-    const evaluationSummaryItem: DashboardNavigationItem | null = can('view-dashboard')
+    const visibleGroups = filterDashboardNavigationGroups(getDashboardNavigationGroups(), canAny, 'sidebar');
+    const evaluationSummaryDashboardPermission = buildDashboardPermission(
+        'appointment-evaluations',
+        'dashboard.evaluation-summary',
+    );
+    const evaluationSummaryItem: DashboardNavigationItem | null = hasCompatibleDashboardPermission(
+        {
+            permission: 'view-dashboard',
+            dashboardPermission: evaluationSummaryDashboardPermission,
+        },
+        canAny,
+    )
         ? {
               group: 'reports',
               routeName: 'dashboard.evaluation-summary',
@@ -68,6 +82,7 @@ export function AppSidebar() {
               description: 'عرض آخر ثلاث سنوات من التقييمات لكل الأفراد.',
               icon: ClipboardList,
               permission: 'view-dashboard',
+              dashboardPermission: evaluationSummaryDashboardPermission,
           }
         : null;
 

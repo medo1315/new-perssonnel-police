@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Log;
 use App\Events\LedgerEntryCreated;
 use App\Events\LedgerEntryUpdated;
 use App\Events\LedgerEntryDeleted;
+use App\Support\DashboardTestPermissions;
 
 use App\Traits\HasReminders;
 
@@ -74,6 +75,8 @@ class LedgersController extends Controller
     }
     public function viewLedger($id)
     {
+        $this->authorizeDashboardLedgerPageAccess((string) $id);
+
         if ($id === 'cultural-parade-ledger') {
             return redirect()->route('cultural-parade.index', request()->query());
         }
@@ -155,6 +158,7 @@ class LedgersController extends Controller
     public function getEntriesCount(Request $request, $id)
     {
         try {
+            $this->authorizeDashboardLedgerReadAccess((string) $id);
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
             $query = LedgerEntry::query()->where('ledger_id', $id);
 
@@ -296,6 +300,7 @@ class LedgersController extends Controller
     public function getLedgerStatusCounts(Request $request, $id)
     {
         try {
+            $this->authorizeDashboardLedgerReadAccess((string) $id);
             $ledger = LedgerDefinition::with(['fields'])->findOrFail($id);
             $activeCountQuery = LedgerEntry::where('ledger_id', $id);
             $archiveCountQuery = LedgerEntry::where('ledger_id', $id);
@@ -360,6 +365,7 @@ class LedgersController extends Controller
     public function getEntries(Request $request, $id)
     {
         try {
+            $this->authorizeDashboardLedgerReadAccess((string) $id);
             $ledger = LedgerDefinition::with(['fields' => function($q) { $q->orderBy('sort_order'); }])->findOrFail($id);
             $today = date('Y-m-d');
             
@@ -763,6 +769,7 @@ class LedgersController extends Controller
     public function getEntry($id, $entryId)
     {
         try {
+            $this->authorizeDashboardLedgerReadAccess((string) $id);
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
             $entry = LedgerEntry::where('ledger_id', $id)
                 ->where('id', $entryId)
@@ -1066,6 +1073,38 @@ class LedgersController extends Controller
             $entry->is_archived = true;
             $entry->save();
         }
+    }
+
+    private function abortUnlessUserHasAnyPermission(array $permissions): void
+    {
+        abort_unless(DashboardTestPermissions::userHasAnyPermission(auth()->user(), $permissions), 403);
+    }
+
+    private function authorizeDashboardLedgerPageAccess(string $ledgerId): void
+    {
+        $this->abortUnlessUserHasAnyPermission(
+            DashboardTestPermissions::compatPermissions(
+                'view-ledgers',
+                DashboardTestPermissions::dashboardPermissionForLedger($ledgerId),
+            ),
+        );
+    }
+
+    private function authorizeDashboardLedgerReadAccess(string $ledgerId): void
+    {
+        $this->abortUnlessUserHasAnyPermission(
+            DashboardTestPermissions::compatPermissions(
+                'view-ledger-entries',
+                DashboardTestPermissions::dashboardPermissionForLedger($ledgerId),
+            ),
+        );
+    }
+
+    private function authorizeDashboardFixedRouteAccess(string $legacyPermission, string $dashboardPermission): void
+    {
+        $this->abortUnlessUserHasAnyPermission(
+            DashboardTestPermissions::compatPermissions($legacyPermission, $dashboardPermission),
+        );
     }
 
     public function storeEntry(Request $request, $id)
@@ -1542,6 +1581,7 @@ class LedgersController extends Controller
     public function exportFields($id)
     {
         try {
+            $this->authorizeDashboardLedgerReadAccess((string) $id);
             $ledger = LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }])->findOrFail($id);
@@ -1573,6 +1613,7 @@ class LedgersController extends Controller
     public function exportEntries(Request $request, $id)
     {
         try {
+            $this->authorizeDashboardLedgerReadAccess((string) $id);
             $ledger = LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }, 'entries' => function($q) {
@@ -1669,6 +1710,7 @@ class LedgersController extends Controller
     public function exportFullJson($id)
     {
         try {
+            $this->authorizeDashboardLedgerReadAccess((string) $id);
             $ledger = LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }, 'entries' => function($q) {
@@ -1788,6 +1830,7 @@ class LedgersController extends Controller
     public function getLedgerDefinition($id)
     {
         try {
+            $this->authorizeDashboardLedgerReadAccess((string) $id);
             $ledger = LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }])->findOrFail($id);
@@ -1806,6 +1849,7 @@ class LedgersController extends Controller
     public function getDefinition($id)
     {
         try {
+            $this->authorizeDashboardLedgerReadAccess((string) $id);
             $ledger = LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }])->findOrFail($id);
@@ -2024,6 +2068,11 @@ class LedgersController extends Controller
 
     public function medicalActiveReport()
     {
+        $this->authorizeDashboardFixedRouteAccess(
+            'view-ledgers',
+            DashboardTestPermissions::permission('sick', 'medical-active-report'),
+        );
+
         $ledger = LedgerDefinition::with(['fields' => function($q) {
             $q->orderBy('sort_order');
         }])->findOrFail('medical-decisions-ledger');
@@ -2036,6 +2085,11 @@ class LedgersController extends Controller
     public function medicalActiveReportData(Request $request)
     {
         try {
+            $this->authorizeDashboardFixedRouteAccess(
+                'view-ledgers',
+                DashboardTestPermissions::permission('sick', 'medical-active-report'),
+            );
+
             $ledger = LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }])->findOrFail('medical-decisions-ledger');
@@ -2259,6 +2313,11 @@ class LedgersController extends Controller
      */
     public function ledger43(Request $request)
     {
+        $this->authorizeDashboardFixedRouteAccess(
+            'view-ledgers',
+            DashboardTestPermissions::permission('ledger43', 'reports.ledger43'),
+        );
+
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $subDepartments = [];
         if ($defaultDept) {
@@ -2282,6 +2341,11 @@ class LedgersController extends Controller
     public function ledger43Data(Request $request)
     {
         try {
+            $this->authorizeDashboardFixedRouteAccess(
+                'view-ledgers',
+                DashboardTestPermissions::permission('ledger43', 'reports.ledger43'),
+            );
+
             $month = $request->input('month', date('Y-m')); // YYYY-MM
             $subDeptId = $request->input('sub_department_id');
 
@@ -2554,6 +2618,11 @@ class LedgersController extends Controller
     public function ledger43DailySummary(Request $request)
     {
         try {
+            $this->authorizeDashboardFixedRouteAccess(
+                'view-ledgers',
+                DashboardTestPermissions::permission('ledger43', 'reports.ledger43'),
+            );
+
             $date = $request->input('date', date('Y-m-d'));
             $defaultDept = Department::where('default', true)->first();
             if (!$defaultDept) return response()->json(['success' => false, 'message' => 'no default department']);

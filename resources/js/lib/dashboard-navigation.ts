@@ -31,6 +31,10 @@ import {
     Car,
 } from 'lucide-react';
 import { route } from 'ziggy-js';
+import {
+    buildDashboardPermission,
+    hasCompatibleDashboardPermission,
+} from '@/lib/dashboard-test-permissions';
 
 export type DashboardNavigationGroupKey =
     | 'main'
@@ -51,6 +55,7 @@ export interface DashboardNavigationItem {
     description: string;
     icon: LucideIcon;
     permission?: string;
+    dashboardPermission?: string;
     keywords?: string[];
     priority?: number;
     showInSidebar?: boolean;
@@ -152,6 +157,7 @@ export function getDashboardNavigationGroups(): DashboardNavigationGroup[] {
                     description: 'الواجهة الأصلية ولوحة المؤشرات الحالية.',
                     icon: Home,
                     permission: 'view-dashboard',
+                    dashboardPermission: buildDashboardPermission('main', 'dashboard'),
                     keywords: ['لوحة التحكم', 'الرئيسية'],
                     priority: 1,
                 },
@@ -163,6 +169,7 @@ export function getDashboardNavigationGroups(): DashboardNavigationGroup[] {
                     description: 'إدارة الدرجات والفئات المرتبطة بها.',
                     icon: Shield,
                     permission: 'view-rank-overview',
+                    dashboardPermission: buildDashboardPermission('main', 'rank-overview'),
                     keywords: ['الرتب', 'الفئات'],
                     priority: 2,
                 },
@@ -174,6 +181,7 @@ export function getDashboardNavigationGroups(): DashboardNavigationGroup[] {
                     description: 'عرض الجهات وتحديد الجهة الافتراضية.',
                     icon: Users,
                     permission: 'view-department-overview',
+                    dashboardPermission: buildDashboardPermission('main', 'departments.index'),
                     keywords: ['الإدارات', 'الجهة الافتراضية'],
                     priority: 3,
                 },
@@ -185,6 +193,7 @@ export function getDashboardNavigationGroups(): DashboardNavigationGroup[] {
                     description: 'متابعة الأقسام الفرعية وتوزيع القوة.',
                     icon: Database,
                     permission: 'view-department-overview',
+                    dashboardPermission: buildDashboardPermission('main', 'departments.default-sub-departments'),
                     keywords: ['الأقسام', 'الهيكل التنظيمي'],
                     priority: 4,
                 },
@@ -196,6 +205,7 @@ export function getDashboardNavigationGroups(): DashboardNavigationGroup[] {
                     description: 'تسجيل فرد جديد في النظام.',
                     icon: UserPlus,
                     permission: 'add-personnel',
+                    dashboardPermission: buildDashboardPermission('main', 'persons.add'),
                     keywords: ['فرد جديد', 'تسجيل'],
                     priority: 5,
                 },
@@ -207,6 +217,7 @@ export function getDashboardNavigationGroups(): DashboardNavigationGroup[] {
                     description: 'البحث والتعديل والطباعة والاستعراض.',
                     icon: Users,
                     permission: 'view-personnel',
+                    dashboardPermission: buildDashboardPermission('main', 'persons.index'),
                     keywords: ['الأفراد', 'الاستعراض', 'التعديل'],
                     priority: 6,
                 },
@@ -665,7 +676,7 @@ export function getDashboardNavigationGroups(): DashboardNavigationGroup[] {
 
 export function filterDashboardNavigationGroups(
     groups: DashboardNavigationGroup[],
-    hasPermission: (permission: string) => boolean,
+    hasAnyPermission: (permissions: string[]) => boolean,
     surface: DashboardNavigationSurface,
 ): DashboardNavigationGroup[] {
     return groups
@@ -674,7 +685,7 @@ export function filterDashboardNavigationGroups(
             ...group,
             items: [...group.items]
                 .filter((item) => (surface === 'sidebar' ? item.showInSidebar !== false : item.showInHub !== false))
-                .filter((item) => !item.permission || hasPermission(item.permission))
+                .filter((item) => hasCompatibleDashboardPermission(item, hasAnyPermission))
                 .sort((a, b) => (a.priority ?? 999) - (b.priority ?? 999)),
         }))
         .filter((group) => group.items.length > 0);

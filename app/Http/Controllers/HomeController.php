@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\DashboardTestPermissions;
 use Inertia\Inertia;
 use App\Models\Personnel;
 use App\Models\DailyStatistic;
@@ -27,6 +28,8 @@ class HomeController extends Controller
 
     public function homeTest()
     {
+        abort_unless(DashboardTestPermissions::userCanAccessDashboardHub(auth()->user()), 403);
+
         return Inertia::render('dashboard/DashboardTest', $this->getDashboardProps());
     }
 
