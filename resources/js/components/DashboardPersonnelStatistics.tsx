@@ -5,13 +5,13 @@ import {
     ShieldCheck,
     TrendingUp,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { route } from 'ziggy-js';
 
 import { StatisticsDetailDialog } from '@/components/StatisticsDetailDialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { toArabicNumerals } from '@/lib/utils';
+import { cn, toArabicNumerals } from '@/lib/utils';
 import { type PersonnelStatistics } from '@/types';
 
 type StatisticItem = {
@@ -26,12 +26,47 @@ type StatisticSlice = StatisticItem & {
     percentage: number;
 };
 
+export type DashboardPersonnelStatisticsClassNames = {
+    chartCard?: string;
+    detailsCard?: string;
+    header?: string;
+    chartTitle?: string;
+    detailsTitle?: string;
+    chartIconWrapper?: string;
+    chartIcon?: string;
+    detailsIconWrapper?: string;
+    detailsIcon?: string;
+    printButton?: string;
+    donutTrack?: string;
+    totalLabel?: string;
+    totalValue?: string;
+    totalUnit?: string;
+    actualPresentCard?: string;
+    actualPresentIconWrapper?: string;
+    actualPresentIcon?: string;
+    actualPresentValue?: string;
+    actualPresentBadge?: string;
+    outsideCard?: string;
+    outsideIconWrapper?: string;
+    outsideIcon?: string;
+    outsideValue?: string;
+    outsideBadge?: string;
+    statisticCard?: string;
+    statisticLabel?: string;
+    statisticValue?: string;
+    statisticPercentage?: string;
+};
+
 interface DashboardPersonnelStatisticsProps {
     statistics: PersonnelStatistics;
+    classNames?: DashboardPersonnelStatisticsClassNames;
+    useStatisticAccentColors?: boolean;
 }
 
 export function DashboardPersonnelStatistics({
     statistics,
+    classNames,
+    useStatisticAccentColors = false,
 }: DashboardPersonnelStatisticsProps) {
     const [detailDialogOpen, setDetailDialogOpen] = useState(false);
     const [selectedCategory, setSelectedCategory] = useState({
@@ -195,20 +230,90 @@ export function DashboardPersonnelStatistics({
         setDetailDialogOpen(true);
     };
 
+    const toRgba = (hex: string, alpha: number) => {
+        const normalizedHex = hex.replace('#', '');
+        const safeHex =
+            normalizedHex.length === 3
+                ? normalizedHex
+                      .split('')
+                      .map((char) => `${char}${char}`)
+                      .join('')
+                : normalizedHex;
+
+        const value = Number.parseInt(safeHex, 16);
+
+        if (Number.isNaN(value)) {
+            return hex;
+        }
+
+        const red = (value >> 16) & 255;
+        const green = (value >> 8) & 255;
+        const blue = value & 255;
+
+        return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+    };
+
+    const getStatisticCardStyle = (color: string): CSSProperties | undefined =>
+        useStatisticAccentColors
+            ? {
+                  borderColor: toRgba(color, 0.28),
+                  borderRightColor: color,
+                  borderRightWidth: 3,
+                  background: `linear-gradient(180deg, ${toRgba(color, 0.12)} 0%, rgba(255, 255, 255, 0.98) 100%)`,
+                  boxShadow: `0 18px 36px -30px ${toRgba(color, 0.45)}`,
+              }
+            : undefined;
+
+    const getStatisticLabelStyle = (color: string): CSSProperties | undefined =>
+        useStatisticAccentColors ? { color: toRgba(color, 0.92) } : undefined;
+
+    const getStatisticValueStyle = (color: string): CSSProperties | undefined =>
+        useStatisticAccentColors ? { color } : undefined;
+
+    const getStatisticPercentageStyle = (
+        color: string,
+    ): CSSProperties | undefined =>
+        useStatisticAccentColors ? { color: toRgba(color, 0.72) } : undefined;
+
     return (
         <>
             <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-5 md:gap-6">
-                <Card className="border-2 bg-white shadow-lg md:col-span-2 dark:bg-slate-800">
-                    <CardHeader className="border-b border-slate-100 bg-gradient-to-l from-slate-50 to-white dark:border-slate-700 dark:from-slate-800 dark:to-slate-800">
-                        <CardTitle className="flex w-full items-center justify-between text-slate-800 dark:text-slate-100">
+                <Card
+                    className={cn(
+                        'border-2 bg-white shadow-lg md:col-span-2 dark:bg-slate-800',
+                        classNames?.chartCard,
+                    )}
+                >
+                    <CardHeader
+                        className={cn(
+                            'border-b border-slate-100 bg-gradient-to-l from-slate-50 to-white dark:border-slate-700 dark:from-slate-800 dark:to-slate-800',
+                            classNames?.header,
+                        )}
+                    >
+                        <CardTitle
+                            className={cn(
+                                'flex w-full items-center justify-between text-slate-800 dark:text-slate-100',
+                                classNames?.chartTitle,
+                            )}
+                        >
                             <div className="flex items-center gap-3">
-                                <TrendingUp className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+                                <span className={cn(classNames?.chartIconWrapper)}>
+                                    <TrendingUp
+                                        className={cn(
+                                            'h-6 w-6 text-blue-600 dark:text-blue-400',
+                                            classNames?.chartIcon,
+                                        )}
+                                    />
+                                </span>
                                 التوزيع البياني
                             </div>
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="h-8 gap-2 border-slate-200 text-xs hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                                className={cn(
+                                    'h-8 gap-2 border-slate-200 text-xs hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800',
+                                    classNames?.printButton,
+                                )}
                                 onClick={() => {
                                     window.location.href = route(
                                         'dashboard.distribution.report',
@@ -231,9 +336,11 @@ export function DashboardPersonnelStatistics({
                                     cy={centerY}
                                     r={radius}
                                     fill="none"
-                                    stroke="#f1f5f9"
                                     strokeWidth={radius - innerRadius}
-                                    className="dark:stroke-slate-800"
+                                    className={cn(
+                                        'stroke-slate-100 dark:stroke-slate-800',
+                                        classNames?.donutTrack,
+                                    )}
                                 />
                                 {slices.map(
                                     (slice, index) =>
@@ -257,13 +364,28 @@ export function DashboardPersonnelStatistics({
                             </svg>
 
                             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                                <span className="text-sm font-bold text-slate-400 dark:text-slate-500">
+                                <span
+                                    className={cn(
+                                        'text-sm font-bold text-slate-400 dark:text-slate-500',
+                                        classNames?.totalLabel,
+                                    )}
+                                >
                                     إجمالي القوة
                                 </span>
-                                <span className="my-2 text-5xl leading-none font-black text-blue-600 dark:text-blue-500">
+                                <span
+                                    className={cn(
+                                        'my-2 text-5xl leading-none font-black text-blue-600 dark:text-blue-500',
+                                        classNames?.totalValue,
+                                    )}
+                                >
                                     {toArabicNumerals(total)}
                                 </span>
-                                <span className="text-xs text-slate-400 dark:text-slate-500">
+                                <span
+                                    className={cn(
+                                        'text-xs text-slate-400 dark:text-slate-500',
+                                        classNames?.totalUnit,
+                                    )}
+                                >
                                     فرد
                                 </span>
                             </div>
@@ -271,17 +393,42 @@ export function DashboardPersonnelStatistics({
                     </CardContent>
                 </Card>
 
-                <Card className="border-2 bg-white shadow-lg md:col-span-3 dark:bg-slate-800">
-                    <CardHeader className="border-b border-slate-100 bg-gradient-to-l from-slate-50 to-white dark:border-slate-700 dark:from-slate-800 dark:to-slate-800">
-                        <CardTitle className="flex items-center gap-3 text-slate-800 dark:text-slate-100">
-                            <Database className="h-6 w-6 text-green-600 dark:text-green-400" />
+                <Card
+                    className={cn(
+                        'border-2 bg-white shadow-lg md:col-span-3 dark:bg-slate-800',
+                        classNames?.detailsCard,
+                    )}
+                >
+                    <CardHeader
+                        className={cn(
+                            'border-b border-slate-100 bg-gradient-to-l from-slate-50 to-white dark:border-slate-700 dark:from-slate-800 dark:to-slate-800',
+                            classNames?.header,
+                        )}
+                    >
+                        <CardTitle
+                            className={cn(
+                                'flex items-center gap-3 text-slate-800 dark:text-slate-100',
+                                classNames?.detailsTitle,
+                            )}
+                        >
+                            <span className={cn(classNames?.detailsIconWrapper)}>
+                                <Database
+                                    className={cn(
+                                        'h-6 w-6 text-green-600 dark:text-green-400',
+                                        classNames?.detailsIcon,
+                                    )}
+                                />
+                            </span>
                             تفاصيل القوة
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="p-6">
                         {actualPresent && (
                             <div
-                                className="group/active mb-4 flex cursor-pointer items-center justify-between rounded-2xl border-r-4 border-green-500 bg-gradient-to-l from-green-50 to-white p-4 shadow-sm transition-all hover:shadow-md dark:from-green-900/20 dark:to-slate-800"
+                                className={cn(
+                                    'group/active mb-4 flex cursor-pointer items-center justify-between rounded-2xl border-r-4 border-green-500 bg-gradient-to-l from-green-50 to-white p-4 shadow-sm transition-all hover:shadow-md dark:from-green-900/20 dark:to-slate-800',
+                                    classNames?.actualPresentCard,
+                                )}
                                 onClick={() =>
                                     handleCategoryClick(
                                         actualPresent.category,
@@ -290,8 +437,18 @@ export function DashboardPersonnelStatistics({
                                 }
                             >
                                 <div className="flex items-center gap-4">
-                                    <div className="rounded-full bg-green-100 p-3 text-green-600 transition-transform group-hover/active:scale-110 dark:bg-green-900/30 dark:text-green-400">
-                                        <ShieldCheck className="h-8 w-8" />
+                                    <div
+                                        className={cn(
+                                            'rounded-full bg-green-100 p-3 text-green-600 transition-transform group-hover/active:scale-110 dark:bg-green-900/30 dark:text-green-400',
+                                            classNames?.actualPresentIconWrapper,
+                                        )}
+                                    >
+                                        <ShieldCheck
+                                            className={cn(
+                                                'h-8 w-8',
+                                                classNames?.actualPresentIcon,
+                                            )}
+                                        />
                                     </div>
                                     <div>
                                         <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
@@ -303,10 +460,20 @@ export function DashboardPersonnelStatistics({
                                     </div>
                                 </div>
                                 <div className="flex flex-col items-end">
-                                    <span className="text-3xl leading-none font-black text-green-600 dark:text-green-400">
+                                    <span
+                                        className={cn(
+                                            'text-3xl leading-none font-black text-green-600 dark:text-green-400',
+                                            classNames?.actualPresentValue,
+                                        )}
+                                    >
                                         {toArabicNumerals(actualPresent.value)}
                                     </span>
-                                    <span className="mt-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-600/80 dark:bg-green-900/30 dark:text-green-400">
+                                    <span
+                                        className={cn(
+                                            'mt-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-bold text-green-600/80 dark:bg-green-900/30 dark:text-green-400',
+                                            classNames?.actualPresentBadge,
+                                        )}
+                                    >
                                         {toArabicNumerals(
                                             formatPercentage(
                                                 actualPresent.value,
@@ -318,10 +485,25 @@ export function DashboardPersonnelStatistics({
                             </div>
                         )}
 
-                        <div className="group/outside mb-6 flex items-center justify-between rounded-2xl border-r-4 border-cyan-500 bg-gradient-to-l from-cyan-50 to-white p-4 shadow-sm transition-all hover:shadow-md dark:from-cyan-900/20 dark:to-slate-800">
+                        <div
+                            className={cn(
+                                'group/outside mb-6 flex items-center justify-between rounded-2xl border-r-4 border-cyan-500 bg-gradient-to-l from-cyan-50 to-white p-4 shadow-sm transition-all hover:shadow-md dark:from-cyan-900/20 dark:to-slate-800',
+                                classNames?.outsideCard,
+                            )}
+                        >
                             <div className="flex items-center gap-4">
-                                <div className="rounded-full bg-cyan-100 p-3 text-cyan-600 transition-transform group-hover/outside:scale-110 dark:bg-cyan-900/30 dark:text-cyan-400">
-                                    <LogOut className="h-8 w-8" />
+                                <div
+                                    className={cn(
+                                        'rounded-full bg-cyan-100 p-3 text-cyan-600 transition-transform group-hover/outside:scale-110 dark:bg-cyan-900/30 dark:text-cyan-400',
+                                        classNames?.outsideIconWrapper,
+                                    )}
+                                >
+                                    <LogOut
+                                        className={cn(
+                                            'h-8 w-8',
+                                            classNames?.outsideIcon,
+                                        )}
+                                    />
                                 </div>
                                 <div>
                                     <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
@@ -333,10 +515,20 @@ export function DashboardPersonnelStatistics({
                                 </div>
                             </div>
                             <div className="flex flex-col items-end">
-                                <span className="text-3xl leading-none font-black text-cyan-600 dark:text-cyan-400">
+                                <span
+                                    className={cn(
+                                        'text-3xl leading-none font-black text-cyan-600 dark:text-cyan-400',
+                                        classNames?.outsideValue,
+                                    )}
+                                >
                                     {toArabicNumerals(totalOutside)}
                                 </span>
-                                <span className="mt-1 rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-bold text-cyan-600/80 dark:bg-cyan-900/30 dark:text-cyan-400">
+                                <span
+                                    className={cn(
+                                        'mt-1 rounded-full bg-cyan-100 px-2 py-0.5 text-xs font-bold text-cyan-600/80 dark:bg-cyan-900/30 dark:text-cyan-400',
+                                        classNames?.outsideBadge,
+                                    )}
+                                >
                                     {toArabicNumerals(
                                         formatPercentage(totalOutside),
                                     )}
@@ -355,7 +547,11 @@ export function DashboardPersonnelStatistics({
                                             item.label,
                                         )
                                     }
-                                    className="group/item flex cursor-pointer flex-col items-center justify-center rounded-xl border border-slate-100 bg-slate-50/50 p-3 transition-all hover:scale-[1.02] hover:bg-white hover:shadow-lg dark:border-slate-700 dark:bg-slate-800/50 dark:hover:bg-slate-700"
+                                    className={cn(
+                                        'group/item flex cursor-pointer flex-col items-center justify-center rounded-xl border border-slate-100 bg-slate-50/50 p-3 transition-all hover:scale-[1.02] hover:bg-white hover:shadow-lg dark:border-slate-700 dark:bg-slate-800/50 dark:hover:bg-slate-700',
+                                        classNames?.statisticCard,
+                                    )}
+                                    style={getStatisticCardStyle(item.color)}
                                 >
                                     <div className="mb-2 flex w-full items-center justify-center gap-2">
                                         <div
@@ -364,15 +560,39 @@ export function DashboardPersonnelStatistics({
                                                 backgroundColor: item.color,
                                             }}
                                         />
-                                        <span className="max-w-[80%] truncate text-[11px] font-bold text-slate-600 sm:text-xs dark:text-slate-300">
+                                        <span
+                                            className={cn(
+                                                'max-w-[80%] truncate text-[11px] font-bold text-slate-600 sm:text-xs dark:text-slate-300',
+                                                classNames?.statisticLabel,
+                                            )}
+                                            style={getStatisticLabelStyle(
+                                                item.color,
+                                            )}
+                                        >
                                             {item.label}
                                         </span>
                                     </div>
                                     <div className="flex flex-col items-center">
-                                        <span className="mb-1 text-xl leading-none font-black text-slate-700 sm:text-2xl dark:text-slate-200">
+                                        <span
+                                            className={cn(
+                                                'mb-1 text-xl leading-none font-black text-slate-700 sm:text-2xl dark:text-slate-200',
+                                                classNames?.statisticValue,
+                                            )}
+                                            style={getStatisticValueStyle(
+                                                item.color,
+                                            )}
+                                        >
                                             {toArabicNumerals(item.value)}
                                         </span>
-                                        <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                                        <span
+                                            className={cn(
+                                                'text-[10px] font-medium text-slate-400 dark:text-slate-500',
+                                                classNames?.statisticPercentage,
+                                            )}
+                                            style={getStatisticPercentageStyle(
+                                                item.color,
+                                            )}
+                                        >
                                             {toArabicNumerals(
                                                 formatPercentage(item.value),
                                             )}

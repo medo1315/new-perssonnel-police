@@ -423,6 +423,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('api/ledgers/{id}/entries', 'getEntries')->name('ledgers.entries.index');
         Route::get('api/ledgers/{id}/definition', 'getDefinition')->name('ledgers.definition');
         Route::get('api/ledgers/{id}/entries/{entryId}', 'getEntry')->name('ledgers.entries.show');
+        Route::get('api/ledgers/{id}/entries/{entryId}/attachments/{fieldKey}', 'viewEntryAttachment')->name('ledgers.entries.attachment');
         
         // Add ledger entries
         Route::post('api/ledgers/{id}/entries', 'storeEntry')->name('ledgers.entries.store')->middleware('permission:add-ledger-entries');

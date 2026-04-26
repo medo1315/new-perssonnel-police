@@ -6,11 +6,11 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Save, Info, X } from 'lucide-react';
+import { Save, Info, Paperclip, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
 import axios from 'axios';
 import MyAsyncSelect from '@/components/ui/myComponent/myAsyncSelect';
-import type { LedgerDefinition, LedgerEntry, LedgerField, Personnel } from '../../../../types';
+import type { LedgerAttachment, LedgerDefinition, LedgerEntry, LedgerField, Personnel } from '../../../../types';
 import { toArabicNumerals, fromArabicNumerals, formatDateForInput } from '@/lib/utils';
 import { ReactSelect } from '@/components/ui/react-select-wrapper';
 import AsyncSelect from 'react-select/async';
@@ -35,6 +35,36 @@ const PERSONNEL_AUTOFILL_FIELDS = new Set([
 
 const FIELD_LAYOUT_OVERRIDES: Record<string, string> = {
   serialNumber: 'xl:col-span-1',
+};
+
+const isFileValue = (value: unknown): value is File =>
+  typeof File !== 'undefined' && value instanceof File;
+
+const isLedgerAttachment = (value: unknown): value is LedgerAttachment =>
+  Boolean(
+    value &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    'path' in value &&
+    'original_name' in value,
+  );
+
+const appendFormDataValue = (formData: FormData, key: string, value: unknown) => {
+  if (value === undefined || value === null) {
+    return;
+  }
+
+  if (isFileValue(value)) {
+    formData.append(key, value);
+    return;
+  }
+
+  if (Array.isArray(value) || (typeof value === 'object' && value !== null)) {
+    formData.append(key, JSON.stringify(value));
+    return;
+  }
+
+  formData.append(key, String(value));
 };
 
 interface LedgerRegisterDialogProps {
@@ -99,7 +129,7 @@ export function LedgerRegisterDialog({
       targetLedger?.fields?.forEach((field: LedgerField) => {
         if (field.key === 'serialNumber') {
           defaults[field.key] = String(nextSerialNumber);
-        } else if (field.type === 'multi-select') {
+        } else if (field.type === 'multi-select' || field.type === 'personnel-multi-select') {
           defaults[field.key] = [];
         } else {
           defaults[field.key] = '';
@@ -232,6 +262,12 @@ export function LedgerRegisterDialog({
 
         if (field.type === 'multi-select' || field.type === 'personnel-multi-select') {
           acc[field.key] = Array.isArray(rawValue) ? rawValue : [];
+        } else if (field.type === 'attachment') {
+          if (isFileValue(rawValue)) {
+            acc[field.key] = rawValue;
+          } else if (!isEditing && isLedgerAttachment(rawValue)) {
+            acc[field.key] = rawValue;
+          }
         } else {
           // Convert to string and trim - handle numbers and other types
           const stringValue = rawValue !== undefined && rawValue !== null ? String(rawValue) : '';
@@ -256,6 +292,62 @@ export function LedgerRegisterDialog({
           remindAt: enableReminder ? `${remindAt}T${remindTime}:00` : null,
           frequency: enableReminder ? frequency : null,
         };
+
+        const hasFileAttachment = Object.values(submitData).some((value) => isFileValue(value));
+
+        if (hasFileAttachment) {
+          const formData = new FormData();
+
+          Object.entries(submitData).forEach(([key, value]) => {
+            appendFormDataValue(formData, key, value);
+          });
+
+          if (isEditing && entryId) {
+            formData.append('_method', 'PUT');
+            const response = await axios.post(
+              `/api/ledgers/${ledger.id}/entries/${entryId}`,
+              formData,
+              {
+                headers: {
+                  'Content-Type': 'multipart/form-data',
+                },
+              },
+            );
+
+            if (response.data?.success) {
+              toast.success(response.data?.message || 'تم تحديث القيد بنجاح');
+              onRefresh?.();
+              onClose();
+            } else {
+              toast.error(response.data?.message || 'فشل تحديث القيد');
+              console.error('Update error:', response.data);
+            }
+          } else {
+            const response = await axios.post(
+              `/api/ledgers/${ledger.id}/entries`,
+              formData,
+              {
+                headers: {
+                  'Content-Type': 'multipart/form-data',
+                },
+              },
+            );
+
+            if (response.data?.success) {
+              toast.success(response.data?.message || 'تم حفظ القيد في الدفتر بنجاح');
+              setNextSerialNumber((prev: number) => prev + 1);
+              setFormValues(prepareDefaultFormValues(ledger));
+              setSelectedPersonnelId(null);
+              onRefresh?.();
+              onClose();
+            } else {
+              toast.error(response.data?.message || 'فشل حفظ القيد');
+              console.error('Create error:', response.data);
+            }
+          }
+
+          return;
+        }
 
         if (isEditing && entryId) {
           // Update existing entry
@@ -870,6 +962,72 @@ export function LedgerRegisterDialog({
                 menu: (base) => ({ ...base, textAlign: 'right', zIndex: 99999 }),
               }}
             />
+          </div>
+        );
+      case 'attachment':
+        const attachment = isLedgerAttachment(rawValue) ? rawValue : null;
+        const selectedFile = isFileValue(rawValue) ? rawValue : null;
+        const attachmentUrl = attachment
+          ? `/api/ledgers/${ledger.id}/entries/${entry?.id ?? entryIndex}/attachments/${field.key}`
+          : null;
+
+        return (
+          <div key={field.key} className={`space-y-3 w-full ${wrapperClass}`}>
+            <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
+              {requiredMark}
+              {field.label}
+            </Label>
+
+            {(attachment || selectedFile) && (
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm">
+                <div className="flex min-w-0 items-center gap-2 text-amber-900">
+                  <Paperclip className="h-4 w-4 flex-shrink-0" />
+                  <span className="truncate font-medium">
+                    {selectedFile?.name ?? attachment?.original_name}
+                  </span>
+                </div>
+
+                {attachmentUrl && attachment && (
+                  <a
+                    href={attachmentUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100"
+                  >
+                    عرض المرفق
+                  </a>
+                )}
+              </div>
+            )}
+
+            {!isViewMode && (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
+                <Label
+                  htmlFor={`ledger-field-${field.key}`}
+                  className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
+                >
+                  <Upload className="h-4 w-4" />
+                  {attachment || selectedFile ? 'استبدال المرفق' : 'رفع مرفق'}
+                </Label>
+                <Input
+                  id={`ledger-field-${field.key}`}
+                  type="file"
+                  className="hidden"
+                  required={field.required && !attachment && !selectedFile}
+                  disabled={inputDisabled}
+                  onChange={(event) => {
+                    const nextFile = event.target.files?.[0] ?? '';
+                    setFormValues((previous) => ({
+                      ...previous,
+                      [field.key]: nextFile,
+                    }));
+                  }}
+                />
+                <p className="mt-2 text-xs text-slate-500">
+                  يمكنك رفع ملف واحد لهذا القيد، وسيظهر لاحقًا داخل الجدول كزر عرض.
+                </p>
+              </div>
+            )}
           </div>
         );
       default:

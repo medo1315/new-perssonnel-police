@@ -99,7 +99,7 @@ export interface LedgerField {
     ledger_id: string;
     key: string;
     label: string;
-    type: 'text' | 'number' | 'date' | 'datetime' | 'textarea' | 'select' | 'searchable-select' | 'multi-select' | 'personnel-multi-select' | 'boolean' | 'currency' | 'default-sub-departments-select' | 'icon' | 'checkbox';
+    type: 'text' | 'number' | 'date' | 'datetime' | 'textarea' | 'select' | 'searchable-select' | 'multi-select' | 'personnel-multi-select' | 'boolean' | 'currency' | 'default-sub-departments-select' | 'icon' | 'checkbox' | 'attachment';
     sort_order: number;
     required: boolean;
     placeholder?: string;
@@ -107,6 +107,15 @@ export interface LedgerField {
     meta?: Record<string, any>;
     created_at?: string;
     updated_at?: string;
+}
+
+export interface LedgerAttachment {
+    path: string;
+    original_name: string;
+    stored_name?: string;
+    mime_type?: string;
+    size?: number;
+    uploaded_at?: string;
 }
 
 export interface LedgerDefinition {

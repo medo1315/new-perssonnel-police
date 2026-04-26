@@ -1,4 +1,7 @@
-import { DashboardPersonnelStatistics } from '@/components/DashboardPersonnelStatistics';
+import {
+    DashboardPersonnelStatistics,
+    type DashboardPersonnelStatisticsClassNames,
+} from '@/components/DashboardPersonnelStatistics';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { Card, CardContent } from '@/components/ui/card';
 import {
@@ -262,6 +265,49 @@ const premiumGoldCardTheme = {
     iconColor: 'text-[#7A5412]',
     borderColor: 'border-[#E7C979]/90',
 } as const;
+
+const dashboardStatisticsClassNames = {
+    chartCard:
+        'overflow-hidden rounded-[28px] border border-emerald-200/80 bg-[radial-gradient(circle_at_top,rgba(34,197,94,0.10),rgba(255,255,255,0.98)_58%)] shadow-[0_18px_45px_-32px_rgba(16,185,129,0.28)]',
+    detailsCard:
+        'overflow-hidden rounded-[28px] border border-cyan-200/80 bg-[radial-gradient(circle_at_top,rgba(6,182,212,0.08),rgba(255,255,255,0.98)_58%)] shadow-[0_18px_45px_-32px_rgba(6,182,212,0.22)]',
+    header: 'border-b border-slate-200/80 bg-[linear-gradient(135deg,rgba(236,253,245,0.96)_0%,rgba(239,246,255,0.92)_52%,rgba(255,255,255,0.96)_100%)]',
+    chartTitle: 'text-slate-900',
+    detailsTitle: 'text-slate-900',
+    chartIconWrapper:
+        'rounded-xl bg-emerald-100/90 p-2 ring-1 ring-emerald-200 shadow-sm',
+    detailsIconWrapper:
+        'rounded-xl bg-cyan-100/90 p-2 ring-1 ring-cyan-200 shadow-sm',
+    chartIcon: 'text-emerald-600',
+    detailsIcon: 'text-cyan-600',
+    printButton:
+        'border-emerald-200 bg-white/80 text-emerald-700 hover:bg-emerald-50',
+    donutTrack: 'stroke-slate-200 dark:stroke-slate-700',
+    totalLabel: 'text-emerald-700',
+    totalValue: 'text-emerald-600',
+    totalUnit: 'text-slate-500',
+    actualPresentCard:
+        'border-green-300 bg-[linear-gradient(135deg,rgba(240,253,244,0.98)_0%,rgba(255,255,255,0.98)_100%)]',
+    actualPresentIconWrapper:
+        'bg-green-100 text-green-600 ring-1 ring-green-200 dark:bg-green-900/30',
+    actualPresentIcon: 'text-green-600 dark:text-green-400',
+    actualPresentValue: 'text-green-600 dark:text-green-400',
+    actualPresentBadge:
+        'border border-green-200 bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+    outsideCard:
+        'border-cyan-300 bg-[linear-gradient(135deg,rgba(236,254,255,0.98)_0%,rgba(255,255,255,0.98)_100%)]',
+    outsideIconWrapper:
+        'bg-cyan-100 text-cyan-600 ring-1 ring-cyan-200 dark:bg-cyan-900/30',
+    outsideIcon: 'text-cyan-600 dark:text-cyan-400',
+    outsideValue: 'text-cyan-600 dark:text-cyan-400',
+    outsideBadge:
+        'border border-cyan-200 bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400',
+    statisticCard:
+        'border-slate-200 bg-white/92 hover:border-slate-300 hover:bg-white',
+    statisticLabel: 'text-slate-700 dark:text-slate-200',
+    statisticValue: 'text-slate-900 dark:text-white',
+    statisticPercentage: 'text-slate-500 dark:text-slate-400',
+} satisfies DashboardPersonnelStatisticsClassNames;
 
 const premiumGoldPopupBorderClass =
     'border-[#E7C979]/70 hover:border-[#D4A63B]/80';
@@ -1644,6 +1690,13 @@ export default function DashboardTest() {
             sessionStorage.getItem('dashboard_isGeneralSectionExpanded') ===
             'true',
     );
+    const [isStatisticsSectionExpanded, setIsStatisticsSectionExpanded] =
+        useState(
+            () =>
+                sessionStorage.getItem(
+                    'dashboard_isStatisticsSectionExpanded',
+                ) === 'true',
+        );
 
     useEffect(() => {
         sessionStorage.setItem(
@@ -1682,6 +1735,10 @@ export default function DashboardTest() {
             'dashboard_isGeneralSectionExpanded',
             isGeneralSectionExpanded.toString(),
         );
+        sessionStorage.setItem(
+            'dashboard_isStatisticsSectionExpanded',
+            isStatisticsSectionExpanded.toString(),
+        );
     }, [
         expandedGroups,
         isSpecializedSectionExpanded,
@@ -1692,6 +1749,7 @@ export default function DashboardTest() {
         isDeviantsSectionExpanded,
         isAppointmentEvaluationsSectionExpanded,
         isGeneralSectionExpanded,
+        isStatisticsSectionExpanded,
     ]);
 
     const filteredGroups = navigationGroups.filter((g) => g.key === 'main');
@@ -1917,6 +1975,19 @@ export default function DashboardTest() {
             statLabel: null,
             isDialog: true,
         },
+        {
+            title: 'إحصائيات القوة',
+            description: 'عرض التوزيع البياني وتفاصيل القوة داخل نافذة كاملة.',
+            icon: TrendingUp,
+            route: 'statistics.dialog',
+            iconBg: 'bg-[linear-gradient(135deg,#DCFCE7_0%,#A7F3D0_48%,#BAE6FD_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,0.72),0_10px_24px_-16px_rgba(16,185,129,0.45)]',
+            iconColor: 'text-emerald-700',
+            borderColor: 'border-emerald-200/90',
+            statValue: null,
+            statLabel: null,
+            previewLabels: ['التوزيع البياني', 'الموجود فعلي', 'إجمالي الخارج'],
+            isDialog: true,
+        },
     ];
 
     const visibleQuickSummaryCards = quickSummaryCards.filter((card) => {
@@ -1930,6 +2001,7 @@ export default function DashboardTest() {
             return appointmentEvaluationsShortcutGroups.length > 0;
         if (card.route === 'general.dialog')
             return generalPopupGroups.length > 0;
+        if (card.route === 'statistics.dialog') return Boolean(statistics);
 
         return hasCompatibleDashboardPermission(card, canAny);
     });
@@ -2209,9 +2281,7 @@ export default function DashboardTest() {
                     </div>
                 </CardContent>
 
-                {statistics && (
-                    <DashboardPersonnelStatistics statistics={statistics} />
-                )}
+
 
                 {!hasAnyDashboardSections ? (
                     <Card className="mx-auto max-w-3xl gap-0 rounded-[32px] border-2 border-dashed border-slate-300/80 bg-white/90 shadow-[0_24px_70px_-40px_rgba(15,23,42,0.35)]">
@@ -2825,6 +2895,58 @@ export default function DashboardTest() {
                                             </div>
                                         </button>
                                     );
+
+                                    if (
+                                        card.isDialog &&
+                                        card.route === 'statistics.dialog' &&
+                                        statistics
+                                    ) {
+                                        return (
+                                            <Dialog
+                                                key={`quick-card-dialog-statistics-${idx}`}
+                                                open={isStatisticsSectionExpanded}
+                                                onOpenChange={
+                                                    setIsStatisticsSectionExpanded
+                                                }
+                                            >
+                                                <DialogTrigger asChild>
+                                                    {cardElement}
+                                                </DialogTrigger>
+                                                <DialogContent
+                                                    className="max-h-[95vh] !max-w-[1800px] overflow-y-auto"
+                                                    style={{
+                                                        maxWidth: '1800px',
+                                                        width: '98vw',
+                                                    }}
+                                                    dir="rtl"
+                                                >
+                                                    <DialogHeader>
+                                                        <DialogTitle className="mb-2 flex items-center gap-3 text-2xl font-black text-slate-900">
+                                                            <div
+                                                                className={`rounded-2xl p-2.5 ${premiumGoldCardTheme.iconBg}`}
+                                                            >
+                                                                <TrendingUp
+                                                                    className={`h-6 w-6 ${premiumGoldCardTheme.iconColor}`}
+                                                                />
+                                                            </div>
+                                                            {card.title}
+                                                        </DialogTitle>
+                                                    </DialogHeader>
+                                                    <div className="mt-4 pb-4">
+                                                        <DashboardPersonnelStatistics
+                                                            statistics={
+                                                                statistics
+                                                            }
+                                                            classNames={
+                                                                dashboardStatisticsClassNames
+                                                            }
+                                                            useStatisticAccentColors
+                                                        />
+                                                    </div>
+                                                </DialogContent>
+                                            </Dialog>
+                                        );
+                                    }
 
                                     if (
                                         card.isDialog &&

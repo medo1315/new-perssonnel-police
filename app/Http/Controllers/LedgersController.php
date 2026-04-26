@@ -14,6 +14,9 @@ use Inertia\Inertia;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Str;
 use App\Events\LedgerEntryCreated;
 use App\Events\LedgerEntryUpdated;
 use App\Events\LedgerEntryDeleted;
@@ -247,6 +250,7 @@ class LedgersController extends Controller
                             'number', 'currency', 'float', 'integer' => 'value_number',
                             'date' => 'value_date',
                             'boolean' => 'value_boolean',
+                            'attachment' => 'value_json',
                             default => 'value_string',
                         };
 
@@ -428,7 +432,7 @@ class LedgersController extends Controller
                     'number', 'currency', 'float', 'integer' => 'value_number',
                     'date' => 'value_date',
                     'boolean' => 'value_boolean',
-                    'json', 'multi-select', 'personnel-multi-select' => 'value_json',
+                    'json', 'multi-select', 'personnel-multi-select', 'attachment' => 'value_json',
                     default => 'value_string',
                 };
                 $query->selectRaw("(SELECT {$column} FROM ledger_entry_values WHERE entry_id = ledger_entries.id AND field_id = {$field->id} LIMIT 1) as `f_{$field->key}`");
@@ -623,6 +627,7 @@ class LedgersController extends Controller
                             'number', 'currency', 'float', 'integer' => 'value_number',
                             'date' => 'value_date',
                             'boolean' => 'value_boolean',
+                            'attachment' => 'value_json',
                             default => 'value_string',
                         };
 
@@ -709,7 +714,7 @@ class LedgersController extends Controller
                     $alias = "f_{$field->key}";
                     $val = $entry->{$alias};
                     
-                    if (in_array($field->type, ['multi-select', 'personnel-multi-select'])) {
+                    if (in_array($field->type, ['multi-select', 'personnel-multi-select', 'attachment'])) {
                         return is_string($val) ? json_decode($val, true) : $val;
                     }
                     if ($field->type === 'select' && $field->options && is_array($field->options)) {
@@ -865,9 +870,116 @@ class LedgersController extends Controller
             case 'multi-select':
             case 'personnel-multi-select':
                 return $value->value_json ? $value->value_json : ($value->value_string ?: '');
+            case 'attachment':
+                return $value->value_json ?: ($value->value_string ?: null);
             default:
                 return $value->value_string;
         }
+    }
+
+    private function normalizeLedgerEntryRequestData(Request $request, LedgerDefinition $ledger): array
+    {
+        $data = array_merge($request->all(), $request->allFiles());
+
+        foreach ($ledger->fields as $field) {
+            if (!array_key_exists($field->key, $data)) {
+                continue;
+            }
+
+            $value = $data[$field->key];
+
+            if ($value instanceof UploadedFile) {
+                continue;
+            }
+
+            if (in_array($field->type, ['multi-select', 'personnel-multi-select', 'attachment'], true) && is_string($value)) {
+                $trimmedValue = trim($value);
+
+                if ($trimmedValue === '') {
+                    $data[$field->key] = in_array($field->type, ['multi-select', 'personnel-multi-select'], true)
+                        ? []
+                        : '';
+                    continue;
+                }
+
+                $decodedValue = json_decode($trimmedValue, true);
+                if (json_last_error() === JSON_ERROR_NONE) {
+                    $data[$field->key] = $decodedValue;
+                }
+            }
+        }
+
+        return $data;
+    }
+
+    private function storeLedgerAttachment(UploadedFile $file, string $ledgerId, int $entryId, string $fieldKey): array
+    {
+        $originalName = $file->getClientOriginalName();
+        $extension = $file->getClientOriginalExtension();
+        $baseName = pathinfo($originalName, PATHINFO_FILENAME);
+        $safeBaseName = Str::slug($baseName);
+        $finalName = ($safeBaseName !== '' ? $safeBaseName : 'attachment')
+            . '-'
+            . Str::uuid()->toString()
+            . ($extension ? ".{$extension}" : '');
+
+        $path = $file->storeAs(
+            "ledger-attachments/{$ledgerId}/{$entryId}/{$fieldKey}",
+            $finalName,
+            'local',
+        );
+
+        return [
+            'path' => $path,
+            'original_name' => $originalName,
+            'stored_name' => $finalName,
+            'mime_type' => $file->getClientMimeType(),
+            'size' => $file->getSize(),
+            'uploaded_at' => now()->toIso8601String(),
+        ];
+    }
+
+    private function deleteStoredLedgerAttachment(?LedgerEntryValue $entryValue): void
+    {
+        if (!$entryValue || !is_array($entryValue->value_json)) {
+            return;
+        }
+
+        $storagePath = $entryValue->value_json['path'] ?? null;
+        if ($storagePath && Storage::disk('local')->exists($storagePath)) {
+            Storage::disk('local')->delete($storagePath);
+        }
+    }
+
+    public function viewEntryAttachment($id, $entryId, $fieldKey)
+    {
+        $this->authorizeDashboardLedgerReadAccess((string) $id);
+
+        $ledger = LedgerDefinition::with('fields')->findOrFail($id);
+        $field = $ledger->fields->firstWhere('key', $fieldKey);
+
+        abort_unless($field && $field->type === 'attachment', 404);
+
+        $entry = LedgerEntry::where('ledger_id', $id)
+            ->where('id', $entryId)
+            ->firstOrFail();
+
+        $entryValue = LedgerEntryValue::where('entry_id', $entry->id)
+            ->where('field_id', $field->id)
+            ->firstOrFail();
+
+        $metadata = $entryValue->value_json;
+        $storagePath = is_array($metadata) ? ($metadata['path'] ?? null) : null;
+
+        abort_unless($storagePath && Storage::disk('local')->exists($storagePath), 404);
+
+        $fileName = $metadata['original_name'] ?? basename($storagePath);
+        $mimeType = $metadata['mime_type'] ?? 'application/octet-stream';
+
+        return response()->file(Storage::disk('local')->path($storagePath), [
+            'Content-Type' => $mimeType,
+            'Content-Disposition' => 'inline; filename="' . addslashes($fileName) . '"',
+        ]);
     }
 
     private function normalizeSecretReportYear($year): ?string
@@ -1158,7 +1270,7 @@ class LedgersController extends Controller
     {
         try {
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
-            $data = $request->all();
+            $data = $this->normalizeLedgerEntryRequestData($request, $ledger);
             if ($id == 'secret-reports-ledger') {
                 $resolvedPersonId = $this->resolveSecretReportPersonId($data);
                 if ($resolvedPersonId !== null) {
@@ -1273,8 +1385,20 @@ class LedgersController extends Controller
                             $entryValue['value_boolean'] = ($value !== null && $value !== '') ? filter_var($value, FILTER_VALIDATE_BOOLEAN) : null;
                             break;
                         case 'multi-select':
+                        case 'personnel-multi-select':
                             if (is_array($value)) {
                                 $entryValue['value_json'] = $value;
+                            } else {
+                                $entryValue['value_string'] = $value ?? '';
+                            }
+                            break;
+                        case 'attachment':
+                            if ($value instanceof UploadedFile) {
+                                $entryValue['value_json'] = $this->storeLedgerAttachment($value, $id, $entry->id, $key);
+                            } elseif (is_array($value) && !empty($value['path'])) {
+                                $entryValue['value_json'] = $value;
+                            } elseif ($value === null || $value === '') {
+                                continue 2;
                             } else {
                                 $entryValue['value_string'] = $value ?? '';
                             }
@@ -1338,7 +1462,7 @@ class LedgersController extends Controller
                 ], 404);
             }
 
-            $data = $request->all();
+            $data = $this->normalizeLedgerEntryRequestData($request, $ledger);
 
             if ($id === 'secret-reports-ledger') {
                 $resolvedPersonId = $this->resolveSecretReportPersonId($data, $entry);
@@ -1501,6 +1625,11 @@ class LedgersController extends Controller
                 }
             }
 
+            $existingValuesByFieldId = LedgerEntryValue::where('entry_id', $entry->id)
+                ->whereIn('field_id', $fieldIdsToUpdate)
+                ->get()
+                ->keyBy('field_id');
+
             if (!empty($fieldIdsToUpdate)) {
                 LedgerEntryValue::where('entry_id', $entry->id)
                     ->whereIn('field_id', $fieldIdsToUpdate)
@@ -1510,6 +1639,7 @@ class LedgersController extends Controller
             foreach ($data as $key => $value) {
                 if ($key !== 'serialNumber' && $key !== 'entryId' && $key !== 'createdAt' && isset($fieldMap[$key])) {
                     $field = $fieldMap[$key];
+                    $existingValue = $existingValuesByFieldId->get($field['id']);
                     $entryValue = [
                         'entry_id' => $entry->id,
                         'field_id' => $field['id'],
@@ -1530,6 +1660,19 @@ class LedgersController extends Controller
                         case 'personnel-multi-select':
                             if (is_array($value)) {
                                 $entryValue['value_json'] = $value;
+                            } else {
+                                $entryValue['value_string'] = $value ?? '';
+                            }
+                            break;
+                        case 'attachment':
+                            if ($value instanceof UploadedFile) {
+                                $entryValue['value_json'] = $this->storeLedgerAttachment($value, $id, $entry->id, $key);
+                                $this->deleteStoredLedgerAttachment($existingValue);
+                            } elseif (is_array($value) && !empty($value['path'])) {
+                                $entryValue['value_json'] = $value;
+                            } elseif ($value === null || $value === '') {
+                                $this->deleteStoredLedgerAttachment($existingValue);
+                                continue 2;
                             } else {
                                 $entryValue['value_string'] = $value ?? '';
                             }

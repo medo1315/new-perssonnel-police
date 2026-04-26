@@ -1,7 +1,34 @@
-import type { LedgerField, LedgerDefinition, LedgerEntry } from '../types';
+import type { LedgerAttachment, LedgerField, LedgerDefinition, LedgerEntry } from '../types';
 import { toArabicNumerals, formatDateArabic, formatDateTimeArabic } from '../lib/utils';
 import type { CustomColumn } from '../components/ui/data-table';
 import { route } from 'ziggy-js';
+
+const escapeHtml = (value: unknown): string =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const normalizeAttachmentValue = (value: unknown): LedgerAttachment | null => {
+  if (!value) return null;
+
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return normalizeAttachmentValue(parsed);
+    } catch {
+      return null;
+    }
+  }
+
+  if (typeof value === 'object' && !Array.isArray(value) && 'path' in value && 'original_name' in value) {
+    return value as LedgerAttachment;
+  }
+
+  return null;
+};
 
 /**
  * Sorts ledger fields by sort_order
@@ -191,6 +218,33 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
           </button>`;
         }
         return '-';
+      };
+    }
+
+    if (field.type === 'attachment') {
+      column.render = (_data: any, _type: any, row: any) => {
+        const attachment = normalizeAttachmentValue(row[field.key]);
+        if (!attachment?.path || !row.id) {
+          return '<span class="text-slate-300">–</span>';
+        }
+
+        const fileName = escapeHtml(attachment.original_name || 'عرض المرفق');
+        const attachmentUrl = `/api/ledgers/${encodeURIComponent(String(ledger.id))}/entries/${encodeURIComponent(String(row.id))}/attachments/${encodeURIComponent(field.key)}`;
+
+        return `
+          <a
+            href="${attachmentUrl}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition-colors shadow-sm"
+            title="${fileName}"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M13.234 20.252 21 12.3"/><path d="m16 6-8.414 8.414a2 2 0 0 0 2.828 2.828L19 8.656a4 4 0 0 0-5.656-5.656L4.93 11.414a6 6 0 1 0 8.485 8.485L20 13"/>
+            </svg>
+            <span class="max-w-[160px] truncate text-xs font-bold">${fileName}</span>
+          </a>
+        `;
       };
     }
 
@@ -413,6 +467,11 @@ export const generateCsvData = (
   return entries.map((entry) => {
     const row: Record<string, unknown> = {};
     sortedFields.forEach((field: LedgerField) => {
+      if (field.type === 'attachment') {
+        row[field.label] = normalizeAttachmentValue(entry[field.key])?.original_name || '';
+        return;
+      }
+
       row[field.label] = entry[field.key] || '';
     });
 

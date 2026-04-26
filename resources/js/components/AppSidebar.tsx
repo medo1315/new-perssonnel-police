@@ -12,7 +12,7 @@ import {
     SidebarMenuItem,
     SidebarTrigger,
 } from './ui/sidebar';
-import { ChevronDown, ChevronLeft, ClipboardList, LogOut, Shield } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ClipboardList, ExternalLink, LogOut, Shield } from 'lucide-react';
 import { Avatar, AvatarFallback } from './ui/avatar';
 import { Badge } from './ui/badge';
 import {
@@ -331,6 +331,47 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent className="px-3 py-1 group-data-[collapsible=icon]:px-1.5 group-data-[collapsible=icon]:py-3">
+                <div className="border-b border-slate-200/60 pb-2 pt-1 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:justify-center dark:border-slate-700">
+                    <SidebarMenu className="group-data-[collapsible=icon]:w-auto">
+                        <SidebarMenuItem>
+                            <TooltipProvider delayDuration={0}>
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <div className="w-full group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-auto">
+                                            {(() => {
+                                                const isGatewayActive = currentPage === '/dashboard/test';
+                                                return (
+                                                    <SidebarMenuButton
+                                                        onClick={() => router.visit('/dashboard/test')}
+                                                        isActive={isGatewayActive}
+                                                        id={isGatewayActive ? 'active-sidebar-item' : undefined}
+                                                        className="group h-11 w-full flex-row-reverse justify-end gap-3 rounded-xl font-medium transition-all duration-200 hover:bg-blue-50/80 hover:shadow-sm data-[active=true]:bg-gradient-to-l data-[active=true]:from-blue-600 data-[active=true]:to-blue-700 data-[active=true]:shadow-md data-[active=true]:shadow-blue-500/20 group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:w-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:p-2 dark:hover:bg-blue-900/20 dark:data-[active=true]:from-blue-500 dark:data-[active=true]:to-blue-600"
+                                                    >
+                                                        <span className={`flex-1 text-right text-[15px] font-semibold group-data-[collapsible=icon]:hidden ${isGatewayActive ? 'text-white' : 'text-slate-900 dark:text-slate-100'}`}>
+                                                            بوابة النظام
+                                                        </span>
+                                                        <div className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg transition-colors duration-200 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:bg-transparent ${isGatewayActive ? 'bg-white/20' : 'bg-slate-100 group-hover:bg-white dark:bg-slate-800 dark:group-hover:bg-slate-700'}`}>
+                                                            <ExternalLink
+                                                                className={`w-[15px] group-data-[collapsible=icon]:h-5 group-data-[collapsible=icon]:w-4 ${isGatewayActive ? 'text-white' : 'text-slate-700 dark:text-slate-300'}`}
+                                                                strokeWidth={2.2}
+                                                            />
+                                                        </div>
+                                                    </SidebarMenuButton>
+                                                );
+                                            })()}
+                                        </div>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                        side="left"
+                                        className="border-blue-700 bg-blue-600 font-medium text-white dark:border-blue-600 dark:bg-blue-500"
+                                    >
+                                        <p className="font-semibold">بوابة النظام</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
+                </div>
                 {visibleGroups.map(renderGroup)}
                 {renderEvaluationSummaryGroup()}
             </SidebarContent>

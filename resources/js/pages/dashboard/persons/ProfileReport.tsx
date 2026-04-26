@@ -189,7 +189,7 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
 
                     {/* Header */}
                     <div className="report-header">
-                        <h2 className="report-title">بيان حالة فرد / {person.name}</h2>
+                        <h2 className="report-title ">بيان حالة فرد / {person.name}</h2>
                         {person.is_weapons_banned && (
                             <div className="weapons-ban-badge">ممنوع من حمل السلاح</div>
                         )}
@@ -310,7 +310,7 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
                     margin-bottom: 10px;
                 }
                 .report-title {
-                    font-size: 16px;
+                    font-size: 20px;
                     font-weight: 900;
                     color: #111;
                     margin: 0 0 4px 0;
@@ -335,6 +335,7 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
                     display: flex;
                     flex-direction: column;
                     gap: 8px;
+                    margin-top: 2rem;
                 }
                 .section-block {
                     page-break-inside: avoid;
@@ -344,10 +345,11 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
                     display: flex;
                     align-items: center;
                     gap: 8px;
-                    margin-bottom: 4px;
+                    margin-bottom: 15px;
+                    margin-top: 1rem;
                 }
                 .section-title {
-                    font-size: 12px;
+                    font-size: 18px;
                     font-weight: 900;
                     color: #111;
                     white-space: nowrap;
@@ -368,7 +370,7 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
                 .fields-grid {
                     display: grid;
                     grid-template-columns: 1fr 1fr;
-                    gap: 1px 16px;
+                    gap: 8px 16px;
                     padding: 0 4px;
                 }
                 .field-row {
@@ -382,14 +384,14 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
                     grid-column: 1 / -1;
                 }
                 .field-label {
-                    font-size: 10px;
+                    font-size: 14px;
                     font-weight: 700;
                     color: #64748b;
                     white-space: nowrap;
                     flex-shrink: 0;
                 }
                 .field-value {
-                    font-size: 11px;
+                    font-size: 14px;
                     font-weight: 700;
                     color: #111;
                 }
@@ -403,7 +405,7 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
                     break-inside: avoid;
                 }
                 .footer-date {
-                    font-size: 11px;
+                    font-size: 14px;
                     font-weight: 700;
                     color: #64748b;
                     text-align: right;
@@ -414,7 +416,7 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
                     padding: 0 8px;
                 }
                 .footer-text {
-                    font-size: 12px;
+                    font-size: 14px;
                     text-align: center;
                     color: #64748b;
                     font-weight: 700;

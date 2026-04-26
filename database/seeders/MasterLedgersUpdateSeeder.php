@@ -17,6 +17,7 @@ class MasterLedgersUpdateSeeder extends Seeder
             DeleteComplaintsLedgerWorkUnitSeeder::class,
             DeleteDailyConditionsLedgerWorkUnitSeeder::class,
             DeleteOutgoingMailLedgerWorkUnitSeeder::class,
+            AddOutgoingMailLedgerAttachmentSeeder::class,
             DeleteSpecificLedgersSeeder::class,
             FixCandidateLedgersSeeder::class,
             FixMissionsAndTransfersLedgersSeeder::class,
