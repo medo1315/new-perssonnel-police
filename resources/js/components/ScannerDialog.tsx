@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
     Dialog,
     DialogContent,
@@ -47,35 +47,99 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
     const [mode, setMode] = useState<'select' | 'camera' | 'hardware' | 'bridge-missing'>('select');
     const [bridgeInstallReason, setBridgeInstallReason] = useState<BridgeInstallReason>('missing');
     const [stream, setStream] = useState<MediaStream | null>(null);
+    const [cameraReady, setCameraReady] = useState(false);
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const [capturedImage, setCapturedImage] = useState<string | null>(null);
 
     const startCamera = async () => {
         try {
-            const mediaStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
-            });
-            setStream(mediaStream);
-            if (videoRef.current) {
-                videoRef.current.srcObject = mediaStream;
+            if (!navigator.mediaDevices?.getUserMedia) {
+                toast.error('المتصفح لا يدعم تشغيل الكاميرا.');
+                return;
             }
+
+            setCapturedImage(null);
+            setCameraReady(false);
             setMode('camera');
+
+            let mediaStream: MediaStream;
+            try {
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+                    audio: false,
+                });
+            } catch (constraintError: any) {
+                if (!['OverconstrainedError', 'ConstraintNotSatisfiedError'].includes(constraintError?.name)) {
+                    throw constraintError;
+                }
+
+                mediaStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+            }
+
+            setStream(mediaStream);
         } catch (err) {
+            setMode('select');
+            setCameraReady(false);
             toast.error('تعذر الوصول إلى الكاميرا. يرجى التأكد من إعطاء الصلاحيات اللازمة.');
         }
     };
 
     const stopCamera = useCallback(() => {
+        const video = videoRef.current;
+        if (video) {
+            video.pause();
+            video.srcObject = null;
+        }
+
         if (stream) {
             stream.getTracks().forEach(track => track.stop());
             setStream(null);
         }
+        setCameraReady(false);
     }, [stream]);
+
+    useEffect(() => {
+        const video = videoRef.current;
+        if (mode !== 'camera' || !stream || !video) {
+            return;
+        }
+
+        let cancelled = false;
+        video.srcObject = stream;
+
+        const playVideo = async () => {
+            try {
+                await video.play();
+                if (!cancelled && video.readyState >= video.HAVE_CURRENT_DATA) {
+                    setCameraReady(true);
+                }
+            } catch (error) {
+                if (!cancelled) {
+                    setCameraReady(false);
+                    toast.error('تعذر عرض بث الكاميرا. حاول إغلاقها وفتحها مرة أخرى.');
+                }
+            }
+        };
+
+        playVideo();
+
+        return () => {
+            cancelled = true;
+            if (video.srcObject === stream) {
+                video.srcObject = null;
+            }
+        };
+    }, [mode, stream]);
 
     const capturePhoto = () => {
         if (videoRef.current && canvasRef.current) {
             const video = videoRef.current;
+            if (!cameraReady || video.videoWidth === 0 || video.videoHeight === 0) {
+                toast.error('انتظر حتى تظهر صورة الكاميرا أولاً.');
+                return;
+            }
+
             const canvas = canvasRef.current;
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
@@ -234,8 +298,8 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
             if (!val) reset();
             onOpenChange(val);
         }}>
-            <DialogContent className="sm:max-w-[480px] bg-white dark:bg-slate-900 border-0 shadow-2xl p-0 overflow-hidden" dir="rtl">
-                <DialogHeader className="p-6 pb-0">
+            <DialogContent className="!w-[calc(100vw-2rem)] !max-w-[760px] max-h-[92vh] bg-white dark:bg-slate-900 border-0 shadow-2xl p-0 overflow-hidden gap-0" dir="rtl">
+                <DialogHeader className="px-5 py-4 pb-2 sm:px-6">
                     <DialogTitle className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
                         <Scan className="w-5 h-5 text-blue-600" />
                         مركز المسح الضوئي
@@ -245,13 +309,13 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
                     </DialogDescription>
                 </DialogHeader>
 
-                <ScrollArea className="max-h-[85vh]">
-                    <div className="p-6 pt-4">
+                <ScrollArea className="max-h-[calc(92vh-72px)]">
+                    <div className="p-4 pt-3 sm:p-5 sm:pt-4">
                         {mode === 'select' && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <Button
                                     variant="outline"
-                                    className="h-32 flex flex-col gap-3 border-2 border-dashed hover:border-blue-500 hover:bg-blue-50/50 transition-all group"
+                                    className="h-28 sm:h-32 flex flex-col gap-3 border-2 border-dashed hover:border-blue-500 hover:bg-blue-50/50 transition-all group"
                                     onClick={startCamera}
                                 >
                                     <div className="p-3 bg-blue-100 dark:bg-blue-900/30 rounded-full group-hover:scale-110 transition-transform">
@@ -265,7 +329,7 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
 
                                 <Button
                                     variant="outline"
-                                    className="h-32 flex flex-col gap-3 border-2 border-dashed hover:border-green-500 hover:bg-green-50/50 transition-all group"
+                                    className="h-28 sm:h-32 flex flex-col gap-3 border-2 border-dashed hover:border-green-500 hover:bg-green-50/50 transition-all group"
                                     onClick={handleHardwareScan}
                                 >
                                     <div className="p-3 bg-green-100 dark:bg-green-900/30 rounded-full group-hover:scale-110 transition-transform">
@@ -280,43 +344,53 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
                         )}
 
                         {mode === 'camera' && !capturedImage && (
-                            <div className="relative rounded-xl overflow-hidden bg-black aspect-[4/3] flex items-center justify-center">
+                            <div className="relative mx-auto w-full max-w-[720px] h-[56vh] min-h-[260px] max-h-[520px] rounded-lg overflow-hidden bg-black flex items-center justify-center">
                                 <video
                                     ref={videoRef}
                                     autoPlay
+                                    muted
                                     playsInline
-                                    className="w-full h-full object-cover"
+                                    onLoadedMetadata={() => videoRef.current?.play().catch(() => null)}
+                                    onCanPlay={() => setCameraReady(true)}
+                                    className="w-full h-full object-contain"
                                 />
-                                <div className="absolute bottom-6 left-0 right-0 flex justify-center gap-4">
+                                {!cameraReady && (
+                                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black text-white">
+                                        <RefreshCw className="w-8 h-8 animate-spin text-blue-300" />
+                                        <span className="text-sm">جاري تشغيل الكاميرا...</span>
+                                    </div>
+                                )}
+                                <div className="absolute bottom-4 sm:bottom-6 left-0 right-0 flex justify-center gap-3 sm:gap-4">
                                     <Button
                                         size="lg"
-                                        className="rounded-full w-16 h-16 bg-white hover:bg-slate-100 text-black shadow-xl"
+                                        className="rounded-full w-14 h-14 sm:w-16 sm:h-16 bg-white hover:bg-slate-100 text-black shadow-xl disabled:opacity-60"
                                         onClick={capturePhoto}
+                                        disabled={!cameraReady}
                                     >
-                                        <div className="w-12 h-12 rounded-full border-4 border-slate-200" />
+                                        <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full border-4 border-slate-200" />
                                     </Button>
                                     <Button
                                         variant="secondary"
                                         size="icon"
-                                        className="rounded-full w-12 h-12 bg-black/50 hover:bg-black/70 text-white backdrop-blur-sm"
+                                        className="rounded-full w-11 h-11 sm:w-12 sm:h-12 bg-black/50 hover:bg-black/70 text-white backdrop-blur-sm"
                                         onClick={reset}
                                     >
                                         <X className="w-6 h-6" />
                                     </Button>
                                 </div>
-                                <div className="absolute top-4 right-4 text-white bg-black/50 px-3 py-1 rounded-full text-xs backdrop-blur-sm">
+                                <div className="absolute top-3 right-3 sm:top-4 sm:right-4 text-white bg-black/50 px-3 py-1 rounded-full text-xs backdrop-blur-sm">
                                     وجه الكاميرا نحو المستند
                                 </div>
                             </div>
                         )}
 
                         {capturedImage && (
-                            <div className="space-y-6 animate-in fade-in zoom-in duration-300">
+                            <div className="space-y-4 sm:space-y-5 animate-in fade-in zoom-in duration-300">
                                 <div className="relative group">
                                     {/* Gradient Border Effect */}
-                                    <div className="absolute -inset-1 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-2xl blur opacity-25 group-hover:opacity-40 transition duration-1000 group-hover:duration-200"></div>
+                                    <div className="absolute -inset-1 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl blur opacity-25 group-hover:opacity-40 transition duration-1000 group-hover:duration-200"></div>
 
-                                    <div className="relative rounded-xl overflow-hidden bg-slate-50 dark:bg-slate-800 aspect-[4/3] border border-slate-200 dark:border-slate-700 shadow-2xl">
+                                    <div className="relative mx-auto w-full max-w-[720px] h-[56vh] min-h-[260px] max-h-[520px] rounded-lg overflow-hidden bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xl">
                                         <img
                                             src={capturedImage}
                                             className="w-full h-full object-contain p-2"
@@ -324,7 +398,7 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
                                         />
 
                                         {/* Glassmorphism Badge */}
-                                        <div className="absolute top-4 right-4 px-4 py-2 bg-white/70 dark:bg-black/50 backdrop-blur-md rounded-full border border-white/20 shadow-sm flex items-center gap-2">
+                                        <div className="absolute top-3 right-3 sm:top-4 sm:right-4 px-3 sm:px-4 py-2 bg-white/70 dark:bg-black/50 backdrop-blur-md rounded-full border border-white/20 shadow-sm flex items-center gap-2">
                                             <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
                                             <span className="text-sm font-bold text-slate-800 dark:text-slate-100">معاينة المستند</span>
                                         </div>
@@ -336,9 +410,9 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
                                     </div>
                                 </div>
 
-                                <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                                <div className="flex flex-col sm:flex-row gap-3 pt-1">
                                     <Button
-                                        className="flex-1 h-12 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white shadow-lg shadow-green-500/20 gap-3 text-lg font-bold transition-all hover:scale-[1.02] active:scale-[0.98]"
+                                        className="flex-1 h-11 sm:h-12 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white shadow-lg shadow-green-500/20 gap-3 text-base sm:text-lg font-bold transition-all hover:scale-[1.02] active:scale-[0.98]"
                                         onClick={handleConfirm}
                                     >
                                         <Check className="w-5 h-5" />
@@ -346,7 +420,7 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
                                     </Button>
                                     <Button
                                         variant="outline"
-                                        className="flex-1 h-12 border-2 gap-3 text-lg font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all"
+                                        className="flex-1 h-11 sm:h-12 border-2 gap-3 text-base sm:text-lg font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-all"
                                         onClick={() => { setCapturedImage(null); if (mode === 'camera') startCamera(); else handleHardwareScan(); }}
                                     >
                                         <RefreshCw className="w-5 h-5" />
