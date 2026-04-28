@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Save, Info, Paperclip, Upload, X } from 'lucide-react';
+import { Save, Info, Paperclip, Upload, X, FileText } from 'lucide-react';
 import { toast } from 'sonner';
 import axios from 'axios';
 import MyAsyncSelect from '@/components/ui/myComponent/myAsyncSelect';
@@ -18,6 +18,7 @@ import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
 import { highlightOptionLabel } from '@/lib/highlightMatch';
 import { ReminderSection } from '@/components/ReminderSection';
 import { Checkbox } from '@/components/ui/checkbox';
+import { ScannerButton } from '@/components/ScannerButton';
 
 // Constants
 const PERSONNEL_AUTOFILL_FIELDS = new Set([
@@ -65,6 +66,15 @@ const appendFormDataValue = (formData: FormData, key: string, value: unknown) =>
   }
 
   formData.append(key, String(value));
+};
+
+const formatFileSize = (bytes: number) => {
+  if (bytes === 0) return `${toArabicNumerals(0)} Bytes`;
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+
+  return `${toArabicNumerals(parseFloat((bytes / Math.pow(k, i)).toFixed(2)))} ${sizes[i]}`;
 };
 
 interface LedgerRegisterDialogProps {
@@ -967,65 +977,132 @@ export function LedgerRegisterDialog({
       case 'attachment':
         const attachment = isLedgerAttachment(rawValue) ? rawValue : null;
         const selectedFile = isFileValue(rawValue) ? rawValue : null;
-        const attachmentUrl = attachment
+        const attachmentUrl = attachment && ledger
           ? `/api/ledgers/${ledger.id}/entries/${entry?.id ?? entryIndex}/attachments/${field.key}`
           : null;
+        const inputId = `ledger-field-${field.key}`;
 
         return (
-          <div key={field.key} className={`space-y-3 w-full ${wrapperClass}`}>
-            <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
+          <div key={field.key} className="space-y-3 w-full md:col-span-3">
+            <Label htmlFor={inputId} className="text-sm font-medium text-slate-700">
               {requiredMark}
               {field.label}
             </Label>
 
-            {(attachment || selectedFile) && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm">
-                <div className="flex min-w-0 items-center gap-2 text-amber-900">
-                  <Paperclip className="h-4 w-4 flex-shrink-0" />
-                  <span className="truncate font-medium">
-                    {selectedFile?.name ?? attachment?.original_name}
-                  </span>
+            {!isViewMode && (
+              <div className="space-y-3 rounded-lg border-2 border-dashed border-gray-300 bg-slate-50/70 p-4 transition-colors dark:border-gray-600 dark:bg-slate-900/20">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="rounded-lg border-2 border-dashed border-gray-300 bg-white p-6 transition-colors hover:border-blue-400 dark:border-gray-600 dark:bg-slate-900/40">
+                    <Input
+                      id={inputId}
+                      type="file"
+                      className="hidden"
+                      required={field.required && !attachment && !selectedFile}
+                      disabled={inputDisabled}
+                      onChange={(event) => {
+                        const nextFile = event.target.files?.[0] ?? '';
+                        setFormValues((previous) => ({
+                          ...previous,
+                          [field.key]: nextFile,
+                        }));
+                        event.target.value = '';
+                      }}
+                    />
+                    <label htmlFor={inputId} className="flex cursor-pointer flex-col items-center text-center">
+                      <Upload className="mb-2 h-10 w-10 text-gray-400" />
+                      <span className="text-xs text-gray-600 dark:text-gray-400">
+                        انقر لاختيار ملف من الجهاز
+                      </span>
+                    </label>
+                  </div>
+
+                  <div className="flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-blue-200 bg-blue-50/30 p-6 transition-colors hover:border-blue-400 dark:border-blue-900/30 dark:bg-blue-900/10">
+                    <ScannerButton
+                      onCapture={(file) => {
+                        setFormValues((previous) => ({
+                          ...previous,
+                          [field.key]: file,
+                        }));
+                      }}
+                      className="h-full w-full border-0 bg-transparent shadow-none hover:bg-transparent"
+                      label="سحب من الماسح الضوئي"
+                    />
+                    <span className="mt-1 text-[10px] text-blue-600 dark:text-blue-400">سحب مباشر (كاميرا/جهاز)</span>
+                  </div>
                 </div>
 
-                {attachmentUrl && attachment && (
-                  <a
-                    href={attachmentUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100"
-                  >
-                    عرض المرفق
-                  </a>
+                {selectedFile && (
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-slate-700">الملف المختار</Label>
+                    <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 dark:border-blue-800 dark:bg-blue-900/20">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          <span className="whitespace-nowrap rounded-full bg-blue-600 px-2 py-1 text-xs font-bold text-white">
+                            مرفق {toArabicNumerals(1)}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-medium text-blue-900 dark:text-blue-100">
+                              {selectedFile.name}
+                            </p>
+                            <p className="text-sm text-blue-700 dark:text-blue-300">
+                              {formatFileSize(selectedFile.size)}
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            setFormValues((previous) => ({
+                              ...previous,
+                              [field.key]: attachment ?? '',
+                            }))
+                          }
+                          className="h-auto p-1 text-red-600 hover:bg-red-50 hover:text-red-700"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
 
-            {!isViewMode && (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-4">
-                <Label
-                  htmlFor={`ledger-field-${field.key}`}
-                  className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
-                >
-                  <Upload className="h-4 w-4" />
-                  {attachment || selectedFile ? 'استبدال المرفق' : 'رفع مرفق'}
-                </Label>
-                <Input
-                  id={`ledger-field-${field.key}`}
-                  type="file"
-                  className="hidden"
-                  required={field.required && !attachment && !selectedFile}
-                  disabled={inputDisabled}
-                  onChange={(event) => {
-                    const nextFile = event.target.files?.[0] ?? '';
-                    setFormValues((previous) => ({
-                      ...previous,
-                      [field.key]: nextFile,
-                    }));
-                  }}
-                />
-                <p className="mt-2 text-xs text-slate-500">
-                  يمكنك رفع ملف واحد لهذا القيد، وسيظهر لاحقًا داخل الجدول كزر عرض.
-                </p>
+            {attachment && !selectedFile && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50/80 p-3 text-sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-start gap-3 text-amber-900">
+                    <div className="rounded-lg bg-white p-2 text-amber-700">
+                      <FileText className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">{attachment.original_name}</p>
+                      {attachment.size ? (
+                        <p className="text-xs text-amber-700">{formatFileSize(attachment.size)}</p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {attachmentUrl && (
+                    <a
+                      href={attachmentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-shrink-0 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-800 transition-colors hover:bg-amber-100"
+                    >
+                      عرض المرفق
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {!attachment && !selectedFile && isViewMode && (
+              <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+                <Paperclip className="h-4 w-4" />
+                لا يوجد مرفق
               </div>
             )}
           </div>
