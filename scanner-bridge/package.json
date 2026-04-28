@@ -1,6 +1,6 @@
 {
     "name": "scanner-bridge",
-    "version": "1.1.0",
+    "version": "1.1.2",
     "description": "Local bridge for hardware scanner integration",
     "main": "electron-main.cjs",
     "scripts": {
@@ -24,6 +24,9 @@
         },
         "files": [
             "electron-main.cjs",
+            "preload.cjs",
+            "control.html",
+            "control.js",
             "server.js",
             "package.json"
         ],

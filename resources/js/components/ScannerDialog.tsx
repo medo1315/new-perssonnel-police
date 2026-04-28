@@ -20,8 +20,9 @@ interface ScannerDialogProps {
 }
 
 const BRIDGE_PROTOCOL_URL = 'scanner-bridge://start';
+const BRIDGE_BASE_URL = 'http://127.0.0.1:3500';
 const BRIDGE_DOWNLOAD_URL = '/api/scanner/bridge/download';
-const REQUIRED_BRIDGE_VERSION = '1.1.0';
+const REQUIRED_BRIDGE_VERSION = '1.1.2';
 
 type BridgeInstallReason = 'missing' | 'outdated';
 
@@ -155,7 +156,7 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
                 await new Promise(resolve => setTimeout(resolve, delayMs));
             }
 
-            const statusRes = await fetch('http://localhost:3500/status').catch(() => null);
+            const statusRes = await fetch(`${BRIDGE_BASE_URL}/status`).catch(() => null);
             if (statusRes && statusRes.ok) {
                 const data = await statusRes.json().catch(() => null);
                 return { response: statusRes, data };
@@ -213,7 +214,7 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
             toast.info('جاري بدء عملية المسح من الجهاز...');
 
             // 3. Trigger scan
-            const scanRes = await fetch('http://localhost:3500/scan');
+            const scanRes = await fetch(`${BRIDGE_BASE_URL}/scan`);
             const data = await scanRes.json().catch(() => null);
 
             if (data.success && data.image) {

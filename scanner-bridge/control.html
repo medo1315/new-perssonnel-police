@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'unsafe-inline' 'self'; connect-src http://127.0.0.1:3500;">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Scanner Bridge Control</title>
+    <style>
+        :root {
+            color-scheme: light;
+            --bg: #f6f8fb;
+            --panel: #ffffff;
+            --text: #111827;
+            --muted: #64748b;
+            --line: #d8dee8;
+            --accent: #2563eb;
+            --danger: #b91c1c;
+            --ok: #15803d;
+            --warn: #b45309;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+            font-size: 14px;
+        }
+
+        main {
+            display: grid;
+            gap: 14px;
+            padding: 18px;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 22px;
+            line-height: 1.2;
+        }
+
+        .subtext {
+            margin: 5px 0 0;
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 10px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--panel);
+            white-space: nowrap;
+            font-weight: 600;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--warn);
+        }
+
+        .dot.ok { background: var(--ok); }
+        .dot.bad { background: var(--danger); }
+
+        section {
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--panel);
+            overflow: hidden;
+        }
+
+        .section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        h2 {
+            margin: 0;
+            font-size: 15px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            padding: 14px;
+        }
+
+        .field {
+            min-width: 0;
+        }
+
+        .field label {
+            display: block;
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+
+        .field code {
+            display: block;
+            direction: ltr;
+            text-align: left;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            padding: 8px;
+            border-radius: 6px;
+            background: #eef2f7;
+            color: #0f172a;
+        }
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 14px;
+            border-top: 1px solid var(--line);
+        }
+
+        button {
+            min-height: 34px;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            background: #ffffff;
+            color: var(--text);
+            padding: 7px 12px;
+            font: inherit;
+            cursor: pointer;
+        }
+
+        button:hover { border-color: #93a4bb; background: #f8fafc; }
+        button.primary { border-color: var(--accent); background: var(--accent); color: #ffffff; }
+        button.danger { border-color: #fecaca; color: var(--danger); }
+
+        pre {
+            margin: 0;
+            max-height: 160px;
+            overflow: auto;
+            direction: ltr;
+            text-align: left;
+            white-space: pre-wrap;
+            word-break: break-word;
+            padding: 14px;
+            background: #0f172a;
+            color: #dbeafe;
+            font: 12px/1.5 Consolas, "Courier New", monospace;
+        }
+
+        .empty {
+            padding: 14px;
+            color: var(--muted);
+        }
+
+        .toast {
+            position: fixed;
+            left: 18px;
+            bottom: 18px;
+            display: none;
+            max-width: calc(100vw - 36px);
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: #111827;
+            color: #ffffff;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18);
+        }
+
+        .toast.show { display: block; }
+    </style>
+</head>
+<body>
+    <main>
+        <header>
+            <div>
+                <h1>إدارة Scanner Bridge</h1>
+                <p class="subtext">تحكم في محرك الماسح المحلي واعرض آخر خطأ بدون فتح Terminal.</p>
+            </div>
+            <div class="status" id="statusBadge">
+                <span class="dot" id="statusDot"></span>
+                <span id="statusLabel">جاري الفحص...</span>
+            </div>
+        </header>
+
+        <section>
+            <div class="section-head">
+                <h2>بيانات التشغيل</h2>
+                <button id="refreshBtn" class="primary">تحديث</button>
+            </div>
+            <div class="grid">
+                <div class="field">
+                    <label>الإصدار</label>
+                    <code id="versionText">-</code>
+                </div>
+                <div class="field">
+                    <label>Process ID</label>
+                    <code id="pidText">-</code>
+                </div>
+                <div class="field">
+                    <label>Status URL</label>
+                    <code id="statusUrlText">-</code>
+                </div>
+                <div class="field">
+                    <label>Log File</label>
+                    <code id="logPathText">-</code>
+                </div>
+            </div>
+            <div class="actions">
+                <button id="openStatusBtn">فتح status</button>
+                <button id="openLogBtn">فتح ملف اللوج</button>
+                <button id="copyInfoBtn">نسخ بيانات التشغيل</button>
+                <button id="copyErrorBtn">نسخ آخر خطأ</button>
+                <button id="copyLogBtn">نسخ اللوج</button>
+                <button id="restartBtn">إعادة تشغيل</button>
+                <button id="quitBtn" class="danger">إغلاق البرنامج</button>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <h2>آخر خطأ</h2>
+                <span class="subtext" id="errorSummary">-</span>
+            </div>
+            <pre id="errorOutput"></pre>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <h2>آخر سطور من اللوج</h2>
+                <span class="subtext">يتم تحديثه عند الضغط على تحديث</span>
+            </div>
+            <pre id="logOutput"></pre>
+        </section>
+    </main>
+    <div class="toast" id="toast"></div>
+    <script src="./control.js"></script>
+</body>
+</html>
