@@ -571,6 +571,7 @@ Route::middleware(['auth'])->group(function () {
 
     // Scanner Bridge Control
     Route::post('api/scanner/start-bridge', [ScannerController::class, 'startBridge'])->name('api.scanner.start');
+    Route::get('api/scanner/bridge/download', [ScannerController::class, 'downloadBridge'])->name('scanner.bridge.download');
 
     // Teams Management
     Route::controller(TeamController::class)->group(function () {

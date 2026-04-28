@@ -7,7 +7,7 @@ import {
     DialogDescription,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Camera, Scan, RefreshCw, Check, X, Monitor } from 'lucide-react';
+import { Camera, Scan, RefreshCw, Check, X, Monitor, Download } from 'lucide-react';
 import { toast } from 'sonner';
 
 import axios from 'axios';
@@ -19,8 +19,32 @@ interface ScannerDialogProps {
     onCapture: (file: File) => void;
 }
 
+const BRIDGE_PROTOCOL_URL = 'scanner-bridge://start';
+const BRIDGE_DOWNLOAD_URL = '/api/scanner/bridge/download';
+const REQUIRED_BRIDGE_VERSION = '1.1.0';
+
+type BridgeInstallReason = 'missing' | 'outdated';
+
+interface BridgeStatusResult {
+    response: Response;
+    data: any;
+}
+
+const getScanErrorMessage = (data: any, fallback = 'فشلت عملية المسح') => {
+    if (!data) {
+        return fallback;
+    }
+
+    if (data.code === 'NO_WIA_DEVICES' || data.message === 'No WIA devices found.') {
+        return 'محرك الماسح يعمل، لكن Windows لا يرى أي ماسح ضوئي WIA. تأكد من توصيل الجهاز وتثبيت تعريف WIA الخاص به.';
+    }
+
+    return data.message || data.error || fallback;
+};
+
 export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogProps) {
-    const [mode, setMode] = useState<'select' | 'camera' | 'hardware'>('select');
+    const [mode, setMode] = useState<'select' | 'camera' | 'hardware' | 'bridge-missing'>('select');
+    const [bridgeInstallReason, setBridgeInstallReason] = useState<BridgeInstallReason>('missing');
     const [stream, setStream] = useState<MediaStream | null>(null);
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -125,30 +149,64 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
         setMode('select');
     };
 
+    const waitForBridgeStatus = async (attempts: number, delayMs: number): Promise<BridgeStatusResult | null> => {
+        for (let i = 0; i < attempts; i++) {
+            if (delayMs > 0) {
+                await new Promise(resolve => setTimeout(resolve, delayMs));
+            }
+
+            const statusRes = await fetch('http://localhost:3500/status').catch(() => null);
+            if (statusRes && statusRes.ok) {
+                const data = await statusRes.json().catch(() => null);
+                return { response: statusRes, data };
+            }
+        }
+
+        return null;
+    };
+
+    const isBridgeOutdated = (status: BridgeStatusResult) => {
+        return status.data?.version !== REQUIRED_BRIDGE_VERSION;
+    };
+
+    const launchBridgeProtocol = () => {
+        const iframe = document.createElement('iframe');
+        iframe.style.display = 'none';
+        iframe.src = BRIDGE_PROTOCOL_URL;
+        document.body.appendChild(iframe);
+        setTimeout(() => iframe.remove(), 1500);
+    };
+
     const handleHardwareScan = async () => {
         setMode('hardware');
         try {
             // 1. Check if bridge is running
-            let statusRes = await fetch('http://localhost:3500/status').catch(() => null);
+            let statusRes = await waitForBridgeStatus(1, 0);
 
-            // 2. If not running, try to start it via server API
-            if (!statusRes || !statusRes.ok) {
+            // 2. If not running, ask the local app/server to start it and trigger the client protocol.
+            if (!statusRes || !statusRes.response.ok) {
                 toast.info('جاري تشغيل محرك الماسح الضوئي...');
-                const startRes = await axios.post('/api/scanner/start-bridge').catch(() => null);
-
-                if (startRes && startRes.status === 200) {
-                    // Give it a bit more time and retry a couple of times
-                    for (let i = 0; i < 3; i++) {
-                        await new Promise(resolve => setTimeout(resolve, 1500));
-                        statusRes = await fetch('http://localhost:3500/status').catch(() => null);
-                        if (statusRes && statusRes.ok) break;
-                    }
+                const isLocalApp = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+                if (isLocalApp) {
+                    await axios.post('/api/scanner/start-bridge').catch(() => null);
                 }
+                launchBridgeProtocol();
+
+                // The installed bridge can take a few seconds to start on first run.
+                statusRes = await waitForBridgeStatus(12, 1000);
             }
 
-            if (!statusRes || !statusRes.ok) {
-                toast.error('تعذر تشغيل محرك الماسح الضوئي تلقائياً. يرجى تشغيله يدوياً.');
-                setMode('select');
+            if (!statusRes || !statusRes.response.ok) {
+                toast.error('محرك الماسح غير مثبت أو لم يتم تشغيله على جهاز العميل.');
+                setBridgeInstallReason('missing');
+                setMode('bridge-missing');
+                return;
+            }
+
+            if (isBridgeOutdated(statusRes)) {
+                toast.error('محرك الماسح يحتاج تحديث. قم بتثبيت النسخة الجديدة ثم أعد المحاولة.');
+                setBridgeInstallReason('outdated');
+                setMode('bridge-missing');
                 return;
             }
 
@@ -156,13 +214,13 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
 
             // 3. Trigger scan
             const scanRes = await fetch('http://localhost:3500/scan');
-            const data = await scanRes.json();
+            const data = await scanRes.json().catch(() => null);
 
             if (data.success && data.image) {
                 setCapturedImage(data.image);
                 toast.success('تمت عملية المسح بنجاح');
             } else {
-                throw new Error(data.error || 'فشلت عملية المسح');
+                throw new Error(getScanErrorMessage(data));
             }
         } catch (err: any) {
             toast.error(err.message || 'حدث خطأ أثناء الاتصال بالماسح الضوئي');
@@ -312,6 +370,37 @@ export function ScannerDialog({ open, onOpenChange, onCapture }: ScannerDialogPr
                                     </p>
                                 </div>
                                 <Button variant="outline" onClick={reset}>إلغاء</Button>
+                            </div>
+                        )}
+
+                        {mode === 'bridge-missing' && (
+                            <div className="flex flex-col items-center justify-center py-10 space-y-5 text-center">
+                                <div className="p-4 rounded-full bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-300">
+                                    <Monitor className="w-12 h-12" />
+                                </div>
+                                <div className="space-y-2">
+                                    <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100">
+                                        {bridgeInstallReason === 'outdated' ? 'محرك الماسح يحتاج تحديث' : 'محرك الماسح غير مثبت'}
+                                    </h3>
+                                    <p className="text-sm text-slate-500 max-w-sm">
+                                        {bridgeInstallReason === 'outdated'
+                                            ? 'ثبّت النسخة الجديدة من محرك الماسح، ثم أغلق النسخة القديمة وأعد المحاولة.'
+                                            : 'حمل محرك الماسح وثبته مرة واحدة على جهاز العميل، ثم اضغط إعادة المحاولة لبدء المسح.'}
+                                    </p>
+                                </div>
+                                <div className="flex flex-col sm:flex-row gap-3 w-full">
+                                    <Button asChild className="flex-1 h-11 gap-2 bg-blue-600 hover:bg-blue-700 text-white">
+                                        <a href={BRIDGE_DOWNLOAD_URL}>
+                                            <Download className="w-4 h-4" />
+                                            تحميل محرك الماسح
+                                        </a>
+                                    </Button>
+                                    <Button variant="outline" className="flex-1 h-11 gap-2" onClick={handleHardwareScan}>
+                                        <RefreshCw className="w-4 h-4" />
+                                        إعادة المحاولة
+                                    </Button>
+                                </div>
+                                <Button variant="ghost" onClick={reset}>رجوع</Button>
                             </div>
                         )}
                     </div>

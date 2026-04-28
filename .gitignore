@@ -28,6 +28,7 @@ yarn-error.log
 /.zed
 /dist-electron
 /scanner-bridge/node_modules
+/scanner-bridge/dist/win-unpacked/
 /Target_build
 /node_modules/*
 /storage/*

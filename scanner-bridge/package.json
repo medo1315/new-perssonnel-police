@@ -1,14 +1,57 @@
 {
     "name": "scanner-bridge",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Local bridge for hardware scanner integration",
-    "main": "server.js",
+    "main": "electron-main.cjs",
     "scripts": {
-        "start": "node server.js"
+        "start": "node server.js",
+        "build:exe": "electron-builder --win nsis --x64",
+        "build:dir": "electron-builder --win dir --x64"
     },
-    "dependencies": {
-        "express": "^4.18.2",
-        "cors": "^2.8.5",
-        "multer": "^1.4.5-lts.1"
+    "devDependencies": {
+        "electron": "39.2.7",
+        "electron-builder": "26.4.0"
+    },
+    "build": {
+        "appId": "com.police.scannerbridge",
+        "productName": "Scanner Bridge",
+        "artifactName": "scanner-bridge-setup.exe",
+        "electronVersion": "39.2.7",
+        "electronDist": "../node_modules/electron/dist",
+        "asar": false,
+        "directories": {
+            "output": "dist"
+        },
+        "files": [
+            "electron-main.cjs",
+            "server.js",
+            "package.json"
+        ],
+        "win": {
+            "target": [
+                {
+                    "target": "nsis",
+                    "arch": [
+                        "x64"
+                    ]
+                }
+            ],
+            "icon": "../build/icon.ico",
+            "signAndEditExecutable": false
+        },
+        "protocols": {
+            "name": "Scanner Bridge Protocol",
+            "schemes": [
+                "scanner-bridge"
+            ]
+        },
+        "nsis": {
+            "oneClick": false,
+            "allowToChangeInstallationDirectory": true,
+            "createDesktopShortcut": true,
+            "createStartMenuShortcut": true,
+            "shortcutName": "Scanner Bridge",
+            "runAfterFinish": true
+        }
     }
 }

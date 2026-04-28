@@ -15,7 +15,10 @@
         "lint": "eslint . --fix",
         "types": "tsc --noEmit",
         "electron": "electron .",
-        "electron:build": "electron-builder"
+        "electron:build": "electron-builder",
+        "scanner:start": "node scanner-bridge/server.js",
+        "scanner:build-exe": "electron-builder --projectDir scanner-bridge --win nsis --x64",
+        "scanner:build-dir": "electron-builder --projectDir scanner-bridge --win dir --x64"
     },
     "devDependencies": {
         "@eslint/js": "^9.19.0",
