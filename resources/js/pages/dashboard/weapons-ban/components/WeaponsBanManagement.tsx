@@ -459,6 +459,11 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
                                 {canAdd && (
                                     <Button
                                         onClick={() => {
+                                            if (type === 'medical') {
+                                                router.visit('/ledgers/medical-decisions-ledger?add=1');
+                                                return;
+                                            }
+
                                             setEditingEntry(null);
                                             setEditingIndex(null);
                                             setLedgerRegisterOpen(true);

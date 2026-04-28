@@ -307,6 +307,17 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     setRegisterDialogOpen(true);
   }, [ledger]);
 
+  useEffect(() => {
+    if (!ledger || !canAdd || typeof window === 'undefined') return;
+
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('add') !== '1') return;
+
+    url.searchParams.delete('add');
+    window.history.replaceState(window.history.state, '', url.toString());
+    handleOpenNewEntry();
+  }, [ledger, canAdd, handleOpenNewEntry]);
+
   const handleExportCsv = useCallback(() => {
     if (!ledger || !ledger.fields) return;
 
