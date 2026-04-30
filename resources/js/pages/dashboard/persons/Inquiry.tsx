@@ -256,6 +256,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                 <div class="flex flex-col">
                     <span class="font-bold text-blue-700 cursor-pointer hover:underline" data-action="view" data-id="${row.id}">${d}</span>
                     <span class="text-xs text-slate-500">${row.rank_title || '-'}</span>
+                    ${row.is_transferred ? `<span class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-100 rounded-sm px-1 mt-0.5 w-fit">منقول خارجياً</span>` : ''}
                 </div>
             `,
             searchable: true,
@@ -397,7 +398,10 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                 return `
                     <tr>
                         <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${toArabicNumerals(seqIndex)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:right; font-weight:bold; font-size:15px; padding-right:8px; white-space:nowrap">${p.name}</td>
+                        <td style="border:1px solid #000; padding:4px; text-align:right; font-weight:bold; font-size:15px; padding-right:8px; white-space:nowrap">
+                            ${p.name}
+                            ${p.is_transferred ? `<div style="font-size:10px; color:#dc2626; margin-top:2px">(منقول خارجياً)</div>` : ''}
+                        </td>
                         <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${p.rank_title || '-'}</td>
                         <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${toArabicNumerals(p.police_number || '-')}</td>
                         <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px; font-family:'Arial'">${p.sub_department_name || '-'}</td>

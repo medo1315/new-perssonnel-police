@@ -681,7 +681,12 @@ class PersonController extends Controller
                 'governates.governate_name'
             )
             ->selectRaw("TIMESTAMPDIFF(YEAR, personnel.birth_date, ?) as age", [$targetDate])
-            ->selectRaw("TIMESTAMPDIFF(YEAR, personnel.hire_date, ?) as service_duration", [$targetDate]);
+            ->selectRaw("TIMESTAMPDIFF(YEAR, personnel.hire_date, ?) as service_duration", [$targetDate])
+            ->selectRaw("
+                EXISTS (
+                    SELECT 1 FROM ledger_entries WHERE person_id = personnel.id AND ledger_id = 'external-departments-transfers-ledger' AND is_archived = false
+                ) as is_transferred
+            ");
 
         if ($request->filled('order_by_rank') && $request->input('order_by_rank') == 'true') {
             $query->orderBy('personnel.rank_id', 'asc')

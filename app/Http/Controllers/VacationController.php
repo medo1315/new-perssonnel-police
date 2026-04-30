@@ -103,6 +103,7 @@ class VacationController extends Controller
             if ($defaultDeptId) {
                 $query->whereHas('person', function($q) use ($defaultDeptId) {
                     $q->where('department_id', $defaultDeptId);
+                    $q->doesntHaveExternalTransfers();
                 });
             }
 
