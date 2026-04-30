@@ -1667,7 +1667,7 @@ class HomeController extends Controller
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-        $query = Personnel::query();
+        $query = Personnel::query()->doesntHaveExternalTransfers();
         if ($defaultDeptId) {
             $query->where('department_id', $defaultDeptId);
         }

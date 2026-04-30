@@ -26,7 +26,7 @@ class RankController extends Controller
                     $rank->icon = Storage::url($rank->icon);
                 }
                 
-                $pQuery = $rank->personnels();
+                $pQuery = $rank->personnels()->doesntHaveExternalTransfers();
                 if ($defaultDeptId) {
                     $pQuery->where('department_id', $defaultDeptId);
                 }
@@ -89,7 +89,7 @@ class RankController extends Controller
             'governates' => \App\Models\Governate::all(),
             'personnel_count' => (function() use ($id) {
                 $defaultDept = \App\Models\Department::where('default', true)->first();
-                $q = \App\Models\Personnel::where('rank_id', $id);
+                $q = \App\Models\Personnel::where('rank_id', $id)->doesntHaveExternalTransfers();
                 if ($defaultDept) {
                     $q->where('department_id', $defaultDept->id);
                 }

@@ -208,7 +208,9 @@ class DepartmentController extends Controller
         }
 
         $allSubDepts = SubDepartment::where('department_id', $department->id)
-            ->withCount('personnels')
+            ->withCount(['personnels' => function($q) {
+                $q->doesntHaveExternalTransfers();
+            }])
             ->get();
 
         $subDepartments = $allSubDepts->whereNull('parent_id')->map(function ($sub) use ($allSubDepts) {

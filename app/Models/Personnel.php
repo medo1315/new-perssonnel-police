@@ -132,6 +132,9 @@ class Personnel extends Model
 
     public function scopeDoesntHaveExternalTransfers($query)
     {
-        return $this->whereRaw("NOT EXISTS (SELECT 1 FROM ledger_entries WHERE person_id = personnel.id AND ledger_id = 'external-departments-transfers-ledger')");
+        return $query->whereDoesntHave('ledgerEntries', function($q) {
+            $q->where('ledger_id', 'external-departments-transfers-ledger')
+              ->where('is_archived', false);
+        });
     }
 }

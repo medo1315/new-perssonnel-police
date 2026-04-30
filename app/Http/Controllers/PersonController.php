@@ -568,6 +568,7 @@ class PersonController extends Controller
             $query->orderByRaw('CAST(personnel.excel_m AS UNSIGNED) asc');
         }
         $query->doesntHaveExternalTransfers();
+
         return DataTables::of($query)
             ->addIndexColumn()
             ->addColumn('rank', function ($row) { return $row->rank_title ?? ($row->rank ? $row->rank->title : '-'); })
@@ -1000,7 +1001,7 @@ class PersonController extends Controller
             $query->where('personnel.department_id', $defaultDeptId);
         }
 
-        $query->whereRaw("NOT EXISTS (SELECT 1 FROM ledger_entries WHERE person_id = personnel.id AND ledger_id = 'external-departments-transfers-ledger' AND is_archived = false)");
+        $query->doesntHaveExternalTransfers();
         
         // Exact same filters using Joins
         if ($request->filled('search.value')) {
