@@ -108,7 +108,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
             data: 'type',
             className: 'text-center min-w-[100px]',
             render: (data: any, _type: any, row: any) => `
-                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-sm dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800 cursor-pointer hover:bg-blue-100 transition-colors group" data-action="view-ledger" data-type-key="${row.type_key}">
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-sm dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800 cursor-pointer hover:bg-blue-100 transition-colors group" data-action="view-ledger" data-type-key="${row.type_key}" data-person-name="${row.name}">
                     <span class="w-1.5 h-1.5 rounded-full bg-blue-600 ml-2"></span>
                     ${data}
                 </span>
@@ -250,8 +250,11 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
             const ledgerEl = target.closest('[data-action="view-ledger"]');
             if (ledgerEl) {
                 const typeKey = ledgerEl.getAttribute('data-type-key');
+                const personName = ledgerEl.getAttribute('data-person-name');
                 if (typeKey && ledgerMapping[typeKey]) {
-                    router.visit(route('ledgers.view', { id: ledgerMapping[typeKey] }));
+                    const params: any = { id: ledgerMapping[typeKey] };
+                    if (personName) params.search = personName;
+                    router.visit(route('ledgers.view', params));
                 }
             }
 

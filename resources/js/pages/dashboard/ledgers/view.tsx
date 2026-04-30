@@ -38,7 +38,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   const canEdit = can('edit-ledger-entries');
   const canDelete = can('delete-ledger-entries');
 
-  const { props } = usePage();
+  const { props, url: pageUrl } = usePage();
   const ledger = (props as any).ledger as LedgerDefinition;
   const locationSearch = typeof window !== 'undefined' ? window.location.search : '';
   const currentUrlParams = useMemo(() => new URLSearchParams(locationSearch), [locationSearch]);
@@ -73,6 +73,14 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     return 'active';
   });
 
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('search') || params.get('q') || '';
+    }
+    return '';
+  });
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const urlParams = new URLSearchParams(window.location.search);
@@ -80,8 +88,13 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
       if (tab && tab !== currentTab) {
         setCurrentTab(tab);
       }
+
+      const q = urlParams.get('search') || urlParams.get('q') || '';
+      if (q !== searchQuery) {
+        setSearchQuery(q);
+      }
     }
-  }, [window.location.search]);
+  }, [pageUrl]);
 
   const handleTabChange = useCallback((value: string) => {
     if (value === currentTab) return;
@@ -117,16 +130,6 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
 
   const isArchiveTab = currentTab === 'archive';
 
-  // const [searchQuery, setSearchQuery] = useState(''); // Search handled by DataTables internal search or we can pass it via ajax data if custom input
-  // We'll keep searchQuery state but use it to trigger table reload or pass as extra param if we want custom search input outside table
-  // Ideally, CustomDataTable has its own search. But here we have a custom input.
-  const [searchQuery, setSearchQuery] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      return params.get('search') || params.get('q') || '';
-    }
-    return '';
-  });
   const [fieldFilters, setFieldFilters] = useState<Record<string, string>>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
