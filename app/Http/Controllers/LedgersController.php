@@ -1285,7 +1285,7 @@ class LedgersController extends Controller
 
             // Validate personnel work status before creating entry
             if (!empty($data['personId']) && !$this->skipsWorkStatusValidationForLedger($id)) {
-                $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($data['personId'], $targetDate);
+                $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($data['personId'], $targetDate,$id);
                 if ($statusError) return $statusError;
             }
 

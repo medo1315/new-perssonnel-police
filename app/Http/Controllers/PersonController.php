@@ -39,7 +39,7 @@ class PersonController extends Controller
         if ($defaultDeptId) {
             $personnelQuery->where('department_id', $defaultDeptId);
         }
-        $personnel_count = $personnelQuery->count();
+        $personnel_count = $personnelQuery->doesntHaveExternalTransfers()->count();
 
         return Inertia::render('dashboard/persons/all', [
             'ranks' => $ranks,
@@ -567,7 +567,7 @@ class PersonController extends Controller
         } else if (!$request->has('order')) {
             $query->orderByRaw('CAST(personnel.excel_m AS UNSIGNED) asc');
         }
-
+        $query->doesntHaveExternalTransfers();
         return DataTables::of($query)
             ->addIndexColumn()
             ->addColumn('rank', function ($row) { return $row->rank_title ?? ($row->rank ? $row->rank->title : '-'); })
@@ -665,7 +665,7 @@ class PersonController extends Controller
 
     public function inquiryData(Request $request)
     {
-        $targetDate = $request->input('target_date', \Carbon\Carbon::now()->format('Y-m-d'));
+        $targetDate = $request->input('target_date', Carbon::now()->format('Y-m-d'));
 
         $query = Personnel::query()
             ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
@@ -866,7 +866,7 @@ class PersonController extends Controller
 
     public function stats(Request $request)
     {
-        $today = \Carbon\Carbon::today()->format('Y-m-d');
+        $today = Carbon::today()->format('Y-m-d');
         
         // 1. Prefetch all relevant Field IDs to ensure SQL is hyper-fast and accurate
         $f = function($l, $k) { return \DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
@@ -993,11 +993,14 @@ class PersonController extends Controller
             ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
             ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
             ->leftJoin('governates', 'personnel.governorate_id', '=', 'governates.id')
+            
             ->selectRaw("({$statusLabelSql}) as label");
         
         if ($defaultDeptId) {
             $query->where('personnel.department_id', $defaultDeptId);
         }
+
+        $query->whereRaw("NOT EXISTS (SELECT 1 FROM ledger_entries WHERE person_id = personnel.id AND ledger_id = 'external-departments-transfers-ledger' AND is_archived = false)");
         
         // Exact same filters using Joins
         if ($request->filled('search.value')) {
@@ -1145,6 +1148,10 @@ class PersonController extends Controller
         if ($defaultDeptId) {
             $query->where('department_id', $defaultDeptId);
         }
+
+        $query->whereDoesntHave('ledgerEntries', function($q) {
+            $q->where('ledger_id', 'external-departments-transfers-ledger');
+        });
 
         $query->where(function($q) use ($search, $firstNameOnly) {
             if ($firstNameOnly) {

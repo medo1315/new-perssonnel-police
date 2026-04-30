@@ -11,8 +11,13 @@ class DepartmentController extends Controller
 {
     public function index()
     {
-        $departments = Department::with(['subDepartments' => function($query) {
-                $query->withCount('personnels');
+        $departments = Department::withCount(['personnels' => function($q) {
+                $q->doesntHaveExternalTransfers();
+            }])
+            ->with(['subDepartments' => function($query) {
+                $query->withCount(['personnels' => function($q) {
+                    $q->doesntHaveExternalTransfers();
+                }]);
             }])
             ->orderByDesc('default')
             ->get();
@@ -164,7 +169,7 @@ class DepartmentController extends Controller
             'departments' => \App\Models\Department::orderByDesc('default')->get(),
             'subdepartments' => \App\Models\SubDepartment::all(),
             'governates' => \App\Models\Governate::all(),
-            'personnel_count' => \App\Models\Personnel::where('department_id', $id)->count(),
+            'personnel_count' => \App\Models\Personnel::where('department_id', $id)->doesntHaveExternalTransfers()->count(),
         ]);
     }
     
@@ -177,11 +182,11 @@ class DepartmentController extends Controller
             return [
                 'id' => $child->id,
                 'name' => $child->name,
-                'count' => \App\Models\Personnel::whereIn('sub_department_id', $child->getAllDescendantIds())->count(),
+                'count' => \App\Models\Personnel::whereIn('sub_department_id', $child->getAllDescendantIds())->doesntHaveExternalTransfers()->count(),
             ];
         });
 
-        $totalPersonnelCount = \App\Models\Personnel::whereIn('sub_department_id', SubDepartment::getRecursiveIds($id))->count();
+        $totalPersonnelCount = \App\Models\Personnel::whereIn('sub_department_id', SubDepartment::getRecursiveIds($id))->doesntHaveExternalTransfers()->count();
 
         return Inertia::render('dashboard/departments/SubDepartmentDetail', [
             'subDepartment' => $subDepartment,

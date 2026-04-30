@@ -44,6 +44,10 @@ class HomeController extends Controller
         if ($defaultDeptId) {
             $personnelQuery->where('department_id', $defaultDeptId);
         }
+        
+        $personnelQuery->whereDoesntHave('ledgerEntries', function($q) {
+            $q->where('ledger_id', 'external-departments-transfers-ledger');
+        });
         $personnelIds = (clone $personnelQuery)->pluck('id');
 
         $personnel_total = (clone $personnelQuery)->count();
@@ -189,7 +193,9 @@ class HomeController extends Controller
         $subDepartmentStats = [];
         if ($defaultDept) {
             $allSubDepts = SubDepartment::where('department_id', $defaultDeptId)
-                ->withCount('personnels')
+                ->withCount(['personnels' => function($q) {
+                    $q->doesntHaveExternalTransfers();
+                }])
                 ->get();
 
             $subDepartmentStats = $allSubDepts->whereNull('parent_id')->map(function ($sub) use ($allSubDepts) {

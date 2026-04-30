@@ -43,7 +43,7 @@ class SubDepartment extends Model
     }
     public function getPersonnelCountAttribute(): int
     {
-        return $this->personnels()->count();
+        return $this->personnels()->doesntHaveExternalTransfers()->count();
     }
 
     /**
