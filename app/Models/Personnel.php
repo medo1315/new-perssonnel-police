@@ -4,12 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Spatie\Activitylog\Traits\LogsActivity;
 use Spatie\Activitylog\LogOptions;
+use Spatie\Activitylog\Traits\LogsActivity;
 
 class Personnel extends Model
 {
     use LogsActivity;
+
+    public const EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID = 'external-departments-transfers-ledger';
+
     protected $table = 'personnel';
 
     protected $fillable = [
@@ -20,7 +23,7 @@ class Personnel extends Model
         'birth_date',
         'hire_date',
         'image',
-        
+
         // Job Info
         'assigned_work',
         'department_id',
@@ -46,7 +49,7 @@ class Personnel extends Model
         'trustees_second_extension',
         'trustees_confirmation_after_extension',
         'job_notes',
-        
+
         // Personal Info
         'national_id',
         'mother_name',
@@ -132,9 +135,46 @@ class Personnel extends Model
 
     public function scopeDoesntHaveExternalTransfers($query)
     {
-        return $query->whereDoesntHave('ledgerEntries', function($q) {
-            $q->where('ledger_id', 'external-departments-transfers-ledger')
-              ->where('is_archived', false);
+        $personnelKey = $this->qualifiedColumnForCurrentQuery($query, $this->getKeyName());
+
+        return $query->whereNotExists(function ($q) use ($personnelKey) {
+            $q->selectRaw('1')
+                ->from('ledger_entries as external_transfer_entries')
+                ->whereColumn('external_transfer_entries.person_id', $personnelKey)
+                ->where('external_transfer_entries.ledger_id', self::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                ->where('external_transfer_entries.is_archived', false);
         });
+    }
+
+    private function qualifiedColumnForCurrentQuery($query, string $column): string
+    {
+        $from = $query->getQuery()->from;
+
+        if (is_string($from) && trim($from) !== '') {
+            return $this->unquotedTableReference($from).'.'.$column;
+        }
+
+        return $this->qualifyColumn($column);
+    }
+
+    private function unquotedTableReference(string $from): string
+    {
+        $from = trim($from);
+
+        if (preg_match('/\s+as\s+(.+)$/i', $from, $matches)) {
+            return $this->unquoteIdentifier($matches[1]);
+        }
+
+        $parts = preg_split('/\s+/', $from);
+        if (count($parts) === 2) {
+            return $this->unquoteIdentifier($parts[1]);
+        }
+
+        return $this->unquoteIdentifier($from);
+    }
+
+    private function unquoteIdentifier(string $identifier): string
+    {
+        return trim($identifier, " \t\n\r\0\x0B`\"[]");
     }
 }

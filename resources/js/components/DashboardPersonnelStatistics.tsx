@@ -90,6 +90,7 @@ export function DashboardPersonnelStatistics({
         statistics.emergency_leave +
         statistics.sick_leave +
         statistics.special_leave +
+        statistics.hajj_leave +
         statistics.rest +
         statistics.absent +
         statistics.hospital +
@@ -122,6 +123,12 @@ export function DashboardPersonnelStatistics({
             value: statistics.special_leave,
             color: '#a855f7',
             category: 'special_leave',
+        },
+        {
+            label: 'حج وعمرة',
+            value: statistics.hajj_leave,
+            color: '#14b8a6',
+            category: 'hajj_leave',
         },
         {
             label: 'راحات',

@@ -13,6 +13,7 @@ interface Statistics {
     emergency_leave: number;
     sick_leave: number;
     special_leave: number;
+    hajj_leave: number;
     rest: number;
     absent: number;
     hospital: number;
@@ -304,7 +305,7 @@ export default function DistributionReport({ statistics, print_settings }: PageP
                             <tbody>
                                 <tr style={{ height: 52 }}>
                                     <td style={{ ...tdHighlight, fontSize: 24 }}>{toArabicNumerals(statistics.total)}</td>
-                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.annual_leave + statistics.emergency_leave + statistics.special_leave)}</td>
+                                    <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.annual_leave + statistics.emergency_leave + statistics.special_leave + statistics.hajj_leave)}</td>
                                     <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.sick_leave)}</td>
                                     <td style={{ ...cellBase, fontSize: 20 }}>{toArabicNumerals(statistics.rest)}</td>
                                     <td style={{ ...cellBase, fontSize: 18 }}>{toArabicNumerals(statistics.absent)}</td>

@@ -2170,13 +2170,14 @@ class LedgersController extends Controller
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             $personIdsQuery = LedgerEntry::where('ledger_id', 'disease-reporting-ledger')
-                ->whereNotNull('person_id');
+                ->whereNotNull('person_id')
+                ->whereHas('person', function($q) use ($defaultDeptId) {
+                    $q->doesntHaveExternalTransfers();
 
-            if ($defaultDeptId) {
-                $personIdsQuery->whereHas('person', function($q) use ($defaultDeptId) {
-                    $q->where('department_id', $defaultDeptId);
+                    if ($defaultDeptId) {
+                        $q->where('department_id', $defaultDeptId);
+                    }
                 });
-            }
 
             $personIds = $personIdsQuery->distinct()
                 ->pluck('person_id');
@@ -2185,6 +2186,7 @@ class LedgersController extends Controller
             $archiveCount = 0;
 
             $personnel = Personnel::whereIn('id', $personIds)
+                ->doesntHaveExternalTransfers()
                 ->with(['rank', 'subDepartment'])
                 ->get()
                 ->map(function ($person) use ($ledger, $status, $today, $archiveField, &$activeCount, &$archiveCount) {
@@ -2457,6 +2459,7 @@ class LedgersController extends Controller
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             $personnelQuery = \App\Models\Personnel::with(['rank', 'subDepartment'])
+                ->doesntHaveExternalTransfers()
                 ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id');
 
             if ($defaultDeptId) {

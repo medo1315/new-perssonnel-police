@@ -146,6 +146,7 @@ export interface PersonnelStatistics {
     annual_leave: number;
     emergency_leave: number;
     special_leave: number;
+    hajj_leave: number;
     rest: number;
     absent: number;
     hospital: number;

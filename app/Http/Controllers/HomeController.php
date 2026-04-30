@@ -40,15 +40,7 @@ class HomeController extends Controller
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
         // Base personnel query scoped to default department
-        $personnelQuery = Personnel::query();
-        if ($defaultDeptId) {
-            $personnelQuery->where('department_id', $defaultDeptId);
-        }
-        
-        $personnelQuery->whereDoesntHave('ledgerEntries', function($q) {
-            $q->where('ledger_id', 'external-departments-transfers-ledger');
-        });
-        $personnelIds = (clone $personnelQuery)->pluck('id');
+        $personnelQuery = $this->activePersonnelQuery($defaultDeptId);
 
         $personnel_total = (clone $personnelQuery)->count();
         $drivers_total = (clone $personnelQuery)->where(function($q) {
@@ -58,67 +50,27 @@ class HomeController extends Controller
 
         // Count today's leaves by ledger type
         $today = now()->format('Y-m-d');
-        $leaveLedgers = [
-            'annual-leave-ledger' => 'دفتر الأجازات الدورية',
-            'emergency-leave-ledger' => 'دفتر الأجازات الطارئة',
-            'sick-leave-ledger' => 'دفتر الأجازات المرضية',
-            'special-leave-ledger' => 'دفتر الأجازات الخاصة',
-        ];
+        $leaveLedgers = $this->leaveLedgerConfigs();
         
         $todayLeaves = [];
         $totalLeavesCount = 0;
         
-        foreach ($leaveLedgers as $ledgerId => $ledgerName) {
-            // Get field IDs for fromDate and toDate
-            $fromDateField = LedgerField::where('ledger_id', $ledgerId)
-                ->where(function($q) {
-                    $q->where('key', 'fromDate')
-                      ->orWhere('key', 'durationFrom');
-                })
-                ->first();
-            
-            $toDateField = LedgerField::where('ledger_id', $ledgerId)
-                ->where(function($q) {
-                    $q->where('key', 'toDate')
-                      ->orWhere('key', 'durationTo');
-                })
-                ->first();
-            
-            if ($fromDateField && $toDateField) {
-                // Count entries where today is between fromDate and toDate, scoped to default dept
-                $query = LedgerEntry::where('ledger_id', $ledgerId);
-                if ($defaultDeptId) {
-                    $query->whereIn('person_id', $personnelIds);
-                }
-                $count = $query
-                    ->whereHas('values', function($q) use ($fromDateField, $today) {
-                        $q->where('field_id', $fromDateField->id)
-                          ->whereNotNull('value_date')
-                          ->where('value_date', '<=', $today);
-                    })
-                    ->where(function($query) use ($toDateField, $today) {
-                        $query->whereHas('values', function($q) use ($toDateField, $today) {
-                            $q->where('field_id', $toDateField->id)
-                              ->where(function($sub) use ($today) {
-                                  $sub->where('value_date', '>=', $today)
-                                      ->orWhereNull('value_date');
-                              });
-                        })
-                        ->orWhereDoesntHave('values', function($q) use ($toDateField) {
-                            $q->where('field_id', $toDateField->id);
-                        });
-                    })
-                    ->distinct('person_id')
-                    ->count('person_id');
-                
-                $todayLeaves[] = [
-                    'ledger_id' => $ledgerId,
-                    'name' => $ledgerName,
-                    'count' => $count,
-                ];
-                
-                $totalLeavesCount += $count;
-            }
+        foreach ($leaveLedgers as $ledgerId => $ledgerConfig) {
+            $count = $this->countActiveLeaveEntries(
+                $ledgerId,
+                $ledgerConfig['from'],
+                $ledgerConfig['to'],
+                $today,
+                $defaultDeptId
+            );
+
+            $todayLeaves[] = [
+                'ledger_id' => $ledgerId,
+                'name' => $ledgerConfig['name'],
+                'count' => $count,
+            ];
+
+            $totalLeavesCount += $count;
         }
         
         // Calculate comprehensive statistics
@@ -130,11 +82,9 @@ class HomeController extends Controller
         $evaluationLedgerId = 'secret-reports-ledger';
 
         // 1. Get all personnel with 20+ years service by 30-6 (The Pool)
-        $vetsPoolQuery = Personnel::where('hire_date', '<=', $twentyYearsAgo)
+        $vetsPoolQuery = $this->activePersonnelQuery($defaultDeptId)
+            ->where('hire_date', '<=', $twentyYearsAgo)
             ->whereNotNull('hire_date');
-        if ($defaultDeptId) {
-            $vetsPoolQuery->where('department_id', $defaultDeptId);
-        }
         $vetsPool = $vetsPoolQuery->pluck('id');
 
         // 2. Get the year field ID to check history
@@ -232,11 +182,7 @@ class HomeController extends Controller
         $ledgerCountsQuery = LedgerEntry::select('ledger_id', DB::raw('count(id) as total'))
             ->where('is_archived', 0);
             
-        if ($defaultDeptId) {
-            $ledgerCountsQuery->whereIn('person_id', function($q) use ($defaultDeptId) {
-                $q->select('id')->from('personnel')->where('department_id', $defaultDeptId);
-            });
-        }
+        $ledgerCountsQuery->whereIn('person_id', $this->activePersonnelIdsQuery($defaultDeptId));
         $ledgersCounts = $ledgerCountsQuery->groupBy('ledger_id')->pluck('total', 'ledger_id')->toArray();
 
         return [
@@ -251,6 +197,94 @@ class HomeController extends Controller
             'sub_department_stats' => $subDepartmentStats,
             'ledgers_counts' => $ledgersCounts,
         ];
+    }
+
+    private function activePersonnelQuery($departmentId = null)
+    {
+        $query = Personnel::query()->doesntHaveExternalTransfers();
+
+        if ($departmentId) {
+            $query->where('department_id', $departmentId);
+        }
+
+        return $query;
+    }
+
+    private function activePersonnelIdsQuery($departmentId = null)
+    {
+        return $this->activePersonnelQuery($departmentId)->select('id');
+    }
+
+    private function leaveLedgerConfigs(): array
+    {
+        return [
+            'annual-leave-ledger' => [
+                'name' => 'دفتر الأجازات الدورية',
+                'from' => ['fromDate'],
+                'to' => ['toDate'],
+                'statistics_key' => 'annual_leave',
+            ],
+            'emergency-leave-ledger' => [
+                'name' => 'دفتر الأجازات الطارئة',
+                'from' => ['fromDate'],
+                'to' => ['toDate'],
+                'statistics_key' => 'emergency_leave',
+            ],
+            'sick-leave-ledger' => [
+                'name' => 'دفتر الأجازات المرضية',
+                'from' => ['fromDate'],
+                'to' => ['toDate'],
+                'statistics_key' => 'sick_leave',
+            ],
+            'special-leave-ledger' => [
+                'name' => 'دفتر الأجازات الخاصة',
+                'from' => ['durationFrom'],
+                'to' => ['durationTo'],
+                'statistics_key' => 'special_leave',
+            ],
+            'hajj-umrah-ledger' => [
+                'name' => 'دفتر الحج والعمرة',
+                'from' => ['departureDate'],
+                'to' => ['returnDate'],
+                'statistics_key' => 'hajj_leave',
+            ],
+        ];
+    }
+
+    private function countActiveLeaveEntries(string $ledgerId, array $fromKeys, array $toKeys, string $today, $departmentId = null): int
+    {
+        $fromDateFieldIds = LedgerField::where('ledger_id', $ledgerId)
+            ->whereIn('key', $fromKeys)
+            ->pluck('id');
+
+        $toDateFieldIds = LedgerField::where('ledger_id', $ledgerId)
+            ->whereIn('key', $toKeys)
+            ->pluck('id');
+
+        if ($fromDateFieldIds->isEmpty() || $toDateFieldIds->isEmpty()) {
+            return 0;
+        }
+
+        return LedgerEntry::where('ledger_id', $ledgerId)
+            ->whereHas('person', function($q) use ($departmentId) {
+                if ($departmentId) {
+                    $q->where('department_id', $departmentId);
+                }
+
+                $q->doesntHaveExternalTransfers();
+            })
+            ->whereHas('values', function($q) use ($fromDateFieldIds, $today) {
+                $q->whereIn('field_id', $fromDateFieldIds)
+                  ->whereDate('value_date', '<=', $today);
+            })
+            ->whereHas('values', function($q) use ($toDateFieldIds, $today) {
+                $q->whereIn('field_id', $toDateFieldIds)
+                  ->where(function($sub) use ($today) {
+                      $sub->whereDate('value_date', '>=', $today)
+                          ->orWhereNull('value_date');
+                  });
+            })
+            ->count();
     }
 
     public function updateDailyStatistic(Request $request)
@@ -286,73 +320,27 @@ class HomeController extends Controller
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
         
-        $personnelQuery = Personnel::query();
-        if ($defaultDeptId) {
-            $personnelQuery->where('department_id', $defaultDeptId);
-        }
-        $personnelIds = $personnelQuery->pluck('id');
-
-        $leaveLedgers = [
-            'annual-leave-ledger' => 'دفتر الأجازات الدورية',
-            'emergency-leave-ledger' => 'دفتر الأجازات الطارئة',
-            'sick-leave-ledger' => 'دفتر الأجازات المرضية',
-            'special-leave-ledger' => 'دفتر الأجازات الخاصة',
-        ];
+        $leaveLedgers = $this->leaveLedgerConfigs();
         
         $todayLeaves = [];
         $totalLeavesCount = 0;
         
-        foreach ($leaveLedgers as $ledgerId => $ledgerName) {
-            // Get field IDs for fromDate and toDate
-            $fromDateField = LedgerField::where('ledger_id', $ledgerId)
-                ->where(function($q) {
-                    $q->where('key', 'fromDate')
-                      ->orWhere('key', 'durationFrom');
-                })
-                ->first();
-            
-            $toDateField = LedgerField::where('ledger_id', $ledgerId)
-                ->where(function($q) {
-                    $q->where('key', 'toDate')
-                      ->orWhere('key', 'durationTo');
-                })
-                ->first();
-            
-            if ($fromDateField && $toDateField) {
-                // Count entries where today is between fromDate and toDate
-                $query = LedgerEntry::where('ledger_id', $ledgerId);
-                if ($defaultDeptId) {
-                    $query->whereIn('person_id', $personnelIds);
-                }
-                $count = $query
-                    ->whereHas('values', function($q) use ($fromDateField, $today) {
-                        $q->where('field_id', $fromDateField->id)
-                          ->whereNotNull('value_date')
-                          ->where('value_date', '<=', $today);
-                    })
-                    ->where(function($query) use ($toDateField, $today) {
-                        $query->whereHas('values', function($q) use ($toDateField, $today) {
-                            $q->where('field_id', $toDateField->id)
-                              ->where(function($sub) use ($today) {
-                                  $sub->where('value_date', '>=', $today)
-                                      ->orWhereNull('value_date');
-                              });
-                        })
-                        ->orWhereDoesntHave('values', function($q) use ($toDateField) {
-                            $q->where('field_id', $toDateField->id);
-                        });
-                    })
-                    ->distinct('person_id')
-                    ->count('person_id');
-                
-                $todayLeaves[] = [
-                    'ledger_id' => $ledgerId,
-                    'name' => $ledgerName,
-                    'count' => $count,
-                ];
-                
-                $totalLeavesCount += $count;
-            }
+        foreach ($leaveLedgers as $ledgerId => $ledgerConfig) {
+            $count = $this->countActiveLeaveEntries(
+                $ledgerId,
+                $ledgerConfig['from'],
+                $ledgerConfig['to'],
+                $today,
+                $defaultDeptId
+            );
+
+            $todayLeaves[] = [
+                'ledger_id' => $ledgerId,
+                'name' => $ledgerConfig['name'],
+                'count' => $count,
+            ];
+
+            $totalLeavesCount += $count;
         }
         
         return Inertia::render('dashboard/leaves', [
@@ -372,12 +360,9 @@ class HomeController extends Controller
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
         // 1. Get all personnel with 20+ years service by 30-6 (The Pool)
-        $poolQuery = Personnel::where('hire_date', '<=', $twentyYearsAgo)
+        $poolQuery = $this->activePersonnelQuery($defaultDeptId)
+            ->where('hire_date', '<=', $twentyYearsAgo)
             ->whereNotNull('hire_date');
-        
-        if ($defaultDeptId) {
-            $poolQuery->where('department_id', $defaultDeptId);
-        }
         $vetsPool = $poolQuery->pluck('id');
 
         // 2. Get the year field ID to check history
@@ -526,6 +511,7 @@ class HomeController extends Controller
         $evaluationField = $fields['evaluationField'];
 
         $query = Personnel::query()
+            ->doesntHaveExternalTransfers()
             ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
             ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
             ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
@@ -667,10 +653,18 @@ class HomeController extends Controller
 
         // For categories with date ranges, fetch the active from/to dates
         $dateFields = null;
-        if ($category === 'sick_leave') {
-            $ledgerId = 'sick-leave-ledger';
-            $fromField = LedgerField::where('ledger_id', $ledgerId)->where('key', 'fromDate')->first();
-            $toField = LedgerField::where('ledger_id', $ledgerId)->where('key', 'toDate')->first();
+        $dateFieldConfigs = [
+            'annual_leave' => ['ledger_id' => 'annual-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
+            'emergency_leave' => ['ledger_id' => 'emergency-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
+            'sick_leave' => ['ledger_id' => 'sick-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
+            'special_leave' => ['ledger_id' => 'special-leave-ledger', 'from' => 'durationFrom', 'to' => 'durationTo'],
+            'hajj_leave' => ['ledger_id' => 'hajj-umrah-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],
+        ];
+        if (isset($dateFieldConfigs[$category])) {
+            $config = $dateFieldConfigs[$category];
+            $ledgerId = $config['ledger_id'];
+            $fromField = LedgerField::where('ledger_id', $ledgerId)->where('key', $config['from'])->first();
+            $toField = LedgerField::where('ledger_id', $ledgerId)->where('key', $config['to'])->first();
             if ($fromField && $toField) {
                 $dateFields = ['ledger_id' => $ledgerId, 'fromField' => $fromField, 'toField' => $toField];
             }
@@ -780,6 +774,7 @@ class HomeController extends Controller
             'emergency_leave' => ['ledger_id' => 'emergency-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
             'sick_leave' => ['ledger_id' => 'sick-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
             'special_leave' => ['ledger_id' => 'special-leave-ledger', 'from' => 'durationFrom', 'to' => 'durationTo'],
+            'hajj_leave' => ['ledger_id' => 'hajj-umrah-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],
             'absent' => ['ledger_id' => 'absent-personnel-ledger', 'from' => 'absenceDate', 'to' => 'returnDate'],
             'hospital' => ['ledger_id' => 'disease-reporting-ledger', 'from' => 'diseaseReportingDate', 'to' => 'returnToWorkDate'],
             'internal_mission' => ['ledger_id' => 'internal-mission-ledger', 'from' => 'travelDate', 'to' => 'returnDate'],
@@ -793,7 +788,7 @@ class HomeController extends Controller
         if ($category === 'teams') {
             $query = Personnel::whereHas('teams', function($q) {
                 $q->where('status', 'active');
-            });
+            })->doesntHaveExternalTransfers();
             if ($defaultDeptId) {
                 $query->where('department_id', $defaultDeptId);
             }
@@ -806,7 +801,8 @@ class HomeController extends Controller
                 $restQuery->where('department_id', $defaultDeptId);
             }
 
-            return Personnel::whereIn('id', $restQuery->select('personnel_id'));
+            return Personnel::whereIn('id', $restQuery->select('personnel_id'))
+                ->doesntHaveExternalTransfers();
         }
 
         if ($category === 'hospital') {
@@ -818,7 +814,8 @@ class HomeController extends Controller
             if ($defaultDeptId) {
                 $hospitalQuery->where('department_id', $defaultDeptId);
             }
-            return Personnel::whereIn('id', $hospitalQuery->select('personnel_id'));
+            return Personnel::whereIn('id', $hospitalQuery->select('personnel_id'))
+                ->doesntHaveExternalTransfers();
         }
 
         if ($category === 'absent') {
@@ -826,7 +823,8 @@ class HomeController extends Controller
             if ($defaultDeptId) {
                 $absenceQuery->where('department_id', $defaultDeptId);
             }
-            return Personnel::whereIn('id', $absenceQuery->select('personnel_id'));
+            return Personnel::whereIn('id', $absenceQuery->select('personnel_id'))
+                ->doesntHaveExternalTransfers();
         }
 
 
@@ -911,7 +909,7 @@ class HomeController extends Controller
                         });
                     });
                  }
-            });
+            })->doesntHaveExternalTransfers();
 
             if ($defaultDeptId) {
                 $baseQuery->where('personnel.department_id', $defaultDeptId);
@@ -928,19 +926,23 @@ class HomeController extends Controller
                     ->concat($dailyMission ? $dailyMission->pluck('id') : [])
                     ->unique();
                 
-                return Personnel::whereIn('id', $ids);
+                $missionQuery = Personnel::whereIn('id', $ids)->doesntHaveExternalTransfers();
+                if ($defaultDeptId) {
+                    $missionQuery->where('department_id', $defaultDeptId);
+                }
+                return $missionQuery;
             }
 
             if ($category === 'internal_secondment') {
-                $extSec = $this->getPersonnelQueryForCategory('external_secondment', $today);
-                $forSec = $this->getPersonnelQueryForCategory('foreign_secondment', $today);
+                $extSec = $this->getPersonnelQueryForCategory('external_secondment', $today, $defaultDeptId);
+                $forSec = $this->getPersonnelQueryForCategory('foreign_secondment', $today, $defaultDeptId);
                 
                 $ids = $baseQuery->pluck('id')
                     ->concat($extSec ? $extSec->pluck('id') : [])
                     ->concat($forSec ? $forSec->pluck('id') : [])
                     ->unique();
                 
-                $sq = Personnel::whereIn('id', $ids);
+                $sq = Personnel::whereIn('id', $ids)->doesntHaveExternalTransfers();
                 if ($defaultDeptId) {
                     $sq->where('department_id', $defaultDeptId);
                 }
@@ -983,7 +985,7 @@ class HomeController extends Controller
                                 ->where('field_id', $toField->id);
                         });
                     });
-            });
+            })->doesntHaveExternalTransfers();
 
             if ($defaultDeptId) {
                 $dmQuery->where('department_id', $defaultDeptId);
@@ -1008,7 +1010,7 @@ class HomeController extends Controller
                             ->whereNotNull('value_date')
                             ->where('value_date', '<=', $today);
                     });
-            });
+            })->doesntHaveExternalTransfers();
 
             if ($defaultDeptId) {
                 $susQuery->where('department_id', $defaultDeptId);
@@ -1025,13 +1027,14 @@ class HomeController extends Controller
             $categories[] = 'rest';
             
             foreach ($categories as $cat) {
-                $query = $this->getPersonnelQueryForCategory($cat, $today);
+                $query = $this->getPersonnelQueryForCategory($cat, $today, $defaultDeptId);
                 if ($query) {
                     $allOutsideIds = $allOutsideIds->concat($query->pluck('id'));
                 }
             }
             
-            $pq = Personnel::whereNotIn('id', $allOutsideIds->unique()->values());
+            $pq = Personnel::whereNotIn('id', $allOutsideIds->unique()->values())
+                ->doesntHaveExternalTransfers();
             if ($defaultDeptId) {
                 $pq->where('department_id', $defaultDeptId);
             }
@@ -1063,13 +1066,10 @@ class HomeController extends Controller
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-        $vetsPoolQuery = Personnel::where('hire_date', '<=', $twentyYearsAgo)
+        $vetsPoolQuery = $this->activePersonnelQuery($defaultDeptId)
+            ->where('hire_date', '<=', $twentyYearsAgo)
             ->whereNotNull('hire_date');
-        
-        if ($defaultDeptId) {
-            $vetsPoolQuery->where('department_id', $defaultDeptId);
-        }
-        
+
         $vetsPool = $vetsPoolQuery->pluck('id');
 
         $yearField = LedgerField::where('ledger_id', $evaluationLedgerId)
@@ -1250,12 +1250,9 @@ class HomeController extends Controller
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-        $vetsPoolQuery = Personnel::where('hire_date', '<=', $twentyYearsAgo)
+        $vetsPoolQuery = $this->activePersonnelQuery($defaultDeptId)
+            ->where('hire_date', '<=', $twentyYearsAgo)
             ->whereNotNull('hire_date');
-        
-        if ($defaultDeptId) {
-            $vetsPoolQuery->where('department_id', $defaultDeptId);
-        }
 
         $vetsPool = $vetsPoolQuery->pluck('id');
 
@@ -1441,18 +1438,13 @@ class HomeController extends Controller
     private function calculateStatistics($today, $departmentId = null)
     {
         // Get personnel IDs for the department scope
-        $personnelQuery = Personnel::query();
-        if ($departmentId) {
-            $personnelQuery->where('department_id', $departmentId);
-        }
-        $personnelIds = $personnelQuery->pluck('id');
-
         $stats = [
-            'total' => $personnelQuery->count(),
+            'total' => $this->activePersonnelQuery($departmentId)->count(),
             'annual_leave' => 0,           // اجازات دورية
             'emergency_leave' => 0,        // اجازات طارئة
             'sick_leave' => 0,             // مرضى
             'special_leave' => 0,          // اجازات خاصة
+            'hajj_leave' => 0,             // حج وعمرة
             'rest' => 0,                   // راحات
             'absent' => 0,                 // غياب
             'hospital' => 0,               // مستشفى
@@ -1470,7 +1462,7 @@ class HomeController extends Controller
         ];
 
         // Helper function to count active entries (scoped to department)
-        $countActiveEntries = function($ledgerId, $fromKey, $toKey, $isSecondment = false) use ($today, $departmentId, $personnelIds) {
+        $countActiveEntries = function($ledgerId, $fromKey, $toKey, $isSecondment = false) use ($today, $departmentId) {
             $fromKeys = is_array($fromKey) ? $fromKey : [$fromKey];
             $toKeys = is_array($toKey) ? $toKey : [$toKey];
 
@@ -1479,10 +1471,9 @@ class HomeController extends Controller
             
             if ($fromFieldIds->isEmpty()) return 0;
             
-            $query = LedgerEntry::where('ledger_id', $ledgerId)->where('is_archived', false);
-            if ($departmentId) {
-                $query->whereIn('person_id', $personnelIds);
-            }
+            $query = LedgerEntry::where('ledger_id', $ledgerId)
+                ->where('is_archived', false)
+                ->whereIn('person_id', $this->activePersonnelIdsQuery($departmentId));
             
             $query->where(function($q) use ($fromFieldIds, $today, $isSecondment) {
                 if ($isSecondment) {
@@ -1530,25 +1521,28 @@ class HomeController extends Controller
             return $query->distinct('person_id')->count('person_id');
         };
 
-        // 1. اجازات دورية وطارئة
-        $stats['annual_leave'] = $countActiveEntries('annual-leave-ledger', 'fromDate', 'toDate');
-        $stats['emergency_leave'] = $countActiveEntries('emergency-leave-ledger', 'fromDate', 'toDate');
-
-        // 2. مرضى
-        $stats['sick_leave'] = $countActiveEntries('sick-leave-ledger', 'fromDate', 'toDate');
+        // 1. الاجازات
+        foreach ($this->leaveLedgerConfigs() as $ledgerId => $ledgerConfig) {
+            $stats[$ledgerConfig['statistics_key']] = $this->countActiveLeaveEntries(
+                $ledgerId,
+                $ledgerConfig['from'],
+                $ledgerConfig['to'],
+                $today,
+                $departmentId
+            );
+        }
 
         // 3. راحات
         $restQuery = Rest::query()->activeOn($today);
+        $restQuery->whereIn('personnel_id', $this->activePersonnelIdsQuery($departmentId));
         if ($departmentId) {
             $restQuery->where('department_id', $departmentId);
         }
         $stats['rest'] = $restQuery->distinct('personnel_id')->count('personnel_id');
 
-        // 4. اجازات خاصة
-        $stats['special_leave'] = $countActiveEntries('special-leave-ledger', 'durationFrom', 'durationTo');
-
         // 5. غياب (Today)
         $absenceQuery = Absence::whereDate('date', $today);
+        $absenceQuery->whereIn('personnel_id', $this->activePersonnelIdsQuery($departmentId));
         if ($departmentId) {
             $absenceQuery->where('department_id', $departmentId);
         }
@@ -1560,6 +1554,7 @@ class HomeController extends Controller
                 $q->whereNull('end_date')
                     ->orWhereDate('end_date', '>=', $today);
             });
+        $hospitalQuery->whereIn('personnel_id', $this->activePersonnelIdsQuery($departmentId));
         if ($departmentId) {
             $hospitalQuery->where('department_id', $departmentId);
         }
@@ -1568,10 +1563,8 @@ class HomeController extends Controller
         // 6. ايقاف
         $returnField = LedgerField::where('ledger_id', 'suspended-personnel-ledger')->where('key', 'returnToWorkDate')->first();
         if ($returnField) {
-            $suspQuery = LedgerEntry::where('ledger_id', 'suspended-personnel-ledger');
-            if ($departmentId) {
-                $suspQuery->whereIn('person_id', $personnelIds);
-            }
+            $suspQuery = LedgerEntry::where('ledger_id', 'suspended-personnel-ledger')
+                ->whereIn('person_id', $this->activePersonnelIdsQuery($departmentId));
             $stats['suspension'] = $suspQuery
                 ->whereDoesntHave('values', function($q) use ($returnField, $today) {
                     $q->where('field_id', $returnField->id)
@@ -1590,12 +1583,10 @@ class HomeController extends Controller
         $dailyLedgerId = 'daily-mission-ledger';
         $dailyFromField = LedgerField::where('ledger_id', $dailyLedgerId)->where('key', 'travelDate')->first();
         $dailyToField = LedgerField::where('ledger_id', $dailyLedgerId)->where('key', 'returnDate')->first();
-        
+
         if ($dailyFromField && $dailyToField) {
-            $dailyQuery = LedgerEntry::where('ledger_id', $dailyLedgerId);
-            if ($departmentId) {
-                $dailyQuery->whereIn('person_id', $personnelIds);
-            }
+            $dailyQuery = LedgerEntry::where('ledger_id', $dailyLedgerId)
+                ->whereIn('person_id', $this->activePersonnelIdsQuery($departmentId));
             $stats['daily_mission'] = $dailyQuery
                 ->whereHas('values', function($q) use ($dailyFromField, $today) {
                     $q->where('field_id', $dailyFromField->id)
@@ -1625,13 +1616,10 @@ class HomeController extends Controller
         $stats['foreign_secondment'] = $countActiveEntries('foreign-ministry-secondment-ledger', ['secondmentStartDate', 'departureDate'], ['secondmentEndDate', 'returnDate'], false);
 
         // 9. فرق (الفرق النشطة من موديول الفرق)
-        $teamsCount = Personnel::whereHas('teams', function($q) {
-            $q->where('status', 'active');
-        });
-
-        if ($departmentId) {
-            $teamsCount->whereIn('id', $personnelIds);
-        }
+        $teamsCount = $this->activePersonnelQuery($departmentId)
+            ->whereHas('teams', function($q) {
+                $q->where('status', 'active');
+            });
         
         $stats['teams'] = $teamsCount->distinct()->count();
 
@@ -1644,6 +1632,7 @@ class HomeController extends Controller
                                   - $stats['emergency_leave']
                                   - $stats['sick_leave']
                                   - $stats['special_leave']
+                                  - $stats['hajj_leave']
                                   - $stats['rest']
                                   - $stats['absent']
                                   - $stats['hospital']
@@ -1687,7 +1676,8 @@ class HomeController extends Controller
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-        $query = Personnel::where(function($q) {
+        $query = Personnel::doesntHaveExternalTransfers()
+            ->where(function($q) {
                 $q->where('is_driver', true)
                   ->orWhereNotNull('license_expiry_date');
             });

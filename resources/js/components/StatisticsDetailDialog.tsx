@@ -46,6 +46,7 @@ export function StatisticsDetailDialog({ isOpen, onClose, category, label }: Sta
         'emergency_leave': 'emergency-leave-ledger',
         'sick_leave': 'sick-leave-ledger',
         'special_leave': 'special-leave-ledger',
+        'hajj_leave': 'hajj-umrah-ledger',
         'internal_mission': 'internal-mission-ledger',
         'external_mission': 'external-mission-ledger',
         'peacekeeping_mission': 'peacekeeping-mission-ledger',
@@ -152,7 +153,7 @@ export function StatisticsDetailDialog({ isOpen, onClose, category, label }: Sta
             }
         ];
 
-        if (category === 'sick_leave' || category === 'rest') {
+        if (['annual_leave', 'emergency_leave', 'sick_leave', 'special_leave', 'hajj_leave', 'rest'].includes(category)) {
             base.push(
                 {
                     title: 'من',
@@ -200,6 +201,7 @@ export function StatisticsDetailDialog({ isOpen, onClose, category, label }: Sta
         'emergency_leave': route('vacations.index'),
         'sick_leave': route('vacations.index'),
         'special_leave': route('vacations.index'),
+        'hajj_leave': route('vacations.index'),
         'rest': route('rests.index'),
         'internal_mission': route('missions.index'),
         'external_mission': route('missions.index'),
@@ -389,4 +391,3 @@ export function StatisticsDetailDialog({ isOpen, onClose, category, label }: Sta
         </Dialog>
     );
 }
-

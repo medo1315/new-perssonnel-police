@@ -1155,9 +1155,7 @@ class PersonController extends Controller
             $query->where('department_id', $defaultDeptId);
         }
 
-        $query->whereDoesntHave('ledgerEntries', function($q) {
-            $q->where('ledger_id', 'external-departments-transfers-ledger');
-        });
+        $query->doesntHaveExternalTransfers();
 
         $query->where(function($q) use ($search, $firstNameOnly) {
             if ($firstNameOnly) {
