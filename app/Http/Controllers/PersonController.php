@@ -54,7 +54,7 @@ class PersonController extends Controller
 
     public function all(Request $request)
     {
-        $today = \Carbon\Carbon::today()->format('Y-m-d');
+        $today = Carbon::today()->format('Y-m-d');
         
         // 1. Prefetch all relevant Field IDs to ensure SQL is hyper-fast and accurate
         $f = function($l, $k) { return \DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
