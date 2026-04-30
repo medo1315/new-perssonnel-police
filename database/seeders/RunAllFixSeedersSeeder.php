@@ -14,7 +14,8 @@ class RunAllFixSeedersSeeder extends Seeder
             UpdateMilitaryCardsLedgerSeeder::class,
             DashboardTestPermissionsSeeder::class,
             UpdateMedicalLedgerFieldsSeeder::class,
-            AddOutgoingMailLedgerAttachmentSeeder::class
+            AddOutgoingMailLedgerAttachmentSeeder::class,
+            RemoveWorkUnitFromCulturalParadeLedgerSeeder::class
         ]);
 
         $this->command->info('All Fix seeders ran successfully!');

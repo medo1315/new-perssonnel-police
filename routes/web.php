@@ -152,7 +152,7 @@ Route::middleware(['auth'])->group(function () {
             $ledger = \App\Models\LedgerDefinition::with(['fields' => function($q) {
                 $q->orderBy('sort_order');
             }])->findOrFail('cultural-parade-ledger');
-            
+
             return Inertia::render('dashboard/cultural-parade/index', [
                 'ledger' => $ledger
             ]);

@@ -57,6 +57,7 @@ type VacationStatCard = {
     color: string;
     shadow: string;
     count: number;
+    typeKey: string;
 };
 
 export default function VacationsIndex({ counts, activeEntries, fromDate, toDate, ledgerNames }: Props) {
@@ -106,8 +107,8 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
             title: 'نوع الأجازة',
             data: 'type',
             className: 'text-center min-w-[100px]',
-            render: (data: any) => `
-                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-sm dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800">
+            render: (data: any, _type: any, row: any) => `
+                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 shadow-sm dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800 cursor-pointer hover:bg-blue-100 transition-colors group" data-action="view-ledger" data-type-key="${row.type_key}">
                     <span class="w-1.5 h-1.5 rounded-full bg-blue-600 ml-2"></span>
                     ${data}
                 </span>
@@ -160,17 +161,26 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         }] : []),
     ];
 
+    const ledgerMapping: Record<string, string> = {
+        'annual': 'annual-leave-ledger',
+        'sick': 'sick-leave-ledger',
+        'emergency': 'emergency-leave-ledger',
+        'special': 'special-leave-ledger',
+        'hajj': 'hajj-umrah-ledger',
+    };
+
     const statCards: VacationStatCard[] = [
-        { title: ledgerNames.annual, count: counts.annual, icon: Calendar, color: 'from-blue-500 to-blue-600', shadow: 'shadow-blue-500/20' },
-        { title: ledgerNames.emergency, count: counts.emergency, icon: Clock, color: 'from-orange-500 to-orange-600', shadow: 'shadow-orange-500/20' },
-        { title: ledgerNames.sick, count: counts.sick, icon: AlertCircle, color: 'from-red-500 to-red-600', shadow: 'shadow-red-500/20' },
-        { title: ledgerNames.special, count: counts.special, icon: FileText, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20' },
+        { title: ledgerNames.annual, count: counts.annual, icon: Calendar, color: 'from-blue-500 to-blue-600', shadow: 'shadow-blue-500/20', typeKey: 'annual' },
+        { title: ledgerNames.emergency, count: counts.emergency, icon: Clock, color: 'from-orange-500 to-orange-600', shadow: 'shadow-orange-500/20', typeKey: 'emergency' },
+        { title: ledgerNames.sick, count: counts.sick, icon: AlertCircle, color: 'from-red-500 to-red-600', shadow: 'shadow-red-500/20', typeKey: 'sick' },
+        { title: ledgerNames.special, count: counts.special, icon: FileText, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20', typeKey: 'special' },
         {
             title: ledgerNames.hajj,
             icon: BookOpen,
             color: 'from-emerald-500 to-teal-600',
             shadow: 'shadow-emerald-500/20',
             count: counts.hajj,
+            typeKey: 'hajj'
         },
     ];
 
@@ -234,6 +244,14 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
                 const personId = nameEl.getAttribute('data-person-id');
                 if (personId && personId !== 'null') {
                     router.visit(route('personnel.view', { id: personId }));
+                }
+            }
+
+            const ledgerEl = target.closest('[data-action="view-ledger"]');
+            if (ledgerEl) {
+                const typeKey = ledgerEl.getAttribute('data-type-key');
+                if (typeKey && ledgerMapping[typeKey]) {
+                    router.visit(route('ledgers.view', { id: ledgerMapping[typeKey] }));
                 }
             }
 
@@ -337,11 +355,25 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
                                             </span>
                                         </div>
                                     </div>
-                                    {isActive && (
-                                        <div className="mt-2 text-xs text-center font-bold text-blue-600 animate-pulse">
-                                            (جارٍ عرض هذا النوع فقط)
-                                        </div>
-                                    )}
+                                    <div className="mt-4 flex justify-between items-center">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="h-8 px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/20 gap-1 font-bold"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                router.visit(route('ledgers.view', { id: ledgerMapping[stat.typeKey] }));
+                                            }}
+                                        >
+                                            <BookOpen size={14} />
+                                            فتح السجل
+                                        </Button>
+                                        {isActive && (
+                                            <div className="text-[10px] font-bold text-blue-600 animate-pulse">
+                                                (جارٍ الفلترة)
+                                            </div>
+                                        )}
+                                    </div>
                                 </CardContent>
                             </Card>
                         );
