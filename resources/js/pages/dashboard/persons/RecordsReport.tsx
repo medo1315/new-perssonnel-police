@@ -911,8 +911,8 @@ export default function RecordsReport({ person, records, print_settings }: PageP
                                             );
                                         })
                                     ) : (
-                                        <div className="text-center py-32 border-4 border-dashed border-gray-100 rounded-3xl print:border-gray-300">
-                                            <p className="text-gray-300 font-black text-2xl tracking-widest print:text-gray-500">لا توجد سجلات متاحة</p>
+                                        <div className="flex flex-col items-center justify-center min-h-[500px] border-4 border-dashed border-gray-100 rounded-3xl print:border-gray-300">
+                                            <p className="text-gray-300 font-black text-3xl print:text-gray-500">لا توجد سجلات متاحة</p>
                                         </div>
                                     )}
                                 </div>

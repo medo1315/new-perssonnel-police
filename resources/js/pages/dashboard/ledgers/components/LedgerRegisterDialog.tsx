@@ -123,7 +123,8 @@ export function LedgerRegisterDialog({
 
   // Fetch personnel data
   useEffect(() => {
-    fetch('/api/personnel')
+    const url = initialPersonId ? `/api/personnel?include_transferred=1` : '/api/personnel';
+    fetch(url)
       .then(res => res.json())
       .then(data => {
         setPersonnel(data.data || []);
@@ -131,7 +132,7 @@ export function LedgerRegisterDialog({
       .catch((error) => {
         setPersonnel([]);
       });
-  }, []);
+  }, [initialPersonId]);
 
   const prepareDefaultFormValues = useCallback(
     (targetLedger: LedgerDefinition) => {
@@ -180,29 +181,31 @@ export function LedgerRegisterDialog({
         initialValues.notes = entry.notes ?? '';
         setFormValues(initialValues);
 
-        // Auto-search and select person when editing
-        const policeNumber = entry.policeNumber;
-        const fullName = entry.fullName;
+        // Auto-select person if personId is present
+        const effectivePersonId = entry.personId || entry.person_id || (entry.person && entry.person.id);
+        if (effectivePersonId) {
+          setSelectedPersonnelId(String(effectivePersonId));
+        } else {
+          // Fallback to searching by police number or name if no explicit link exists
+          const policeNumber = entry.policeNumber;
+          const fullName = entry.fullName;
 
-        if (policeNumber || fullName) {
-          // Search by police number first, then by name
-          const searchTerm = policeNumber || fullName;
-          fetch(`/api/personnel?search=${encodeURIComponent(String(searchTerm))}`)
-            .then(res => res.json())
-            .then(data => {
-              const results = data.data || [];
-              // Find exact match by police number or name
-              const matchedPerson = results.find((p: any) =>
-                (policeNumber && String(p.police_number) === String(policeNumber)) ||
-                (fullName && p.name === fullName)
-              );
-              if (matchedPerson) {
-                setSelectedPersonnelId(matchedPerson.id);
-              }
-            })
-            .catch(() => {
-              // Ignore search errors
-            });
+          if (policeNumber || fullName) {
+            const searchTerm = policeNumber || fullName;
+            fetch(`/api/personnel?search=${encodeURIComponent(String(searchTerm))}`)
+              .then(res => res.json())
+              .then(data => {
+                const results = data.data || [];
+                const matchedPerson = results.find((p: any) =>
+                  (policeNumber && String(p.police_number) === String(policeNumber)) ||
+                  (fullName && p.name === fullName)
+                );
+                if (matchedPerson) {
+                  setSelectedPersonnelId(matchedPerson.id);
+                }
+              })
+              .catch(() => { });
+          }
         }
       } else {
         const defaults = prepareDefaultFormValues(ledger);
@@ -620,7 +623,6 @@ export function LedgerRegisterDialog({
       formValues.removeFromWeaponsBan === true ||
       formValues.removeFromWeaponsBan === 1 ||
       formValues.removeFromWeaponsBan === '1';
-    
     // Hide auto-synced fields from the form display
     if (isAutoSyncedField) {
       return null;
@@ -671,7 +673,8 @@ export function LedgerRegisterDialog({
                 return;
               }
 
-              fetch(`/api/personnel?search=${encodeURIComponent(inputValue)}`)
+              const url = `/api/personnel?search=${encodeURIComponent(inputValue)}${initialPersonId ? '&include_transferred=1' : ''}`;
+              fetch(url)
                 .then(response => response.json())
                 .then((data: any) => {
                   const options = (data.data || []).map((person: Personnel) => ({
@@ -803,7 +806,8 @@ export function LedgerRegisterDialog({
                   callback([]);
                   return;
                 }
-                fetch(`/api/personnel?search=${encodeURIComponent(inputValue)}`)
+                const url = `/api/personnel?search=${encodeURIComponent(inputValue)}${initialPersonId ? '&include_transferred=1' : ''}`;
+                fetch(url)
                   .then(response => response.json())
                   .then((data: any) => {
                     const options = (data.data || []).map((person: Personnel) => ({
@@ -942,7 +946,7 @@ export function LedgerRegisterDialog({
                     value: dept.name,
                     label: dept.name,
                   }));
-                  
+
                   if (!inputValue) return options;
                   return options.filter((o: any) => o.label.includes(inputValue));
                 } catch (error) {

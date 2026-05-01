@@ -448,44 +448,50 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
 
                             {/* Ledgers Sections */}
                             <div className="space-y-6">
-                                {ledgers.map((ledger) => {
-                                    const filteredFields = ledger.fields.filter(field => {
-                                        const label = field.label.trim();
-                                        const normalizedLabel = normalizeArabic(label);
-                                        if (normalizedLabel === 'م' || label === 'م' || label === 'م.') return false;
-                                        const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات"];
-                                        return !forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)));
-                                    });
+                                {ledgers.length > 0 ? (
+                                    ledgers.map((ledger) => {
+                                        const filteredFields = ledger.fields.filter(field => {
+                                            const label = field.label.trim();
+                                            const normalizedLabel = normalizeArabic(label);
+                                            if (normalizedLabel === 'م' || label === 'م' || label === 'م.') return false;
+                                            const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات"];
+                                            return !forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)));
+                                        });
 
-                                    return (
-                                        <div key={ledger.id} className="ledger-entry-item">
-                                            <div className="flex justify-center items-center mb-3 border-b-2 border-black bg-slate-100 py-1">
-                                                <h4 className="text-xl font-black m-0 text-center">{ledger.name}</h4>
-                                            </div>
-                                            <table className="master-print-table">
-                                                <thead>
-                                                    <tr>
-                                                        {filteredFields.map((field) => (
-                                                            <th key={field.key}>{field.label}</th>
-                                                        ))}
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {ledger.entries.map((entry, idx) => (
-                                                        <tr key={entry.id}>
-                                                            {filteredFields.map((field) => {
-                                                                let val = entry.values[field.key];
-                                                                const isDateString = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(val);
-                                                                if ((field.type === 'date' || isDateString) && val) val = formatDateArabic(val);
-                                                                return <td key={field.key}>{toArabicNumerals(val) || '-'}</td>;
-                                                            })}
+                                        return (
+                                            <div key={ledger.id} className="ledger-entry-item">
+                                                <div className="flex justify-center items-center mb-3 border-b-2 border-black bg-slate-100 py-1">
+                                                    <h4 className="text-xl font-black m-0 text-center">{ledger.name}</h4>
+                                                </div>
+                                                <table className="master-print-table">
+                                                    <thead>
+                                                        <tr>
+                                                            {filteredFields.map((field) => (
+                                                                <th key={field.key}>{field.label}</th>
+                                                            ))}
                                                         </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    );
-                                })}
+                                                    </thead>
+                                                    <tbody>
+                                                        {ledger.entries.map((entry, idx) => (
+                                                            <tr key={entry.id}>
+                                                                {filteredFields.map((field) => {
+                                                                    let val = entry.values[field.key];
+                                                                    const isDateString = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(val);
+                                                                    if ((field.type === 'date' || isDateString) && val) val = formatDateArabic(val);
+                                                                    return <td key={field.key}>{toArabicNumerals(val) || '-'}</td>;
+                                                                })}
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        );
+                                    })
+                                ) : (
+                                    <div className="flex flex-col items-center justify-center min-h-[400px] border-4 border-dashed border-gray-100 rounded-3xl print:border-gray-300">
+                                        <p className="text-gray-300 font-black text-3xl print:text-gray-500">لا توجد سجلات متاحة</p>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Footer */}

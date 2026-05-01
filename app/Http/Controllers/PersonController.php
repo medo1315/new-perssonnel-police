@@ -1155,7 +1155,9 @@ class PersonController extends Controller
             $query->where('department_id', $defaultDeptId);
         }
 
-        $query->doesntHaveExternalTransfers();
+        if (!$request->has('include_transferred') || $request->input('include_transferred') != '1') {
+            $query->doesntHaveExternalTransfers();
+        }
 
         $query->where(function($q) use ($search, $firstNameOnly) {
             if ($firstNameOnly) {

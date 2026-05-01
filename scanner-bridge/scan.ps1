@@ -25,9 +25,9 @@ try {
         
         $jpegImage = $imageProcess.Apply($image)
 
-        if (Test-Path "D:\\Police-Personal-Managment_latest\\Police-Personal-Managment\\Police-Personal-Managment\\scanner-bridge\\scan_1770279716879.jpg") { Remove-Item "D:\\Police-Personal-Managment_latest\\Police-Personal-Managment\\Police-Personal-Managment\\scanner-bridge\\scan_1770279716879.jpg" -Force }
-        $jpegImage.SaveFile("D:\\Police-Personal-Managment_latest\\Police-Personal-Managment\\Police-Personal-Managment\\scanner-bridge\\scan_1770279716879.jpg")
-        Write-Output "SUCCESS: Saved to D:\\Police-Personal-Managment_latest\\Police-Personal-Managment\\Police-Personal-Managment\\scanner-bridge\\scan_1770279716879.jpg"
+        if (Test-Path "D:\\Police-Personal-Managment_latest\\Police-Personal-Managment\\Police-Personal-Managment\\scanner-bridge\\scan_1777361690760.jpg") { Remove-Item "D:\\Police-Personal-Managment_latest\\Police-Personal-Managment\\Police-Personal-Managment\\scanner-bridge\\scan_1777361690760.jpg" -Force }
+        $jpegImage.SaveFile("D:\\Police-Personal-Managment_latest\\Police-Personal-Managment\\Police-Personal-Managment\\scanner-bridge\\scan_1777361690760.jpg")
+        Write-Output "SUCCESS: Saved to D:\\Police-Personal-Managment_latest\\Police-Personal-Managment\\Police-Personal-Managment\\scanner-bridge\\scan_1777361690760.jpg"
     } else {
         Write-Output "ERROR: No image acquired."
         exit 1

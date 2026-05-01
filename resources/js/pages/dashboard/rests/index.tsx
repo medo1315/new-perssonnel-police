@@ -138,10 +138,12 @@ export default function RestsIndex({
     const [deleteTarget, setDeleteTarget] = useState<RestRecord | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const restHistoryRef = useRef<RestRecord[]>(restHistory);
+    const currentRestsRef = useRef<RestRecord[]>(currentRests);
 
     useEffect(() => {
         restHistoryRef.current = restHistory;
-    }, [restHistory]);
+        currentRestsRef.current = currentRests;
+    }, [restHistory, currentRests]);
 
     useEffect(() => {
         const url = new URL(window.location.href);
@@ -212,7 +214,10 @@ export default function RestsIndex({
             const editButton = target.closest('[data-action="edit-rest"]');
             if (editButton) {
                 const restId = Number(editButton.getAttribute('data-rest-id'));
-                const rest = restHistoryRef.current.find((record) => record.id === restId);
+                const rest = 
+                    currentRestsRef.current.find((record) => record.id === restId) || 
+                    restHistoryRef.current.find((record) => record.id === restId);
+                
                 if (rest) {
                     setEditingRest(rest);
                     setIsFormOpen(true);

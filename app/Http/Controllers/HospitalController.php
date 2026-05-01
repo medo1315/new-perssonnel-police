@@ -106,6 +106,7 @@ class HospitalController extends Controller
         $subDeptIds = \App\Models\SubDepartment::getRecursiveIds((int)$subDeptId);
 
         $personnel = Personnel::with(['rank:id,title', 'subDepartment:id,name'])
+            ->doesntHaveExternalTransfers()
             ->where('department_id', $defaultDepartment->id)
             ->whereIn('sub_department_id', $subDeptIds)
             ->where(function ($query) use ($pattern, $search) {

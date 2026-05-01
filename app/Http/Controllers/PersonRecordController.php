@@ -30,6 +30,10 @@ class PersonRecordController extends Controller
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
         $query = Personnel::with('rank', 'department', 'subDepartment', 'governorate');
+        
+        if (!$request->has('include_transferred') || $request->input('include_transferred') != '1') {
+            $query->doesntHaveExternalTransfers();
+        }
 
         if ($defaultDeptId) {
             $query->where('department_id', $defaultDeptId);

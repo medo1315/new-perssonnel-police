@@ -100,6 +100,7 @@ class RestController extends Controller
         $subDeptIds = \App\Models\SubDepartment::getRecursiveIds((int)$validated['sub_department_id']);
 
         $personnel = Personnel::with(['rank:id,title', 'subDepartment:id,name'])
+            ->doesntHaveExternalTransfers()
             ->where('department_id', $defaultDepartment->id)
             ->whereIn('sub_department_id', $subDeptIds)
             ->where(function ($query) use ($pattern, $search) {
@@ -167,6 +168,11 @@ class RestController extends Controller
     public function update(Request $request, Rest $rest)
     {
         $validated = $this->validateUpdateRest($request);
+
+        // Validate personnel work status (must be "في العمل" on the requested date, ignoring current record)
+        $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($validated['personnel_id'], $validated['from_date'], null, $rest->id);
+        if ($statusError) return $statusError;
+
         $conflicts = $this->getOverlapMessages([$validated['personnel_id']], $validated['from_date'], $validated['to_date'], $rest->id);
 
         if ($conflicts !== []) {

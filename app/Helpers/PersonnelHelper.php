@@ -23,14 +23,14 @@ class PersonnelHelper
      * Validate that a personnel is in a work-compatible status before adding records.
      * Returns null if valid, or a JSON response (422) if not.
      */
-    public static function validateWorkStatus($personnelId, $targetDate = null, $ledgerId = null)
+    public static function validateWorkStatus($personnelId, $targetDate = null, $ledgerId = null, $ignoreRestId = null)
     {
         // Exception: External Transfer can be recorded regardless of current status
-        if ($ledgerId === 'external-departments-transfers-ledger') {
+        if ($ledgerId === 'external-departments-transfers-ledger' || $ledgerId === 'external_departments_transfers_ledger') {
             return null;
         }
 
-        $status = self::getCurrentStatus($personnelId, $targetDate);
+        $status = self::getCurrentStatus($personnelId, $targetDate, $ignoreRestId);
         if (!in_array($status['label'], self::WORK_COMPATIBLE_STATUSES)) {
             $person = \App\Models\Personnel::find($personnelId);
             $personName = $person ? $person->name : 'غير معروف';
@@ -47,16 +47,16 @@ class PersonnelHelper
      * Validate that multiple personnel are all in work-compatible statuses.
      * Returns null if all valid, or a JSON response (422) listing non-working members.
      */
-    public static function validateMultipleWorkStatus(array $personnelIds, $targetDate = null, $ledgerId = null)
+    public static function validateMultipleWorkStatus(array $personnelIds, $targetDate = null, $ledgerId = null, $ignoreRestId = null)
     {
         // Exception: External Transfer can be recorded regardless of current status
-        if ($ledgerId === 'external-departments-transfers-ledger') {
+        if ($ledgerId === 'external-departments-transfers-ledger' || $ledgerId === 'external_departments_transfers_ledger') {
             return null;
         }
 
         $invalidMembers = [];
         foreach ($personnelIds as $pid) {
-            $status = self::getCurrentStatus($pid, $targetDate);
+            $status = self::getCurrentStatus($pid, $targetDate, $ignoreRestId);
             if (!in_array($status['label'], self::WORK_COMPATIBLE_STATUSES)) {
                 $person = \App\Models\Personnel::find($pid);
                 $personName = $person ? $person->name : 'غير معروف';
@@ -78,7 +78,7 @@ class PersonnelHelper
     /**
      * Get current status of a personnel based on ledger entries
      */
-    public static function getCurrentStatus($personnelId, $targetDate = null)
+    public static function getCurrentStatus($personnelId, $targetDate = null, $ignoreRestId = null)
     {
         $today = $targetDate ? Carbon::parse($targetDate)->format('Y-m-d') : Carbon::today()->format('Y-m-d');
         $fields = self::getStatusFieldIds();
@@ -97,8 +97,11 @@ class PersonnelHelper
         $vacationSql = "EXISTS (SELECT 1 FROM ledger_entries le JOIN ledger_entry_values v1 ON le.id = v1.entry_id JOIN ledger_entry_values v2 ON le.id = v2.entry_id WHERE le.person_id = personnel.id AND ((le.ledger_id = 'annual-leave-ledger' AND v1.field_id = {$fields['annF']} AND v2.field_id = {$fields['annT']}) OR (le.ledger_id = 'emergency-leave-ledger' AND v1.field_id = {$fields['emgF']} AND v2.field_id = {$fields['emgT']}) OR (le.ledger_id = 'sick-leave-ledger' AND v1.field_id = {$fields['sckF']} AND v2.field_id = {$fields['sckT']}) OR (le.ledger_id = 'special-leave-ledger' AND v1.field_id = {$fields['spcF']} AND v2.field_id = {$fields['spcT']}) OR (le.ledger_id = 'hajj-umrah-ledger' AND v1.field_id = {$fields['hajjF']} AND v2.field_id = {$fields['hajjT']})) AND v1.value_date <= '{$today}' AND (v2.value_date IS NULL OR v2.value_date > '{$today}'))";
         $trainingSql = "EXISTS (SELECT 1 FROM ledger_entries le INNER JOIN ledger_entry_values v_from ON le.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom')) LEFT JOIN ledger_entry_values v_to ON le.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo')) WHERE le.person_id = personnel.id AND (le.ledger_id LIKE '%training%' OR le.ledger_id LIKE '%teams%') AND v_from.value_date <= '{$today}' AND ((v_to.value_date IS NULL AND le.ledger_id NOT LIKE '%teams%') OR v_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != ''))";
         $missionSql = "EXISTS (SELECT 1 FROM ledger_entries m_le JOIN ledger_fields m_lf_from ON m_le.ledger_id = m_lf_from.ledger_id AND m_lf_from.`key` IN ('travelDate', 'departureDate') JOIN ledger_entry_values m_v_from ON m_le.id = m_v_from.entry_id AND m_lf_from.id = m_v_from.field_id LEFT JOIN ledger_fields m_lf_to ON m_le.ledger_id = m_lf_to.ledger_id AND m_lf_to.`key` = 'returnDate' LEFT JOIN ledger_entry_values m_v_to ON m_le.id = m_v_to.entry_id AND m_lf_to.id = m_v_to.field_id WHERE m_le.person_id = personnel.id AND (m_le.ledger_id LIKE '%mission%') AND m_v_from.value_date <= '{$today}' AND (m_v_to.value_date IS NULL OR m_v_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values m_v_res JOIN ledger_fields m_lf_res ON m_le.ledger_id = m_lf_res.ledger_id AND m_lf_res.`key` IN ('result') WHERE m_v_res.entry_id = m_le.id AND m_v_res.field_id = m_lf_res.id AND m_v_res.value_string IS NOT NULL AND m_v_res.value_string != ''))";
-        $restSql = "EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND rests.from_date <= '{$today}' AND (rests.to_date IS NULL OR rests.to_date >= '{$today}'))";
+        
+        $restIgnoreSql = $ignoreRestId ? " AND rests.id != {$ignoreRestId}" : "";
+        $restSql = "EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND rests.from_date <= '{$today}' AND (rests.to_date IS NULL OR rests.to_date >= '{$today}'){$restIgnoreSql})";
         $transferredSql = "EXISTS (SELECT 1 FROM ledger_entries WHERE person_id = personnel.id AND ledger_id = 'external-departments-transfers-ledger' AND is_archived = false)";
+        $transferDateValueSql = "(SELECT DATE_FORMAT(v.value_date, '%Y/%m/%d') FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'external-departments-transfers-ledger' AND v.field_id = {$fields['extTrF']} AND le.is_archived = false LIMIT 1)";
 
         $trainingLabelSql = "(SELECT ld.name FROM ledger_entries le2 JOIN ledger_definitions ld ON le2.ledger_id = ld.id INNER JOIN ledger_entry_values v_from ON le2.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom')) LEFT JOIN ledger_entry_values v_to ON le2.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo')) WHERE le2.person_id = personnel.id AND (le2.ledger_id LIKE '%training%' OR le2.ledger_id LIKE '%teams%') AND v_from.value_date <= '{$today}' AND ((v_to.value_date IS NULL AND le2.ledger_id NOT LIKE '%teams%') OR v_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le2.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '') LIMIT 1)";
         $trainingLedgerSql = "(SELECT le2.ledger_id FROM ledger_entries le2 INNER JOIN ledger_entry_values v_from ON le2.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom')) LEFT JOIN ledger_entry_values v_to ON le2.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo')) WHERE le2.person_id = personnel.id AND (le2.ledger_id LIKE '%training%' OR le2.ledger_id LIKE '%teams%') AND v_from.value_date <= '{$today}' AND ((v_to.value_date IS NULL AND le2.ledger_id NOT LIKE '%teams%') OR v_to.value_date > '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le2.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '') LIMIT 1)";
@@ -119,7 +122,7 @@ class PersonnelHelper
 
         $statusLabelSql = "
             CASE
-                WHEN {$transferredSql} THEN 'منقول خارجياً'
+                WHEN {$transferredSql} THEN CONCAT('منقول خارجياً من تاريخ ', {$transferDateValueSql})
                 WHEN {$activeTeamExistsSql} THEN 'فرقة'
                 WHEN {$absentSql} THEN 'منقطع'
                 WHEN {$suspendedSql} THEN 'موقوف'
@@ -179,6 +182,7 @@ class PersonnelHelper
             ->first();
 
         $label = $status->label ?? 'في العمل';
+        $label = \App\Helpers\ArabicHelper::arabicDigits($label);
         $ledgerId = $status->ledger_id ?? null;
 
         return [
@@ -256,6 +260,7 @@ class PersonnelHelper
             'spcT' => $f('special-leave-ledger', 'durationTo'),
             'hajjF' => $f('hajj-umrah-ledger', 'departureDate'),
             'hajjT' => $f('hajj-umrah-ledger', 'returnDate'),
+            'extTrF' => $f('external-departments-transfers-ledger', 'transferDate'),
         ];
 
         return self::$statusFieldIds;

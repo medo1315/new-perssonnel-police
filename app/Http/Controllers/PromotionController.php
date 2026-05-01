@@ -99,6 +99,7 @@ class PromotionController extends Controller
         $query = Personnel::query()
             ->join('ranks', 'personnel.rank_id', '=', 'ranks.id')
             ->join('rank_categories', 'ranks.rank_category_id', '=', 'rank_categories.id')
+            ->doesntHaveExternalTransfers()
             ->whereNotNull('rank_categories.promotion_interval_years');
 
         if ($defaultDeptId) {
