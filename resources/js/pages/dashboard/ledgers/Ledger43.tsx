@@ -517,11 +517,11 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
         if (!printWindow) return;
 
         const dayHeaders = Array.from({ length: daysInMonth }, (_, i) =>
-            `<th style="border:1px solid #000; padding:2px; text-align:center; font-weight:bold; font-size:11px; min-width:30px; writing-mode: horizontal-tb;">${toArabicNumerals(i + 1)}</th>`
+            `<th style="border:1px solid #000; padding:1px; text-align:center; font-weight:bold; font-size:13px; min-width:18px;">${toArabicNumerals(i + 1)}</th>`
         ).join('');
 
         const totalHeaders = Object.keys(STATUS_COLORS).map(status =>
-            `<th style="border:1px solid #000; padding:2px; text-align:center; font-weight:bold; font-size:10px; min-width:30px; background:${STATUS_COLORS[status].bg}; color:${STATUS_COLORS[status].text}" title="${STATUS_LABELS[status] || status}">${STATUS_PRINT_SYMBOLS[status]}</th>`
+            `<th style="border:1px solid #000; padding:1px; text-align:center; font-weight:bold; font-size:12px; min-width:24px; background:${STATUS_COLORS[status].bg}; color:#000" title="${STATUS_LABELS[status] || status}">${STATUS_PRINT_SYMBOLS[status]}</th>`
         ).join('');
 
         const tableRows = personnel.map((p, idx) => {
@@ -538,22 +538,23 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
 
             const dayCells = activeDaysStatuses.map(status => {
                 if (!status) {
-                    return `<td style="border:1px solid #000; padding:1px; text-align:center; font-size:10px; font-weight:bold; background:#ffffff; color:#cbd5e1;">-</td>`;
+                    return `<td style="border:1px solid #000; padding:1px; text-align:center; font-size:13px; font-weight:bold; background:#ffffff; color:#000;">-</td>`;
                 }
                 const symbol = STATUS_PRINT_SYMBOLS[status] || status;
                 const colors = STATUS_COLORS[status] || STATUS_COLORS['حاضر'];
-                return `<td style="border:1px solid #000; padding:1px; text-align:center; font-size:10px; font-weight:bold; background:${colors.bg}; color:${colors.text};">${symbol}</td>`;
+                // Force black text for maximum visibility in print
+                return `<td style="border:1px solid #000; padding:1px; text-align:center; font-size:14px; font-weight:900; background:${colors.bg}; color:#000;">${symbol}</td>`;
             }).join('');
 
             const totalCells = Object.entries(STATUS_COLORS).map(([status, colors]) => {
                 const count = counts[status] || 0;
-                return `<td style="border:1px solid #000; padding:1px; text-align:center; font-size:11px; font-weight:bold; background:${count > 0 ? colors.bg : '#fff'}; color:${count > 0 ? colors.text : '#ccc'};">${count > 0 ? toArabicNumerals(count) : '-'}</td>`;
+                return `<td style="border:1px solid #000; padding:1px; text-align:center; font-size:14px; font-weight:bold; background:${count > 0 ? colors.bg : '#fff'}; color:#000;">${count > 0 ? toArabicNumerals(count) : '-'}</td>`;
             }).join('');
 
             return `
                 <tr>
-                    <td style="border:1px solid #000; padding:3px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(idx + 1)}</td>
-                    <td style="border:1px solid #000; padding:3px; text-align:right; font-weight:bold; font-size:12px; white-space:nowrap; padding-right:6px">${p.name}</td>
+                    <td style="border:1px solid #000; padding:2px; text-align:center; font-weight:bold; font-size:14px">${toArabicNumerals(idx + 1)}</td>
+                    <td style="border:1px solid #000; padding:2px; text-align:right; font-weight:bold; font-size:16px; white-space:nowrap; padding-right:6px">${p.name}</td>
                     ${dayCells}
                     ${totalCells}
                 </tr>
@@ -566,42 +567,79 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                 <title>دفتر ٤٣ - ${selectedMonthLabel}</title>
                 <style>
                     @media print { .no-print { display: none !important; } @page { size: landscape; margin: 5mm; } }
-                    body { font-family: 'Arial', sans-serif; padding: 10px; }
-                    table { width: 100%; border-collapse: collapse; border: 2px solid #000; }
-                    th { border: 1px solid #000; background: #f1f5f9; padding: 4px; font-weight: bold; }
-                    h2 { text-align: center; margin-bottom: 8px; font-size: 18px; }
-                    .legend { display: flex; gap: 12px; justify-content: center; margin: 8px 0; flex-wrap: wrap; font-size: 11px; }
-                    .legend-item { display: flex; align-items: center; gap: 4px; border-radius: 9999px; padding: 3px 10px; border: 1px solid;}
-                    .no-print-btn { position: fixed; top: 10px; left: 10px; padding: 8px 16px; background: #ef4444; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; z-index: 9999; }
+                    body { font-family: 'Arial', sans-serif; padding: 0; margin: 0; background: #fff; }
+                    #wrapper { transform-origin: top right; width: max-content; padding: 10mm; }
+                    table { border-collapse: collapse; border: 2px solid #000; table-layout: auto; }
+                    th { border: 1px solid #000; background: #f1f5f9; padding: 2px 4px; font-weight: bold; }
+                    td { border: 1px solid #000; padding: 2px 4px; }
+                    h2 { text-align: center; margin-bottom: 15px; font-size: 20px; text-decoration: underline; font-weight: bold; }
+                    .legend { display: flex; gap: 8px; justify-content: center; margin: 10px 0; flex-wrap: wrap; font-size: 10px; }
+                    .legend-item { display: flex; align-items: center; gap: 4px; border-radius: 9999px; padding: 2px 8px; border: 1px solid; color: #000 !important; }
+                    .no-print-btn { position: fixed; top: 10px; right: 10px; padding: 8px 16px; background: #ef4444; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; z-index: 9999; }
                 </style>
             </head>
             <body>
                 <button class="no-print no-print-btn" onclick="window.close()">إغلاق</button>
-                <h2>دفتر ٤٣ — ${selectedSubDeptName} — ${selectedMonthLabel}</h2>
-                <div class="legend no-print">
-                    ${Object.entries(STATUS_PRINT_SYMBOLS).map(([k, v]) => `
-                        <span class="legend-item" style="background:${STATUS_COLORS[k]?.bg || '#f0fdf4'}; border-color:${STATUS_COLORS[k]?.border || '#bbb'}; color:${STATUS_COLORS[k]?.text || '#000'}">
-                            <span style="font-weight:bold">${v}</span>
-                            <span style="opacity: 0.6; margin: 0 4px">=</span>
-                            <span style="font-weight:bold">${STATUS_LABELS[k] || k}</span>
-                        </span>
-                    `).join('')}
+                <div id="wrapper">
+                    <h2>دفتر ٤٣ — ${selectedSubDeptName} — ${selectedMonthLabel}</h2>
+                    <div class="legend no-print">
+                        ${Object.entries(STATUS_PRINT_SYMBOLS).map(([k, v]) => `
+                            <span class="legend-item" style="background:${STATUS_COLORS[k]?.bg || '#f0fdf4'}; border-color:${STATUS_COLORS[k]?.border || '#bbb'}; color:#000">
+                                <span style="font-weight:bold">${v}</span>
+                                <span style="opacity: 0.6; margin: 0 4px">=</span>
+                                <span style="font-weight:bold">${STATUS_LABELS[k] || k}</span>
+                            </span>
+                        `).join('')}
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th rowspan="2" style="width:30px; font-size:14px">م</th>
+                                <th rowspan="2" style="min-width:220px; font-size:16px">الاسم</th>
+                                <th colspan="${daysInMonth}" style="font-size:16px">أيام الشهر</th>
+                                <th colspan="${Object.keys(STATUS_COLORS).length}" style="font-size:16px">تجميع الحالة</th>
+                            </tr>
+                            <tr>
+                                ${dayHeaders}
+                                ${totalHeaders}
+                            </tr>
+                        </thead>
+                        <tbody>${tableRows}</tbody>
+                    </table>
                 </div>
-                <table>
-                    <thead>
-                        <tr>
-                            <th rowspan="2" style="width:30px; font-size:11px">م</th>
-                            <th rowspan="2" style="min-width:150px; font-size:11px">الاسم</th>
-                            <th colspan="${daysInMonth}" style="font-size:12px">أيام الشهر</th>
-                            <th colspan="${Object.keys(STATUS_COLORS).length}" style="font-size:12px">تجميع الحالة</th>
-                        </tr>
-                        <tr>
-                            ${dayHeaders}
-                            ${totalHeaders}
-                        </tr>
-                    </thead>
-                    <tbody>${tableRows}</tbody>
-                </table>
+
+                <script>
+                    function fitToPage() {
+                        var wrapper = document.getElementById('wrapper');
+                        if (!wrapper) return;
+                        var vw = window.innerWidth;
+                        var vh = window.innerHeight;
+                        var ww = wrapper.scrollWidth;
+                        var wh = wrapper.scrollHeight;
+                        var scale = Math.min((vw - 40) / ww, (vh - 40) / wh, 1);
+                        wrapper.style.transform = 'scale(' + scale + ')';
+                    }
+                    
+                    window.onload = function() {
+                        setTimeout(fitToPage, 100);
+                    };
+                    window.onresize = fitToPage;
+                    
+                    window.onbeforeprint = function() {
+                        var wrapper = document.getElementById('wrapper');
+                        if (!wrapper) return;
+                        // A4 Landscape dimensions in pixels at 96dpi (approx 1123x794)
+                        var pw = 1080; 
+                        var ph = 760;
+                        var ww = wrapper.scrollWidth;
+                        var wh = wrapper.scrollHeight;
+                        var scale = Math.min(pw / ww, ph / wh, 1);
+                        wrapper.style.transform = 'scale(' + scale + ')';
+                    };
+                    window.onafterprint = function() {
+                        setTimeout(fitToPage, 100);
+                    };
+                <\/script>
             </body>
             </html>
         `);
