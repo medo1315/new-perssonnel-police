@@ -252,8 +252,8 @@ class LedgersController extends Controller
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             if ($defaultDeptId) {
-                $query->where(function($q) use ($defaultDeptId, $request) {
-                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request) {
+                $query->where(function($q) use ($defaultDeptId, $request, $id) {
+                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request, $id) {
                         $pq->where('department_id', $defaultDeptId);
                         
                         // Apply external transfer filter unless specifically viewing one person
@@ -393,16 +393,16 @@ class LedgersController extends Controller
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             if ($defaultDeptId) {
-                $activeCountQuery->where(function($q) use ($defaultDeptId, $request) {
-                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request) {
+                $activeCountQuery->where(function($q) use ($defaultDeptId, $request, $id) {
+                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request, $id) {
                         $pq->where('department_id', $defaultDeptId);
                         if ($id !== \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
                         }
                     })->orWhereNull('person_id');
                 });
-                $archiveCountQuery->where(function($q) use ($defaultDeptId, $request) {
-                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request) {
+                $archiveCountQuery->where(function($q) use ($defaultDeptId, $request, $id) {
+                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request, $id) {
                         $pq->where('department_id', $defaultDeptId);
                         if ($id !== \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
@@ -1473,7 +1473,7 @@ class LedgersController extends Controller
             $ledgerValues = $entry->getFormattedValues();
             $finalAttributes = array_merge($attributes, $ledgerValues);
             
-            activity()
+            activity('ledger')
                ->performedOn($entry)
                ->causedBy(auth()->user())
                ->withProperties(['attributes' => $finalAttributes])
@@ -1500,7 +1500,12 @@ class LedgersController extends Controller
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
             
             // Get the entry by ID (entryIndex is the entry ID)
-            $entry = LedgerEntry::findOrFail($entryIndex);
+            $entry = LedgerEntry::with('values.field')->findOrFail($entryIndex);
+            
+            // Capture old state for manual activity log
+            $oldAttributes = $entry->attributesToArray();
+            $oldValues = $entry->getFormattedValues();
+            $oldState = array_merge($oldAttributes, $oldValues);
             
             if ($entry->ledger_id !== $id) {
                 return response()->json([
@@ -1737,7 +1742,21 @@ class LedgersController extends Controller
             }
 
             $this->syncDateDrivenArchiveState($ledger, $entry, $data);
-            $entry->load('person');
+            $entry->load(['person', 'values.field']);
+
+            // Manual Activity Log for Update
+            $newAttributes = $entry->attributesToArray();
+            $newValues = $entry->getFormattedValues();
+            $newState = array_merge($newAttributes, $newValues);
+            
+            activity('ledger')
+                ->performedOn($entry)
+                ->causedBy(auth()->user())
+                ->withProperties([
+                    'attributes' => $newState,
+                    'old' => $oldState
+                ])
+                ->log('updated');
 
             // Create reminder if requested
             $this->createReminderFromRequest($request, $entry, $entry->person_id, "تحديث قيد: {$ledger->name}", "تنبيه متابعة تحديث القيد رقم {$entry->serial_number} في {$ledger->name}");

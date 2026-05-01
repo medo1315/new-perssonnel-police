@@ -880,7 +880,10 @@ export default function ActivityLogPage() {
                   }
 
                   // Default Compare View
-                  if (selectedActivity.changes?.old || selectedActivity.changes?.new) {
+                  const hasChanges = Object.keys(selectedActivity.changes?.old || {}).length > 0 || 
+                                   Object.keys(selectedActivity.changes?.new || {}).length > 0;
+
+                  if (hasChanges) {
                     return (
                       <div className="border-t pt-4">
                         <h4 className="font-semibold mb-3 text-lg">التغييرات</h4>

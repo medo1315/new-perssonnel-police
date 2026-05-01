@@ -23,7 +23,7 @@ import {
 } from './ui/tooltip';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible';
 import LogoIcon from '../assets/logo_d_m_m_s-02.svg';
-import { router, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { type SharedData } from '@/types';
 import { route } from 'ziggy-js';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -113,34 +113,36 @@ export function AppSidebar() {
                         <TooltipTrigger asChild>
                             <div className="w-full group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:w-auto">
                                 <SidebarMenuButton
-                                    onClick={() => router.visit(item.href)}
+                                    asChild
                                     isActive={isActive}
                                     id={isActive ? 'active-sidebar-item' : undefined}
                                     className="group h-10 w-full flex-row-reverse justify-end gap-3 rounded-xl font-medium transition-all duration-200 hover:bg-blue-50/80 hover:shadow-sm data-[active=true]:bg-gradient-to-l data-[active=true]:from-blue-600 data-[active=true]:to-blue-700 data-[active=true]:shadow-md data-[active=true]:shadow-blue-500/20 group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:w-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:p-2 dark:hover:bg-blue-900/20 dark:data-[active=true]:from-blue-500 dark:data-[active=true]:to-blue-600"
                                 >
-                                    <span
-                                        className={`flex-1 text-right text-[14px] group-data-[collapsible=icon]:hidden ${
-                                            isActive
-                                                ? 'font-semibold text-white'
-                                                : 'font-medium text-slate-900 dark:text-slate-100'
-                                        }`}
-                                    >
-                                        {item.label}
-                                    </span>
-                                    <div
-                                        className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg transition-colors duration-200 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:bg-transparent ${
-                                            isActive
-                                                ? 'bg-white/20'
-                                                : 'bg-slate-100 group-hover:bg-white dark:bg-slate-800 dark:group-hover:bg-slate-700'
-                                        }`}
-                                    >
-                                        <Icon
-                                            className={`w-[15px] group-data-[collapsible=icon]:h-5 group-data-[collapsible=icon]:w-4 ${
-                                                isActive ? 'text-white' : 'text-slate-700 dark:text-slate-300'
+                                    <Link href={item.href}>
+                                        <span
+                                            className={`flex-1 text-right text-[14px] group-data-[collapsible=icon]:hidden ${
+                                                isActive
+                                                    ? 'font-semibold text-white'
+                                                    : 'font-medium text-slate-900 dark:text-slate-100'
                                             }`}
-                                            strokeWidth={2.2}
-                                        />
-                                    </div>
+                                        >
+                                            {item.label}
+                                        </span>
+                                        <div
+                                            className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg transition-colors duration-200 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:bg-transparent ${
+                                                isActive
+                                                    ? 'bg-white/20'
+                                                    : 'bg-slate-100 group-hover:bg-white dark:bg-slate-800 dark:group-hover:bg-slate-700'
+                                            }`}
+                                        >
+                                            <Icon
+                                                className={`w-[15px] group-data-[collapsible=icon]:h-5 group-data-[collapsible=icon]:w-4 ${
+                                                    isActive ? 'text-white' : 'text-slate-700 dark:text-slate-300'
+                                                }`}
+                                                strokeWidth={2.2}
+                                            />
+                                        </div>
+                                    </Link>
                                 </SidebarMenuButton>
                             </div>
                         </TooltipTrigger>
@@ -342,20 +344,22 @@ export function AppSidebar() {
                                                 const isGatewayActive = currentPage === '/dashboard/test';
                                                 return (
                                                     <SidebarMenuButton
-                                                        onClick={() => router.visit('/dashboard/test')}
+                                                        asChild
                                                         isActive={isGatewayActive}
                                                         id={isGatewayActive ? 'active-sidebar-item' : undefined}
                                                         className="group h-11 w-full flex-row-reverse justify-end gap-3 rounded-xl font-medium transition-all duration-200 hover:bg-blue-50/80 hover:shadow-sm data-[active=true]:bg-gradient-to-l data-[active=true]:from-blue-600 data-[active=true]:to-blue-700 data-[active=true]:shadow-md data-[active=true]:shadow-blue-500/20 group-data-[collapsible=icon]:h-10 group-data-[collapsible=icon]:w-10 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:p-2 dark:hover:bg-blue-900/20 dark:data-[active=true]:from-blue-500 dark:data-[active=true]:to-blue-600"
                                                     >
-                                                        <span className={`flex-1 text-right text-[15px] font-semibold group-data-[collapsible=icon]:hidden ${isGatewayActive ? 'text-white' : 'text-slate-900 dark:text-slate-100'}`}>
-                                                            بوابة النظام
-                                                        </span>
-                                                        <div className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg transition-colors duration-200 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:bg-transparent ${isGatewayActive ? 'bg-white/20' : 'bg-slate-100 group-hover:bg-white dark:bg-slate-800 dark:group-hover:bg-slate-700'}`}>
-                                                            <ExternalLink
-                                                                className={`w-[15px] group-data-[collapsible=icon]:h-5 group-data-[collapsible=icon]:w-4 ${isGatewayActive ? 'text-white' : 'text-slate-700 dark:text-slate-300'}`}
-                                                                strokeWidth={2.2}
-                                                            />
-                                                        </div>
+                                                        <Link href="/dashboard/test">
+                                                            <span className={`flex-1 text-right text-[15px] font-semibold group-data-[collapsible=icon]:hidden ${isGatewayActive ? 'text-white' : 'text-slate-900 dark:text-slate-100'}`}>
+                                                                بوابة النظام
+                                                            </span>
+                                                            <div className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-lg transition-colors duration-200 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:w-auto group-data-[collapsible=icon]:bg-transparent ${isGatewayActive ? 'bg-white/20' : 'bg-slate-100 group-hover:bg-white dark:bg-slate-800 dark:group-hover:bg-slate-700'}`}>
+                                                                <ExternalLink
+                                                                    className={`w-[15px] group-data-[collapsible=icon]:h-5 group-data-[collapsible=icon]:w-4 ${isGatewayActive ? 'text-white' : 'text-slate-700 dark:text-slate-300'}`}
+                                                                    strokeWidth={2.2}
+                                                                />
+                                                            </div>
+                                                        </Link>
                                                     </SidebarMenuButton>
                                                 );
                                             })()}

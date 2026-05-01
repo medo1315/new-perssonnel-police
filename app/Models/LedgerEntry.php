@@ -41,6 +41,7 @@ class LedgerEntry extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
+            ->useLogName('ledger')
             ->logAll()
             ->logOnlyDirty();
     }

@@ -182,8 +182,24 @@ class HomeController extends Controller
         $ledgerCountsQuery = LedgerEntry::select('ledger_id', DB::raw('count(id) as total'))
             ->where('is_archived', 0);
             
-        $ledgerCountsQuery->whereIn('person_id', $this->activePersonnelIdsQuery($defaultDeptId));
+        $activePersonIds = $this->activePersonnelIdsQuery($defaultDeptId);
+        
+        $ledgerCountsQuery->whereIn('person_id', $activePersonIds);
         $ledgersCounts = $ledgerCountsQuery->groupBy('ledger_id')->pluck('total', 'ledger_id')->toArray();
+
+        // Fix for external transfers ledger count: Include people who HAVE external transfers
+        $externalTransferLedgerId = 'external-departments-transfers-ledger';
+        $externalTransfersCount = LedgerEntry::where('ledger_id', $externalTransferLedgerId)
+            ->where('is_archived', 0)
+            ->whereHas('person', function($q) use ($defaultDeptId) {
+                if ($defaultDeptId) {
+                    $q->where('department_id', $defaultDeptId);
+                }
+                // We DON'T call doesntHaveExternalTransfers() here
+            })
+            ->count();
+            
+        $ledgersCounts[$externalTransferLedgerId] = $externalTransfersCount;
 
         return [
             'personnel_total' => $personnel_total,
