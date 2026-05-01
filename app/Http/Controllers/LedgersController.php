@@ -39,6 +39,12 @@ class LedgersController extends Controller
                 $q->where(function($sq) use ($defaultDeptId) {
                     $sq->whereHas('person', function($pq) use ($defaultDeptId) {
                         $pq->where('department_id', $defaultDeptId);
+                        
+                        // Exclude transferred personnel unless counting for the transfer ledger itself
+                        $pq->where(function($eq) {
+                            $eq->where('ledger_entries.ledger_id', \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                               ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
+                        });
                     })->orWhereNull('person_id');
                 });
             }
@@ -72,6 +78,12 @@ class LedgersController extends Controller
                 $q->where(function($sq) use ($defaultDeptId) {
                     $sq->whereHas('person', function($pq) use ($defaultDeptId) {
                         $pq->where('department_id', $defaultDeptId);
+                        
+                        // Exclude transferred personnel unless counting for the transfer ledger itself
+                        $pq->where(function($eq) {
+                            $eq->where('ledger_entries.ledger_id', \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                               ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
+                        });
                     })->orWhereNull('person_id');
                 });
             }
@@ -132,8 +144,13 @@ class LedgersController extends Controller
                 if ($defaultDeptId) {
                     $q->where(function($sq) use ($defaultDeptId) {
                         $sq->whereHas('person', function($pq) use ($defaultDeptId) {
-                            $pq->where('department_id', $defaultDeptId)
-                               ->doesntHaveExternalTransfers();
+                            $pq->where('department_id', $defaultDeptId);
+                            
+                            // Exclude transferred personnel unless counting for the transfer ledger itself
+                            $pq->where(function($eq) {
+                                $eq->where('ledger_entries.ledger_id', \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                   ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
+                            });
                         })->orWhereNull('person_id');
                     });
                 }
@@ -159,8 +176,13 @@ class LedgersController extends Controller
             if ($defaultDeptId) {
                 $q->where(function($sq) use ($defaultDeptId) {
                     $sq->whereHas('person', function($pq) use ($defaultDeptId) {
-                        $pq->where('department_id', $defaultDeptId)
-                           ->doesntHaveExternalTransfers();
+                        $pq->where('department_id', $defaultDeptId);
+                        
+                        // Exclude transferred personnel unless counting for the transfer ledger itself
+                        $pq->where(function($eq) {
+                            $eq->where('ledger_entries.ledger_id', \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                               ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
+                        });
                     })->orWhereNull('person_id');
                 });
             }
@@ -235,7 +257,8 @@ class LedgersController extends Controller
                         $pq->where('department_id', $defaultDeptId);
                         
                         // Apply external transfer filter unless specifically viewing one person
-                        if (!$request->has('person_id') || empty($request->input('person_id'))) {
+                        // OR if we are currently viewing the external transfers ledger itself
+                        if ($id !== \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
                         }
                     })->orWhereNull('person_id');
@@ -373,7 +396,7 @@ class LedgersController extends Controller
                 $activeCountQuery->where(function($q) use ($defaultDeptId, $request) {
                     $q->whereHas('person', function($pq) use ($defaultDeptId, $request) {
                         $pq->where('department_id', $defaultDeptId);
-                        if (!$request->has('person_id') || empty($request->input('person_id'))) {
+                        if ($id !== \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
                         }
                     })->orWhereNull('person_id');
@@ -381,7 +404,7 @@ class LedgersController extends Controller
                 $archiveCountQuery->where(function($q) use ($defaultDeptId, $request) {
                     $q->whereHas('person', function($pq) use ($defaultDeptId, $request) {
                         $pq->where('department_id', $defaultDeptId);
-                        if (!$request->has('person_id') || empty($request->input('person_id'))) {
+                        if ($id !== \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
                         }
                     })->orWhereNull('person_id');
@@ -437,7 +460,8 @@ class LedgersController extends Controller
             }
 
             // Apply external transfer filter unless specifically viewing one person
-            if (!$request->has('person_id') || empty($request->input('person_id'))) {
+            // OR if we are currently viewing the external transfers ledger itself
+            if ($id !== \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                 $query->where(function($q) {
                     $q->whereNull('ledger_entries.person_id')
                       ->orWhereNotExists(function ($sub) {

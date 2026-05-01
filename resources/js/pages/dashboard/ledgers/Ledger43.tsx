@@ -46,6 +46,7 @@ const STATUS_COLORS: Record<string, { bg: string; text: string; border: string }
     'اجازه مرضي': { bg: 'linear-gradient(to bottom right, #ef4444, #dc2626)', text: '#ffffff', border: '#b91c1c' }, // red
     'منقطع': { bg: 'linear-gradient(to bottom right, #7f1d1d, #450a0a)', text: '#ffffff', border: '#450a0a' }, // dark red
     'مستشفى': { bg: 'linear-gradient(to bottom right, #00405eff, #00554eff)', text: '#ffffff', border: '#00554eff' }, // sky blue
+    'منقول': { bg: 'linear-gradient(to bottom right, #475569, #1e293b)', text: '#ffffff', border: '#0f172a' }, // slate
 
 };
 
@@ -61,6 +62,7 @@ const STATUS_PRINT_SYMBOLS: Record<string, string> = {
     'اجازه مرضي': 'ج.م',
     'منقطع': 'منق',
     'مستشفى': 'مست',
+    'منقول': 'نقل',
 
 };
 
@@ -76,6 +78,7 @@ const STATUS_LABELS: Record<string, string> = {
     'اجازه مرضي': 'اجازه مرضي',
     'منقطع': 'منقطع',
     'مستشفى': 'مستشفى',
+    'منقول': 'منقول',
 
 };
 
