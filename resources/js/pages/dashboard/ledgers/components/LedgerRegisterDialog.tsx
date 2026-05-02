@@ -592,6 +592,23 @@ export function LedgerRegisterDialog({
     }
   }, [open, ledger, entry, initialPersonId, handlePersonnelSelect]);
 
+  // Add keyboard shortcuts to close the modal
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!open) return;
+
+      // Close on Escape
+      if (event.key === 'Escape') {
+        onClose();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, onClose]);
+
   const entityOptions = useMemo(() => {
     const departments = Array.from(
       new Set(
@@ -1204,7 +1221,6 @@ export function LedgerRegisterDialog({
         className="sm:max-w-[900px] max-h-[90vh] flex flex-col overflow-hidden"
         dir="rtl"
         onPointerDownOutside={(e) => e.preventDefault()}
-        onEscapeKeyDown={(e) => e.preventDefault()}
       >
         <DialogHeader className="text-right shrink-0">
           <DialogTitle className="text-xl font-semibold text-slate-800">
