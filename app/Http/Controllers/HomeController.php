@@ -18,7 +18,8 @@ use Yajra\DataTables\Facades\DataTables;
 use App\Models\LedgerDefinition;
 use App\Models\Department;
 use App\Models\SubDepartment;
-
+use App\Models\Rank;
+use App\Models\Governate;
 class HomeController extends Controller
 {
     public function home()
@@ -148,31 +149,37 @@ class HomeController extends Controller
                 }])
                 ->get();
 
-            $subDepartmentStats = $allSubDepts->whereNull('parent_id')->map(function ($sub) use ($allSubDepts) {
-                // Get all descendant IDs recursively
-                $descendantIds = $sub->getAllDescendantIds();
+            // Helper to get recursive IDs from the collection (much faster than DB calls)
+            $getRecursiveIds = function($parentId, $collection) use (&$getRecursiveIds) {
+                $ids = [];
+                $children = $collection->where('parent_id', $parentId);
+                foreach ($children as $child) {
+                    $ids[] = $child->id;
+                    $ids = array_merge($ids, $getRecursiveIds($child->id, $collection));
+                }
+                return $ids;
+            };
+
+            $subDepartmentStats = $allSubDepts->whereNull('parent_id')->map(function ($sub) use ($allSubDepts, $getRecursiveIds) {
+                // Get all descendant IDs from the collection
+                $descendantIds = $getRecursiveIds($sub->id, $allSubDepts);
                 $allIds = array_merge([$sub->id], $descendantIds);
                 
                 // Sum personnels_count for all these IDs
                 $totalCount = $allSubDepts->whereIn('id', $allIds)->sum('personnels_count');
                 
-                // We keep the breakdown as immediate children for UI clarity, 
-                // but their counts should ALSO be recursive if they have children?
-                // The current UI shows breakdown: [{name, count}].
-                // Let's make the breakdown counts recursive too.
-                
                 return [
                     'id' => $sub->id,
                     'name' => $sub->name,
-                    'personnels_count' => $totalCount,
-                    'breakdown' => $allSubDepts->where('parent_id', $sub->id)->map(function($child) use ($allSubDepts) {
-                        $childDescendants = $child->getAllDescendantIds();
+                    'personnels_count' => (int) $totalCount,
+                    'breakdown' => $allSubDepts->where('parent_id', $sub->id)->map(function($child) use ($allSubDepts, $getRecursiveIds) {
+                        $childDescendants = $getRecursiveIds($child->id, $allSubDepts);
                         $childAllIds = array_merge([$child->id], $childDescendants);
                         $childTotalCount = $allSubDepts->whereIn('id', $childAllIds)->sum('personnels_count');
                         
                         return [
                             'name' => $child->name,
-                            'count' => $childTotalCount,
+                            'count' => (int) $childTotalCount,
                         ];
                     })->values()->all(),
                 ];
@@ -413,9 +420,9 @@ class HomeController extends Controller
         
         return Inertia::render('dashboard/evaluation', [
             'evaluation_due_count' => $eligiblePersonnelIds->count(),
-            'ranks' => \App\Models\Rank::all(['id', 'title']),
-            'departments' => \App\Models\Department::all(['id', 'name']),
-            'subdepartments' => \App\Models\SubDepartment::all(['id', 'name']),
+            'ranks' => Rank::all(['id', 'title']),
+            'departments' => Department::all(['id', 'name']),
+            'subdepartments' => SubDepartment::all(['id', 'name']),
         ]);
     }
 
@@ -423,9 +430,9 @@ class HomeController extends Controller
     {
         return Inertia::render('dashboard/evaluation-summary', [
             'lastThreeYears' => $this->getEvaluationSummaryYears(),
-            'ranks' => \App\Models\Rank::all(['id', 'title']),
-            'departments' => \App\Models\Department::all(['id', 'name']),
-            'subdepartments' => \App\Models\SubDepartment::all(['id', 'name']),
+            'ranks' => Rank::all(['id', 'title']),
+            'departments' => Department::all(['id', 'name']),
+            'subdepartments' => SubDepartment::all(['id', 'name']),
         ]);
     }
 
@@ -750,10 +757,10 @@ class HomeController extends Controller
                     }
                 } elseif ($category === 'hospital') {
                     $hospital = Hospital::where('personnel_id', $person->id)
-                        ->whereDate('start_date', '<=', $today)
+                        ->where('start_date', '<=', $today)
                         ->where(function ($q) use ($today) {
                             $q->whereNull('end_date')
-                                ->orWhereDate('end_date', '>=', $today);
+                                ->orWhere('end_date', '>=', $today);
                         })
                         ->orderByDesc('id')
                         ->first();
@@ -764,7 +771,7 @@ class HomeController extends Controller
                     }
                 } elseif ($category === 'absent') {
                     $absence = Absence::where('personnel_id', $person->id)
-                        ->whereDate('date', $today)
+                        ->where('date', $today)
                         ->orderByDesc('id')
                         ->first();
                     
@@ -822,10 +829,10 @@ class HomeController extends Controller
         }
 
         if ($category === 'hospital') {
-            $hospitalQuery = Hospital::whereDate('start_date', '<=', $today)
+            $hospitalQuery = Hospital::where('start_date', '<=', $today)
                 ->where(function ($q) use ($today) {
                     $q->whereNull('end_date')
-                        ->orWhereDate('end_date', '>=', $today);
+                        ->orWhere('end_date', '>=', $today);
                 });
             if ($defaultDeptId) {
                 $hospitalQuery->where('department_id', $defaultDeptId);
@@ -835,7 +842,7 @@ class HomeController extends Controller
         }
 
         if ($category === 'absent') {
-            $absenceQuery = Absence::whereDate('date', $today);
+            $absenceQuery = Absence::where('date', $today);
             if ($defaultDeptId) {
                 $absenceQuery->where('department_id', $defaultDeptId);
             }
@@ -1557,7 +1564,7 @@ class HomeController extends Controller
         $stats['rest'] = $restQuery->distinct('personnel_id')->count('personnel_id');
 
         // 5. غياب (Today)
-        $absenceQuery = Absence::whereDate('date', $today);
+        $absenceQuery = Absence::where('date', $today);
         $absenceQuery->whereIn('personnel_id', $this->activePersonnelIdsQuery($departmentId));
         if ($departmentId) {
             $absenceQuery->where('department_id', $departmentId);
@@ -1565,10 +1572,10 @@ class HomeController extends Controller
         $stats['absent'] = $absenceQuery->distinct('personnel_id')->count('personnel_id');
 
         // 6. مستشفى (Ongoing)
-        $hospitalQuery = Hospital::whereDate('start_date', '<=', $today)
+        $hospitalQuery = Hospital::where('start_date', '<=', $today)
             ->where(function ($q) use ($today) {
                 $q->whereNull('end_date')
-                    ->orWhereDate('end_date', '>=', $today);
+                    ->orWhere('end_date', '>=', $today);
             });
         $hospitalQuery->whereIn('personnel_id', $this->activePersonnelIdsQuery($departmentId));
         if ($departmentId) {
@@ -1678,10 +1685,10 @@ class HomeController extends Controller
         }
 
         return Inertia::render('dashboard/FullForce', [
-            'ranks' => \App\Models\Rank::all(),
-            'departments' => \App\Models\Department::orderByDesc('default')->get(),
-            'subdepartments' => \App\Models\SubDepartment::all(),
-            'governates' => \App\Models\Governate::all(),
+            'ranks' => Rank::all(),
+            'departments' => Department::orderByDesc('default')->get(),
+            'subdepartments' => SubDepartment::all(),
+            'governates' => Governate::all(),
             'personnel_count' => $query->count(),
             'print_settings' => $defaultDept,
         ]);
@@ -1703,10 +1710,10 @@ class HomeController extends Controller
         }
 
         return Inertia::render('dashboard/Drivers', [
-            'ranks' => \App\Models\Rank::all(),
-            'departments' => \App\Models\Department::orderByDesc('default')->get(),
-            'subdepartments' => \App\Models\SubDepartment::all(),
-            'governates' => \App\Models\Governate::all(),
+            'ranks' => Rank::all(),
+            'departments' => Department::orderByDesc('default')->get(),
+            'subdepartments' => SubDepartment::all(),
+            'governates' => Governate::all(),
             'personnel_count' => $query->count(),
             'print_settings' => $defaultDept,
         ]);

@@ -30,7 +30,7 @@ class LedgersController extends Controller
 
     public function index()
     {
-        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
         $visibleLedgerIds = $this->getVisibleLedgerIds();
 
@@ -42,7 +42,7 @@ class LedgersController extends Controller
                         
                         // Exclude transferred personnel unless counting for the transfer ledger itself
                         $pq->where(function($eq) {
-                            $eq->where('ledger_entries.ledger_id', \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                            $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
                                ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                         });
                     })->orWhereNull('person_id');
@@ -63,7 +63,7 @@ class LedgersController extends Controller
 
     public function all(Request $request)
     {
-        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
         $visibleLedgerIds = $this->getVisibleLedgerIds();
 
@@ -81,7 +81,7 @@ class LedgersController extends Controller
                         
                         // Exclude transferred personnel unless counting for the transfer ledger itself
                         $pq->where(function($eq) {
-                            $eq->where('ledger_entries.ledger_id', \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                            $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
                                ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                         });
                     })->orWhereNull('person_id');
@@ -134,7 +134,7 @@ class LedgersController extends Controller
     public function categoryView($category)
     {
         $category = urldecode($category);
-        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
         $visibleLedgerIds = $this->getVisibleLedgerIds();
 
@@ -148,7 +148,7 @@ class LedgersController extends Controller
                             
                             // Exclude transferred personnel unless counting for the transfer ledger itself
                             $pq->where(function($eq) {
-                                $eq->where('ledger_entries.ledger_id', \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
                                    ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                             });
                         })->orWhereNull('person_id');
@@ -180,7 +180,7 @@ class LedgersController extends Controller
                         
                         // Exclude transferred personnel unless counting for the transfer ledger itself
                         $pq->where(function($eq) {
-                            $eq->where('ledger_entries.ledger_id', \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                            $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
                                ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                         });
                     })->orWhereNull('person_id');
@@ -248,7 +248,7 @@ class LedgersController extends Controller
                 }
             }
 
-            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDept = Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             if ($defaultDeptId) {
@@ -258,7 +258,7 @@ class LedgersController extends Controller
                         
                         // Apply external transfer filter unless specifically viewing one person
                         // OR if we are currently viewing the external transfers ledger itself
-                        if ($id !== \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+                        if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
                         }
                     })->orWhereNull('person_id');
@@ -389,14 +389,14 @@ class LedgersController extends Controller
                 $archiveCountQuery->where('is_archived', true);
             }
 
-            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDept = Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             if ($defaultDeptId) {
                 $activeCountQuery->where(function($q) use ($defaultDeptId, $request, $id) {
                     $q->whereHas('person', function($pq) use ($defaultDeptId, $request, $id) {
                         $pq->where('department_id', $defaultDeptId);
-                        if ($id !== \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+                        if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
                         }
                     })->orWhereNull('person_id');
@@ -404,7 +404,7 @@ class LedgersController extends Controller
                 $archiveCountQuery->where(function($q) use ($defaultDeptId, $request, $id) {
                     $q->whereHas('person', function($pq) use ($defaultDeptId, $request, $id) {
                         $pq->where('department_id', $defaultDeptId);
-                        if ($id !== \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+                        if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
                         }
                     })->orWhereNull('person_id');
@@ -438,7 +438,7 @@ class LedgersController extends Controller
             $ledger = LedgerDefinition::with(['fields' => function($q) { $q->orderBy('sort_order'); }])->findOrFail($id);
             $today = date('Y-m-d');
             
-            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDept = Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
             $rankCategoryId = $request->input('rank_category_id');
 
@@ -461,14 +461,14 @@ class LedgersController extends Controller
 
             // Apply external transfer filter unless specifically viewing one person
             // OR if we are currently viewing the external transfers ledger itself
-            if ($id !== \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+            if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                 $query->where(function($q) {
                     $q->whereNull('ledger_entries.person_id')
                       ->orWhereNotExists(function ($sub) {
                           $sub->selectRaw('1')
                               ->from('ledger_entries as ext_trans')
                               ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
-                              ->where('ext_trans.ledger_id', \App\Models\Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                              ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
                               ->where('ext_trans.is_archived', false);
                       });
                 });
@@ -829,7 +829,7 @@ class LedgersController extends Controller
             ])->make(true);
 
         } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error($e);
+            Log::error("Error in storeEntry: " . $e->getMessage());
             return response()->json(['success' => false, 'message' => 'Error: ' . $e->getMessage()], 500);
         }
     }
@@ -871,7 +871,7 @@ class LedgersController extends Controller
 
             return response()->json($formattedEntry);
         } catch (\Exception $e) {
-            \Log::error($e);
+            Log::error($e);
             return response()->json([
                 'success' => false,
                 'message' => 'حدث خطأ أثناء جلب بيانات القيد: ' . $e->getMessage(),
@@ -1405,7 +1405,7 @@ class LedgersController extends Controller
 
             // Auto-populate workUnit from person data if not provided by frontend
             if (isset($fieldMap['workUnit']) && empty($data['workUnit']) && !empty($data['personId'])) {
-                $person = \App\Models\Personnel::with(['subDepartment', 'department'])->find($data['personId']);
+                $person = Personnel::with(['subDepartment', 'department'])->find($data['personId']);
                 if ($person) {
                     $data['workUnit'] = $person->subDepartment?->name ?? $person->department?->name ?? $person->assigned_work ?? '';
                 }
@@ -1661,7 +1661,7 @@ class LedgersController extends Controller
 
             // Auto-populate workUnit from person data if not provided by frontend
             if (isset($fieldMap['workUnit']) && empty($data['workUnit']) && !empty($data['personId'])) {
-                $person = \App\Models\Personnel::with(['subDepartment', 'department'])->find($data['personId']);
+                $person = Personnel::with(['subDepartment', 'department'])->find($data['personId']);
                 if ($person) {
                     $data['workUnit'] = $person->subDepartment?->name ?? $person->department?->name ?? $person->assigned_work ?? '';
                 }
@@ -1955,7 +1955,7 @@ class LedgersController extends Controller
                 ]
             ]);
         } catch (\Exception $e) {
-            \Log::error('Export error: ' . $e->getMessage());
+            Log::error('Export error: ' . $e->getMessage());
             return response()->json([
                 'success' => false,
                 'message' => 'حدث خطأ أثناء تصدير البيانات: ' . $e->getMessage(),
@@ -2151,7 +2151,7 @@ class LedgersController extends Controller
             }])->findOrFail('alimony-ledger');
 
             // Get all persons who have entries in alimony-ledger
-            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDept = Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             $personIdsQuery = LedgerEntry::where('ledger_id', 'alimony-ledger')
@@ -2248,7 +2248,7 @@ class LedgersController extends Controller
             $archiveField = $ledger->fields->where('key', 'returnToWorkDate')->first();
 
             // Get all unique person IDs in this ledger
-            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDept = Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             $personIdsQuery = LedgerEntry::where('ledger_id', 'disease-reporting-ledger')
@@ -2376,7 +2376,7 @@ class LedgersController extends Controller
             $search = $request->input('search');
             $today = date('Y-m-d');
 
-            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDept = Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             $personnelQuery = Personnel::query()
@@ -2513,7 +2513,7 @@ class LedgersController extends Controller
             DashboardTestPermissions::permission('specialized', 'incentive-bonuses-ledger'),
         );
 
-        $ledger = \App\Models\LedgerDefinition::with(['fields' => function($q) {
+        $ledger = LedgerDefinition::with(['fields' => function($q) {
             $q->orderBy('sort_order');
         }])->findOrFail('incentive-bonuses-ledger');
 
@@ -2530,17 +2530,17 @@ class LedgersController extends Controller
                 DashboardTestPermissions::permission('specialized', 'incentive-bonuses-ledger'),
             );
 
-            $ledger = \App\Models\LedgerDefinition::where('id', 'incentive-bonuses-ledger')
+            $ledger = LedgerDefinition::where('id', 'incentive-bonuses-ledger')
                 ->with(['fields' => function($q) { $q->orderBy('sort_order'); }])
                 ->firstOrFail();
             
             $bonusDateField = $ledger->fields->where('key', 'bonusGrantDate')->first();
 
             // Fetch all personnel with their collective incentive bonuses
-            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDept = Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-            $personnelQuery = \App\Models\Personnel::with(['rank', 'subDepartment'])
+            $personnelQuery = Personnel::with(['rank', 'subDepartment'])
                 ->doesntHaveExternalTransfers()
                 ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id');
 
@@ -2557,7 +2557,7 @@ class LedgersController extends Controller
             $bonusDateFieldId = $bonusDateField ? $bonusDateField->id : null;
 
             // Get all incentive bonus entries
-            $entriesByPerson = \App\Models\LedgerEntry::where('ledger_id', 'incentive-bonuses-ledger')
+            $entriesByPerson = LedgerEntry::where('ledger_id', 'incentive-bonuses-ledger')
                 ->whereNotNull('person_id')
                 ->with('values')
                 ->get()
@@ -2607,10 +2607,10 @@ class LedgersController extends Controller
             DashboardTestPermissions::permission('ledger43', 'reports.ledger43'),
         );
 
-        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDept = Department::where('default', true)->first();
         $subDepartments = [];
         if ($defaultDept) {
-            $subDepartments = \App\Models\SubDepartment::where('department_id', $defaultDept->id)
+            $subDepartments = SubDepartment::where('department_id', $defaultDept->id)
                 ->orderBy('name')
                 ->get(['id', 'name'])
                 ->toArray();
@@ -2638,7 +2638,7 @@ class LedgersController extends Controller
             $month = $request->input('month', date('Y-m')); // YYYY-MM
             $subDeptId = $request->input('sub_department_id');
 
-            $defaultDept = \App\Models\Department::where('default', true)->first();
+            $defaultDept = Department::where('default', true)->first();
             if (!$defaultDept) {
                 return response()->json(['personnel' => [], 'days_in_month' => 30]);
             }
@@ -2686,7 +2686,7 @@ class LedgersController extends Controller
                 });
 
             if ($subDeptId) {
-                $query->whereIn('sub_department_id', \App\Models\SubDepartment::getRecursiveIds((int)$subDeptId));
+                $query->whereIn('sub_department_id', SubDepartment::getRecursiveIds((int)$subDeptId));
             }
 
             $personnel = $query->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')

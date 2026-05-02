@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Spatie\Activitylog\Models\Activity;
+use App\Models\User;
 use Yajra\DataTables\Facades\DataTables;
 
 class ActivityLogController extends Controller
@@ -440,8 +441,8 @@ class ActivityLogController extends Controller
      */
     public function getUsers()
     {
-        $userIds = \Spatie\Activitylog\Models\Activity::distinct()->pluck('causer_id')->filter();
-        $users = \App\Models\User::whereIn('id', $userIds)->select('id', 'name')->get()->map(function($u) {
+        $userIds = Activity::distinct()->pluck('causer_id')->filter();
+        $users = User::whereIn('id', $userIds)->select('id', 'name')->get()->map(function($u) {
             return [
                 'value' => $u->id,
                 'label' => $u->name

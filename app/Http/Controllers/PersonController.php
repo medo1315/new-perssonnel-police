@@ -698,7 +698,7 @@ class PersonController extends Controller
         }
 
         // Filter by default department
-        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDept = Department::where('default', true)->first();
         if ($defaultDept) {
             $query->where('personnel.department_id', $defaultDept->id);
         }
@@ -1671,7 +1671,7 @@ class PersonController extends Controller
 
             $ledgers = $query->get()->map(function ($ledger) use ($personId, $participantsFieldId) {
                 // Default count for standard ledgers (where person_id is a column)
-                $count = \App\Models\LedgerEntry::where('ledger_id', $ledger->id)
+                $count = LedgerEntry::where('ledger_id', $ledger->id)
                     ->where('person_id', $personId)
                     ->count();
 
@@ -1769,7 +1769,7 @@ class PersonController extends Controller
                 ?? null;
         }
 
-        if ($result instanceof \Carbon\Carbon) {
+        if ($result instanceof Carbon) {
             return $result->format('Y-m-d');
         }
 
@@ -1782,7 +1782,7 @@ class PersonController extends Controller
     public function getPersonRecords($personId)
     {
         try {
-            $records = \App\Models\PersonnelRecord::with('attachments')
+            $records = PersonnelRecord::with('attachments')
                 ->where('personnel_id', $personId)
                 ->get()
                 ->map(function ($record) {
@@ -1821,7 +1821,7 @@ class PersonController extends Controller
     public function getPersonRecordCounts($personId)
     {
         try {
-            $records = \App\Models\PersonnelRecord::with('attachments')
+            $records = PersonnelRecord::with('attachments')
                 ->where('personnel_id', $personId)
                 ->get();
 
@@ -1850,7 +1850,7 @@ class PersonController extends Controller
     public function exportPdf(Request $request)
     {
         $requestedDeptId = $request->input('department_id');
-        $defaultDept = \App\Models\Department::where('default', true)->first();
+        $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
         
         $filterDeptId = $requestedDeptId ?: $defaultDeptId;
@@ -1922,7 +1922,7 @@ class PersonController extends Controller
         return Inertia::render('dashboard/persons/PersonnelExportPdf', [
             'personnel' => $personnel,
             'filters' => $request->only(['rank_id', 'sub_department_id', 'department_id', 'governorate_id', 'search', 'name', 'police_number']),
-            'print_settings' => \App\Models\Department::find($filterDeptId),
+            'print_settings' => Department::find($filterDeptId),
         ]);
     }
 
@@ -1953,7 +1953,7 @@ class PersonController extends Controller
             });
 
         $departmentId = Personnel::whereIn('id', $request->input('person_ids'))->value('department_id');
-        $department = $departmentId ? \App\Models\Department::find($departmentId) : \App\Models\Department::where('default', true)->first();
+        $department = $departmentId ? Department::find($departmentId) : Department::where('default', true)->first();
 
         return Inertia::render('dashboard/persons/PersonnelExportPdf', [
             'personnel' => $personnel,
