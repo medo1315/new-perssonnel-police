@@ -203,6 +203,41 @@ class HospitalController extends Controller
         ]);
     }
 
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+
+        $ids = collect($validated['ids'])->map(fn ($id) => (int) $id)->unique()->values();
+        $defaultDepartmentId = Department::where('default', true)->value('id');
+
+        $query = Hospital::whereIn('id', $ids);
+        if ($defaultDepartmentId) {
+            $query->where('department_id', $defaultDepartmentId);
+        }
+
+        $hospitals = $query->get();
+
+        if ($hospitals->count() !== $ids->count()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'بعض سجلات المستشفى المحددة غير موجودة أو لا تتبع الجهة الحالية',
+            ], 404);
+        }
+
+        DB::transaction(function () use ($hospitals) {
+            $hospitals->each->delete();
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم حذف سجلات المستشفى المحددة بنجاح',
+            'deleted_count' => $hospitals->count(),
+        ]);
+    }
+
     private function validateStoreHospital(Request $request): array
     {
         if (!$request->has('personnel_ids') && $request->filled('personnel_id')) {

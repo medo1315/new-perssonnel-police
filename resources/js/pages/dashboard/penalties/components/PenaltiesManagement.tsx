@@ -1,13 +1,16 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 declare const $: any;
 import { CustomDataTable } from '@/components/ui/data-table';
+import { BulkActionsBar } from '@/components/bulk-actions/BulkActionsBar';
+import { BulkConfirmDialog } from '@/components/bulk-actions/BulkConfirmDialog';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Plus, Printer, FileSpreadsheet } from 'lucide-react';
+import { Plus, Printer, FileSpreadsheet, Trash2 } from 'lucide-react';
 import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { router } from '@inertiajs/react';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useBulkSelection } from '@/hooks/useBulkSelection';
 import { LedgerRegisterDialog } from '../../ledgers/components/LedgerRegisterDialog';
 import type { LedgerDefinition, LedgerEntry } from '@/types';
 import axios from 'axios';
@@ -36,6 +39,8 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
     const canDelete = can('delete-ledger-entries');
 
     const tableRef = useRef<any>(null);
+    const ledgerId = type === 'minor' ? 'minor-penalties-ledger' : 'major-penalties-ledger';
+    const ledgerName = type === 'minor' ? 'دفتر الجزاءات الصغرى' : 'دفتر الجزاءات الكبرى';
     const [ledger, setLedger] = useState<LedgerDefinition | null>(null);
     const [ledgerRegisterOpen, setLedgerRegisterOpen] = useState(false);
     const [editingEntry, setEditingEntry] = useState<LedgerEntry | null>(null);
@@ -46,9 +51,9 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
     const [violationDialogOpen, setViolationDialogOpen] = useState(false);
     const [currentNotes, setCurrentNotes] = useState('');
     const [currentViolation, setCurrentViolation] = useState('');
-
-    const ledgerId = type === 'minor' ? 'minor-penalties-ledger' : 'major-penalties-ledger';
-    const ledgerName = type === 'minor' ? 'دفتر الجزاءات الصغرى' : 'دفتر الجزاءات الكبرى';
+    const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+    const [bulkProcessing, setBulkProcessing] = useState(false);
+    const bulkSelection = useBulkSelection<LedgerEntry>({ resetDeps: [ledgerId] });
 
     // Fetch ledger definition once to get fields for the dialog
     useEffect(() => {
@@ -84,8 +89,36 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
                 toast.error(error.response?.data?.message || 'حدث خطأ أثناء حذف السجل');
                 setDeleteDialogOpen(false);
                 setSelectedEntryId(null);
-            });
+        });
     }, [selectedEntryId, ledgerId]);
+
+    const handleSelectAllMatching = useCallback(() => {
+        const api = tableRef.current?.getApi?.();
+        const rows = api?.rows?.({ search: 'applied' })?.data?.()?.toArray?.() || [];
+        bulkSelection.selectIds(rows.map((row: LedgerEntry) => row.id));
+    }, [bulkSelection]);
+
+    const handleBulkDelete = useCallback(async () => {
+        const entryIds = bulkSelection.selectedNumberIds;
+        if (entryIds.length === 0) return;
+
+        setBulkProcessing(true);
+        try {
+            const response = await axios.post(`/api/ledgers/${ledgerId}/entries/bulk-delete`, { entry_ids: entryIds });
+            if (response.data?.success) {
+                toast.success(response.data?.message || 'تم حذف القيود المحددة بنجاح');
+                bulkSelection.clearSelection();
+                tableRef.current?.getApi?.().ajax.reload(null, false);
+                setBulkDeleteOpen(false);
+            } else {
+                toast.error(response.data?.message || 'فشل حذف القيود المحددة');
+            }
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'حدث خطأ أثناء حذف القيود المحددة');
+        } finally {
+            setBulkProcessing(false);
+        }
+    }, [bulkSelection, ledgerId]);
 
     const handleCloseDialog = useCallback(() => {
         setLedgerRegisterOpen(false);
@@ -320,10 +353,28 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
                         </div>
                     </div>
 
+                    {canDelete && (
+                        <BulkActionsBar
+                            selectedCount={bulkSelection.selectedCount}
+                            onClear={bulkSelection.clearSelection}
+                            onSelectAll={handleSelectAllMatching}
+                            actions={[
+                                {
+                                    key: 'delete',
+                                    label: 'حذف المحدد',
+                                    icon: <Trash2 className="h-4 w-4" />,
+                                    variant: 'destructive',
+                                    onClick: () => setBulkDeleteOpen(true),
+                                },
+                            ]}
+                        />
+                    )}
+
                     <div className="overflow-x-auto">
                         <CustomDataTable
                             ref={tableRef}
                             ajax={`/api/ledgers/${ledgerId}/entries`}
+                            onDraw={bulkSelection.syncSelectionControls}
                             options={{
                                 processing: true,
                                 serverSide: false,
@@ -404,6 +455,7 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
                                 }
                             } as any}
                             columns={[
+                                ...(canDelete ? [bulkSelection.selectionColumn] : []),
                                 { title: 'م', data: 'serialNumber', className: 'text-center font-bold w-12', render: (d: any) => toArabicNumerals(d) },
                                 { title: 'الدرجة', data: 'person_rank_title', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d || '-'}</span>` },
                                 {
@@ -485,6 +537,17 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
                     onRefresh={() => (tableRef.current as any)?.getApi().ajax.reload()}
                 />
             )}
+
+            <BulkConfirmDialog
+                open={bulkDeleteOpen}
+                onOpenChange={setBulkDeleteOpen}
+                title="تأكيد حذف القيود المحددة"
+                description={`سيتم حذف ${toArabicNumerals(bulkSelection.selectedCount)} قيد من ${ledgerName} نهائياً. لا يمكن التراجع عن هذا الإجراء.`}
+                confirmLabel="حذف المحدد"
+                destructive
+                processing={bulkProcessing}
+                onConfirm={handleBulkDelete}
+            />
 
             <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">

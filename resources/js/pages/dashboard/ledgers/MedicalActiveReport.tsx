@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { CustomDataTable } from '@/components/ui/data-table';
+import { BulkActionsBar } from '@/components/bulk-actions/BulkActionsBar';
+import { BulkConfirmDialog } from '@/components/bulk-actions/BulkConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -16,6 +18,8 @@ import { toast } from 'sonner';
 import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import axios from 'axios';
 import { LedgerRegisterDialog } from './components/LedgerRegisterDialog';
+import { usePermissions } from '@/hooks/usePermissions';
+import { useBulkSelection } from '@/hooks/useBulkSelection';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -31,7 +35,11 @@ interface Props {
     ledger: any;
 }
 
+type BulkActionType = 'archive' | 'restore';
+
 export default function MedicalActiveReport({ ledger }: Props) {
+    const { can } = usePermissions();
+    const canBulkEdit = can('edit-ledger-entries');
     const [data, setData] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [currentTab, setCurrentTab] = useState(() => {
@@ -93,6 +101,13 @@ export default function MedicalActiveReport({ ledger }: Props) {
     // Search states
     const [searchTerm, setSearchTerm] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
+    const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
+    const [pendingBulkAction, setPendingBulkAction] = useState<BulkActionType | null>(null);
+    const [bulkProcessing, setBulkProcessing] = useState(false);
+    const bulkSelection = useBulkSelection<any>({
+        rowId: (row) => row.latest_entry_id,
+        resetDeps: [currentTab, searchQuery],
+    });
 
     const fetchData = async (status = currentTab, search = searchQuery) => {
         setLoading(true);
@@ -162,6 +177,43 @@ export default function MedicalActiveReport({ ledger }: Props) {
             }
         } catch (error: any) {
             toast.error(error.response?.data?.message || 'حدث خطأ أثناء العملية');
+        }
+    };
+
+    const openBulkDialog = (action: BulkActionType) => {
+        if (bulkSelection.selectedCount === 0) {
+            toast.error('اختر سجلاً واحداً على الأقل');
+            return;
+        }
+
+        setPendingBulkAction(action);
+        setBulkDialogOpen(true);
+    };
+
+    const handleBulkArchiveToggle = async () => {
+        if (!pendingBulkAction) return;
+        const entryIds = bulkSelection.selectedNumberIds;
+        if (entryIds.length === 0) return;
+
+        setBulkProcessing(true);
+        try {
+            const response = await axios.post(route('ledgers.entries.bulk-archive', { id: 'medical-decisions-ledger' }), {
+                entry_ids: entryIds,
+                archive: pendingBulkAction === 'archive',
+            });
+
+            if (response.data?.success) {
+                toast.success(response.data?.message || 'تم تنفيذ العملية بنجاح');
+                bulkSelection.clearSelection();
+                setBulkDialogOpen(false);
+                await fetchData();
+            } else {
+                toast.error(response.data?.message || 'فشل تنفيذ العملية');
+            }
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'حدث خطأ أثناء تنفيذ العملية');
+        } finally {
+            setBulkProcessing(false);
         }
     };
 
@@ -267,6 +319,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
     }, [data]);
 
     const tableColumns = [
+        ...(canBulkEdit ? [bulkSelection.selectionColumn] : []),
         {
             title: 'م', data: null, className: 'text-center font-bold w-12',
             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1), orderable: false,
@@ -495,11 +548,30 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                 </div>
                             </div>
 
+                            {canBulkEdit && (
+                                <BulkActionsBar
+                                    selectedCount={bulkSelection.selectedCount}
+                                    onClear={bulkSelection.clearSelection}
+                                    onSelectAll={() => bulkSelection.selectIds(data.map((row) => row.latest_entry_id))}
+                                    selectAllLabel="تحديد كل نتائج الفلترة"
+                                    actions={[
+                                        {
+                                            key: currentTab === 'active' ? 'archive' : 'restore',
+                                            label: currentTab === 'active' ? 'أرشفة المحدد' : 'استعادة المحدد',
+                                            icon: currentTab === 'active' ? <Archive className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />,
+                                            variant: 'secondary',
+                                            onClick: () => openBulkDialog(currentTab === 'active' ? 'archive' : 'restore'),
+                                        },
+                                    ]}
+                                />
+                            )}
+
                             <TabsContent value="active" className="mt-0">
                                 <div className="rounded-xl overflow-hidden border border-slate-100 dark:border-slate-800">
                                     <CustomDataTable
                                         columns={tableColumns}
                                         data={data}
+                                        onDraw={bulkSelection.syncSelectionControls}
                                         options={{
                                             pageLength: 25,
                                             searching: false,
@@ -520,6 +592,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                     <CustomDataTable
                                         columns={tableColumns}
                                         data={data}
+                                        onDraw={bulkSelection.syncSelectionControls}
                                         options={{
                                             pageLength: 25,
                                             searching: false,
@@ -673,6 +746,16 @@ export default function MedicalActiveReport({ ledger }: Props) {
             )}
 
             {/* Delete Confirmation */}
+            <BulkConfirmDialog
+                open={bulkDialogOpen}
+                onOpenChange={setBulkDialogOpen}
+                title={pendingBulkAction === 'archive' ? 'تأكيد أرشفة القرارات المحددة' : 'تأكيد استعادة القرارات المحددة'}
+                description={`سيتم ${pendingBulkAction === 'archive' ? 'أرشفة' : 'استعادة'} ${toArabicNumerals(bulkSelection.selectedCount)} قرار طبي.`}
+                confirmLabel={pendingBulkAction === 'archive' ? 'أرشفة المحدد' : 'استعادة المحدد'}
+                processing={bulkProcessing}
+                onConfirm={handleBulkArchiveToggle}
+            />
+
             <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <AlertDialogContent dir="rtl">
                     <AlertDialogHeader>

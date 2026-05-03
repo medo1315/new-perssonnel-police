@@ -367,4 +367,41 @@ class SecretMonitoringController extends Controller
             ], 500);
         }
     }
+
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+
+        $ids = collect($validated['ids'])->map(fn ($id) => (int) $id)->unique()->values();
+        $ledgerId = 'secret-observation-ledger';
+        $entries = LedgerEntry::where('ledger_id', $ledgerId)
+            ->whereIn('id', $ids)
+            ->get();
+
+        if ($entries->count() !== $ids->count()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'بعض سجلات الملاحظة السرية المحددة غير موجودة',
+            ], 404);
+        }
+
+        DB::transaction(function () use ($entries) {
+            foreach ($entries as $entry) {
+                LedgerEntryValue::where('entry_id', $entry->id)->delete();
+                \App\Models\Reminder::where('related_model_type', get_class($entry))
+                    ->where('related_model_id', $entry->id)
+                    ->delete();
+                $entry->delete();
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم حذف سجلات الملاحظة السرية المحددة بنجاح',
+            'deleted_count' => $entries->count(),
+        ]);
+    }
 }

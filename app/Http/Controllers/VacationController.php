@@ -480,4 +480,42 @@ class VacationController extends Controller
             return response()->json(['success' => false, 'message' => 'حدث خطأ: ' . $e->getMessage()], 500);
         }
     }
+
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+
+        $ids = collect($validated['ids'])->map(fn ($id) => (int) $id)->unique()->values();
+        $vacationLedgerIds = [
+            'annual-leave-ledger',
+            'sick-leave-ledger',
+            'emergency-leave-ledger',
+            'special-leave-ledger',
+            'hajj-umrah-ledger',
+        ];
+
+        $entries = LedgerEntry::whereIn('ledger_id', $vacationLedgerIds)
+            ->whereIn('id', $ids)
+            ->get();
+
+        if ($entries->count() !== $ids->count()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'بعض الأجازات المحددة غير موجودة أو لا تتبع دفاتر الأجازات',
+            ], 404);
+        }
+
+        DB::transaction(function () use ($entries) {
+            $entries->each->delete();
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم حذف الأجازات المحددة بنجاح',
+            'deleted_count' => $entries->count(),
+        ]);
+    }
 }

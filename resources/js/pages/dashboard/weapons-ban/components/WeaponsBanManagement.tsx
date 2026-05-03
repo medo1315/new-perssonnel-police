@@ -1,10 +1,13 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import kfrawyImg from '@/assets/kfrawy.png';
 import { CustomDataTable } from '@/components/ui/data-table';
+import { BulkActionsBar } from '@/components/bulk-actions/BulkActionsBar';
+import { BulkConfirmDialog } from '@/components/bulk-actions/BulkConfirmDialog';
 import { CheckCircle2, History, Plus, Search, ShieldAlert, Archive, Printer, RotateCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toArabicNumerals, formatDateArabic, formatDateForInput } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
+import { useBulkSelection } from '@/hooks/useBulkSelection';
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import axios from 'axios';
@@ -34,11 +37,14 @@ interface WeaponsBanManagementProps {
     print_settings?: Partial<import('@/types').Department>;
 }
 
+type BulkActionType = 'archive' | 'restore' | 'delete';
+
 export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: WeaponsBanManagementProps) {
     const { can } = usePermissions();
     const canAdd = can('add-ledger-entries');
     const canEdit = can('edit-ledger-entries');
     const canDelete = can('delete-ledger-entries');
+    const canBulkActions = canEdit || canDelete;
 
     const [ledgerId, setLedgerId] = useState<string | null>(null);
     const [ledgerName, setLedgerName] = useState<string>('');
@@ -57,6 +63,11 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
     const [currentReason, setCurrentReason] = useState('');
     const [archiveDialogOpen, setArchiveDialogOpen] = useState(false);
     const [archivingEntryId, setArchivingEntryId] = useState<string | null>(null);
+    const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
+    const [pendingBulkAction, setPendingBulkAction] = useState<BulkActionType | null>(null);
+    const [bulkProcessing, setBulkProcessing] = useState(false);
+    const [selectAllLoading, setSelectAllLoading] = useState(false);
+    const bulkSelection = useBulkSelection<LedgerEntry>({ resetDeps: [ledgerId, currentTab] });
 
     const tableRef = useRef<any>(null);
 
@@ -138,7 +149,74 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
             .catch(() => toast.error('فشل أرشفة القيد'));
     }, [archivingEntryId, ledgerId, fetchCounts, onRefreshCounts]);
 
+    const handleSelectAllMatching = useCallback(async () => {
+        if (!ledgerId) return;
+
+        setSelectAllLoading(true);
+        try {
+            const api = tableRef.current?.getApi?.();
+            const searchValue = api?.search?.() || '';
+            const params = new URLSearchParams({
+                status: currentTab,
+                length: '-1',
+            });
+            if (searchValue) params.set('search[value]', searchValue);
+
+            const response = await axios.get(`/api/ledgers/${ledgerId}/entries?${params.toString()}`);
+            const rows = response.data?.data || [];
+            bulkSelection.selectIds(rows.map((row: LedgerEntry) => row.id));
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'فشل تحديد كل النتائج المطابقة');
+        } finally {
+            setSelectAllLoading(false);
+        }
+    }, [bulkSelection, currentTab, ledgerId]);
+
+    const openBulkDialog = useCallback((action: BulkActionType) => {
+        if (bulkSelection.selectedCount === 0) {
+            toast.error('اختر سجلاً واحداً على الأقل');
+            return;
+        }
+
+        setPendingBulkAction(action);
+        setBulkDialogOpen(true);
+    }, [bulkSelection.selectedCount]);
+
+    const handleBulkAction = useCallback(async () => {
+        if (!ledgerId || !pendingBulkAction) return;
+        const entryIds = bulkSelection.selectedNumberIds;
+        if (entryIds.length === 0) return;
+
+        setBulkProcessing(true);
+        try {
+            const endpoint = pendingBulkAction === 'delete'
+                ? `/api/ledgers/${ledgerId}/entries/bulk-delete`
+                : `/api/ledgers/${ledgerId}/entries/bulk-archive`;
+            const payload = pendingBulkAction === 'delete'
+                ? { entry_ids: entryIds }
+                : { entry_ids: entryIds, archive: pendingBulkAction === 'archive' };
+
+            const response = await axios.post(endpoint, payload);
+            if (response.data?.success) {
+                toast.success(response.data?.message || 'تم تنفيذ العملية بنجاح');
+                bulkSelection.clearSelection();
+                tableRef.current?.getApi?.()?.ajax.reload(null, false);
+                fetchCounts();
+                onRefreshCounts?.();
+                setBulkDialogOpen(false);
+            } else {
+                toast.error(response.data?.message || 'فشل تنفيذ العملية');
+            }
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'حدث خطأ أثناء تنفيذ العملية');
+        } finally {
+            setBulkProcessing(false);
+        }
+    }, [bulkSelection, fetchCounts, ledgerId, onRefreshCounts, pendingBulkAction]);
+
     const handleDrawCallback = () => {
+        bulkSelection.syncSelectionControls();
+
         // 1. Connect Edit buttons
         document.querySelectorAll('[data-action="view-name"]').forEach((span: any) => {
             span.onclick = () => {
@@ -346,6 +424,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
     }, [type]);
 
     const columns = [
+        ...(canBulkActions ? [bulkSelection.selectionColumn] : []),
         { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
         { title: 'الدرجة', data: 'rank', className: 'text-center', searchable: false, render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>` },
         {
@@ -394,6 +473,12 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
             `,
         },
     ];
+
+    const pendingBulkActionLabel = pendingBulkAction === 'archive'
+        ? 'أرشفة'
+        : pendingBulkAction === 'restore'
+            ? 'استعادة'
+            : 'حذف';
 
     return (
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -477,6 +562,31 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
                             </div>
                         </div>
 
+                        {canBulkActions && (
+                            <BulkActionsBar
+                                selectedCount={bulkSelection.selectedCount}
+                                onClear={bulkSelection.clearSelection}
+                                onSelectAll={handleSelectAllMatching}
+                                selectAllLoading={selectAllLoading}
+                                actions={[
+                                    ...(canEdit ? [{
+                                        key: currentTab === 'active' ? 'archive' : 'restore',
+                                        label: currentTab === 'active' ? 'أرشفة المحدد' : 'استعادة المحدد',
+                                        icon: currentTab === 'active' ? <Archive className="h-4 w-4" /> : <RotateCw className="h-4 w-4" />,
+                                        variant: 'secondary' as const,
+                                        onClick: () => openBulkDialog(currentTab === 'active' ? 'archive' : 'restore'),
+                                    }] : []),
+                                    ...(canDelete ? [{
+                                        key: 'delete',
+                                        label: 'حذف المحدد',
+                                        icon: <ShieldAlert className="h-4 w-4" />,
+                                        variant: 'destructive' as const,
+                                        onClick: () => openBulkDialog('delete'),
+                                    }] : []),
+                                ]}
+                            />
+                        )}
+
                         <TabsContent value="active" className="mt-0 focus-visible:outline-none">
                             <div className="bg-white dark:bg-slate-900/50 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
                                 <div className="p-1">
@@ -513,6 +623,17 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
             {ledger && (
                 <LedgerRegisterDialog open={ledgerRegisterOpen} ledger={ledger} entry={editingEntry} entryIndex={editingIndex} onClose={handleCloseDialog} onRefresh={handleCloseDialog} />
             )}
+
+            <BulkConfirmDialog
+                open={bulkDialogOpen}
+                onOpenChange={setBulkDialogOpen}
+                title={`تأكيد ${pendingBulkActionLabel} القيود المحددة`}
+                description={`سيتم ${pendingBulkActionLabel} ${toArabicNumerals(bulkSelection.selectedCount)} قيد من ${ledgerName}. ${pendingBulkAction === 'delete' ? 'لا يمكن التراجع عن الحذف.' : ''}`}
+                confirmLabel={`${pendingBulkActionLabel} المحدد`}
+                destructive={pendingBulkAction === 'delete'}
+                processing={bulkProcessing}
+                onConfirm={handleBulkAction}
+            />
 
             <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">

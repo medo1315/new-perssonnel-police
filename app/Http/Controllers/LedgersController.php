@@ -2031,6 +2031,86 @@ class LedgersController extends Controller
         }
     }
 
+    public function diseaseReportingBulkStatus(Request $request)
+    {
+        $validated = $request->validate([
+            'entry_ids' => ['required', 'array', 'min:1'],
+            'entry_ids.*' => ['integer', 'distinct'],
+            'archive' => ['required', 'boolean'],
+        ]);
+
+        try {
+            $ledgerId = 'disease-reporting-ledger';
+            $ledger = LedgerDefinition::with('fields')->findOrFail($ledgerId);
+            $returnToWorkField = $ledger->fields->firstWhere('key', 'returnToWorkDate');
+
+            if (!$returnToWorkField) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'حقل تاريخ العودة للعمل غير موجود في دفتر الإبلاغ بالمرض',
+                ], 422);
+            }
+
+            $entryIds = collect($validated['entry_ids'])
+                ->map(fn ($entryId) => (int) $entryId)
+                ->unique()
+                ->values();
+            $archive = (bool) $validated['archive'];
+
+            $entries = LedgerEntry::with('values.field')
+                ->where('ledger_id', $ledgerId)
+                ->whereIn('id', $entryIds)
+                ->get();
+
+            if ($entries->count() !== $entryIds->count()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'بعض البلاغات المحددة غير موجودة في دفتر الإبلاغ بالمرض',
+                ], 404);
+            }
+
+            $updatedCount = 0;
+            $statusDate = now()->toDateString();
+
+            DB::transaction(function () use ($entries, $ledger, $returnToWorkField, $archive, $statusDate, &$updatedCount) {
+                foreach ($entries as $entry) {
+                    $oldState = array_merge($entry->attributesToArray(), $entry->getFormattedValues());
+
+                    $entry->forceFill(['is_archived' => $archive])->save();
+
+                    LedgerEntryValue::updateOrCreate(
+                        ['entry_id' => $entry->id, 'field_id' => $returnToWorkField->id],
+                        [
+                            'value_date' => $archive ? $statusDate : null,
+                            'value_string' => null,
+                            'value_number' => null,
+                            'value_boolean' => null,
+                        ],
+                    );
+
+                    $entry->refresh()->load(['person', 'values.field']);
+                    $newState = array_merge($entry->attributesToArray(), $entry->getFormattedValues());
+
+                    event(new LedgerEntryUpdated($entry, $ledger, auth()->user()));
+                    $updatedCount++;
+                }
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => $archive
+                    ? "تم أرشفة {$updatedCount} بلاغ بنجاح"
+                    : "تم استعادة {$updatedCount} بلاغ بنجاح",
+                'updated_count' => $updatedCount,
+            ]);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء تحديث حالة البلاغات: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
     private function wouldDuplicateActiveDailyMissionOnRestore(LedgerDefinition $ledger, LedgerEntry $entry): bool
     {
         if ($ledger->id !== 'daily-mission-ledger' || empty($entry->person_id)) {

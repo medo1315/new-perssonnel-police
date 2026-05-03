@@ -22,9 +22,12 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { CustomDataTable } from '@/components/ui/data-table';
+import { BulkActionsBar } from '@/components/bulk-actions/BulkActionsBar';
+import { BulkConfirmDialog } from '@/components/bulk-actions/BulkConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { formatDateArabic, toArabicNumerals } from '@/lib/utils';
 import { RestFormDialog } from './RestFormDialog';
+import { useBulkSelection } from '@/hooks/useBulkSelection';
 import { Building2, CalendarRange, Clock, Database, Filter, Plus, RotateCcw, ShieldAlert, Trash2, X, ClipboardList, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -99,6 +102,7 @@ export default function RestsIndex({
     restHistory,
 }: Props) {
     const { can } = usePermissions();
+    const canBulkDelete = can('delete-rests');
     const [activeTab, setActiveTab] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         return params.get('tab') || 'current';
@@ -137,8 +141,13 @@ export default function RestsIndex({
     const [editingRest, setEditingRest] = useState<RestRecord | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<RestRecord | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+    const [isBulkDeleting, setIsBulkDeleting] = useState(false);
     const restHistoryRef = useRef<RestRecord[]>(restHistory);
     const currentRestsRef = useRef<RestRecord[]>(currentRests);
+    const bulkSelection = useBulkSelection<RestRecord>({
+        resetDeps: [activeTab, search, subDepartmentFilter, fromDateFilter, toDateFilter, historyStatusFilter],
+    });
 
     useEffect(() => {
         restHistoryRef.current = restHistory;
@@ -228,7 +237,9 @@ export default function RestsIndex({
             const deleteButton = target.closest('[data-action="delete-rest"]');
             if (deleteButton) {
                 const restId = Number(deleteButton.getAttribute('data-rest-id'));
-                const rest = restHistoryRef.current.find((record) => record.id === restId);
+                const rest =
+                    currentRestsRef.current.find((record) => record.id === restId) ||
+                    restHistoryRef.current.find((record) => record.id === restId);
                 if (rest) {
                     setDeleteTarget(rest);
                 }
@@ -273,6 +284,24 @@ export default function RestsIndex({
             toast.error(error.response?.data?.message || 'حدث خطأ أثناء حذف الراحة');
         } finally {
             setIsDeleting(false);
+        }
+    };
+
+    const handleBulkDelete = async () => {
+        const ids = bulkSelection.selectedNumberIds;
+        if (ids.length === 0) return;
+
+        setIsBulkDeleting(true);
+        try {
+            const response = await axios.post(route('rests.bulk-delete'), { ids });
+            toast.success(response.data?.message || 'تم حذف سجلات الراحة المحددة بنجاح');
+            bulkSelection.clearSelection();
+            setBulkDeleteOpen(false);
+            handleRefresh();
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'حدث خطأ أثناء حذف سجلات الراحة المحددة');
+        } finally {
+            setIsBulkDeleting(false);
         }
     };
 
@@ -437,6 +466,13 @@ export default function RestsIndex({
             history: [...baseColumns, historyOnlyColumn, ...actionColumn],
         };
     }, [can]);
+
+    const tableColumnsWithSelection = useMemo(() => ({
+        current: canBulkDelete ? [bulkSelection.selectionColumn, ...tableColumns.current] : tableColumns.current,
+        history: canBulkDelete ? [bulkSelection.selectionColumn, ...tableColumns.history] : tableColumns.history,
+    }), [bulkSelection.selectionColumn, canBulkDelete, tableColumns]);
+
+    const currentBulkRows = activeTab === 'current' ? filteredCurrentRests : filteredHistory;
 
     if (!can('view-rests')) {
         return (
@@ -709,8 +745,9 @@ export default function RestsIndex({
 
                                 <CustomDataTable
                                     data={filteredCurrentRests}
-                                    columns={tableColumns.current}
+                                    columns={tableColumnsWithSelection.current}
                                     search={search}
+                                    onDraw={bulkSelection.syncSelectionControls}
                                     options={{
                                         disableScrollY: true,
                                         dom: 't<"mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"lip>',
@@ -740,8 +777,9 @@ export default function RestsIndex({
 
                                 <CustomDataTable
                                     data={filteredHistory}
-                                    columns={tableColumns.history}
+                                    columns={tableColumnsWithSelection.history}
                                     search={search}
+                                    onDraw={bulkSelection.syncSelectionControls}
                                     options={{
                                         disableScrollY: true,
                                         dom: 't<"mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"lip>',
@@ -752,6 +790,23 @@ export default function RestsIndex({
                                 />
                             </TabsContent>
                         </Tabs>
+                        {canBulkDelete && (
+                            <BulkActionsBar
+                                selectedCount={bulkSelection.selectedCount}
+                                onClear={bulkSelection.clearSelection}
+                                onSelectAll={() => bulkSelection.selectIds(currentBulkRows.map((record) => record.id))}
+                                selectAllLabel="تحديد كل نتائج الفلترة"
+                                actions={[
+                                    {
+                                        key: 'delete',
+                                        label: 'حذف المحدد',
+                                        icon: <Trash2 className="h-4 w-4" />,
+                                        variant: 'destructive',
+                                        onClick: () => setBulkDeleteOpen(true),
+                                    },
+                                ]}
+                            />
+                        )}
                     </CardContent>
                 </Card>
 
@@ -765,6 +820,17 @@ export default function RestsIndex({
                     defaultDepartment={defaultDepartment}
                     subDepartments={defaultSubDepartments}
                     rest={editingRest}
+                />
+
+                <BulkConfirmDialog
+                    open={bulkDeleteOpen}
+                    onOpenChange={setBulkDeleteOpen}
+                    title="تأكيد حذف السجلات المحددة"
+                    description={`سيتم حذف ${toArabicNumerals(bulkSelection.selectedCount)} سجل راحة نهائياً. لا يمكن التراجع عن هذا الإجراء.`}
+                    confirmLabel="حذف المحدد"
+                    destructive
+                    processing={isBulkDeleting}
+                    onConfirm={handleBulkDelete}
                 />
 
                 <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
