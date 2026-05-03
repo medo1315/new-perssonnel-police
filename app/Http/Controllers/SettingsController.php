@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Department;
 use App\Models\SystemSetting;
+use App\Models\LedgerDefinition;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -21,6 +22,7 @@ class SettingsController extends Controller
             'departments' => $departments,
             'defaultDepartment' => $defaultDept,
             'systemLogo' => $systemLogo,
+            'ledgerDefinitions' => LedgerDefinition::with(['fields' => fn($q) => $q->orderBy('sort_order')])->get(),
         ]);
     }
 

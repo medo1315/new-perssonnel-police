@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Fragment } from 'react';
 import {
     Sidebar,
     SidebarContent,
@@ -376,8 +376,12 @@ export function AppSidebar() {
                         </SidebarMenuItem>
                     </SidebarMenu>
                 </div>
-                {visibleGroups.map(renderGroup)}
-                {renderEvaluationSummaryGroup()}
+                {visibleGroups.map((group) => (
+                    <Fragment key={group.key}>
+                        {group.key === 'admin' && renderEvaluationSummaryGroup()}
+                        {renderGroup(group)}
+                    </Fragment>
+                ))}
             </SidebarContent>
 
             <SidebarFooter className="border-t border-slate-200/80 bg-white/30 p-3 backdrop-blur-sm group-data-[collapsible=icon]:p-2 dark:border-slate-800 dark:bg-slate-900/30">

@@ -42,9 +42,9 @@ export default function Login({
                     <div className="absolute top-0 -left-4 w-72 h-72 bg-blue-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob"></div>
                     <div className="absolute top-0 -right-4 w-72 h-72 bg-blue-300 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-2000"></div>
                     <div className="absolute -bottom-8 left-20 w-72 h-72 bg-blue-500 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-blob animation-delay-4000"></div>
-                    
+
                     <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.03] dark:opacity-[0.05]"></div>
-                    
+
                     <Card className="w-full max-w-md shadow-[0_20px_50px_rgba(8,_112,_184,_0.1)] dark:shadow-[0_20px_50px_rgba(0,_0,_0,_0.5)] border-0 relative z-10 backdrop-blur-xl bg-white/90 dark:bg-slate-900/90 rounded-[3rem] overflow-hidden">
                         <CardHeader className="text-center space-y-6 pb-8 flex flex-col items-center">
                             <div className="mx-auto w-24 h-24 bg-white dark:bg-slate-800 rounded-[1.8rem] flex items-center justify-center shadow-2xl overflow-hidden border-4 border-blue-50 dark:border-slate-700">
@@ -65,8 +65,7 @@ export default function Login({
                             <div className="space-y-4">
                                 <div className="space-y-1.5">
                                     <Label htmlFor="email" className="text-xs text-slate-600 dark:text-slate-400 font-bold pr-1">
-                                         اسم المستخدم
-                                     </Label>
+                                        البريد الإلكتروني                                     </Label>
                                     <Input
                                         id="email"
                                         type="email"
@@ -74,7 +73,7 @@ export default function Login({
                                         required
                                         autoFocus
                                         autoComplete="email"
-                                        placeholder="أدخل اسم المستخدم"
+                                        placeholder="أدخل البريد الإلكتروني"
                                         className="h-11 text-sm bg-slate-50/50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 dark:text-slate-100 rounded-xl transition-all duration-300"
                                     />
                                     <InputError message={errors.email} />
@@ -82,9 +81,9 @@ export default function Login({
                                 <div className="space-y-1.5">
                                     <div className="flex items-center">
                                         <Label htmlFor="password" className="text-xs text-slate-600 dark:text-slate-400 font-bold pr-1">
-                                             كلمة المرور
-                                         </Label>
-                                     </div>
+                                            كلمة المرور
+                                        </Label>
+                                    </div>
                                     <Input
                                         id="password"
                                         type="password"
@@ -119,4 +118,3 @@ export default function Login({
         </Form>
     );
 }
-    
