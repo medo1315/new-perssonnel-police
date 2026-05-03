@@ -160,6 +160,7 @@ class PersonnelHelper
 
         $statusUntilSql = "
             CASE
+                WHEN {$transferredSql} THEN NULL
                 WHEN {$activeTeamExistsSql} THEN {$activeTeamEndDateSql}
                 WHEN {$absentSql} THEN {$absentUntilSql}
                 WHEN {$suspendedSql} THEN {$suspendedUntilSql}

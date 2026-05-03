@@ -1834,6 +1834,241 @@ class LedgersController extends Controller
         }
     }
 
+    public function bulkArchiveEntries(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'entry_ids' => ['required', 'array', 'min:1'],
+            'entry_ids.*' => ['integer'],
+            'archive' => ['required', 'boolean'],
+        ]);
+
+        try {
+            $ledger = LedgerDefinition::with('fields')->findOrFail($id);
+            $entryIds = collect($validated['entry_ids'])
+                ->map(fn ($entryId) => (int) $entryId)
+                ->unique()
+                ->values();
+            $archive = (bool) $validated['archive'];
+
+            $entries = LedgerEntry::with('values.field')
+                ->where('ledger_id', $id)
+                ->whereIn('id', $entryIds)
+                ->get();
+
+            if ($entries->count() !== $entryIds->count()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'بعض القيود المحددة غير موجودة في هذا الدفتر',
+                ], 404);
+            }
+
+            $updatedCount = 0;
+            $skipped = [];
+
+            DB::transaction(function () use ($entries, $ledger, $archive, &$updatedCount, &$skipped) {
+                foreach ($entries as $entry) {
+                    if (!$entry instanceof LedgerEntry) {
+                        $entry = LedgerEntry::with('values.field')->findOrFail($entry->id);
+                    }
+                    if (!$archive && $this->usesDateDrivenArchiveLedger($ledger)) {
+                        $archiveDate = $this->getDateDrivenArchiveValue($ledger, $entry);
+
+                        if ($this->shouldAutoArchiveByDate($ledger, $archiveDate)) {
+                            $archiveDateField = $this->getDateDrivenArchiveField($ledger);
+                            $skipped[] = [
+                                'id' => $entry->id,
+                                'reason' => 'لا يمكن الاستعادة لأن ' . ($archiveDateField?->label ?: 'تاريخ انتهاء القيد') . ' تم بلوغه بالفعل.',
+                            ];
+                            continue;
+                        }
+                    }
+                    /** @var LedgerEntry $entry */
+                    if (!$archive && $this->wouldDuplicateActiveDailyMissionOnRestore($ledger, $entry)) {
+                        $skipped[] = [
+                            'id' => $entry->id,
+                            'reason' => 'لا يمكن الاستعادة لوجود مأمورية يومية سارية لنفس الفرد في نفس التاريخ.',
+                        ];
+                        continue;
+                    }
+
+                    if ((bool) $entry->is_archived === $archive) {
+                        $updatedCount++;
+                        continue;
+                    }
+
+                    $oldState = array_merge($entry->attributesToArray(), $entry->getFormattedValues());
+
+                    $entry->forceFill(['is_archived' => $archive])->save();
+                    $entry->refresh()->load(['person', 'values.field']);
+
+                    $newState = array_merge($entry->attributesToArray(), $entry->getFormattedValues());
+
+                    // activity('ledger')
+                    //     ->performedOn($entry)
+                    //     ->causedBy(auth()->user())
+                    //     ->withProperties([
+                    //         'attributes' => $newState,
+                    //         'old' => $oldState,
+                    //         'bulk' => true,
+                    //     ])
+                    //     ->log('updated');
+
+                    event(new LedgerEntryUpdated($entry, $ledger, auth()->user()));
+
+                    $updatedCount++;
+                }
+            });
+
+            $actionName = $archive ? 'أرشفة' : 'استعادة';
+            $skippedCount = count($skipped);
+
+            if ($updatedCount === 0) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $skippedCount > 0
+                        ? "تعذر {$actionName} القيود المحددة"
+                        : 'لم يتم تحديث أي قيد',
+                    'updated_count' => $updatedCount,
+                    'skipped_count' => $skippedCount,
+                    'skipped' => $skipped,
+                ], 422);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => $skippedCount > 0
+                    ? "تم {$actionName} {$updatedCount} قيد وتعذر تنفيذ {$skippedCount} قيد"
+                    : "تم {$actionName} {$updatedCount} قيد بنجاح",
+                'updated_count' => $updatedCount,
+                'skipped_count' => $skippedCount,
+                'skipped' => $skipped,
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء تنفيذ العملية: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function bulkDeleteEntries(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'entry_ids' => ['required', 'array', 'min:1'],
+            'entry_ids.*' => ['integer'],
+        ]);
+
+        try {
+            $ledger = LedgerDefinition::findOrFail($id);
+            $entryIds = collect($validated['entry_ids'])
+                ->map(fn ($entryId) => (int) $entryId)
+                ->unique()
+                ->values();
+
+            $entries = LedgerEntry::where('ledger_id', $id)
+                ->whereIn('id', $entryIds)
+                ->get();
+
+            if ($entries->count() !== $entryIds->count()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'بعض القيود المحددة غير موجودة في هذا الدفتر',
+                ], 404);
+            }
+
+            $deletedCount = 0;
+            $promotionPersonIds = collect();
+
+            DB::transaction(function () use ($entries, $ledger, $id, &$deletedCount, $promotionPersonIds) {
+                foreach ($entries as $entry) {
+                    $entry->load('person');
+
+                    if ($id === 'promotions-ledger' && $entry->person_id) {
+                        $promotionPersonIds->push($entry->person_id);
+                    }
+
+                    $entry->delete();
+                    event(new LedgerEntryDeleted($entry, $ledger, auth()->user()));
+                    $deletedCount++;
+                }
+
+                if ($id === 'promotions-ledger' && $promotionPersonIds->isNotEmpty()) {
+                    $promotionDateField = LedgerField::where('ledger_id', 'promotions-ledger')
+                        ->where('key', 'promotion_date')
+                        ->first();
+
+                    foreach ($promotionPersonIds->unique() as $personId) {
+                        $previousDate = null;
+
+                        if ($promotionDateField) {
+                            $previousDate = LedgerEntryValue::select('value_date')
+                                ->join('ledger_entries', 'ledger_entry_values.entry_id', '=', 'ledger_entries.id')
+                                ->where('ledger_entries.ledger_id', 'promotions-ledger')
+                                ->where('ledger_entries.person_id', $personId)
+                                ->where('ledger_entry_values.field_id', $promotionDateField->id)
+                                ->whereNotNull('value_date')
+                                ->orderBy('value_date', 'desc')
+                                ->value('value_date');
+                        }
+
+                        Personnel::where('id', $personId)->update([
+                            'last_promotion_date' => $previousDate,
+                        ]);
+                    }
+                }
+            });
+
+            return response()->json([
+                'success' => true,
+                'message' => "تم حذف {$deletedCount} قيد بنجاح",
+                'deleted_count' => $deletedCount,
+            ], 200);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء حذف القيود: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    private function wouldDuplicateActiveDailyMissionOnRestore(LedgerDefinition $ledger, LedgerEntry $entry): bool
+    {
+        if ($ledger->id !== 'daily-mission-ledger' || empty($entry->person_id)) {
+            return false;
+        }
+
+        $travelDateField = $ledger->fields->firstWhere('key', 'travelDate');
+        if (!$travelDateField) {
+            return false;
+        }
+
+        $value = $entry->relationLoaded('values')
+            ? $entry->values->firstWhere('field_id', $travelDateField->id)
+            : LedgerEntryValue::where('entry_id', $entry->id)->where('field_id', $travelDateField->id)->first();
+
+        if (!$value) {
+            return false;
+        }
+
+        $travelDate = $this->normalizeLedgerDateValue($value->value_date ?? $value->value_string);
+        if (!$travelDate) {
+            return false;
+        }
+
+        return LedgerEntry::where('ledger_id', $ledger->id)
+            ->where('person_id', $entry->person_id)
+            ->where('is_archived', false)
+            ->where('id', '!=', $entry->id)
+            ->whereHas('values', function ($query) use ($travelDateField, $travelDate) {
+                $query->where('field_id', $travelDateField->id)
+                    ->where(function ($dateQuery) use ($travelDate) {
+                        $dateQuery->where('value_date', $travelDate)
+                            ->orWhere('value_string', 'LIKE', $travelDate . '%');
+                    });
+            })
+            ->exists();
+    }
+
     public function exportFields($id)
     {
         try {

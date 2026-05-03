@@ -182,7 +182,7 @@ export default function PersonnelManagement() {
             if (inputValue !== search) {
                 setSearch(inputValue);
             }
-        }, 4000);
+        }, 1000);
         return () => clearTimeout(timer);
     }, [inputValue]);
 

@@ -32,6 +32,8 @@ interface LedgerDetailProps {
   ledgerId?: string;
 }
 
+type BulkLedgerAction = 'archive' | 'restore' | 'delete';
+
 export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   const { can } = usePermissions();
   const canAdd = can('add-ledger-entries');
@@ -64,6 +66,12 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [currentPersonName, setCurrentPersonName] = useState('');
   const [currentPersonId, setCurrentPersonId] = useState<string | null>(null);
+  const [selectedEntryIds, setSelectedEntryIds] = useState<Set<string>>(() => new Set());
+  const selectedEntryIdsRef = useRef<Set<string>>(new Set());
+  const [bulkActionDialogOpen, setBulkActionDialogOpen] = useState(false);
+  const [pendingBulkAction, setPendingBulkAction] = useState<BulkLedgerAction | null>(null);
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [selectAllLoading, setSelectAllLoading] = useState(false);
 
   const [currentTab, setCurrentTab] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -144,6 +152,41 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   const fieldFiltersRef = useRef(fieldFilters);
   const searchRef = useRef<string>('');
   const tableRef = useRef<any>(null); // To reload table
+  const canBulkSelect = canEdit || canDelete;
+  const selectedCount = selectedEntryIds.size;
+
+  const syncSelectionControls = useCallback(() => {
+    if (typeof document === 'undefined') return;
+
+    const selected = selectedEntryIdsRef.current;
+    const rowCheckboxes = Array.from(document.querySelectorAll<HTMLInputElement>('.ledger-entry-select'));
+    const visibleIds = rowCheckboxes
+      .map((checkbox) => checkbox.getAttribute('data-entry-id'))
+      .filter((id): id is string => Boolean(id));
+
+    rowCheckboxes.forEach((checkbox) => {
+      const entryId = checkbox.getAttribute('data-entry-id');
+      checkbox.checked = Boolean(entryId && selected.has(entryId));
+    });
+
+    const selectedVisibleCount = visibleIds.filter((id) => selected.has(id)).length;
+    const headerCheckboxes = Array.from(document.querySelectorAll<HTMLInputElement>('.ledger-entry-select-all'));
+
+    headerCheckboxes.forEach((checkbox) => {
+      checkbox.checked = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
+      checkbox.indeterminate = selectedVisibleCount > 0 && selectedVisibleCount < visibleIds.length;
+      checkbox.disabled = visibleIds.length === 0;
+    });
+  }, []);
+
+  useEffect(() => {
+    selectedEntryIdsRef.current = selectedEntryIds;
+    syncSelectionControls();
+  }, [selectedEntryIds, syncSelectionControls]);
+
+  useEffect(() => {
+    setSelectedEntryIds(new Set());
+  }, [ledger?.id, currentTab, searchQuery, fieldFilters]);
 
 
 
@@ -252,9 +295,34 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
 
     const baseColumns = generateTableColumns(ledger);
 
-    if (!canEdit && !canDelete) return baseColumns;
+    if (!canBulkSelect) return baseColumns;
+
+    const selectionColumn = {
+      title: (
+        <input
+          type="checkbox"
+          className="ledger-entry-select-all h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-500"
+          aria-label="تحديد كل السجلات المعروضة"
+        />
+      ),
+      data: null,
+      orderable: false,
+      searchable: false,
+      className: 'text-center align-middle w-12 min-w-[48px]',
+      render: (_data: any, _type: any, row: any) => `
+        <div class="flex items-center justify-center">
+          <input
+            type="checkbox"
+            class="ledger-entry-select h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-500"
+            data-entry-id="${row.id}"
+            aria-label="تحديد القيد"
+          />
+        </div>
+      `,
+    };
 
     return [
+      selectionColumn,
       ...baseColumns,
       {
         title: 'الإجراءات',
@@ -264,9 +332,11 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
         className: 'text-center whitespace-nowrap min-w-[150px]',
         render: (_data: any, _type: any, _row: any) => `
           <div class="flex items-center justify-center gap-2">
+            ${canEdit ? `
               <button class="${isArchiveTab ? 'ledger-entry-restore' : 'ledger-entry-archive'} inline-flex items-center justify-center w-10 h-10 rounded-xl ${isArchiveTab ? 'bg-amber-50 text-amber-600 hover:bg-amber-600' : 'bg-slate-50 text-slate-600 hover:bg-slate-600'} hover:text-white transition-all shadow-sm border ${isArchiveTab ? 'border-amber-100' : 'border-slate-100'}" data-entry-id="${_row.id}" title="${isArchiveTab ? 'استعادة' : 'أرشفة'}">
                 ${isArchiveTab ? '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rotate-cw"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>' : '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-archive"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2 V8"/><path d="M10 12h4"/></svg>'}
               </button>
+            ` : ''}
             
             ${canEdit ? `
             <button class="ledger-entry-edit inline-flex items-center justify-center w-10 h-10 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition-all shadow-sm border border-blue-100" data-entry-id="${_row.id}" title="تعديل">
@@ -281,7 +351,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
         `,
       },
     ];
-  }, [ledger, canEdit, canDelete, endDateField, isArchiveTab]);
+  }, [ledger, canEdit, canDelete, canBulkSelect, endDateField, isArchiveTab]);
 
   const handleOpenNewEntry = useCallback(() => {
     if (ledger && ledger.id === 'sick-leave-ledger') {
@@ -321,6 +391,43 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     handleOpenNewEntry();
   }, [ledger, canAdd, handleOpenNewEntry]);
 
+  const buildEntriesQueryParams = useCallback((options?: { includeSearch?: boolean }) => {
+    const params = new URLSearchParams();
+    params.append('length', '-1');
+
+    if (Object.keys(fieldFilters).length > 0) {
+      params.append('field_filters', JSON.stringify(fieldFilters));
+    }
+
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      const personId = urlParams.get('person_id');
+      if (personId) {
+        params.append('person_id', personId);
+      }
+
+      const rankCategoryId = urlParams.get('rank_category_id');
+      if (rankCategoryId) {
+        params.append('rank_category_id', rankCategoryId);
+      }
+
+      if (urlParams.get('view') === 'active_today') {
+        params.append('active_today', 'true');
+      }
+    }
+
+    params.append('status', currentTab);
+
+    if (options?.includeSearch) {
+      const searchTerm = (searchRef.current || searchQuery).trim();
+      if (searchTerm) {
+        params.append('q', searchTerm);
+      }
+    }
+
+    return params;
+  }, [currentTab, fieldFilters, searchQuery]);
+
   const handleExportCsv = useCallback(() => {
     if (!ledger || !ledger.fields) return;
 
@@ -332,24 +439,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     // Now we don't have all entries.
     // We should probably hit the API with `length=-1` or similar.
 
-    const params = new URLSearchParams();
-    params.append('length', '-1'); // Request all
-    if (Object.keys(fieldFilters).length > 0) {
-      params.append('field_filters', JSON.stringify(fieldFilters));
-    }
-    const urlParams = new URLSearchParams(window.location.search);
-    const personId = urlParams.get('person_id');
-    if (personId) {
-      params.append('person_id', personId);
-    }
-    const rankCategoryId = urlParams.get('rank_category_id');
-    if (rankCategoryId) {
-      params.append('rank_category_id', rankCategoryId);
-    }
-    params.append('status', currentTab);
-    if (urlParams.get('view') === 'active_today') {
-      params.append('active_today', 'true');
-    }
+    const params = buildEntriesQueryParams();
 
     // Fetch all for export
     fetch(`/api/ledgers/${ledger.id}/entries?${params.toString()}`)
@@ -362,7 +452,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
       })
       .catch(err => toast.error('فشل تصدير البيانات'));
 
-  }, [ledger, fieldFilters, currentTab]);
+  }, [ledger, buildEntriesQueryParams]);
 
   const handleClearRankCategoryFilter = useCallback(() => {
     if (typeof window === 'undefined') return;
@@ -391,6 +481,11 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     axios.delete(`/api/ledgers/${ledger.id}/entries/${selectedEntryId}`)
       .then((response) => {
         if (response.data?.success) {
+          setSelectedEntryIds((previous) => {
+            const next = new Set(previous);
+            next.delete(selectedEntryId);
+            return next;
+          });
           reloadTable();
           toast.success(response.data?.message || 'تم حذف القيد بنجاح');
         } else {
@@ -416,6 +511,11 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     })
       .then(res => {
         if (res.data?.success) {
+          setSelectedEntryIds((previous) => {
+            const next = new Set(previous);
+            next.delete(entryId);
+            return next;
+          });
           toast.success('تم أرشفة القيد بنجاح');
           reloadTable();
         }
@@ -431,12 +531,139 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     })
       .then(res => {
         if (res.data?.success) {
+          setSelectedEntryIds((previous) => {
+            const next = new Set(previous);
+            next.delete(entryId);
+            return next;
+          });
           toast.success('تم استعادة القيد بنجاح');
           reloadTable();
         }
       })
       .catch((error) => toast.error(error.response?.data?.message || 'فشل استعادة القيد'));
   }, [ledger, reloadTable]);
+
+  const handleSelectAllMatchingEntries = useCallback(async () => {
+    if (!ledger) return;
+
+    setSelectAllLoading(true);
+
+    try {
+      const params = buildEntriesQueryParams({ includeSearch: true });
+      const response = await fetch(`/api/ledgers/${ledger.id}/entries?${params.toString()}`);
+      if (!response.ok) {
+        throw new Error('Failed to load matching ledger entries');
+      }
+
+      const data = await response.json();
+      const ids = (data.data || [])
+        .map((entry: any) => entry?.id)
+        .filter((id: any) => id !== undefined && id !== null)
+        .map((id: any) => String(id));
+
+      setSelectedEntryIds(new Set(ids));
+
+      if (ids.length > 0) {
+        toast.success(`تم تحديد ${toArabicNumerals(ids.length)} قيد`);
+      } else {
+        toast.info('لا توجد قيود مطابقة للتحديد');
+      }
+    } catch (error) {
+      toast.error('فشل تحديد كل النتائج');
+    } finally {
+      setSelectAllLoading(false);
+    }
+  }, [ledger, buildEntriesQueryParams]);
+
+  const openBulkActionDialog = useCallback((action: BulkLedgerAction) => {
+    if (selectedEntryIdsRef.current.size === 0) {
+      toast.error('اختر قيداً واحداً على الأقل أولاً');
+      return;
+    }
+
+    setPendingBulkAction(action);
+    setBulkActionDialogOpen(true);
+  }, []);
+
+  const handleConfirmBulkAction = useCallback(async () => {
+    if (!ledger || !pendingBulkAction) return;
+
+    const entryIds = Array.from(selectedEntryIdsRef.current);
+    if (entryIds.length === 0) {
+      setBulkActionDialogOpen(false);
+      return;
+    }
+
+    setBulkProcessing(true);
+
+    try {
+      const response = pendingBulkAction === 'delete'
+        ? await axios.post(`/api/ledgers/${ledger.id}/entries/bulk-delete`, { entry_ids: entryIds })
+        : await axios.post(`/api/ledgers/${ledger.id}/entries/bulk-archive`, {
+          entry_ids: entryIds,
+          archive: pendingBulkAction === 'archive',
+        });
+
+      if (response.data?.success) {
+        toast.success(response.data?.message || 'تم تنفيذ العملية بنجاح');
+        setSelectedEntryIds(new Set());
+        reloadTable();
+      } else {
+        toast.error(response.data?.message || 'فشل تنفيذ العملية');
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.message || 'حدث خطأ أثناء تنفيذ العملية');
+    } finally {
+      setBulkProcessing(false);
+      setBulkActionDialogOpen(false);
+      setPendingBulkAction(null);
+    }
+  }, [ledger, pendingBulkAction, reloadTable]);
+
+  useEffect(() => {
+    const handleSelectionChange = (event: Event) => {
+      const target = event.target as HTMLInputElement | null;
+      if (!target) return;
+
+      if (target.classList.contains('ledger-entry-select')) {
+        const entryId = target.getAttribute('data-entry-id');
+        if (!entryId) return;
+
+        setSelectedEntryIds((previous) => {
+          const next = new Set(previous);
+          if (target.checked) {
+            next.add(entryId);
+          } else {
+            next.delete(entryId);
+          }
+          return next;
+        });
+        return;
+      }
+
+      if (target.classList.contains('ledger-entry-select-all')) {
+        const rowCheckboxes = Array.from(document.querySelectorAll<HTMLInputElement>('.ledger-entry-select'));
+        const visibleIds = rowCheckboxes
+          .map((checkbox) => checkbox.getAttribute('data-entry-id'))
+          .filter((id): id is string => Boolean(id));
+
+        setSelectedEntryIds((previous) => {
+          const next = new Set(previous);
+          visibleIds.forEach((entryId) => {
+            if (target.checked) {
+              next.add(entryId);
+            } else {
+              next.delete(entryId);
+            }
+          });
+          return next;
+        });
+      }
+    };
+
+    document.addEventListener('change', handleSelectionChange);
+    return () => document.removeEventListener('change', handleSelectionChange);
+  }, []);
 
   useEffect(() => {
     if (!ledger) return;
@@ -570,7 +797,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
 
     document.addEventListener('click', handleActionClick);
     return () => document.removeEventListener('click', handleActionClick);
-  }, [ledger]);
+  }, [ledger, handleArchive, handleUnarchive]);
 
   if (!can('view-ledger-entries')) {
     return (
@@ -760,6 +987,86 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                 )}
               </div>
 
+              {canBulkSelect && (
+                <div
+                  className={cn(
+                    "mb-6 flex flex-col gap-3 rounded-xl border p-3 text-right shadow-sm sm:flex-row sm:items-center sm:justify-between",
+                    selectedCount > 0
+                      ? "border-blue-100 bg-blue-50/80 dark:border-blue-900/40 dark:bg-blue-950/20"
+                      : "border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/40"
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "text-sm font-bold",
+                      selectedCount > 0
+                        ? "text-blue-800 dark:text-blue-200"
+                        : "text-slate-600 dark:text-slate-300"
+                    )}
+                  >
+                    {selectedCount > 0
+                      ? `تم تحديد ${toArabicNumerals(selectedCount)} قيد`
+                      : 'حدد من الصفحة الحالية أو اختر كل النتائج المطابقة للفلاتر'}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={bulkProcessing || selectAllLoading}
+                      className="gap-2 border-blue-100 bg-white text-blue-700 hover:bg-blue-600 hover:text-white dark:bg-slate-900"
+                      onClick={handleSelectAllMatchingEntries}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      {selectAllLoading ? 'جاري التحديد...' : 'تحديد كل النتائج'}
+                    </Button>
+                    {canEdit && selectedCount > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={bulkProcessing || selectAllLoading}
+                        className={cn(
+                          "gap-2 border-slate-200 bg-white hover:text-white dark:bg-slate-900",
+                          isArchiveTab
+                            ? "text-amber-700 hover:bg-amber-600"
+                            : "text-slate-700 hover:bg-slate-700"
+                        )}
+                        onClick={() => openBulkActionDialog(isArchiveTab ? 'restore' : 'archive')}
+                      >
+                        {isArchiveTab ? <RotateCw className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                        {isArchiveTab ? 'استعادة المحدد' : 'أرشفة المحدد'}
+                      </Button>
+                    )}
+                    {canDelete && selectedCount > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={bulkProcessing || selectAllLoading}
+                        className="gap-2 border-red-100 bg-white text-red-600 hover:bg-red-600 hover:text-white dark:bg-slate-900"
+                        onClick={() => openBulkActionDialog('delete')}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        حذف المحدد
+                      </Button>
+                    )}
+                    {selectedCount > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={bulkProcessing || selectAllLoading}
+                        className="text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+                        onClick={() => setSelectedEntryIds(new Set())}
+                      >
+                        إلغاء التحديد
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {showAdvancedFilters && ledger?.fields && (
                 <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 animate-in fade-in slide-in-from-top-2">
                   <div className="flex flex-wrap gap-2">
@@ -822,17 +1129,20 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                     ref={tableRef}
                     columns={tableColumns}
                     ajax={ajaxOptions}
-                    options={{
-                      processing: true,
-                      serverSide: true,
-                      order: ledger?.id === 'incentive-bonuses-ledger' ? [[0, 'asc']] : [[0, 'desc']],
+                      options={{
+                        processing: true,
+                        serverSide: true,
+                      order: ledger?.id === 'incentive-bonuses-ledger' ? [[canBulkSelect ? 1 : 0, 'asc']] : [[canBulkSelect ? 1 : 0, 'desc']],
                       drawCallback: function () {
                         const searchTerm = searchRef.current;
                         const wrapper = (this as any).api?.().table?.().container?.();
                         const tbody = wrapper
                           ? (wrapper as HTMLElement).querySelector('tbody')
                           : document.querySelector('.dataTables_wrapper tbody');
-                        if (!tbody || !searchTerm || searchTerm.trim().length === 0) return;
+                        if (!tbody || !searchTerm || searchTerm.trim().length === 0) {
+                          syncSelectionControls();
+                          return;
+                        }
 
                         const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                         const regex = new RegExp(`(${escaped})`, 'gi');
@@ -859,6 +1169,8 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                             node.parentNode?.replaceChild(span, node);
                           });
                         });
+
+                        syncSelectionControls();
                       },
                     }}
                     className={`ledger-table${(ledger?.id === 'medical-decisions-ledger' || ledger?.id === 'disease-reporting-ledger') ? ' medical-ledger-compact' : ''}`}
@@ -915,6 +1227,45 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                   حذف
                 </AlertDialogAction>
                 <AlertDialogCancel className="hover:bg-slate-100 dark:hover:bg-slate-700">
+                  إلغاء
+                </AlertDialogCancel>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          {/* Bulk Action Confirmation Dialog */}
+          <AlertDialog open={bulkActionDialogOpen} onOpenChange={setBulkActionDialogOpen}>
+            <AlertDialogContent dir="rtl" className="bg-white dark:bg-slate-800 border-0 shadow-xl">
+              <AlertDialogHeader className="text-right">
+                <AlertDialogTitle className="text-xl text-slate-800 dark:text-slate-100">
+                  {pendingBulkAction === 'delete'
+                    ? 'هل أنت متأكد من حذف القيود المحددة؟'
+                    : pendingBulkAction === 'restore'
+                      ? 'هل تريد استعادة القيود المحددة؟'
+                      : 'هل تريد أرشفة القيود المحددة؟'}
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">
+                  {pendingBulkAction === 'delete'
+                    ? `سيتم حذف ${toArabicNumerals(selectedCount)} قيد نهائياً من الدفتر. هذا الإجراء لا يمكن التراجع عنه.`
+                    : pendingBulkAction === 'restore'
+                      ? `سيتم نقل ${toArabicNumerals(selectedCount)} قيد من الأرشيف إلى السارية.`
+                      : `سيتم نقل ${toArabicNumerals(selectedCount)} قيد إلى الأرشيف.`}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter className="flex-row-reverse gap-3">
+                <AlertDialogAction
+                  onClick={handleConfirmBulkAction}
+                  disabled={bulkProcessing}
+                  className={cn(
+                    "text-white shadow-lg",
+                    pendingBulkAction === 'delete'
+                      ? "bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 shadow-red-500/30"
+                      : "bg-blue-600 hover:bg-blue-700 shadow-blue-500/30"
+                  )}
+                >
+                  {bulkProcessing ? 'جاري التنفيذ...' : 'تأكيد'}
+                </AlertDialogAction>
+                <AlertDialogCancel disabled={bulkProcessing} className="hover:bg-slate-100 dark:hover:bg-slate-700">
                   إلغاء
                 </AlertDialogCancel>
               </AlertDialogFooter>

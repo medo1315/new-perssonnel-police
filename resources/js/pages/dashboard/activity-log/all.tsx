@@ -205,6 +205,7 @@ export default function ActivityLogPage() {
     'mother_name': 'اسم الأم',
     'birth_place': 'محل الميلاد',
     'children_count': 'عدد الأبناء',
+    'is_archived': 'حالة الأرشفة',
 
     // File/Attachment fields
     'file_name': 'اسم الملف',
@@ -387,6 +388,10 @@ export default function ActivityLogPage() {
 
   const formatValue = (key: string, value: any) => {
     if (value === null || value === undefined) return '';
+
+    if (key === 'is_archived') {
+      return value === true || value === 1 || value === '1' ? 'مؤرشف' : 'غير مؤرشف';
+    }
 
     // Decode and handle string values that might be JSON
     if (typeof value === 'string') {
