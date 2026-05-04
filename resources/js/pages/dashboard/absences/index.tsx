@@ -22,9 +22,12 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { CustomDataTable } from '@/components/ui/data-table';
+import { BulkActionsBar } from '@/components/bulk-actions/BulkActionsBar';
+import { BulkConfirmDialog } from '@/components/bulk-actions/BulkConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { formatDateArabic, toArabicNumerals } from '@/lib/utils';
 import { AbsenceFormDialog } from '@/pages/dashboard/absences/AbsenceFormDialog';
+import { useBulkSelection } from '@/hooks/useBulkSelection';
 import { Building2, CalendarRange, Clock, Database, Filter, Plus, RotateCcw, ShieldAlert, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -101,6 +104,7 @@ export default function AbsencesIndex({
     absenceHistory,
 }: Props) {
     const { can } = usePermissions();
+    const canBulkDelete = can('delete-absences');
     const [activeTab, setActiveTab] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         return params.get('tab') || 'current';
@@ -139,7 +143,12 @@ export default function AbsencesIndex({
     const [editingAbsence, setEditingAbsence] = useState<AbsenceRecord | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<AbsenceRecord | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
+    const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+    const [isBulkDeleting, setIsBulkDeleting] = useState(false);
     const absenceHistoryRef = useRef<AbsenceRecord[]>(absenceHistory);
+    const bulkSelection = useBulkSelection<AbsenceRecord>({
+        resetDeps: [activeTab, search, subDepartmentFilter, fromDateFilter, toDateFilter, historyStatusFilter],
+    });
 
     useEffect(() => {
         absenceHistoryRef.current = absenceHistory;
@@ -273,6 +282,24 @@ export default function AbsencesIndex({
         }
     };
 
+    const handleBulkDelete = async () => {
+        const ids = bulkSelection.selectedNumberIds;
+        if (ids.length === 0) return;
+
+        setIsBulkDeleting(true);
+        try {
+            const response = await axios.post(route('absences.bulk-delete'), { ids });
+            toast.success(response.data?.message || 'تم حذف سجلات الغياب المحددة بنجاح');
+            bulkSelection.clearSelection();
+            setBulkDeleteOpen(false);
+            handleRefresh();
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'حدث خطأ أثناء حذف سجلات الغياب المحددة');
+        } finally {
+            setIsBulkDeleting(false);
+        }
+    };
+
     const subDepartmentOptions = useMemo<SelectOption[]>(() => {
         return defaultSubDepartments.map((subDepartment) => ({
             value: String(subDepartment.id),
@@ -395,7 +422,7 @@ export default function AbsencesIndex({
                 : '<span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">غياب سابق</span>',
         };
 
-        const actionColumn = (can('edit-rests') || can('delete-rests')) ? [{
+        const actionColumn = (can('edit-absences') || can('delete-absences')) ? [{
             title: 'الإجراءات',
             data: null,
             className: 'text-center min-w-[120px]',
@@ -403,10 +430,10 @@ export default function AbsencesIndex({
             searchable: false,
             render: (_data: any, _type: any, row: AbsenceRecord) => `
                 <div class="flex items-center justify-center gap-2">
-                    ${can('edit-rests') ? `<button data-action="edit-absence" data-absence-id="${row.id}" class="p-2 rounded-xl bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white border border-amber-200 transition-all shadow-sm" title="تعديل">
+                    ${can('edit-absences') ? `<button data-action="edit-absence" data-absence-id="${row.id}" class="p-2 rounded-xl bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white border border-amber-200 transition-all shadow-sm" title="تعديل">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"/></svg>
                     </button>` : ''}
-                    ${can('delete-rests') ? `<button data-action="delete-absence" data-absence-id="${row.id}" class="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 transition-all shadow-sm" title="حذف">
+                    ${can('delete-absences') ? `<button data-action="delete-absence" data-absence-id="${row.id}" class="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 transition-all shadow-sm" title="حذف">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
                     </button>` : ''}
                 </div>
@@ -419,7 +446,14 @@ export default function AbsencesIndex({
         };
     }, [can]);
 
-    if (!can('view-rests')) {
+    const tableColumnsWithSelection = useMemo(() => ({
+        current: canBulkDelete ? [bulkSelection.selectionColumn, ...tableColumns.current] : tableColumns.current,
+        history: canBulkDelete ? [bulkSelection.selectionColumn, ...tableColumns.history] : tableColumns.history,
+    }), [bulkSelection.selectionColumn, canBulkDelete, tableColumns]);
+
+    const currentBulkRows = activeTab === 'current' ? filteredCurrentAbsences : filteredHistory;
+
+    if (!can('view-absences')) {
         return (
             <DashboardLayout>
                 <div className="flex h-[60vh] items-center justify-center">
@@ -512,10 +546,10 @@ export default function AbsencesIndex({
                                     )}
                                 </div>
                             </div>
-                            {can('add-rests') && (
-                                    <Button
-                                        onClick={() => {
-                                            setEditingAbsence(null);
+                            {can('add-absences') && (
+                                <Button
+                                    onClick={() => {
+                                        setEditingAbsence(null);
                                             setIsFormOpen(true);
                                         }}
                                         disabled={!defaultDepartment}
@@ -685,8 +719,9 @@ export default function AbsencesIndex({
 
                                 <CustomDataTable
                                     data={filteredCurrentAbsences}
-                                    columns={tableColumns.current}
+                                    columns={tableColumnsWithSelection.current}
                                     search={search}
+                                    onDraw={bulkSelection.syncSelectionControls}
                                     options={{
                                         disableScrollY: true,
                                         dom: 't<"mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"lip>',
@@ -716,8 +751,9 @@ export default function AbsencesIndex({
 
                                 <CustomDataTable
                                     data={filteredHistory}
-                                    columns={tableColumns.history}
+                                    columns={tableColumnsWithSelection.history}
                                     search={search}
+                                    onDraw={bulkSelection.syncSelectionControls}
                                     options={{
                                         disableScrollY: true,
                                         dom: 't<"mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"lip>',
@@ -728,6 +764,23 @@ export default function AbsencesIndex({
                                 />
                             </TabsContent>
                         </Tabs>
+                        {canBulkDelete && (
+                            <BulkActionsBar
+                                selectedCount={bulkSelection.selectedCount}
+                                onClear={bulkSelection.clearSelection}
+                                onSelectAll={() => bulkSelection.selectIds(currentBulkRows.map((record) => record.id))}
+                                selectAllLabel="تحديد كل نتائج الفلترة"
+                                actions={[
+                                    {
+                                        key: 'delete',
+                                        label: 'حذف المحدد',
+                                        icon: <Trash2 className="h-4 w-4" />,
+                                        variant: 'destructive',
+                                        onClick: () => setBulkDeleteOpen(true),
+                                    },
+                                ]}
+                            />
+                        )}
                     </CardContent>
                 </Card>
 
@@ -741,6 +794,17 @@ export default function AbsencesIndex({
                     defaultDepartment={defaultDepartment}
                     subDepartments={defaultSubDepartments}
                     absence={editingAbsence}
+                />
+
+                <BulkConfirmDialog
+                    open={bulkDeleteOpen}
+                    onOpenChange={setBulkDeleteOpen}
+                    title="تأكيد حذف السجلات المحددة"
+                    description={`سيتم حذف ${toArabicNumerals(bulkSelection.selectedCount)} سجل غياب نهائياً. لا يمكن التراجع عن هذا الإجراء.`}
+                    confirmLabel="حذف المحدد"
+                    destructive
+                    processing={isBulkDeleting}
+                    onConfirm={handleBulkDelete}
                 />
 
                 <AlertDialog open={deleteTarget !== null} onOpenChange={(open) => !open && setDeleteTarget(null)}>

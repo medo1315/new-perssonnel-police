@@ -99,6 +99,7 @@ Route::middleware(['auth'])->group(function () {
             ),
         );
         Route::post('vacations/store', [VacationController::class, 'store'])->name('vacations.store')->middleware('permission:add-vacations');
+        Route::post('vacations/bulk-delete', [VacationController::class, 'bulkDestroy'])->name('vacations.bulk-delete')->middleware('permission:delete-vacations');
         Route::put('vacations/{id}', [VacationController::class, 'update'])->name('vacations.update')->middleware('permission:edit-vacations');
         Route::delete('vacations/{id}', [VacationController::class, 'destroy'])->name('vacations.destroy')->middleware('permission:delete-vacations');
 
@@ -106,6 +107,7 @@ Route::middleware(['auth'])->group(function () {
         Route::get('rests', [RestController::class, 'index'])->name('rests.index')->middleware('permission:view-rests');
         Route::get('api/rests/personnel-search', [RestController::class, 'searchPersonnel'])->name('rests.personnel-search')->middleware('permission:view-rests');
         Route::post('rests', [RestController::class, 'store'])->name('rests.store')->middleware('permission:add-rests');
+        Route::post('rests/bulk-delete', [RestController::class, 'bulkDestroy'])->name('rests.bulk-delete')->middleware('permission:delete-rests');
         Route::put('rests/{rest}', [RestController::class, 'update'])->name('rests.update')->middleware('permission:edit-rests');
         Route::delete('rests/{rest}', [RestController::class, 'destroy'])->name('rests.destroy')->middleware('permission:delete-rests');
 
@@ -114,6 +116,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/absences', 'index')->name('absences.index')->middleware('permission:view-absences');
             Route::get('/absences/search-personnel', 'searchPersonnel')->name('absences.personnel-search')->middleware('permission:view-absences');
             Route::post('/absences', 'store')->name('absences.store')->middleware('permission:add-absences');
+            Route::post('/absences/bulk-delete', 'bulkDestroy')->name('absences.bulk-delete')->middleware('permission:delete-absences');
             Route::put('/absences/{absence}', 'update')->name('absences.update')->middleware('permission:edit-absences');
             Route::delete('/absences/{absence}', 'destroy')->name('absences.destroy')->middleware('permission:delete-absences');
         });
@@ -122,6 +125,7 @@ Route::middleware(['auth'])->group(function () {
             Route::get('/hospitals', 'index')->name('hospitals.index')->middleware('permission:view-absences');
             Route::get('/hospitals/search-personnel', 'searchPersonnel')->name('hospitals.personnel-search')->middleware('permission:view-absences');
             Route::post('/hospitals', 'store')->name('hospitals.store')->middleware('permission:add-absences');
+            Route::post('/hospitals/bulk-delete', 'bulkDestroy')->name('hospitals.bulk-delete')->middleware('permission:delete-absences');
             Route::put('/hospitals/{hospital}', 'update')->name('hospitals.update')->middleware('permission:edit-absences');
             Route::delete('/hospitals/{hospital}', 'destroy')->name('hospitals.destroy')->middleware('permission:delete-absences');
         });
@@ -146,6 +150,7 @@ Route::middleware(['auth'])->group(function () {
         );
         Route::post('secret-monitoring/store', [\App\Http\Controllers\SecretMonitoringController::class, 'store'])->name('secret-monitoring.store')->middleware('permission:add-secret-monitoring');
         Route::post('secret-monitoring/update/{id}', [\App\Http\Controllers\SecretMonitoringController::class, 'update'])->name('secret-monitoring.update')->middleware('permission:add-secret-monitoring');
+        Route::post('secret-monitoring/bulk-delete', [\App\Http\Controllers\SecretMonitoringController::class, 'bulkDestroy'])->name('secret-monitoring.bulk-delete')->middleware('permission:add-secret-monitoring');
         Route::delete('secret-monitoring/destroy/{id}', [\App\Http\Controllers\SecretMonitoringController::class, 'destroy'])->name('secret-monitoring.destroy')->middleware('permission:add-secret-monitoring');
 
         // Cultural Parade
@@ -364,6 +369,7 @@ Route::middleware(['auth'])->group(function () {
                     DashboardTestPermissions::permission('sick', 'disease-reporting-ledger'),
                 ),
             );
+            Route::post('disease-reporting/bulk-status', [LedgersController::class, 'diseaseReportingBulkStatus'])->name('reports.disease.bulk-status')->middleware('permission:edit-ledger-entries');
             Route::get('incentive-bonuses-data', [LedgersController::class, 'incentiveBonusesReportData'])->name('reports.incentive.data')->middleware(
                 DashboardTestPermissions::compatMiddleware(
                     'view-ledgers',
@@ -627,6 +633,9 @@ Route::middleware(['auth'])->group(function () {
                 ],
             ),
         );
+        Route::post('teams/bulk-archive', 'bulkArchive')->name('teams.bulk-archive')->middleware('permission:archive-teams');
+        Route::post('teams/bulk-restore', 'bulkRestore')->name('teams.bulk-restore')->middleware('permission:restore-teams');
+        Route::post('teams/bulk-delete', 'bulkDestroy')->name('teams.bulk-delete')->middleware('permission:delete-teams');
         Route::post('teams', 'store')->name('teams.store')->middleware('permission:add-teams');
         Route::put('teams/{team}', 'update')->name('teams.update')->middleware('permission:edit-teams');
         Route::delete('teams/{team}', 'destroy')->name('teams.destroy')->middleware('permission:delete-teams');

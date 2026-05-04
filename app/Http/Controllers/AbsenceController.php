@@ -196,6 +196,41 @@ class AbsenceController extends Controller
         ]);
     }
 
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+
+        $ids = collect($validated['ids'])->map(fn ($id) => (int) $id)->unique()->values();
+        $defaultDepartmentId = Department::where('default', true)->value('id');
+
+        $query = Absence::whereIn('id', $ids);
+        if ($defaultDepartmentId) {
+            $query->where('department_id', $defaultDepartmentId);
+        }
+
+        $absences = $query->get();
+
+        if ($absences->count() !== $ids->count()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'بعض سجلات الغياب المحددة غير موجودة أو لا تتبع الجهة الحالية',
+            ], 404);
+        }
+
+        DB::transaction(function () use ($absences) {
+            $absences->each->delete();
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم حذف سجلات الغياب المحددة بنجاح',
+            'deleted_count' => $absences->count(),
+        ]);
+    }
+
     private function validateStoreAbsence(Request $request): array
     {
         if (!$request->has('personnel_ids') && $request->filled('personnel_id')) {

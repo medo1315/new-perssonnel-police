@@ -30,9 +30,12 @@ import {
     DialogFooter,
 } from '@/components/ui/dialog';
 import { CustomDataTable } from '@/components/ui/data-table';
+import { BulkActionsBar } from '@/components/bulk-actions/BulkActionsBar';
+import { BulkConfirmDialog } from '@/components/bulk-actions/BulkConfirmDialog';
 import { Badge } from '@/components/ui/badge';
 import { formatDateArabic, toArabicNumerals } from '@/lib/utils';
 import { HospitalFormDialog } from '@/pages/dashboard/hospitals/HospitalFormDialog';
+import { useBulkSelection } from '@/hooks/useBulkSelection';
 import { Building2, CalendarRange, Clock, Database, Filter, Plus, RotateCcw, ShieldAlert, Trash2, X, Stethoscope, History, FileText, Info } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -107,6 +110,7 @@ export default function HospitalIndex({
     hospitalHistory,
 }: Props) {
     const { can } = usePermissions();
+    const canBulkDelete = can('delete-absences');
     const [activeTab, setActiveTab] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         return params.get('tab') || 'current';
@@ -117,6 +121,11 @@ export default function HospitalIndex({
     const [deleteTarget, setDeleteTarget] = useState<HospitalRecord | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [viewingDiagnosis, setViewingDiagnosis] = useState<HospitalRecord | null>(null);
+    const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+    const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+    const bulkSelection = useBulkSelection<HospitalRecord>({
+        resetDeps: [activeTab, search, subDepartmentFilter, fromDateFilter, toDateFilter, historyStatusFilter],
+    });
 
     // Filters state
     const [isFiltersOpen, setIsFiltersOpen] = useState(false);
@@ -144,6 +153,24 @@ export default function HospitalIndex({
             toast.error('حدث خطأ أثناء المحاولة');
         } finally {
             setIsDeleting(false);
+        }
+    };
+
+    const handleBulkDelete = async () => {
+        const ids = bulkSelection.selectedNumberIds;
+        if (ids.length === 0) return;
+
+        setIsBulkDeleting(true);
+        try {
+            const response = await axios.post(route('hospitals.bulk-delete'), { ids });
+            toast.success(response.data?.message || 'تم حذف سجلات المستشفى المحددة بنجاح');
+            bulkSelection.clearSelection();
+            setBulkDeleteOpen(false);
+            handleRefresh();
+        } catch (error: any) {
+            toast.error(error.response?.data?.message || 'حدث خطأ أثناء حذف سجلات المستشفى المحددة');
+        } finally {
+            setIsBulkDeleting(false);
         }
     };
 
@@ -278,7 +305,7 @@ export default function HospitalIndex({
             },
         ];
 
-        const actionColumn = can('view-absences') ? [{
+        const actionColumn = (can('edit-absences') || can('delete-absences')) ? [{
             title: 'إجراءات',
             data: null,
             width: '100px',
@@ -286,12 +313,14 @@ export default function HospitalIndex({
             render: (_data: any, _type: any, row: any) => {
                 return `
                     <div class="flex items-center justify-center gap-2">
+                        ${can('edit-absences') ? `
                         <button data-action="edit-hospital" data-hospital-id="${row.id}" class="p-2 rounded-xl bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white border border-amber-200 transition-all shadow-sm" title="تعديل">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"/></svg>
-                        </button>
+                        </button>` : ''}
+                        ${can('delete-absences') ? `
                         <button data-action="delete-hospital" data-hospital-id="${row.id}" class="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 transition-all shadow-sm" title="حذف">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-                        </button>
+                        </button>` : ''}
                     </div>
                 `;
             },
@@ -302,6 +331,13 @@ export default function HospitalIndex({
             history: [...baseColumns, ...actionColumn],
         };
     }, [can]);
+
+    const tableColumnsWithSelection = useMemo(() => ({
+        current: canBulkDelete ? [bulkSelection.selectionColumn, ...tableColumns.current] : tableColumns.current,
+        history: canBulkDelete ? [bulkSelection.selectionColumn, ...tableColumns.history] : tableColumns.history,
+    }), [bulkSelection.selectionColumn, canBulkDelete, tableColumns]);
+
+    const currentBulkRows = activeTab === 'current' ? filteredCurrentHospitals : filteredHistory;
 
     useEffect(() => {
         const handleTableAction = (e: MouseEvent) => {
@@ -552,8 +588,9 @@ export default function HospitalIndex({
                             <TabsContent value="current" className="mt-0">
                                 <CustomDataTable
                                     data={filteredCurrentHospitals}
-                                    columns={tableColumns.current}
+                                    columns={tableColumnsWithSelection.current}
                                     search={search}
+                                    onDraw={bulkSelection.syncSelectionControls}
                                     options={{
                                         disableScrollY: true,
                                         dom: 't<"mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"lip>',
@@ -566,8 +603,9 @@ export default function HospitalIndex({
                             <TabsContent value="history" className="mt-0">
                                 <CustomDataTable
                                     data={filteredHistory}
-                                    columns={tableColumns.history}
+                                    columns={tableColumnsWithSelection.history}
                                     search={search}
+                                    onDraw={bulkSelection.syncSelectionControls}
                                     options={{
                                         disableScrollY: true,
                                         dom: 't<"mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"lip>',
@@ -578,6 +616,23 @@ export default function HospitalIndex({
                                 />
                             </TabsContent>
                         </Tabs>
+                        {canBulkDelete && (
+                            <BulkActionsBar
+                                selectedCount={bulkSelection.selectedCount}
+                                onClear={bulkSelection.clearSelection}
+                                onSelectAll={() => bulkSelection.selectIds(currentBulkRows.map((record) => record.id))}
+                                selectAllLabel="تحديد كل نتائج الفلترة"
+                                actions={[
+                                    {
+                                        key: 'delete',
+                                        label: 'حذف المحدد',
+                                        icon: <Trash2 className="h-4 w-4" />,
+                                        variant: 'destructive',
+                                        onClick: () => setBulkDeleteOpen(true),
+                                    },
+                                ]}
+                            />
+                        )}
                     </CardContent>
                 </Card>
 
@@ -591,6 +646,17 @@ export default function HospitalIndex({
                     defaultDepartment={defaultDepartment}
                     subDepartments={defaultSubDepartments}
                     hospital={editingHospital}
+                />
+
+                <BulkConfirmDialog
+                    open={bulkDeleteOpen}
+                    onOpenChange={setBulkDeleteOpen}
+                    title="تأكيد حذف السجلات المحددة"
+                    description={`سيتم حذف ${toArabicNumerals(bulkSelection.selectedCount)} سجل مستشفى نهائياً. لا يمكن التراجع عن هذا الإجراء.`}
+                    confirmLabel="حذف المحدد"
+                    destructive
+                    processing={isBulkDeleting}
+                    onConfirm={handleBulkDelete}
                 />
 
                 <Dialog open={viewingDiagnosis !== null} onOpenChange={(open) => !open && setViewingDiagnosis(null)}>

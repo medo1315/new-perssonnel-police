@@ -14,6 +14,7 @@ use App\Services\NotificationService;
 use App\Events\LedgerEntryCreated;
 use App\Helpers\ArabicHelper;
 use App\Traits\HasReminders;
+use Illuminate\Support\Facades\DB;
 
 class TeamController extends Controller
 {
@@ -315,6 +316,96 @@ class TeamController extends Controller
     {
         $team->delete();
         return redirect()->back()->with('success', 'تم حذف الفرقة بنجاح');
+    }
+
+    public function bulkArchive(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+
+        $ids = collect($validated['ids'])->map(fn ($id) => (int) $id)->unique()->values();
+        $teams = Team::whereIn('id', $ids)->where('status', 'active')->get();
+
+        if ($teams->count() !== $ids->count()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'بعض الفرق المحددة غير موجودة أو ليست نشطة',
+            ], 404);
+        }
+
+        DB::transaction(function () use ($teams) {
+            $teams->each(fn (Team $team) => $team->update(['status' => 'archived']));
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم أرشفة الفرق المحددة بنجاح',
+            'updated_count' => $teams->count(),
+        ]);
+    }
+
+    public function bulkRestore(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct'],
+            'end_date' => ['nullable', 'date'],
+        ]);
+
+        $ids = collect($validated['ids'])->map(fn ($id) => (int) $id)->unique()->values();
+        $teams = Team::whereIn('id', $ids)->where('status', '!=', 'active')->get();
+
+        if ($teams->count() !== $ids->count()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'بعض الفرق المحددة غير موجودة أو ليست في الأرشيف',
+            ], 404);
+        }
+
+        DB::transaction(function () use ($teams, $request) {
+            $data = ['status' => 'active'];
+            if ($request->has('end_date')) {
+                $data['end_date'] = $request->input('end_date');
+            }
+
+            $teams->each(fn (Team $team) => $team->update($data));
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم استعادة الفرق المحددة بنجاح',
+            'updated_count' => $teams->count(),
+        ]);
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct'],
+        ]);
+
+        $ids = collect($validated['ids'])->map(fn ($id) => (int) $id)->unique()->values();
+        $teams = Team::whereIn('id', $ids)->get();
+
+        if ($teams->count() !== $ids->count()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'بعض الفرق المحددة غير موجودة',
+            ], 404);
+        }
+
+        DB::transaction(function () use ($teams) {
+            $teams->each->delete();
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تم حذف الفرق المحددة بنجاح',
+            'deleted_count' => $teams->count(),
+        ]);
     }
 
     public function archive(Team $team)
