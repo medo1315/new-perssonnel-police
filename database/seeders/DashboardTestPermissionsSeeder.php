@@ -30,13 +30,9 @@ class DashboardTestPermissionsSeeder extends Seeder
         foreach ($roles as $role) {
             $permissionsToAttach = [];
 
-            if ($role->name === 'officer') {
-                $permissionsToAttach = DashboardTestPermissions::allPermissionNames();
-            } else {
-                foreach (DashboardTestPermissions::definitions() as $definition) {
-                    if ($role->hasPermissionTo($definition['legacy_permission'])) {
-                        $permissionsToAttach[] = $definition['permission'];
-                    }
+            foreach (DashboardTestPermissions::definitions() as $definition) {
+                if ($role->hasPermissionTo($definition['legacy_permission'])) {
+                    $permissionsToAttach[] = $definition['permission'];
                 }
             }
 

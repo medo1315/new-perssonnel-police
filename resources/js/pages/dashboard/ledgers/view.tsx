@@ -344,7 +344,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
             </button>` : ''}
             
             ${canDelete ? `
-            <button class="ledger-entry-delete inline-flex items-center justify-center w-10 h-10 rounded-xl bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm border border-red-100" data-entry-id="${_row.id}" title="حذف">
+            <button class="ledger-entry-delete inline-flex items-center justify-center w-10 h-10 rounded-xl bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition-all shadow-sm border border-red-100" data-entry-id="${_row.id}" data-person-id="${_row.person_id || ''}" title="حذف">
               <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
             </button>` : ''}
           </div>
@@ -500,6 +500,35 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
         setSelectedEntryId(null);
       });
   }, [selectedEntryId, ledger, reloadTable]);
+
+  const handleDeletePerson = useCallback(() => {
+    if (!selectedEntryId || !ledger || !currentPersonId) {
+      toast.error('لم يتم تحديد الفرد المراد حذفه');
+      return;
+    }
+
+    axios.delete(`/api/ledgers/${ledger.id}/entries/${selectedEntryId}?delete_person=1&person_id=${currentPersonId}`)
+      .then((response) => {
+        if (response.data?.success) {
+          setSelectedEntryIds((previous) => {
+            const next = new Set(previous);
+            next.delete(selectedEntryId);
+            return next;
+          });
+          reloadTable();
+          toast.success(response.data?.message || 'تم حذف القيد والفرد بنجاح');
+        } else {
+          toast.error(response.data?.message || 'فشل حذف القيد والفرد');
+        }
+        setDeleteDialogOpen(false);
+        setSelectedEntryId(null);
+      })
+      .catch((error) => {
+        toast.error(error.response?.data?.message || 'حدث خطأ أثناء الحذف');
+        setDeleteDialogOpen(false);
+        setSelectedEntryId(null);
+      });
+  }, [selectedEntryId, ledger, currentPersonId, reloadTable]);
 
 
 
@@ -705,8 +734,10 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
       const deleteButton = target.closest<HTMLButtonElement>('.ledger-entry-delete');
       if (deleteButton) {
         const entryId = deleteButton.getAttribute('data-entry-id');
+        const personId = deleteButton.getAttribute('data-person-id');
         if (entryId) {
           setSelectedEntryId(entryId);
+          setCurrentPersonId(personId);
           setDeleteDialogOpen(true);
         }
         return;
@@ -1213,21 +1244,41 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
             <AlertDialogContent dir="rtl" className="bg-white dark:bg-slate-800 border-0 shadow-xl">
               <AlertDialogHeader className="text-right">
                 <AlertDialogTitle className="text-xl text-slate-800 dark:text-slate-100">
-                  هل أنت متأكد من حذف هذا القيد؟
+                  هل أنت متأكد من الحذف؟
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">
-                  سيتم حذف القيد نهائياً من الدفتر. هذا الإجراء لا يمكن التراجع عنه.
+                  {ledger?.id === 'external-departments-transfers-ledger'
+                    ? 'اختر نوع الحذف الذي تريده:'
+                    : 'سيتم حذف القيد نهائياً من الدفتر. هذا الإجراء لا يمكن التراجع عنه.'}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter className="flex-row-reverse gap-3">
-                <AlertDialogAction
-                  onClick={handleDelete}
-                  className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white shadow-lg shadow-red-500/30"
-                >
-                  حذف
-                </AlertDialogAction>
+                {ledger?.id === 'external-departments-transfers-ledger' ? (
+                  <>
+                    <AlertDialogAction
+                      onClick={handleDelete}
+                      className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30"
+                    >
+                      حذف من الدفتر فقط
+                    </AlertDialogAction>
+                    <AlertDialogAction
+                      onClick={handleDeletePerson}
+                      className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white shadow-lg shadow-red-500/30"
+                    >
+                      حذف القيد وحذف الفرد
+                    </AlertDialogAction>
+                  </>
+                ) : (
+                  <AlertDialogAction
+                    onClick={handleDelete}
+                    className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white shadow-lg shadow-red-500/30"
+                  >
+                    حذف
+                  </AlertDialogAction>
+                )}
                 <AlertDialogCancel className="hover:bg-slate-100 dark:hover:bg-slate-700">
                   إلغاء
+
                 </AlertDialogCancel>
               </AlertDialogFooter>
             </AlertDialogContent>

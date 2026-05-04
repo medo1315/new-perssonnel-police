@@ -69,7 +69,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
     const nameMap = {
         medical: 'منع سلاح طبي',
         criminal: 'منع سلاح جنائي',
-        political: 'منع سلاح احترازي'
+        political: 'منع سلاح سياسي'
     };
 
     useEffect(() => {
@@ -244,7 +244,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
             ? 'كشف بأسماء الممنوعين من حمل السلاح بقرارات طبية'
             : type === 'criminal'
                 ? 'كشف بأسماء الممنوعين من حمل السلاح (جنائي)'
-                : 'كشف بأسماء الممنوعين من حمل السلاح (احترازي)';
+                : 'كشف بأسماء الممنوعين من حمل السلاح (سياسي)';
 
         const headers = ['م', 'الدرجة', 'الاسم', 'جهة العمل الفرعية', 'التشخيص', 'تاريخ اخر قرار', 'مده القرار', 'تاريخ تجديد القرار'];
 

@@ -539,7 +539,56 @@ export default function PrintSettings({ departments, defaultDepartment, systemLo
                                                     "* يرجى التأكد من كتابة أسماء الأعمدة في الصف الأول (Header) بنفس الأسماء الموضحة أعلاه."
                                                 )}
                                             </p>
-                                        </div>
+
+                                            {/* Download Template Button */}
+                                            <div className="mt-6 flex justify-end">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        let headers: string[] = [];
+                                                        let filename = 'نموذج_استيراد.xls';
+
+                                                        if (importTarget === 'personnel') {
+                                                            headers = ['الاسم', 'رقم الشرطة', 'الدرجة', 'جهة العمل', 'الإدارة', 'المحافظة', 'الرقم القومي', 'تاريخ الميلاد'];
+                                                            filename = 'نموذج_بيانات_الأفراد.xls';
+                                                        } else if (importTarget === 'ledger' && selectedLedgerId) {
+                                                            const ledger = ledgerDefinitions.find(l => l.id === selectedLedgerId);
+                                                            if (ledger) {
+                                                                headers = ledger.fields.map((f: any) => f.label);
+                                                                filename = `نموذج_${ledger.name}.xls`;
+                                                            }
+                                                        }
+
+                                                        if (headers.length === 0) return;
+
+                                                        // Generate as HTML table - Excel reads this correctly
+                                                        // preserving Arabic text and putting each header in its own column
+                                                        const tableHtml = [
+                                                            '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">',
+                                                            '<head><meta charset="UTF-8"></head>',
+                                                            '<body dir="rtl"><table>',
+                                                            '<tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr>',
+                                                            '<tr>' + headers.map(() => '<td></td>').join('') + '</tr>',
+                                                            '</table></body></html>',
+                                                        ].join('');
+
+                                                        const blob = new Blob([tableHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+                                                        const url = URL.createObjectURL(blob);
+                                                        const a = document.createElement('a');
+                                                        a.href = url;
+                                                        a.download = filename;
+                                                        a.click();
+                                                        URL.revokeObjectURL(url);
+
+                                                    }}
+                                                    className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-green-600 hover:bg-green-700 text-white font-bold text-base shadow-lg shadow-green-500/30 transition-all duration-200 hover:scale-105"
+                                                >
+                                                    <Download className="w-5 h-5" />
+                                                    تحميل نموذج الاستيراد
+                                                </button>
+                                            </div>
+
+                                    </div>
                                     )}
 
                                     <div className="p-8 rounded-3xl bg-amber-50 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/30">

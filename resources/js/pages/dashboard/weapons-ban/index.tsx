@@ -83,17 +83,25 @@ export default function WeaponsBan({ print_settings }: { print_settings?: Depart
             <div className="space-y-6" dir="rtl">
                 <PageGradientHeader
                     title="ممنوعين من حمل السلاح"
-                    description="متابعة الأفراد الممنوعين من حمل السلاح لأسباب طبية أو جنائية أو احترازية"
+                    description="متابعة الأفراد الممنوعين من حمل السلاح لأسباب طبية أو جنائية أو سياسية"
                 >
                     <div className="flex w-full items-center justify-between gap-6 text-right">
                         <div className="flex-1 text-right space-y-3">
                             <div>
-                                <h1 className="text-3xl text-white">ممنوعين من حمل السلاح</h1>
-                                <p className="text-lg text-blue-100 dark:text-blue-200 mt-2">متابعة الأفراد الممنوعين من حمل السلاح لأسباب طبية أو جنائية أو احترازية</p>
+                                <h1 className="text-3xl font-bold text-white tracking-tight">ممنوعين من حمل السلاح</h1>
+                                <p className="text-lg text-blue-100/90 mt-2">متابعة الأفراد الممنوعين من حمل السلاح لأسباب طبية أو جنائية أو سياسية</p>
                             </div>
                         </div>
-                        <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/15 backdrop-blur-sm">
-                            <ShieldAlert className="w-10 h-10 text-white" />
+                        <div className="flex items-center gap-4 bg-white/10 backdrop-blur-md px-6 py-3 rounded-2xl border border-white/10 hover:bg-white/15 transition-all shadow-xl shadow-black/5">
+                            <div className="text-right">
+                                <p className="text-blue-100/80 text-sm font-medium mb-0.5">إجمالي الممنوعين</p>
+                                <p className="text-3xl font-black text-white tracking-tight">
+                                    {toArabicNumerals(counts.medical + counts.criminal + counts.political)}
+                                </p>
+                            </div>
+                            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-white/20 to-white/5 flex items-center justify-center shadow-inner border border-white/10">
+                                <ShieldAlert className="w-6 h-6 text-white" />
+                            </div>
                         </div>
                     </div>
                 </PageGradientHeader>
@@ -129,7 +137,7 @@ export default function WeaponsBan({ print_settings }: { print_settings?: Depart
                                 {toArabicNumerals(counts.political)}
                             </Badge>
                             <ShieldX className="w-4 h-4" />
-                            احترازي
+                            سياسي
                         </TabsTrigger>
                     </TabsList>
 

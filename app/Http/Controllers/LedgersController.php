@@ -1795,6 +1795,14 @@ class LedgersController extends Controller
             // Delete entry and its values (cascade delete handled by migration)
             $entry->delete();
 
+            // Handle delete person if requested
+            if ($request->boolean('delete_person') && $personId) {
+                $person = \App\Models\Personnel::withoutGlobalScopes()->find($personId);
+                if ($person) {
+                    $person->delete();
+                }
+            }
+
             // If this is the promotions-ledger, update personnel.last_promotion_date
             // with the previous promotion date (or null if none)
             if ($id === 'promotions-ledger' && $personId) {

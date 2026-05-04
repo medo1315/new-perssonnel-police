@@ -40,8 +40,9 @@ class DataImportController extends Controller
             // Find header row (first row that contains "اسم" or "شرطه")
             $headerRowIndex = -1;
             foreach ($rows as $index => $row) {
-                if (empty(array_filter($row))) continue;
-                $rowStr = implode('', array_map(fn($v) => $this->normalizeString((string)$v), $row));
+                if (empty(array_filter($row)))
+                    continue;
+                $rowStr = implode('', array_map(fn($v) => $this->normalizeString((string) $v), $row));
                 if (str_contains($rowStr, 'اسم') || str_contains($rowStr, 'شرطه')) {
                     $headerRowIndex = $index;
                     break;
@@ -54,7 +55,7 @@ class DataImportController extends Controller
                 $headers = $rows[$headerRowIndex];
                 $rows = array_slice($rows, $headerRowIndex + 1);
             }
-            
+
             if ($target === 'personnel') {
                 return $this->importPersonnel($headers, $rows);
             } else {
@@ -75,40 +76,52 @@ class DataImportController extends Controller
         $fieldMap = [];
         foreach ($headers as $i => $header) {
             $h = $this->normalizeString($header);
-            if (str_contains($h, 'اسم')) $fieldMap['name'] = $i;
-            elseif (str_contains($h, 'شرطه') || str_contains($h, 'عسكري')) $fieldMap['police_number'] = $i;
-            elseif (str_contains($h, 'قومي')) $fieldMap['national_id'] = $i;
-            elseif (str_contains($h, 'ميلاد')) $fieldMap['birth_date'] = $i;
-            elseif (str_contains($h, 'تعيين')) $fieldMap['hire_date'] = $i;
-            elseif (str_contains($h, 'درجه') || str_contains($h, 'رتبه')) $fieldMap['rank_id'] = $i;
-            elseif (str_contains($h, 'جههالعمل') || str_contains($h, 'الجهه')) $fieldMap['department_id'] = $i;
-            elseif (str_contains($h, 'اداره')) $fieldMap['sub_department_id'] = $i;
-            elseif (str_contains($h, 'محافظه')) $fieldMap['governorate_id'] = $i;
-            elseif (str_contains($h, 'هاتف') || str_contains($h, 'تليفون')) $fieldMap['phone1'] = $i;
-            elseif (str_contains($h, 'عنوان')) $fieldMap['detailed_address'] = $i;
+            if (str_contains($h, 'اسم'))
+                $fieldMap['name'] = $i;
+            elseif (str_contains($h, 'شرطه') || str_contains($h, 'عسكري'))
+                $fieldMap['police_number'] = $i;
+            elseif (str_contains($h, 'قومي'))
+                $fieldMap['national_id'] = $i;
+            elseif (str_contains($h, 'ميلاد'))
+                $fieldMap['birth_date'] = $i;
+            elseif (str_contains($h, 'تعيين'))
+                $fieldMap['hire_date'] = $i;
+            elseif (str_contains($h, 'درجه') || str_contains($h, 'رتبه'))
+                $fieldMap['rank_id'] = $i;
+            elseif (str_contains($h, 'جههالعمل') || str_contains($h, 'الجهه'))
+                $fieldMap['department_id'] = $i;
+            elseif (str_contains($h, 'اداره'))
+                $fieldMap['sub_department_id'] = $i;
+            elseif (str_contains($h, 'محافظه'))
+                $fieldMap['governorate_id'] = $i;
+            elseif (str_contains($h, 'هاتف') || str_contains($h, 'تليفون'))
+                $fieldMap['phone1'] = $i;
+            elseif (str_contains($h, 'عنوان'))
+                $fieldMap['detailed_address'] = $i;
         }
 
         DB::beginTransaction();
         try {
             foreach ($rows as $index => $row) {
-                if (empty(array_filter($row))) continue;
+                if (empty(array_filter($row)))
+                    continue;
 
                 $data = [];
                 $rowId = "صف رقم " . ($index + 2);
 
                 // Check for required name
-                if (!isset($fieldMap['name']) || empty(trim((string)($row[$fieldMap['name']] ?? '')))) {
+                if (!isset($fieldMap['name']) || empty(trim((string) ($row[$fieldMap['name']] ?? '')))) {
                     $skipped[] = ['id' => $rowId, 'reason' => 'الاسم مفقود في هذا السطر'];
                     continue;
                 }
-                $data['name'] = trim((string)$row[$fieldMap['name']]);
+                $data['name'] = trim((string) $row[$fieldMap['name']]);
 
                 // Check for required police number
-                if (!isset($fieldMap['police_number']) || empty(trim((string)($row[$fieldMap['police_number']] ?? '')))) {
+                if (!isset($fieldMap['police_number']) || empty(trim((string) ($row[$fieldMap['police_number']] ?? '')))) {
                     $skipped[] = ['id' => $data['name'], 'reason' => 'رقم الشرطة مفقود'];
                     continue;
                 }
-                $data['police_number'] = trim((string)$row[$fieldMap['police_number']]);
+                $data['police_number'] = trim((string) $row[$fieldMap['police_number']]);
 
                 // Check if already exists
                 if (Personnel::where('police_number', $data['police_number'])->exists()) {
@@ -118,10 +131,12 @@ class DataImportController extends Controller
 
                 // Handle other fields
                 foreach ($fieldMap as $field => $i) {
-                    if (in_array($field, ['name', 'police_number'])) continue;
-                    
-                    $value = trim((string)($row[$i] ?? ''));
-                    if (empty($value)) continue;
+                    if (in_array($field, ['name', 'police_number']))
+                        continue;
+
+                    $value = trim((string) ($row[$i] ?? ''));
+                    if (empty($value))
+                        continue;
 
                     if (in_array($field, ['birth_date', 'hire_date'])) {
                         $data[$field] = $this->parseDate($value);
@@ -161,16 +176,19 @@ class DataImportController extends Controller
                 }
 
                 // Default Dates if missing
-                if (empty($data['birth_date'])) $data['birth_date'] = '1980-01-01';
-                if (empty($data['hire_date'])) $data['hire_date'] = '2000-01-01';
-                if (empty($data['national_id'])) $data['national_id'] = '00000000000000' . $index;
+                if (empty($data['birth_date']))
+                    $data['birth_date'] = '1980-01-01';
+                if (empty($data['hire_date']))
+                    $data['hire_date'] = '2000-01-01';
+                if (empty($data['national_id']))
+                    $data['national_id'] = '00000000000000' . $index;
 
                 Personnel::create($data);
                 $count++;
             }
             DB::commit();
             return response()->json([
-                'success' => true, 
+                'success' => true,
                 'message' => "تم استيراد $count من الأفراد بنجاح",
                 'not_found' => $skipped
             ]);
@@ -192,7 +210,8 @@ class DataImportController extends Controller
         DB::beginTransaction();
         try {
             foreach ($rows as $index => $row) {
-                if (empty(array_filter($row))) continue;
+                if (empty(array_filter($row)))
+                    continue;
 
                 $person = null;
                 $personName = null;
@@ -200,8 +219,10 @@ class DataImportController extends Controller
 
                 foreach ($headers as $i => $header) {
                     $h = $this->normalizeString($header);
-                    if ($h === 'الاسم' || $h === 'اسم') $personName = trim((string)($row[$i] ?? ''));
-                    if ($h === 'رقم الشرطه' || $h === 'عسكري' || $h === 'رقم العسكري') $policeNumber = trim((string)($row[$i] ?? ''));
+                    if ($h === 'الاسم' || $h === 'اسم')
+                        $personName = trim((string) ($row[$i] ?? ''));
+                    if ($h === 'رقم الشرطه' || $h === 'عسكري' || $h === 'رقم العسكري')
+                        $policeNumber = trim((string) ($row[$i] ?? ''));
                 }
 
                 if ($policeNumber) {
@@ -235,7 +256,8 @@ class DataImportController extends Controller
                         $value = $nextSerial;
                     } else {
                         foreach ($headers as $i => $header) {
-                            if (in_array($i, $usedHeaderIndexes)) continue;
+                            if (in_array($i, $usedHeaderIndexes))
+                                continue;
                             $normalizedHeader = $this->normalizeString($header);
                             if ($normalizedHeader === $normalizedLabel || $normalizedHeader === $normalizedKey || str_contains($normalizedHeader, $normalizedLabel)) {
                                 $value = $row[$i] ?? null;
@@ -244,7 +266,7 @@ class DataImportController extends Controller
                             }
                         }
 
-                        if ($value === null || trim((string)$value) === '' || trim((string)$value) === '-') {
+                        if ($value === null || trim((string) $value) === '' || trim((string) $value) === '-') {
                             if ($normalizedLabel === 'الاسم' || str_contains($normalizedLabel, 'اسم')) {
                                 $value = $person->name;
                             } elseif ($normalizedLabel === 'رقمالشرطه' || str_contains($normalizedLabel, 'شرطه')) {
@@ -270,11 +292,20 @@ class DataImportController extends Controller
                         ];
 
                         switch ($field->type) {
-                            case 'number': $valData['value_number'] = (float)$value; break;
-                            case 'date': $valData['value_date'] = $this->parseDate($value); break;
-                            case 'boolean': $valData['value_boolean'] = in_array(strtolower((string)$value), ['true', '1', 'نعم', 'yes', 'صح']); break;
-                            case 'json': $valData['value_json'] = is_string($value) ? json_decode($value, true) : $value; break;
-                            default: $valData['value_string'] = (string)$value;
+                            case 'number':
+                                $valData['value_number'] = (float) $value;
+                                break;
+                            case 'date':
+                                $valData['value_date'] = $this->parseDate($value);
+                                break;
+                            case 'boolean':
+                                $valData['value_boolean'] = in_array(strtolower((string) $value), ['true', '1', 'نعم', 'yes', 'صح']);
+                                break;
+                            case 'json':
+                                $valData['value_json'] = is_string($value) ? json_decode($value, true) : $value;
+                                break;
+                            default:
+                                $valData['value_string'] = (string) $value;
                         }
 
                         LedgerEntryValue::create($valData);
@@ -284,7 +315,7 @@ class DataImportController extends Controller
             }
             DB::commit();
             return response()->json([
-                'success' => true, 
+                'success' => true,
                 'message' => "تم استيراد $count مدخلات في سجل {$ledger->name} بنجاح",
                 'not_found' => $skipped
             ]);
@@ -296,8 +327,9 @@ class DataImportController extends Controller
 
     private function normalizeString($str)
     {
-        if (!$str) return '';
-        $str = (string)$str;
+        if (!$str)
+            return '';
+        $str = (string) $str;
         $str = trim($str);
         $str = str_replace('ـ', '', $str);
         $str = str_replace(['أ', 'إ', 'آ'], 'ا', $str);
@@ -309,8 +341,9 @@ class DataImportController extends Controller
 
     private function parseDate($value)
     {
-        if (!$value) return null;
-        
+        if (!$value)
+            return null;
+
         // If it's a numeric value from Excel (serial date)
         if (is_numeric($value)) {
             return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($value)->format('Y-m-d');

@@ -34,6 +34,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
     const [age, setAge] = useRemember<string>('', 'inquiry-age');
     const [serviceRange, setServiceRange] = useRemember<string>('', 'inquiry-service-range');
     const [governorateId, setGovernorateId] = useRemember<string>('', 'inquiry-gov-id');
+    const [religion, setReligion] = useRemember<string>('', 'inquiry-religion');
     const [targetDate, setTargetDate] = useRemember<string>(new Date().toISOString().split('T')[0], 'inquiry-target-date');
 
     // Exclusion switches
@@ -58,6 +59,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         age: age,
         service_range: serviceRange,
         governorate_id: governorateId,
+        religion: religion,
         target_date: targetDate,
         exclude_weapons_ban: excludeWeaponsBan,
         exclude_medical_decisions: excludeMedicalDecisions,
@@ -79,6 +81,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             age: age,
             service_range: serviceRange,
             governorate_id: governorateId,
+            religion: religion,
             target_date: targetDate,
             exclude_weapons_ban: excludeWeaponsBan,
             exclude_medical_decisions: excludeMedicalDecisions,
@@ -89,9 +92,9 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             exclude_foreign_ministry: excludeForeignMinistry,
             exclude_judicial_and_reserve: excludeJudicialAndReserve,
             exclude_secret_observation: excludeSecretObservation,
-            print_range: printRange,
-        };
-    }, [search, rankIds, rankCategoryId, age, serviceRange, governorateId, targetDate, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, printRange]);
+        print_range: printRange,
+    };
+}, [search, rankIds, rankCategoryId, age, serviceRange, governorateId, religion, targetDate, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, printRange]);
 
     const rankCategoryOptions: SelectOption[] = useMemo(() => rankCategories.map(c => ({ value: String(c.id), label: c.title })), [rankCategories]);
 
@@ -171,6 +174,18 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             value: governorateId,
             onChange: setGovernorateId,
         },
+        {
+            label: 'الديانة',
+            name: 'religion',
+            type: 'select',
+            placeholder: 'اختر الديانة',
+            options: [
+                { value: 'muslim', label: 'مسلم' },
+                { value: 'christian', label: 'مسيحي' },
+            ],
+            value: religion,
+            onChange: setReligion,
+        },
     ];
 
     const resetFilters = () => {
@@ -180,6 +195,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         setTargetDate(new Date().toISOString().split('T')[0]);
         setServiceRange('');
         setGovernorateId('');
+        setReligion('');
         setSearch('');
         setInputValue('');
         setExcludeWeaponsBan(false);
@@ -212,7 +228,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             }
         }, 300);
         return () => clearTimeout(timeOutId);
-    }, [search, rankIds, rankCategoryId, age, targetDate, serviceRange, governorateId, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation]);
+    }, [search, rankIds, rankCategoryId, age, targetDate, serviceRange, governorateId, religion, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation]);
 
     const ajaxConfig = useMemo(() => ({
         url: '/api/personnel/inquiry-data',
@@ -225,6 +241,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             d.target_date = filtersRef.current.target_date;
             d.service_range = (filtersRef.current.service_range as any)?.value || filtersRef.current.service_range || '';
             d.governorate_id = (filtersRef.current.governorate_id as any)?.value || filtersRef.current.governorate_id || '';
+            d.religion = (filtersRef.current.religion as any)?.value || filtersRef.current.religion || '';
             d.exclude_weapons_ban = filtersRef.current.exclude_weapons_ban;
             d.exclude_medical_decisions = filtersRef.current.exclude_medical_decisions;
             d.exclude_suspended = filtersRef.current.exclude_suspended;

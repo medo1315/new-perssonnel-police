@@ -70,7 +70,9 @@ class DashboardTestPermissions
         ['card' => 'sick', 'item_key' => 'disease-reporting-ledger', 'label' => 'الإبلاغ بالمرضى', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'sick', 'item_key' => 'medical-decisions-ledger', 'label' => 'القرارات الطبية', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'sick', 'item_key' => 'work-injuries-ledger', 'label' => 'إصابات العمل', 'legacy_permission' => 'view-ledgers'],
-        ['card' => 'sick', 'item_key' => 'weapons-ban-medical-ledger', 'label' => 'ممنوعين من حمل السلاح', 'legacy_permission' => 'view-ledgers'],
+        ['card' => 'sick', 'item_key' => 'weapons-ban-medical-ledger', 'label' => 'ممنوعين من حمل السلاح (طبي)', 'legacy_permission' => 'view-ledgers'],
+        ['card' => 'sick', 'item_key' => 'weapons-ban-criminal-ledger', 'label' => 'ممنوعين من حمل السلاح (جنائي)', 'legacy_permission' => 'view-ledgers'],
+        ['card' => 'sick', 'item_key' => 'weapons-ban-political-ledger', 'label' => 'ممنوعين من حمل السلاح (سياسي)', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'sick', 'item_key' => 'sick-leave-ledger', 'label' => 'الاجازات المرضي', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'sick', 'item_key' => 'medical-active-report', 'label' => 'المرضى الحاليين', 'legacy_permission' => 'view-ledgers'],
 
@@ -91,8 +93,7 @@ class DashboardTestPermissions
         ['card' => 'deviants-secret-monitoring', 'item_key' => 'penalties-clearance-ledger', 'label' => 'محو الجزاءات الإدارية', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'deviants-secret-monitoring', 'item_key' => 'financial-deduction-ledger', 'label' => 'الخصم المالي', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'deviants-secret-monitoring', 'item_key' => 'memorandum-census-ledger', 'label' => 'حصر المذكرات', 'legacy_permission' => 'view-ledgers'],
-        ['card' => 'deviants-secret-monitoring', 'item_key' => 'weapons-ban-criminal-ledger', 'label' => 'ممنوعين من حمل السلاح جنائي', 'legacy_permission' => 'view-ledgers'],
-        ['card' => 'deviants-secret-monitoring', 'item_key' => 'weapons-ban-political-ledger', 'label' => 'ممنوعين من حمل السلاح سياسي', 'legacy_permission' => 'view-ledgers'],
+
         ['card' => 'deviants-secret-monitoring', 'item_key' => 'alimony-ledger', 'label' => 'النفقة الشرعية', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'deviants-secret-monitoring', 'item_key' => 'monthly-installments-ledger', 'label' => 'القروض والأقساط', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'deviants-secret-monitoring', 'item_key' => 'reports.complaints', 'label' => 'الشكاوى', 'legacy_permission' => 'view-ledgers'],

@@ -1762,7 +1762,7 @@ class HomeController extends Controller
         $weaponsBanLedgers = [
             'weapons-ban-medical-ledger' => 'ممنوعين من حمل السلاح (طبي)',
             'weapons-ban-criminal-ledger' => 'ممنوعين من حمل السلاح (جنائي)',
-            'weapons-ban-political-ledger' => 'ممنوعين من حمل السلاح (احترازي)',
+            'weapons-ban-political-ledger' => 'ممنوعين من حمل السلاح (سياسي)',
         ];
         
         $defaultDept = Department::where('default', true)->first();

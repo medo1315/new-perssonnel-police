@@ -134,47 +134,7 @@ class RolesSeeder extends Seeder
             $permission->update(['display_name' => $displayName]);
         }
 
-        // Officer Role - Full Permissions
-        $officerRole = Role::firstOrCreate(
-            ['name' => 'officer', 'guard_name' => 'web'],
-            ['display_name' => 'ضابط']
-        );
 
-        // Officer gets all permissions
-        $officerRole->syncPermissions(array_keys($permissions));
-
-        // Soldier Role - Limited Permissions
-        $soldierRole = Role::firstOrCreate(
-            ['name' => 'soldier', 'guard_name' => 'web'],
-            ['display_name' => 'عسكري']
-        );
-
-        // Soldier gets view-only permissions
-        $soldierPermissions = [
-            'view-dashboard',
-            'view-rank-overview',
-            'view-department-overview',
-            'view-personnel',
-            'view-personnel-details',
-            'search-personnel',
-            'view-person-records',
-            'view-attachments',
-            'download-attachments',
-            'view-ledgers',
-            'view-ledger-entries',
-            'view-reports',
-            'print-reports',
-            'view-activity-logs',
-            'view-vacations',
-            'view-rests',
-            'view-absences',
-            'view-missions',
-            'view-secondments',
-            'view-secret-monitoring',
-            'view-cultural-parade',
-        ];
-
-        $soldierRole->syncPermissions($soldierPermissions);
 
         $this->command->info('Roles and Permissions created/updated successfully!');
     }

@@ -703,6 +703,9 @@ class PersonController extends Controller
             $query->where('personnel.department_id', $defaultDept->id);
         }
 
+        // Exclude personnel with external transfers
+        $query->doesntHaveExternalTransfers();
+
         // Basic Search
         if ($request->filled('search.value')) {
             $searchTerm = $request->input('search.value');
@@ -730,6 +733,10 @@ class PersonController extends Controller
 
         if ($request->filled('governorate_id')) {
             $query->where('personnel.governorate_id', $request->input('governorate_id'));
+        }
+
+        if ($request->filled('religion')) {
+            $query->where('personnel.religion', $request->input('religion'));
         }
 
         if ($request->filled('age')) {

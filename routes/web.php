@@ -430,7 +430,6 @@ Route::middleware(['auth'])->group(function () {
 
         // Add ledger entries
         Route::post('api/ledgers/{id}/entries', 'storeEntry')->name('ledgers.entries.store')->middleware('permission:add-ledger-entries');
-
         // Bulk ledger entry actions
         Route::post('api/ledgers/{id}/entries/bulk-archive', 'bulkArchiveEntries')->name('ledgers.entries.bulk-archive')->middleware('permission:edit-ledger-entries');
         Route::post('api/ledgers/{id}/entries/bulk-delete', 'bulkDeleteEntries')->name('ledgers.entries.bulk-delete')->middleware('permission:delete-ledger-entries');

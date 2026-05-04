@@ -320,9 +320,9 @@ function applyDashboardPermissionToShortcutItems(
 ): SpecializedShortcutItem[] {
     return items.map((item) => ({
         ...item,
-        dashboardPermission: item.href
+        dashboardPermission: item.dashboardPermission || (item.href
             ? buildDashboardPermission(cardSlug, item.key)
-            : item.dashboardPermission,
+            : item.dashboardPermission),
         children: item.children
             ? applyDashboardPermissionToShortcutItems(cardSlug, item.children)
             : undefined,
@@ -918,20 +918,40 @@ function getSickShortcutGroups(): SpecializedShortcutGroup[] {
         },
         {
             key: 'weapon-banned',
-            title: 'الممنوعين من حمل السلاح مرضي',
-            description: 'حصر الممنوعين من السلاح طبياً',
+            title: 'الممنوعين من حمل السلاح',
+            description: 'حصر الممنوعين من السلاح طبياً، جنائياً وسياسياً',
             icon: ShieldAlert,
             ...premiumGoldShortcutTheme,
             items: [
                 {
                     key: 'weapons-ban-medical-ledger',
-                    label: 'ممنوعين من حمل السلاح',
-                    description: 'حصر الممنوعين من السلاح طبياً',
+                    label: 'ممنوع من حمل السلاح (طبي)',
+                    description: 'عرض كشوف الممنوعين من السلاح طبياً.',
                     icon: ShieldAlert,
                     href: route('ledgers.view', {
                         id: 'weapons-ban-medical-ledger',
                     }),
-                    permission: 'view-ledgers',
+                    permission: 'view-dashboard',
+                },
+                {
+                    key: 'weapons-ban-criminal-ledger',
+                    label: 'ممنوع من حمل السلاح (جنائي)',
+                    description: 'عرض كشوف الممنوعين من السلاح جنائياً.',
+                    icon: ShieldAlert,
+                    href: route('ledgers.view', {
+                        id: 'weapons-ban-criminal-ledger',
+                    }),
+                    permission: 'view-dashboard',
+                },
+                {
+                    key: 'weapons-ban-political-ledger',
+                    label: 'ممنوع من حمل السلاح (سياسي)',
+                    description: 'عرض كشوف الممنوعين من السلاح سياسياً.',
+                    icon: ShieldAlert,
+                    href: route('ledgers.view', {
+                        id: 'weapons-ban-political-ledger',
+                    }),
+                    permission: 'view-dashboard',
                 },
             ],
         },
@@ -1193,28 +1213,6 @@ function getDeviantsAndSecretMonitoringShortcutGroups(): SpecializedShortcutGrou
                 icon: FileText,
                 ...premiumGoldShortcutTheme,
                 items: [
-                    {
-                        key: 'weapons-ban-criminal-ledger',
-                        label: 'ممنوعين من حمل السلاح جنائي',
-                        description:
-                            'دفتر قيد الأفراد الممنوعين من حمل السلاح لأسباب جنائية.',
-                        icon: BookOpen,
-                        href: route('ledgers.view', {
-                            id: 'weapons-ban-criminal-ledger',
-                        }),
-                        permission: 'view-ledgers',
-                    },
-                    {
-                        key: 'weapons-ban-political-ledger',
-                        label: 'ممنوعين من حمل السلاح سياسي',
-                        description:
-                            'دفتر قيد الأفراد الممنوعين من حمل السلاح لأسباب سياسية.',
-                        icon: BookOpen,
-                        href: route('ledgers.view', {
-                            id: 'weapons-ban-political-ledger',
-                        }),
-                        permission: 'view-ledgers',
-                    },
                     {
                         key: 'alimony-ledger',
                         label: 'النفقة الشرعية',

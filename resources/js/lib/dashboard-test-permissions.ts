@@ -144,8 +144,12 @@ export const dashboardTestPermissionCatalog = {
                 ],
             },
             {
-                title: 'الممنوعين من حمل السلاح مرضي',
-                items: [{ key: 'weapons-ban-medical-ledger', label: 'ممنوعين من حمل السلاح' }],
+                title: 'الممنوعين من حمل السلاح',
+                items: [
+                    { key: 'weapons-ban-medical-ledger', label: 'ممنوعين من حمل السلاح (طبي)' },
+                    { key: 'weapons-ban-criminal-ledger', label: 'ممنوعين من حمل السلاح (جنائي)' },
+                    { key: 'weapons-ban-political-ledger', label: 'ممنوعين من حمل السلاح (سياسي)' },
+                ],
             },
             {
                 title: 'الاجازات مرضي',
@@ -201,8 +205,6 @@ export const dashboardTestPermissionCatalog = {
             {
                 title: 'قيود وإجراءات',
                 items: [
-                    { key: 'weapons-ban-criminal-ledger', label: 'ممنوعين من حمل السلاح جنائي' },
-                    { key: 'weapons-ban-political-ledger', label: 'ممنوعين من حمل السلاح سياسي' },
                     { key: 'alimony-ledger', label: 'النفقة الشرعية' },
                     { key: 'monthly-installments-ledger', label: 'القروض والأقساط' },
                     { key: 'reports.complaints', label: 'الشكاوى' },
