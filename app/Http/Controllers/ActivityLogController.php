@@ -5,11 +5,19 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Spatie\Activitylog\Models\Activity;
+use App\Models\LedgerDefinition;
+use App\Models\LedgerEntry;
+use App\Models\LedgerEntryValue;
+use App\Models\Personnel;
 use App\Models\User;
 use Yajra\DataTables\Facades\DataTables;
 
 class ActivityLogController extends Controller
 {
+    private array $personNameCache = [];
+
+    private array $ledgerNameCache = [];
+
     /**
      * Translate event description to Arabic
      */
@@ -121,6 +129,171 @@ class ActivityLogController extends Controller
         ];
 
         return $translations[$modelName] ?? $modelName;
+    }
+
+    /**
+     * Resolve an activity property from current/new values first, then old values.
+     */
+    private function getActivityProperty(array $properties, array $keys)
+    {
+        foreach (['attributes', 'old'] as $group) {
+            foreach ($keys as $key) {
+                if (array_key_exists($key, $properties[$group] ?? [])) {
+                    return $properties[$group][$key];
+                }
+            }
+        }
+
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $properties)) {
+                return $properties[$key];
+            }
+        }
+
+        return null;
+    }
+
+    private function normalizeIntId($value): ?int
+    {
+        if ($value === null || $value === '' || !is_numeric($value)) {
+            return null;
+        }
+
+        return (int) $value;
+    }
+
+    private function normalizeStringId($value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return (string) $value;
+    }
+
+    private function resolvePersonName($personId): ?string
+    {
+        $personId = $this->normalizeIntId($personId);
+        if ($personId === null) {
+            return null;
+        }
+
+        if (!array_key_exists($personId, $this->personNameCache)) {
+            $this->personNameCache[$personId] = Personnel::whereKey($personId)->value('name');
+        }
+
+        return $this->personNameCache[$personId];
+    }
+
+    private function resolveLedgerName($ledgerId): ?string
+    {
+        $ledgerId = $this->normalizeStringId($ledgerId);
+        if ($ledgerId === null) {
+            return null;
+        }
+
+        if (!array_key_exists($ledgerId, $this->ledgerNameCache)) {
+            $this->ledgerNameCache[$ledgerId] = LedgerDefinition::whereKey($ledgerId)->value('name') ?: $this->translateLedgerId($ledgerId);
+        }
+
+        return $this->ledgerNameCache[$ledgerId];
+    }
+
+    private function formatLedgerTarget(?string $personName, ?string $ledgerName, $entryId = null): ?string
+    {
+        if ($personName && $ledgerName) {
+            return "{$personName} - {$ledgerName}";
+        }
+
+        if ($personName) {
+            return "الفرد: {$personName}";
+        }
+
+        if ($ledgerName) {
+            return $ledgerName;
+        }
+
+        if ($entryId) {
+            return "إدخال في دفتر #{$entryId}";
+        }
+
+        return null;
+    }
+
+    private function resolveLedgerEntryTarget(Activity $activity): string
+    {
+        $ledgerEntry = $activity->subject;
+        if ($ledgerEntry instanceof LedgerEntry) {
+            $ledgerEntry->loadMissing(['person:id,name', 'ledger:id,name']);
+
+            $target = $this->formatLedgerTarget(
+                $ledgerEntry->person?->name,
+                $ledgerEntry->ledger?->name ?: $this->resolveLedgerName($ledgerEntry->ledger_id),
+                $ledgerEntry->id
+            );
+
+            if ($target) {
+                return $target;
+            }
+        }
+
+        $props = $activity->properties->toArray();
+        $personId = $this->getActivityProperty($props, ['person_id', 'personnel_id', 'personId', 'personnelId']);
+        $ledgerId = $this->getActivityProperty($props, ['ledger_id', 'ledgerId']);
+
+        return $this->formatLedgerTarget(
+            $this->resolvePersonName($personId),
+            $this->resolveLedgerName($ledgerId),
+            $activity->subject_id
+        ) ?: "إدخال في دفتر #{$activity->subject_id}";
+    }
+
+    private function resolveLedgerEntryValueTarget(Activity $activity): string
+    {
+        $entryValue = $activity->subject;
+        if ($entryValue instanceof LedgerEntryValue) {
+            $entryValue->loadMissing(['entry.person:id,name', 'entry.ledger:id,name']);
+
+            if ($entryValue->entry) {
+                $target = $this->formatLedgerTarget(
+                    $entryValue->entry->person?->name,
+                    $entryValue->entry->ledger?->name ?: $this->resolveLedgerName($entryValue->entry->ledger_id),
+                    $entryValue->entry_id
+                );
+
+                if ($target) {
+                    return $target;
+                }
+            }
+        }
+
+        $props = $activity->properties->toArray();
+        $entryId = $this->normalizeIntId($this->getActivityProperty($props, ['entry_id', 'entryId']));
+
+        if ($entryId) {
+            $ledgerEntry = LedgerEntry::with(['person:id,name', 'ledger:id,name'])->find($entryId);
+            if ($ledgerEntry) {
+                $target = $this->formatLedgerTarget(
+                    $ledgerEntry->person?->name,
+                    $ledgerEntry->ledger?->name ?: $this->resolveLedgerName($ledgerEntry->ledger_id),
+                    $ledgerEntry->id
+                );
+
+                if ($target) {
+                    return $target;
+                }
+            }
+        }
+
+        $personId = $this->getActivityProperty($props, ['person_id', 'personnel_id', 'personId', 'personnelId']);
+        $ledgerId = $this->getActivityProperty($props, ['ledger_id', 'ledgerId']);
+        $target = $this->formatLedgerTarget(
+            $this->resolvePersonName($personId),
+            $this->resolveLedgerName($ledgerId),
+            $entryId
+        );
+
+        return $target ?: "قيمة إدخال دفتر #{$activity->subject_id}";
     }
 
     /**
@@ -260,20 +433,11 @@ class ActivityLogController extends Controller
                     
                     // Case-specific formatting
                     if ($type === 'LedgerEntry') {
-                        $ledgerEntry = $activity->subject;
-                        if ($ledgerEntry && $ledgerEntry->ledger) {
-                            return $ledgerEntry->ledger->name;
-                        }
-                        
-                        // Fallback using properties
-                        $props = $activity->properties->toArray();
-                        $ledgerId = ($props['old']['ledger_id'] ?? null) ?: ($props['attributes']['ledger_id'] ?? null);
-                        
-                        if ($ledgerId) {
-                            return $this->translateLedgerId($ledgerId);
-                        }
-                        
-                        return "إدخال في دفتر #{$activity->subject_id}";
+                        return $this->resolveLedgerEntryTarget($activity);
+                    }
+
+                    if ($type === 'LedgerEntryValue') {
+                        return $this->resolveLedgerEntryValueTarget($activity);
                     }
 
                     if ($type === 'LedgerDefinition') {
