@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { CustomDataTable } from '@/components/ui/data-table';
-import { Search, Filter, Download, User, Calendar, Briefcase, GraduationCap, Building2, X, FilterX, FileSearch, Shield, Loader2, Printer } from 'lucide-react';
+import { Search, Filter, Download, User, Calendar, Briefcase, GraduationCap, Building2, X, FilterX, FileSearch, Shield, Loader2, Printer, CheckSquare, Square } from 'lucide-react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { router, useRemember } from '@inertiajs/react';
 import { route } from 'ziggy-js';
@@ -15,6 +15,10 @@ import { Rank, RankCategory, Governate } from '@/types';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+
+
+const SELECTION_STORAGE_KEY = 'inquiry_selected_records';
 
 interface InquiryProps {
     ranks: Rank[];
@@ -51,6 +55,71 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
     // Print range
     // Selection for print (Range string like "1-5, 8")
     const [printRange, setPrintRange] = useRemember<string>('', 'inquiry-print-range');
+
+    // Selection mode (checkbox)
+    const [selectionMode, setSelectionMode] = useState(false);
+    const [selectedRows, setSelectedRows] = useState<Map<string, any>>(new Map());
+    const selectionModeRef = useRef(false);
+    const selectedRowsRef = useRef<Map<string, any>>(new Map());
+
+    // Print title dialog
+    const [showPrintDialog, setShowPrintDialog] = useState(false);
+    const [printTitle, setPrintTitle] = useState('');
+    const printTitleInputRef = useRef<HTMLInputElement>(null);
+
+    // Keep refs in sync
+    useEffect(() => { selectionModeRef.current = selectionMode; }, [selectionMode]);
+    useEffect(() => { selectedRowsRef.current = selectedRows; }, [selectedRows]);
+
+    // Load from localStorage on mount
+    useEffect(() => {
+        try {
+            const stored = localStorage.getItem(SELECTION_STORAGE_KEY);
+            if (stored) {
+                const parsed = JSON.parse(stored);
+                const map = new Map<string, any>(Object.entries(parsed));
+                if (map.size > 0) {
+                    setSelectedRows(map);
+                    setSelectionMode(true);
+                }
+            }
+        } catch { }
+    }, []);
+
+    // Save to localStorage whenever selectedRows changes
+    useEffect(() => {
+        if (selectedRows.size > 0) {
+            const obj: Record<string, any> = {};
+            selectedRows.forEach((val, key) => { obj[key] = val; });
+            localStorage.setItem(SELECTION_STORAGE_KEY, JSON.stringify(obj));
+        } else {
+            localStorage.removeItem(SELECTION_STORAGE_KEY);
+        }
+    }, [selectedRows]);
+
+    // Clear localStorage when leaving this page
+    useEffect(() => {
+        const removeHandler = router.on('before', () => {
+            localStorage.removeItem(SELECTION_STORAGE_KEY);
+        });
+        return () => removeHandler();
+    }, []);
+
+    const toggleRowSelection = useCallback((id: string, rowData: any) => {
+        setSelectedRows(prev => {
+            const next = new Map(prev);
+            if (next.has(id)) {
+                next.delete(id);
+            } else {
+                next.set(id, rowData);
+            }
+            return next;
+        });
+    }, []);
+
+    const clearSelection = useCallback(() => {
+        setSelectedRows(new Map());
+    }, []);
 
     const filtersRef = useRef<any>({
         search: search,
@@ -92,9 +161,9 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             exclude_foreign_ministry: excludeForeignMinistry,
             exclude_judicial_and_reserve: excludeJudicialAndReserve,
             exclude_secret_observation: excludeSecretObservation,
-        print_range: printRange,
-    };
-}, [search, rankIds, rankCategoryId, age, serviceRange, governorateId, religion, targetDate, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, printRange]);
+            print_range: printRange,
+        };
+    }, [search, rankIds, rankCategoryId, age, serviceRange, governorateId, religion, targetDate, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, printRange]);
 
     const rankCategoryOptions: SelectOption[] = useMemo(() => rankCategories.map(c => ({ value: String(c.id), label: c.title })), [rankCategories]);
 
@@ -256,7 +325,25 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         }
     }), []);
 
-    const columns = [
+    const columns = useMemo(() => [
+        {
+            title: '<span class="select-col-header">☑</span>',
+            data: 'id',
+            className: 'text-center w-10 select-col',
+            render: (id: any, _t: any, row: any) => {
+                const isSelected = selectedRowsRef.current.has(String(id));
+                const rowJson = JSON.stringify(row).replace(/"/g, '&quot;');
+                return `<input
+                    type="checkbox"
+                    class="inquiry-row-checkbox w-4 h-4 rounded accent-blue-600 cursor-pointer"
+                    data-id="${id}"
+                    data-row="${rowJson}"
+                    ${isSelected ? 'checked' : ''}
+                />`;
+            },
+            searchable: false,
+            orderable: false,
+        },
         {
             title: 'م',
             data: 'DT_RowIndex',
@@ -319,12 +406,32 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             className: 'text-center whitespace-nowrap',
             searchable: false,
         },
-    ];
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    ], []);
 
-    // Handle clicks for the "view" action
+    // Handle clicks for the "view" action and checkbox
     useEffect(() => {
         const handleClick = (e: MouseEvent) => {
             const target = e.target as HTMLElement;
+
+            // Checkbox click
+            const checkbox = target.closest('.inquiry-row-checkbox') as HTMLInputElement | null;
+            if (checkbox) {
+                if (!selectionModeRef.current) return; // ignore if selection mode is off
+                const id = checkbox.getAttribute('data-id');
+                const rowRaw = checkbox.getAttribute('data-row');
+                if (id) {
+                    try {
+                        const rowData = rowRaw ? JSON.parse(rowRaw.replace(/&quot;/g, '"')) : {};
+                        toggleRowSelection(id, rowData);
+                    } catch {
+                        toggleRowSelection(id, {});
+                    }
+                }
+                return;
+            }
+
+            // View click
             const viewBtn = target.closest('[data-action="view"]');
             if (viewBtn) {
                 const id = viewBtn.getAttribute('data-id');
@@ -333,9 +440,120 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         };
         document.addEventListener('click', handleClick);
         return () => document.removeEventListener('click', handleClick);
-    }, []);
-    const handlePrint = async () => {
+    }, [toggleRowSelection]);
+
+    // Show/hide checkbox column (index 0) based on selectionMode
+    useEffect(() => {
+        const tryToggle = () => {
+            const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
+            if (!api) return;
+            try {
+                api.column(0).visible(selectionMode);
+            } catch { }
+        };
+        // Try immediately and after a short delay (in case table isn't ready)
+        tryToggle();
+        const t = setTimeout(tryToggle, 300);
+        return () => clearTimeout(t);
+    }, [selectionMode]);
+
+    // Sync checkboxes after table redraws
+    useEffect(() => {
+        const syncCheckboxes = () => {
+            document.querySelectorAll('.inquiry-row-checkbox').forEach((el) => {
+                const cb = el as HTMLInputElement;
+                const id = cb.getAttribute('data-id');
+                if (id) {
+                    cb.checked = selectedRowsRef.current.has(id);
+                }
+            });
+            // Also hide/show column header
+            const col = document.querySelector('th.select-col, th:has(.select-col-header)');
+            if (col) {
+                (col as HTMLElement).style.display = selectionMode ? '' : 'none';
+            }
+        };
+        // Sync on every state change
+        const timeout = setTimeout(syncCheckboxes, 100);
+        return () => clearTimeout(timeout);
+    }, [selectedRows, selectionMode]);
+    const handlePrint = async (title: string) => {
         try {
+            // ── MODE 1: Selection mode ON → use stored row data directly (no API needed) ──
+            if (selectionMode && selectedRows.size > 0) {
+                // Read directly from localStorage to get the latest stored data
+                let storedData: any[] = [];
+                try {
+                    const raw = localStorage.getItem(SELECTION_STORAGE_KEY);
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        storedData = Object.values(parsed);
+                    }
+                } catch {
+                    storedData = Array.from(selectedRows.values());
+                }
+                if (storedData.length === 0) storedData = Array.from(selectedRows.values());
+
+                if (storedData.length === 0) {
+                    toast.error('لا توجد سجلات محددة للطباعة.');
+                    return;
+                }
+
+                const printWindow = window.open('', '_blank');
+                if (!printWindow) return;
+
+                const selRows = storedData.map((p: any, index: number) => {
+                    const seqIndex = index + 1;
+                    return `
+                        <tr>
+                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(seqIndex)}</td>
+                            <td style="border:1px solid #000;padding:4px;text-align:right;font-weight:bold;font-size:15px;padding-right:8px;white-space:nowrap">
+                                ${p.name}
+                                ${p.is_transferred ? `<div style="font-size:10px;color:#dc2626;margin-top:2px">(منقول خارجياً)</div>` : ''}
+                            </td>
+                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.rank_title || '-'}</td>
+                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.police_number || '-')}</td>
+                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px;font-family:'Arial'">${p.sub_department_name || '-'}</td>
+                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.governate_name || '-'}</td>
+                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.birth_date)}</td>
+                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.age)} سنة</td>
+                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.hire_date)}</td>
+                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                printWindow.document.write(`
+                    <html dir="rtl"><head><title>تقرير الإستعلامات</title>
+                    <style>
+                        @page{size:landscape;margin:10mm}
+                        @media print{.no-print{display:none!important}}
+                        body{font-family:'Arial',sans-serif;padding:10px;background:white}
+                        table{width:100%;border-collapse:collapse;border:2px solid #000}
+                        th{border:1px solid #000;background:#f8fafc;padding:8px;font-weight:bold;font-size:15px;text-align:center}
+                        td{border:1px solid #000;padding:6px}
+                        h2{text-align:center;margin-bottom:20px;font-size:20px;font-weight:900}
+                        .no-print-btn{position:fixed;top:20px;left:20px;padding:10px 20px;background:#ef4444;color:white;border:none;border-radius:8px;cursor:pointer;font-weight:bold;z-index:9999}
+                    </style></head><body>
+                    <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
+                    <h2>${title || 'كشف بيانات الاستعلام'}</h2>
+
+                    <table><thead><tr>
+                        <th style="width:30px">م</th><th>الاسم</th>
+                        <th style="width:100px">الدرجة</th><th style="width:80px">رقم الشرطة</th>
+                        <th>الجهة</th><th style="width:90px">المحافظة</th>
+                        <th style="width:100px">تاريخ الميلاد</th><th style="width:60px">العمر</th>
+                        <th style="width:100px">تاريخ التعيين</th><th style="width:60px">مدة الخدمة</th>
+                    </tr></thead><tbody>${selRows}</tbody></table>
+                    </body></html>
+                `);
+                printWindow.document.close();
+                printWindow.focus();
+                setTimeout(() => { printWindow.print(); }, 500);
+                return;
+            }
+
+            // ── MODE 2: Normal mode → fetch all from API then apply range filter ──
             const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
             if (!api) {
                 toast.error('لم يتم تحميل البيانات بعد.');
@@ -345,7 +563,6 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             const dtParams = api.ajax.params() || {};
             const printParams = { ...dtParams, length: -1, start: 0 };
 
-            // Replaces jQuery $.param to properly serialize nested objects for Laravel
             const buildQueryString = (params: any, prefix = '') => {
                 const query: string[] = [];
                 for (const key in params) {
@@ -363,39 +580,28 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             };
 
             const queryString = buildQueryString(printParams);
-
-            // Fetch all matching data with exact same parameters (filters & sorting) as the table
             const response = await fetch(`/api/personnel/inquiry-data?${queryString}`, {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
             });
             const json = await response.json();
             const rawData = json.data || [];
 
-            // Apply manual range selection (e.g., "1-5, 8")
             let data = rawData;
-
             if (printRange.trim()) {
                 const selectedIndices = new Set<number>();
-                const parts = printRange.split(/[,،]/); // Support both English and Arabic commas
-
+                const parts = printRange.split(/[,،]/);
                 parts.forEach(part => {
                     const rangeMatch = part.match(/(\d+)\s*-\s*(\d+)/);
                     if (rangeMatch) {
                         const start = parseInt(rangeMatch[1]);
                         const end = parseInt(rangeMatch[2]);
-                        for (let i = Math.min(start, end); i <= Math.max(start, end); i++) {
-                            selectedIndices.add(i);
-                        }
+                        for (let i = Math.min(start, end); i <= Math.max(start, end); i++) selectedIndices.add(i);
                     } else {
                         const single = parseInt(part.trim());
-                        if (!isNaN(single)) {
-                            selectedIndices.add(single);
-                        }
+                        if (!isNaN(single)) selectedIndices.add(single);
                     }
                 });
-
                 if (selectedIndices.size > 0) {
-                    // Filter matching 1-based indices from the full filtered/sorted dataset
                     data = rawData.filter((_: any, idx: number) => selectedIndices.has(idx + 1));
                 }
             }
@@ -462,7 +668,8 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                 </head>
                 <body>
                     <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
-                    <h2>كشف بيانات الاستعلام (بتاريخ ${toArabicNumerals(formatDateArabic(targetDate))})</h2>
+                    <h2>${title || 'كشف بيانات الاستعلام'}</h2>
+
                     <table>
                         <thead>
                             <tr>
@@ -495,8 +702,65 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         }
     };
 
+    const handlePrintRequest = () => {
+        setPrintTitle('');
+        setShowPrintDialog(true);
+        setTimeout(() => printTitleInputRef.current?.focus(), 100);
+    };
+
     return (
         <DashboardLayout>
+            {/* ── Print Title Dialog ── */}
+            <Dialog open={showPrintDialog} onOpenChange={setShowPrintDialog}>
+                <DialogContent className="max-w-md" dir="rtl">
+                    <DialogHeader>
+                        <DialogTitle className="text-right flex items-center gap-2 text-lg font-bold">
+                            <Printer className="w-5 h-5 text-blue-600" />
+                            عنوان الكشف
+                        </DialogTitle>
+                        <DialogDescription className="text-right text-sm text-slate-500">
+                            أدخل عنواناً يظهر في أعلى صفحة الطباعة
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-2">
+                        <Input
+                            ref={printTitleInputRef}
+                            dir="rtl"
+                            type="text"
+                            placeholder="مثال: كشف بأسماء الأفراد المؤهلين..."
+                            value={printTitle}
+                            onChange={(e) => setPrintTitle(e.target.value)}
+                            className="h-11 text-base rounded-xl border-slate-200 focus:ring-2 focus:ring-blue-500"
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                    setShowPrintDialog(false);
+                                    handlePrint(printTitle);
+                                }
+                            }}
+                        />
+                    </div>
+                    <DialogFooter className="flex gap-2 flex-row-reverse sm:flex-row-reverse">
+                        <Button
+                            variant="outline"
+                            onClick={() => setShowPrintDialog(false)}
+                            className="flex-1"
+                        >
+                            إلغاء
+                        </Button>
+                        <Button
+                            onClick={() => {
+                                setShowPrintDialog(false);
+                                handlePrint(printTitle);
+                            }}
+                            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white gap-2"
+                        >
+                            <Printer className="w-4 h-4" />
+                            طباعة
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
             <div className="space-y-6" dir="rtl">
                 <PageGradientHeader
                     title="صفحة الاستعلامات"
@@ -541,16 +805,49 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                                 )}
                             </div>
                             <div className="flex items-center gap-2">
-                                <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-900/50 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm ml-2">
-                                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap px-1">نطاق الطباعة:</span>
-                                    <Input
-                                        type="text"
-                                        placeholder="مثال: 1-5, 8, 11-13"
-                                        className="h-8 w-44 text-center text-xs font-bold bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 rounded-lg focus:ring-1 focus:ring-blue-500 transition-all px-2"
-                                        value={printRange}
-                                        onChange={(e) => setPrintRange(e.target.value)}
+                                {/* Selection mode switch */}
+                                <div className="relative flex items-center gap-2 bg-slate-50 dark:bg-slate-900/50 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                                    {selectionMode && selectedRows.size > 0 && (
+                                        <div className="absolute -top-2 -right-2 bg-red-600 text-white text-[10px] font-black min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center shadow-lg border-2 border-white dark:border-slate-800 animate-in zoom-in duration-200 z-20">
+                                            {toArabicNumerals(selectedRows.size)}
+                                        </div>
+                                    )}
+                                    <Switch
+                                        id="selectionModeSwitch"
+                                        checked={selectionMode}
+                                        onCheckedChange={(val) => {
+                                            setSelectionMode(val);
+                                            if (!val) clearSelection();
+                                        }}
                                     />
+                                    <Label htmlFor="selectionModeSwitch" className="text-[11px] font-bold text-slate-600 dark:text-slate-400 whitespace-nowrap cursor-pointer">
+                                        {selectionMode ? 'تفعيل التحديد' : 'وضع التحديد'}
+                                    </Label>
+                                    {selectionMode && selectedRows.size > 0 && (
+                                        <button
+                                            type="button"
+                                            onClick={clearSelection}
+                                            className="w-5 h-5 flex items-center justify-center rounded-full bg-red-100 hover:bg-red-200 text-red-500 transition-all mr-1"
+                                            title="مسح التحديد"
+                                        >
+                                            <X className="w-3 h-3" />
+                                        </button>
+                                    )}
                                 </div>
+
+                                {/* Manual print range (shown only if selection mode is off) */}
+                                {!selectionMode && (
+                                    <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-900/50 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm ml-2">
+                                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 whitespace-nowrap px-1">نطاق الطباعة:</span>
+                                        <Input
+                                            type="text"
+                                            placeholder="مثال: 1-5, 8, 11-13"
+                                            className="h-8 w-44 text-center text-xs font-bold bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-600 rounded-lg focus:ring-1 focus:ring-blue-500 transition-all px-2"
+                                            value={printRange}
+                                            onChange={(e) => setPrintRange(e.target.value)}
+                                        />
+                                    </div>
+                                )}
 
                                 <Button
                                     variant={showFilter ? 'default' : 'outline'}
@@ -570,7 +867,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                                 </Button>
                                 <Button
                                     variant="outline"
-                                    onClick={handlePrint}
+                                    onClick={handlePrintRequest}
                                     className="gap-2 h-11 px-6 rounded-xl hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 shadow-sm transition-all text-slate-700 dark:text-slate-300"
                                 >
                                     <Printer className="w-4 h-4" />
@@ -697,6 +994,10 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                                     serverSide: true,
                                     scrollX: true,
                                     searching: false,
+                                    columnDefs: [
+                                        // Hide checkbox column (index 0) by default
+                                        { targets: 0, visible: false },
+                                    ],
                                     layout: {
                                         topStart: 'buttons'
                                     },
@@ -706,6 +1007,16 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                                         'colvis'
                                     ],
                                     drawCallback: function () {
+                                        // --- Sync checkboxes after every draw ---
+                                        setTimeout(() => {
+                                            document.querySelectorAll('.inquiry-row-checkbox').forEach((el) => {
+                                                const cb = el as HTMLInputElement;
+                                                const id = cb.getAttribute('data-id');
+                                                if (id) cb.checked = selectedRowsRef.current.has(id);
+                                            });
+                                        }, 0);
+
+                                        // --- Highlight search terms ---
                                         const termsToHighlight = [
                                             filtersRef.current.search,
                                         ].filter(t => t && t.trim().length > 0) as string[];
@@ -757,6 +1068,39 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                     </CardContent>
                 </Card>
             </div>
+
+            {/* ── Floating Selection Bar (Overflow UI) ── */}
+            {selectionMode && selectedRows.size > 0 && (
+                <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[100] animate-in fade-in slide-in-from-bottom-8 duration-500">
+                    <div className="bg-slate-900/90 dark:bg-blue-950/90 backdrop-blur-xl text-white px-8 py-4 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.3)] flex items-center gap-8 border border-white/10">
+                        <div className="flex flex-col border-l border-white/10 pl-8">
+                            <span className="text-[11px] text-blue-200/70 font-bold mb-0.5">إجمالي المحددين</span>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-2xl font-black text-blue-400 leading-none">{toArabicNumerals(selectedRows.size)}</span>
+                                <span className="text-sm font-bold text-slate-400">سجل</span>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                            <Button
+                                onClick={handlePrintRequest}
+                                className="bg-blue-600 hover:bg-blue-500 text-white h-12 px-8 rounded-2xl font-black shadow-lg shadow-blue-900/20 gap-3 border-t border-white/20 transition-all active:scale-95"
+                            >
+                                <Printer className="w-5 h-5" />
+                                طباعة
+                            </Button>
+
+                            <button
+                                onClick={clearSelection}
+                                className="h-12 w-12 flex items-center justify-center rounded-2xl bg-white/5 hover:bg-red-500/20 hover:text-red-400 text-slate-400 transition-all border border-white/5"
+                                title="إلغاء التحديد"
+                            >
+                                <X className="w-6 h-6" />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </DashboardLayout>
     );
 }
