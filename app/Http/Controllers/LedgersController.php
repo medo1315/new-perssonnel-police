@@ -1797,7 +1797,7 @@ class LedgersController extends Controller
 
             // Handle delete person if requested
             if ($request->boolean('delete_person') && $personId) {
-                $person = \App\Models\Personnel::withoutGlobalScopes()->find($personId);
+                $person = Personnel::withoutGlobalScopes()->find($personId);
                 if ($person) {
                     $person->delete();
                 }

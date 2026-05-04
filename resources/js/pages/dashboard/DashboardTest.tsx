@@ -1551,7 +1551,7 @@ function SpecializedShortcutGroupCard({
                                             <div className="ml-2 flex flex-1 items-center justify-start gap-3 overflow-hidden">
                                                 {countKey && (
                                                     <span
-                                                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold shadow-sm transition-colors ${premiumGoldPopupBadgeClass}`}
+                                                        className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-extrabold shadow-sm transition-colors ${premiumGoldPopupBadgeClass}`}
                                                     >
                                                         {toArabicNumerals(
                                                             (ledgers_counts &&

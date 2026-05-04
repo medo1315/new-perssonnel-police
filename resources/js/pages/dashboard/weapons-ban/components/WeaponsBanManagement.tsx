@@ -484,7 +484,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
             <Card className="border-0 shadow-lg bg-white dark:bg-slate-800">
                 <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">
-                    <CardTitle className="flex items-center justify-between flex-row-reverse gap-3 text-slate-800 dark:text-slate-100">
+                    <CardTitle className="flex items-center justify-between flex-row gap-3 text-slate-800 dark:text-slate-100">
                         <span className="text-right font-mono font-semibold">{ledgerName}</span>
                     </CardTitle>
                 </CardHeader>
@@ -501,7 +501,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
                                 >
                                     <CheckCircle2 className="w-4 h-4" />
                                     المنع الساري
-                                    <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg text-xs mr-1 font-mono">
+                                    <span style={{fontSize: '12px !important'}} className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg text-md mr-1">
                                         {toArabicNumerals(counts.active)}
                                     </span>
                                 </TabsTrigger>
@@ -514,7 +514,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
                                 >
                                     <History className="w-4 h-4" />
                                     الأرشيف
-                                    <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-lg text-xs mr-1 font-mono">
+                                    <span style={{fontSize: '12px !important'}} className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-lg text-md mr-1">
                                         {toArabicNumerals(counts.archive)}
                                     </span>
                                 </TabsTrigger>

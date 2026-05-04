@@ -75,15 +75,12 @@ export function ReminderSection({
                         </div>
                         <div className="space-y-2">
                             <Label className="text-sm font-semibold text-slate-700 dark:text-slate-300 block">وقت التنبيه</Label>
-                            <div className="relative">
-                                <Input
-                                    type="time"
-                                    value={remindTime}
-                                    onChange={(e) => onTimeChange(e.target.value)}
-                                    className="h-12 text-right bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500"
-                                />
-                                <Clock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                            </div>
+                            <Input
+                                type="time"
+                                value={remindTime}
+                                onChange={(e) => onTimeChange(e.target.value)}
+                                className="h-12 text-right bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-800 rounded-xl focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500"
+                            />
                         </div>
                     </div>
                     <div className="space-y-2">

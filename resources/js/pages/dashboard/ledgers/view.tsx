@@ -970,8 +970,8 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                       <CheckCircle2 className="w-4 h-4" />
                       السارية
                       {counts.active > 0 && (
-                        <span className="bg-blue-100 text-blue-600 px-2 py-0.5 rounded-full text-[10px] ml-1">
-                          {counts.active}
+                        <span className="bg-blue-100 text-blue-600 px-2 py-0.5 rounded-full text-[15px] ml-1">
+                          {toArabicNumerals(counts.active)}
                         </span>
                       )}
                     </TabsTrigger>
@@ -982,8 +982,8 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                       <Archive className="w-4 h-4" />
                       الأرشيف
                       {counts.archive > 0 && (
-                        <span className="bg-amber-100 text-amber-600 px-2 py-0.5 rounded-full text-[10px] ml-1">
-                          {counts.archive}
+                        <span className="bg-amber-100 text-amber-600 px-2 py-0.5 rounded-full text-[15px] ml-1">
+                          {toArabicNumerals(counts.archive)}
                         </span>
                       )}
                     </TabsTrigger>

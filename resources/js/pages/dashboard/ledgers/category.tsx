@@ -127,7 +127,7 @@ export default function LedgerCategoryPage() {
 
                                     {/* Stats */}
                                     <div className="flex items-center justify-center gap-2 text-sm text-slate-500">
-                                        <span className="text-blue-600 font-bold">{toArabicNumerals(ledger.entries_count || 0)}</span>
+                                        <span style={{fontSize: '15px !important'}} className="text-blue-600 font-bold">{toArabicNumerals(ledger.entries_count || 0)}</span>
                                         <span>قيد</span>
                                     </div>
 
