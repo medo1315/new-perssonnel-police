@@ -104,6 +104,8 @@ export default function MedicalActiveReport({ ledger }: Props) {
     const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
     const [pendingBulkAction, setPendingBulkAction] = useState<BulkActionType | null>(null);
     const [bulkProcessing, setBulkProcessing] = useState(false);
+    const [reasonOpen, setReasonOpen] = useState(false);
+    const [currentReason, setCurrentReason] = useState('');
     const bulkSelection = useBulkSelection<any>({
         rowId: (row) => row.latest_entry_id,
         resetDeps: [currentTab, searchQuery],
@@ -224,17 +226,19 @@ export default function MedicalActiveReport({ ledger }: Props) {
         }
 
         const reportTitle = 'كشف بأسماء الأفراد القائمين بقرارات طبية نشطة';
-        const headers = ['م', 'الدرجة', 'الاسم', 'جهة العمل', 'التشخيص الطبي', 'تاريخ القرار', 'المدة', 'تاريخ التجديد'];
+        const headers = ['م', 'الدرجة', 'الاسم', 'جهة العمل', 'التشخيص الطبي', 'القرار', 'تاريخ القرار', 'المدة', 'تاريخ التجديد', 'الملاحظات'];
 
         const columnStyles: Record<string, string> = {
             'م': 'width: 40px;',
             'الدرجة': 'width: 90px;',
             'الاسم': 'min-width: 180px;',
             'جهة العمل': 'width: 120px;',
-            'التشخيص الطبي': 'min-width: 180px;',
+            'التشخيص الطبي': 'min-width: 150px;',
+            'القرار': 'min-width: 150px;',
             'تاريخ القرار': 'width: 100px;',
             'المدة': 'width: 80px;',
-            'تاريخ التجديد': 'width: 100px;'
+            'تاريخ التجديد': 'width: 100px;',
+            'الملاحظات': 'min-width: 150px;'
         };
 
         const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:6px 2px;background:#f1f5f9;font-weight:900;font-size:11pt;text-align:center;${columnStyles[h] || ''}">${h}</th>`).join('');
@@ -251,9 +255,11 @@ export default function MedicalActiveReport({ ledger }: Props) {
                 <td style="border:1px solid #000;padding:4px;text-align:right;font-weight:bold;font-size:15px;padding-right:6px;white-space:nowrap">${name}</td>
                 <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${subDept}</td>
                 <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${row.commissionResult || '-'}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${row.decision || '-'}</td>
                 <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${row.lastDecisionDate ? formatDateArabic(row.lastDecisionDate) : '-'}</td>
                 <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${durationArr}</td>
                 <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${row.renewalDate ? formatDateArabic(row.renewalDate) : 'قرار ساري'}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:right;font-weight:bold;font-size:15px;padding-right:6px">${row.notes || '-'}</td>
             </tr>`;
         }).join('');
 
@@ -344,12 +350,48 @@ export default function MedicalActiveReport({ ledger }: Props) {
             title: 'التشخيص', data: 'commissionResult', className: 'text-right min-w-[150px]',
         },
         {
+            title: 'القرار', data: 'decision', className: 'text-center',
+            render: (data: any) => {
+                if (!data) return '<span class="text-slate-300"></span>';
+                return `
+                    <button 
+                        type="button"
+                        class="view-reason-btn inline-flex items-center justify-center w-8 h-8 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-600 transition-colors shadow-sm"
+                        data-reason="${encodeURIComponent(data)}"
+                        title="القرار: ${data}"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+                        </svg>
+                    </button>
+                `;
+            }
+        },
+        {
             title: 'تاريخ القرار', data: 'lastDecisionDate', className: 'text-center',
             render: (val: any) => formatDateArabic(val)
         },
         {
             title: 'تجديد القرار', data: 'renewalDate', className: 'text-center font-bold',
             render: (val: any) => val ? `<span class="text-blue-600 inline-block font-bold">${formatDateArabic(val)}</span>` : '<span class="text-green-600">قرار ساري</span>'
+        },
+        {
+            title: 'الملاحظات', data: 'notes', className: 'text-center',
+            render: (data: any) => {
+                if (!data) return '<span class="text-slate-300">-</span>';
+                return `
+                    <button 
+                        type="button"
+                        class="view-reason-btn inline-flex items-center justify-center w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors shadow-sm"
+                        data-reason="${encodeURIComponent(data)}"
+                        title="الملاحظات: ${data}"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        </svg>
+                    </button>
+                `;
+            }
         },
         {
             title: 'السجل',
@@ -413,6 +455,17 @@ export default function MedicalActiveReport({ ledger }: Props) {
             const unarchiveBtn = target.closest('.unarchive-entry-btn');
             if (unarchiveBtn) {
                 handleArchiveToggle(Number(unarchiveBtn.getAttribute('data-entry-id')), false);
+                return;
+            }
+
+            // View Reason
+            const viewReasonBtn = target.closest('.view-reason-btn');
+            if (viewReasonBtn) {
+                const reason = viewReasonBtn.getAttribute('data-reason');
+                if (reason) {
+                    setCurrentReason(decodeURIComponent(reason));
+                    setReasonOpen(true);
+                }
                 return;
             }
 
@@ -575,7 +628,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                         options={{
                                             pageLength: 25,
                                             searching: false,
-                                            order: [[7, 'asc']], // Order by renewal date
+                                            order: [[canBulkEdit ? 8 : 7, 'asc']], // Order by renewal date
                                             drawCallback: function (settings: any) {
                                                 const api = this.api();
                                                 api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
@@ -596,7 +649,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                         options={{
                                             pageLength: 25,
                                             searching: false,
-                                            order: [[7, 'desc']], // Order by renewal date
+                                            order: [[canBulkEdit ? 8 : 7, 'desc']], // Order by renewal date
                                             drawCallback: function (settings: any) {
                                                 const api = this.api();
                                                 api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
@@ -670,7 +723,25 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(selectedPerson.entries_count - meta.row),
                                         },
                                         {
-                                            title: 'التشخيص / نتيجة القومسيون', data: 'commissionResult', className: 'text-right min-w-[200px]',
+                                            title: 'التشخيص / نتيجة القومسيون', data: 'commissionResult', className: 'text-right min-w-[150px]',
+                                        },
+                                        {
+                                            title: 'القرار', data: 'decision', className: 'text-center',
+                                            render: (data: any) => {
+                                                if (!data) return '-';
+                                                return `
+                                                    <button 
+                                                        type="button"
+                                                        class="view-reason-btn inline-flex items-center justify-center w-7 h-7 rounded-full bg-indigo-100 hover:bg-indigo-200 text-indigo-600 transition-colors shadow-sm"
+                                                        data-reason="${encodeURIComponent(data)}"
+                                                        title="القرار: ${data}"
+                                                    >
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                                            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
+                                                        </svg>
+                                                    </button>
+                                                `;
+                                            }
                                         },
                                         {
                                             title: 'تاريخ القرار', data: 'lastDecisionDate', className: 'text-center',
@@ -686,6 +757,24 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                         },
                                         {
                                             title: 'الرقم الصادر', data: 'serialNumber', className: 'text-center',
+                                        },
+                                        {
+                                            title: 'الملاحظات', data: 'notes', className: 'text-center',
+                                            render: (data: any) => {
+                                                if (!data) return '-';
+                                                return `
+                                                    <button 
+                                                        type="button"
+                                                        class="view-reason-btn inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors shadow-sm"
+                                                        data-reason="${encodeURIComponent(data)}"
+                                                        title="الملاحظات: ${data}"
+                                                    >
+                                                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                                                        </svg>
+                                                    </button>
+                                                `;
+                                            }
                                         },
                                         {
                                             title: 'الحالة', data: null, className: 'text-center',
@@ -770,6 +859,28 @@ export default function MedicalActiveReport({ ledger }: Props) {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            {/* Reason Display Dialog */}
+            <Dialog open={reasonOpen} onOpenChange={setReasonOpen}>
+                <DialogContent className="max-w-md rounded-2xl p-6 shadow-2xl border-none" dir="rtl">
+                    <DialogHeader className="mb-4">
+                        <DialogTitle className="text-xl font-bold flex items-center gap-2 text-indigo-700">
+                            <FileText className="w-5 h-5" />
+                            تفاصيل القرار
+                        </DialogTitle>
+                    </DialogHeader>
+                    <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-xl border border-slate-100 dark:border-slate-800">
+                        <p className="text-slate-700 dark:text-slate-200 leading-relaxed whitespace-pre-wrap font-medium">
+                            {currentReason}
+                        </p>
+                    </div>
+                    <div className="mt-6 flex justify-end">
+                        <Button onClick={() => setReasonOpen(false)} className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl px-8">
+                            إغلاق
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </DashboardLayout>
     );
 }

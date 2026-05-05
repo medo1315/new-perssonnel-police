@@ -34,25 +34,27 @@ class LedgersController extends Controller
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
         $visibleLedgerIds = $this->getVisibleLedgerIds();
 
-        $ledgers = LedgerDefinition::with(['fields'])->withCount(['entries' => function($q) use ($defaultDeptId) {
-            if ($defaultDeptId) {
-                $q->where(function($sq) use ($defaultDeptId) {
-                    $sq->whereHas('person', function($pq) use ($defaultDeptId) {
-                        $pq->where('department_id', $defaultDeptId);
-                        
-                        // Exclude transferred personnel unless counting for the transfer ledger itself
-                        $pq->where(function($eq) {
-                            $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
-                               ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
-                        });
-                    })->orWhereNull('person_id');
-                });
+        $ledgers = LedgerDefinition::with(['fields'])->withCount([
+            'entries' => function ($q) use ($defaultDeptId) {
+                if ($defaultDeptId) {
+                    $q->where(function ($sq) use ($defaultDeptId) {
+                        $sq->whereHas('person', function ($pq) use ($defaultDeptId) {
+                            $pq->where('department_id', $defaultDeptId);
+
+                            // Exclude transferred personnel unless counting for the transfer ledger itself
+                            $pq->where(function ($eq) {
+                                $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                    ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
+                            });
+                        })->orWhereNull('person_id');
+                    });
+                }
             }
-        }])
+        ])
             ->when(
                 $visibleLedgerIds !== [],
-                fn ($query) => $query->whereIn('id', $visibleLedgerIds),
-                fn ($query) => $query->whereRaw('1 = 0'),
+                fn($query) => $query->whereIn('id', $visibleLedgerIds),
+                fn($query) => $query->whereRaw('1 = 0'),
             )
             ->get();
 
@@ -71,36 +73,40 @@ class LedgersController extends Controller
             return DataTables::of(collect())->make(true);
         }
 
-        $query = LedgerDefinition::with(['fields' => function($q) {
-            $q->orderBy('sort_order');
-        }])->withCount(['entries' => function($q) use ($defaultDeptId) {
-            if ($defaultDeptId) {
-                $q->where(function($sq) use ($defaultDeptId) {
-                    $sq->whereHas('person', function($pq) use ($defaultDeptId) {
-                        $pq->where('department_id', $defaultDeptId);
-                        
-                        // Exclude transferred personnel unless counting for the transfer ledger itself
-                        $pq->where(function($eq) {
-                            $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
-                               ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
-                        });
-                    })->orWhereNull('person_id');
-                });
+        $query = LedgerDefinition::with([
+            'fields' => function ($q) {
+                $q->orderBy('sort_order');
             }
-        }])->whereIn('id', $visibleLedgerIds);
-        
+        ])->withCount([
+                    'entries' => function ($q) use ($defaultDeptId) {
+                        if ($defaultDeptId) {
+                            $q->where(function ($sq) use ($defaultDeptId) {
+                                $sq->whereHas('person', function ($pq) use ($defaultDeptId) {
+                                    $pq->where('department_id', $defaultDeptId);
+
+                                    // Exclude transferred personnel unless counting for the transfer ledger itself
+                                    $pq->where(function ($eq) {
+                                        $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                            ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
+                                    });
+                                })->orWhereNull('person_id');
+                            });
+                        }
+                    }
+                ])->whereIn('id', $visibleLedgerIds);
+
         // Apply search filter
         if ($request->has('search.value') && !empty($request->input('search.value'))) {
             $searchTerm = $request->input('search.value');
-            $query->where(function($q) use ($searchTerm) {
+            $query->where(function ($q) use ($searchTerm) {
                 $q->where('name', 'LIKE', '%' . $searchTerm . '%')
-                  ->orWhere('id', 'LIKE', '%' . $searchTerm . '%')
-                  ->orWhere('description', 'LIKE', '%' . $searchTerm . '%')
-                  ->orWhere('category', 'LIKE', '%' . $searchTerm . '%');
+                    ->orWhere('id', 'LIKE', '%' . $searchTerm . '%')
+                    ->orWhere('description', 'LIKE', '%' . $searchTerm . '%')
+                    ->orWhere('category', 'LIKE', '%' . $searchTerm . '%');
             });
         }
-        
-        return DataTables::of($query)->make(true);  
+
+        return DataTables::of($query)->make(true);
     }
 
     public function viewLedger($id)
@@ -123,10 +129,12 @@ class LedgersController extends Controller
             return redirect()->route('reports.judicial', request()->query());
         }
 
-        $ledger = LedgerDefinition::with(['fields' => function($q) {
-            $q->orderBy('sort_order');
-        }])->findOrFail($id);
-        return Inertia::render('dashboard/ledgers/view',[
+        $ledger = LedgerDefinition::with([
+            'fields' => function ($q) {
+                $q->orderBy('sort_order');
+            }
+        ])->findOrFail($id);
+        return Inertia::render('dashboard/ledgers/view', [
             'ledger' => $ledger
         ]);
     }
@@ -140,27 +148,29 @@ class LedgersController extends Controller
 
         // Get ledgers in this category
         $ledgers = LedgerDefinition::with(['fields'])
-            ->withCount(['entries' => function($q) use ($defaultDeptId) {
-                if ($defaultDeptId) {
-                    $q->where(function($sq) use ($defaultDeptId) {
-                        $sq->whereHas('person', function($pq) use ($defaultDeptId) {
-                            $pq->where('department_id', $defaultDeptId);
-                            
-                            // Exclude transferred personnel unless counting for the transfer ledger itself
-                            $pq->where(function($eq) {
-                                $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
-                                   ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
-                            });
-                        })->orWhereNull('person_id');
-                    });
+            ->withCount([
+                'entries' => function ($q) use ($defaultDeptId) {
+                    if ($defaultDeptId) {
+                        $q->where(function ($sq) use ($defaultDeptId) {
+                            $sq->whereHas('person', function ($pq) use ($defaultDeptId) {
+                                $pq->where('department_id', $defaultDeptId);
+
+                                // Exclude transferred personnel unless counting for the transfer ledger itself
+                                $pq->where(function ($eq) {
+                                    $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                        ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
+                                });
+                            })->orWhereNull('person_id');
+                        });
+                    }
                 }
-            }])
+            ])
             ->when(
                 $visibleLedgerIds !== [],
-                fn ($query) => $query->whereIn('id', $visibleLedgerIds),
-                fn ($query) => $query->whereRaw('1 = 0'),
+                fn($query) => $query->whereIn('id', $visibleLedgerIds),
+                fn($query) => $query->whereRaw('1 = 0'),
             )
-            ->where(function($q) use ($category) {
+            ->where(function ($q) use ($category) {
                 $q->where('category', $category);
 
                 if ($category === 'عام') {
@@ -172,30 +182,32 @@ class LedgersController extends Controller
         abort_if($ledgers->isEmpty(), 403);
 
         // Get all categories for navigation
-        $allLedgers = LedgerDefinition::withCount(['entries' => function($q) use ($defaultDeptId) {
-            if ($defaultDeptId) {
-                $q->where(function($sq) use ($defaultDeptId) {
-                    $sq->whereHas('person', function($pq) use ($defaultDeptId) {
-                        $pq->where('department_id', $defaultDeptId);
-                        
-                        // Exclude transferred personnel unless counting for the transfer ledger itself
-                        $pq->where(function($eq) {
-                            $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
-                               ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
-                        });
-                    })->orWhereNull('person_id');
-                });
+        $allLedgers = LedgerDefinition::withCount([
+            'entries' => function ($q) use ($defaultDeptId) {
+                if ($defaultDeptId) {
+                    $q->where(function ($sq) use ($defaultDeptId) {
+                        $sq->whereHas('person', function ($pq) use ($defaultDeptId) {
+                            $pq->where('department_id', $defaultDeptId);
+
+                            // Exclude transferred personnel unless counting for the transfer ledger itself
+                            $pq->where(function ($eq) {
+                                $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                    ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
+                            });
+                        })->orWhereNull('person_id');
+                    });
+                }
             }
-        }])
+        ])
             ->when(
                 $visibleLedgerIds !== [],
-                fn ($query) => $query->whereIn('id', $visibleLedgerIds),
-                fn ($query) => $query->whereRaw('1 = 0'),
+                fn($query) => $query->whereIn('id', $visibleLedgerIds),
+                fn($query) => $query->whereRaw('1 = 0'),
             )
             ->get();
-        $categories = $allLedgers->groupBy(function($ledger) {
+        $categories = $allLedgers->groupBy(function ($ledger) {
             return $ledger->category ?: 'عام';
-        })->map(function($group, $catName) {
+        })->map(function ($group, $catName) {
             return [
                 'name' => $catName,
                 'count' => $group->count(),
@@ -221,14 +233,13 @@ class LedgersController extends Controller
             $status = $request->input('status');
             if ($this->usesDateDrivenArchiveLedger($ledger)) {
                 $today = date('Y-m-d');
-                $archiveDateField = $this->getDateDrivenArchiveField($ledger);
-                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $archiveDateField, $today);
+                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $today);
 
                 if ($status === 'archive') {
                     if ($autoArchiveExistsSql) {
-                        $query->where(function($q) use ($autoArchiveExistsSql) {
+                        $query->where(function ($q) use ($autoArchiveExistsSql) {
                             $q->where('is_archived', true)
-                              ->orWhereRaw($autoArchiveExistsSql);
+                                ->orWhereRaw($autoArchiveExistsSql);
                         });
                     } else {
                         $query->where('is_archived', true);
@@ -252,10 +263,10 @@ class LedgersController extends Controller
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             if ($defaultDeptId) {
-                $query->where(function($q) use ($defaultDeptId, $request, $id) {
-                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request, $id) {
+                $query->where(function ($q) use ($defaultDeptId, $request, $id) {
+                    $q->whereHas('person', function ($pq) use ($defaultDeptId, $request, $id) {
                         $pq->where('department_id', $defaultDeptId);
-                        
+
                         // Apply external transfer filter unless specifically viewing one person
                         // OR if we are currently viewing the external transfers ledger itself
                         if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
@@ -268,15 +279,18 @@ class LedgersController extends Controller
             // Apply field filters (Optimized with subqueries)
             if ($request->has('field_filters')) {
                 $fieldFilters = $request->input('field_filters');
-                if (is_string($fieldFilters)) $fieldFilters = json_decode($fieldFilters, true);
+                if (is_string($fieldFilters))
+                    $fieldFilters = json_decode($fieldFilters, true);
 
                 if (is_array($fieldFilters)) {
                     foreach ($fieldFilters as $fieldKey => $value) {
-                        if ($value === null || $value === '') continue;
+                        if ($value === null || $value === '')
+                            continue;
                         $field = $ledger->fields->where('key', $fieldKey)->first();
-                        if (!$field) continue;
+                        if (!$field)
+                            continue;
 
-                        $column = match (strtolower((string)$field->type)) {
+                        $column = match (strtolower((string) $field->type)) {
                             'number', 'currency', 'float', 'integer' => 'value_number',
                             'date' => 'value_date',
                             'boolean' => 'value_boolean',
@@ -314,7 +328,7 @@ class LedgersController extends Controller
                         ['travelDate', 'returnDate'],
                         ['startDate', 'endDate'],
                     ];
-                    
+
                     $fromField = null;
                     $toField = null;
                     foreach ($fieldPairs as [$fromKey, $toKey]) {
@@ -326,10 +340,10 @@ class LedgersController extends Controller
                             break;
                         }
                     }
-                    
+
                     if ($fromField && $toField) {
                         $query->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date <= '{$todayDate}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string <= '{$todayDate}T23:59:59'))))")
-                              ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$todayDate}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string >= '{$todayDate}T00:00:00'))))");
+                            ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$todayDate}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string >= '{$todayDate}T00:00:00'))))");
                     }
                 }
             }
@@ -338,14 +352,14 @@ class LedgersController extends Controller
 
             $maxSerialQuery = LedgerEntry::where('ledger_id', $id);
             if ($defaultDeptId) {
-                 $maxSerialQuery->where(function($q) use ($defaultDeptId) {
-                    $q->whereHas('person', function($pq) use ($defaultDeptId) {
+                $maxSerialQuery->where(function ($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function ($pq) use ($defaultDeptId) {
                         $pq->where('department_id', $defaultDeptId);
                     })->orWhereNull('person_id');
                 });
             }
             $maxSerial = $maxSerialQuery->max('serial_number') ?? 0;
-            
+
             return response()->json([
                 'success' => true,
                 'count' => $count,
@@ -370,16 +384,15 @@ class LedgersController extends Controller
             $today = date('Y-m-d');
 
             if ($this->usesDateDrivenArchiveLedger($ledger)) {
-                $archiveDateField = $this->getDateDrivenArchiveField($ledger);
-                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $archiveDateField, $today);
+                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $today);
 
                 $activeCountQuery->where('is_archived', false);
 
                 if ($autoArchiveExistsSql) {
                     $activeCountQuery->whereRaw("NOT {$autoArchiveExistsSql}");
-                    $archiveCountQuery->where(function($q) use ($autoArchiveExistsSql) {
+                    $archiveCountQuery->where(function ($q) use ($autoArchiveExistsSql) {
                         $q->where('is_archived', true)
-                          ->orWhereRaw($autoArchiveExistsSql);
+                            ->orWhereRaw($autoArchiveExistsSql);
                     });
                 } else {
                     $archiveCountQuery->where('is_archived', true);
@@ -393,16 +406,16 @@ class LedgersController extends Controller
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             if ($defaultDeptId) {
-                $activeCountQuery->where(function($q) use ($defaultDeptId, $request, $id) {
-                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request, $id) {
+                $activeCountQuery->where(function ($q) use ($defaultDeptId, $request, $id) {
+                    $q->whereHas('person', function ($pq) use ($defaultDeptId, $request, $id) {
                         $pq->where('department_id', $defaultDeptId);
                         if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
                         }
                     })->orWhereNull('person_id');
                 });
-                $archiveCountQuery->where(function($q) use ($defaultDeptId, $request, $id) {
-                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request, $id) {
+                $archiveCountQuery->where(function ($q) use ($defaultDeptId, $request, $id) {
+                    $q->whereHas('person', function ($pq) use ($defaultDeptId, $request, $id) {
                         $pq->where('department_id', $defaultDeptId);
                         if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
@@ -435,9 +448,10 @@ class LedgersController extends Controller
     {
         try {
             $this->authorizeDashboardLedgerReadAccess((string) $id);
-            $ledger = LedgerDefinition::with(['fields' => function($q) { $q->orderBy('sort_order'); }])->findOrFail($id);
+            $ledger = LedgerDefinition::with(['fields' => function ($q) {
+                $q->orderBy('sort_order'); }])->findOrFail($id);
             $today = date('Y-m-d');
-            
+
             $defaultDept = Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
             $rankCategoryId = $request->input('rank_category_id');
@@ -452,25 +466,25 @@ class LedgersController extends Controller
                 ->select('ledger_entries.*', 'personnel.name as person_name', 'personnel.police_number as person_police_number', 'ranks.title as person_rank_title', 'departments.name as person_department_name', 'sub_departments.name as person_sub_department_name');
 
             if ($defaultDeptId) {
-                $query->where(function($q) use ($defaultDeptId, $request) {
+                $query->where(function ($q) use ($defaultDeptId, $request) {
                     // Filter by department
                     $q->where('personnel.department_id', $defaultDeptId)
-                      ->orWhereNull('ledger_entries.person_id');
+                        ->orWhereNull('ledger_entries.person_id');
                 });
             }
 
             // Apply external transfer filter unless specifically viewing one person
             // OR if we are currently viewing the external transfers ledger itself
             if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
-                $query->where(function($q) {
+                $query->where(function ($q) {
                     $q->whereNull('ledger_entries.person_id')
-                      ->orWhereNotExists(function ($sub) {
-                          $sub->selectRaw('1')
-                              ->from('ledger_entries as ext_trans')
-                              ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
-                              ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
-                              ->where('ext_trans.is_archived', false);
-                      });
+                        ->orWhereNotExists(function ($sub) {
+                            $sub->selectRaw('1')
+                                ->from('ledger_entries as ext_trans')
+                                ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
+                                ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                ->where('ext_trans.is_archived', false);
+                        });
                 });
             }
 
@@ -480,7 +494,7 @@ class LedgersController extends Controller
 
             // 1. Dynamic Column Subqueries - Flatten Values for Zero N+1 Lookups
             foreach ($ledger->fields as $field) {
-                $column = match (strtolower((string)$field->type)) {
+                $column = match (strtolower((string) $field->type)) {
                     'number', 'currency', 'float', 'integer' => 'value_number',
                     'date' => 'value_date',
                     'boolean' => 'value_boolean',
@@ -495,14 +509,13 @@ class LedgersController extends Controller
             $today = date('Y-m-d');
 
             if ($this->usesDateDrivenArchiveLedger($ledger)) {
-                $archiveDateField = $this->getDateDrivenArchiveField($ledger);
-                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $archiveDateField, $today);
+                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $today);
 
                 if ($status === 'archive') {
                     if ($autoArchiveExistsSql) {
-                        $query->where(function($q) use ($autoArchiveExistsSql) {
+                        $query->where(function ($q) use ($autoArchiveExistsSql) {
                             $q->where('ledger_entries.is_archived', true)
-                              ->orWhereRaw($autoArchiveExistsSql);
+                                ->orWhereRaw($autoArchiveExistsSql);
                         });
                     } else {
                         $query->where('ledger_entries.is_archived', true);
@@ -559,7 +572,7 @@ class LedgersController extends Controller
                     if ($fromField && $toField) {
                         // Include entries where: fromDate <= today OR fromDate is not set/empty
                         $query->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$fromField->id} AND (v.value_date <= '{$today}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string <= '{$today}T23:59:59'))))")
-                              ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$today}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string >= '{$today}T00:00:00'))))");
+                            ->whereRaw("(NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date IS NOT NULL OR (v.value_string IS NOT NULL AND v.value_string != ''))) OR EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$toField->id} AND (v.value_date >= '{$today}' OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string >= '{$today}T00:00:00'))))");
                     }
                 }
             }
@@ -570,9 +583,9 @@ class LedgersController extends Controller
                 if ($id === 'cultural-parade-ledger') {
                     $participantsFieldId = DB::table('ledger_fields')->where('ledger_id', 'cultural-parade-ledger')->where('key', 'participants')->value('id');
                     if ($participantsFieldId) {
-                        $query->where(function($q) use ($pid, $participantsFieldId) {
+                        $query->where(function ($q) use ($pid, $participantsFieldId) {
                             $q->where('ledger_entries.person_id', $pid)
-                              ->orWhereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$participantsFieldId} AND (JSON_CONTAINS(v.value_json, '{\"value\": ".(int)$pid."}') OR JSON_CONTAINS(v.value_json, '{\"value\": \"".$pid."\"}')))");
+                                ->orWhereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$participantsFieldId} AND (JSON_CONTAINS(v.value_json, '{\"value\": " . (int) $pid . "}') OR JSON_CONTAINS(v.value_json, '{\"value\": \"" . $pid . "\"}')))");
                         });
                     } else {
                         $query->where('ledger_entries.person_id', $pid);
@@ -580,7 +593,7 @@ class LedgersController extends Controller
                 } elseif ($id === 'incentive-bonuses-ledger') {
                     // For incentive bonuses + person filter
                     $query->where('ledger_entries.person_id', $pid);
-                    
+
                     // If show_all is requested (e.g. for history popup), don't aggregate
                     if (!$request->has('show_all')) {
                         $bonusDateField = $ledger->fields->where('key', 'bonusGrantDate')->first();
@@ -604,7 +617,7 @@ class LedgersController extends Controller
                                                 AND v2.field_id = {$bonusDateField->id}) as bonus_count");
 
                             // Show ONLY the latest entry (one row per person) when grouping
-                            $query->whereIn('ledger_entries.id', function($sub) use ($id, $pid) {
+                            $query->whereIn('ledger_entries.id', function ($sub) use ($id, $pid) {
                                 $sub->selectRaw('MAX(id)')
                                     ->from('ledger_entries')
                                     ->where('ledger_id', $id)
@@ -630,7 +643,7 @@ class LedgersController extends Controller
                                         WHERE le2.ledger_id = 'incentive-bonuses-ledger' 
                                         AND (le2.person_id = ledger_entries.person_id OR (le2.person_id IS NULL AND le2.id = ledger_entries.id))
                                         AND v2.field_id = {$bonusDateField->id}) as bonus_history");
-                    
+
                     $query->selectRaw("(SELECT COUNT(*) 
                                         FROM ledger_entries le2 
                                         JOIN ledger_entry_values v2 ON le2.id = v2.entry_id 
@@ -639,7 +652,7 @@ class LedgersController extends Controller
                                         AND v2.field_id = {$bonusDateField->id}) as bonus_count");
 
                     // Filter to show ONLY the latest entry for each distinct person/individual
-                    $query->whereIn('ledger_entries.id', function($sub) use ($id) {
+                    $query->whereIn('ledger_entries.id', function ($sub) use ($id) {
                         $sub->selectRaw('MAX(id)')
                             ->from('ledger_entries')
                             ->where('ledger_id', $id)
@@ -651,15 +664,18 @@ class LedgersController extends Controller
             // Apply dynamic field filters (Using subqueries for WHERE to avoid alias issues in DataTables count)
             if ($request->has('field_filters')) {
                 $fieldFilters = $request->input('field_filters');
-                if (is_string($fieldFilters)) $fieldFilters = json_decode($fieldFilters, true);
+                if (is_string($fieldFilters))
+                    $fieldFilters = json_decode($fieldFilters, true);
 
                 if (is_array($fieldFilters)) {
                     foreach ($fieldFilters as $fieldKey => $value) {
-                        if ($value === null || $value === '') continue;
+                        if ($value === null || $value === '')
+                            continue;
                         $field = $ledger->fields->where('key', $fieldKey)->first();
-                        if (!$field) continue;
+                        if (!$field)
+                            continue;
 
-                        $valCol = match (strtolower((string)$field->type)) {
+                        $valCol = match (strtolower((string) $field->type)) {
                             'number', 'currency', 'float', 'integer' => 'value_number',
                             'date' => 'value_date',
                             'boolean' => 'value_boolean',
@@ -696,14 +712,15 @@ class LedgersController extends Controller
 
             // Search Logic - Using flattened columns and joins
             $searchTerm = $request->input('q') ?? $request->input('search.value');
-            if (is_array($searchTerm)) $searchTerm = $searchTerm['value'] ?? null;
+            if (is_array($searchTerm))
+                $searchTerm = $searchTerm['value'] ?? null;
 
             if (!empty($searchTerm)) {
-                $query->where(function($q) use ($searchTerm, $ledger) {
+                $query->where(function ($q) use ($searchTerm, $ledger) {
                     $q->where('ledger_entries.serial_number', 'LIKE', "%{$searchTerm}%")
-                      ->orWhere('personnel.name', 'LIKE', "%{$searchTerm}%")
-                      ->orWhere('personnel.police_number', 'LIKE', "%{$searchTerm}%");
-                    
+                        ->orWhere('personnel.name', 'LIKE', "%{$searchTerm}%")
+                        ->orWhere('personnel.police_number', 'LIKE', "%{$searchTerm}%");
+
                     // Search dynamic string fields via subqueries
                     foreach ($ledger->fields as $field) {
                         if (in_array($field->type, ['string', 'text', 'select'])) {
@@ -731,13 +748,20 @@ class LedgersController extends Controller
                         $direction = $order['dir'];
                         $columnName = $request->input('columns')[$columnIndex]['data'];
 
-                        if ($columnName === 'serialNumber') $query->orderBy('ledger_entries.serial_number', $direction);
-                        elseif ($columnName === 'person_name_full') $query->orderBy('personnel.name', $direction);
-                        elseif ($columnName === 'person_department_name') $query->orderBy('departments.name', $direction);
-                        elseif ($columnName === 'person_sub_department_name') $query->orderBy('sub_departments.name', $direction);
-                        elseif ($columnName === 'personId') $query->orderBy('ledger_entries.person_id', $direction);
-                        elseif ($columnName === 'id') $query->orderBy('ledger_entries.id', $direction);
-                        elseif ($ledger->fields->where('key', $columnName)->first()) $query->orderBy("f_{$columnName}", $direction);
+                        if ($columnName === 'serialNumber')
+                            $query->orderBy('ledger_entries.serial_number', $direction);
+                        elseif ($columnName === 'person_name_full')
+                            $query->orderBy('personnel.name', $direction);
+                        elseif ($columnName === 'person_department_name')
+                            $query->orderBy('departments.name', $direction);
+                        elseif ($columnName === 'person_sub_department_name')
+                            $query->orderBy('sub_departments.name', $direction);
+                        elseif ($columnName === 'personId')
+                            $query->orderBy('ledger_entries.person_id', $direction);
+                        elseif ($columnName === 'id')
+                            $query->orderBy('ledger_entries.id', $direction);
+                        elseif ($ledger->fields->where('key', $columnName)->first())
+                            $query->orderBy("f_{$columnName}", $direction);
                     } else {
                         $query->orderBy('ledger_entries.serial_number', 'asc');
                     }
@@ -745,17 +769,19 @@ class LedgersController extends Controller
 
             // Map all field columns to the pre-selected aliases
             foreach ($ledger->fields as $field) {
-                if ($field->key === 'serialNumber') continue;
-                $dataTable->addColumn($field->key, function($entry) use ($field) {
+                if ($field->key === 'serialNumber')
+                    continue;
+                $dataTable->addColumn($field->key, function ($entry) use ($field) {
                     $alias = "f_{$field->key}";
                     $val = $entry->{$alias};
-                    
+
                     if (in_array($field->type, ['multi-select', 'personnel-multi-select', 'attachment'])) {
                         return is_string($val) ? json_decode($val, true) : $val;
                     }
                     if ($field->type === 'select' && $field->options && is_array($field->options)) {
                         foreach ($field->options as $opt) {
-                            if (is_array($opt) && isset($opt['value']) && (string)$opt['value'] === (string)$val) return $opt['label'] ?? $val;
+                            if (is_array($opt) && isset($opt['value']) && (string) $opt['value'] === (string) $val)
+                                return $opt['label'] ?? $val;
                         }
                     }
                     return $val;
@@ -764,16 +790,15 @@ class LedgersController extends Controller
 
             // Calculate Counts for Badges (SARIYA vs ARCHIVE)
             if ($this->usesDateDrivenArchiveLedger($ledger)) {
-                $archiveDateField = $this->getDateDrivenArchiveField($ledger);
-                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $archiveDateField, $today);
+                $autoArchiveExistsSql = $this->getDateDrivenArchiveExistsSql($ledger, $today);
                 $activeCountQuery = LedgerEntry::where('ledger_id', $id)->where('is_archived', false);
                 $archiveCountQuery = LedgerEntry::where('ledger_id', $id);
 
                 if ($autoArchiveExistsSql) {
                     $activeCountQuery->whereRaw("NOT {$autoArchiveExistsSql}");
-                    $archiveCountQuery->where(function($q) use ($autoArchiveExistsSql) {
+                    $archiveCountQuery->where(function ($q) use ($autoArchiveExistsSql) {
                         $q->where('is_archived', true)
-                          ->orWhereRaw($autoArchiveExistsSql);
+                            ->orWhereRaw($autoArchiveExistsSql);
                     });
                 } else {
                     $archiveCountQuery->where('is_archived', true);
@@ -784,16 +809,16 @@ class LedgersController extends Controller
             }
 
             if ($defaultDeptId) {
-                $activeCountQuery->where(function($q) use ($defaultDeptId, $request) {
-                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request) {
+                $activeCountQuery->where(function ($q) use ($defaultDeptId, $request) {
+                    $q->whereHas('person', function ($pq) use ($defaultDeptId, $request) {
                         $pq->where('department_id', $defaultDeptId);
                         if (!$request->has('person_id') || empty($request->input('person_id'))) {
                             $pq->doesntHaveExternalTransfers();
                         }
                     })->orWhereNull('person_id');
                 });
-                $archiveCountQuery->where(function($q) use ($defaultDeptId, $request) {
-                    $q->whereHas('person', function($pq) use ($defaultDeptId, $request) {
+                $archiveCountQuery->where(function ($q) use ($defaultDeptId, $request) {
+                    $q->whereHas('person', function ($pq) use ($defaultDeptId, $request) {
                         $pq->where('department_id', $defaultDeptId);
                         if (!$request->has('person_id') || empty($request->input('person_id'))) {
                             $pq->doesntHaveExternalTransfers();
@@ -810,10 +835,10 @@ class LedgersController extends Controller
             }
 
             if (!empty($rankCategoryId)) {
-                $activeCountQuery->whereHas('person.rank', function($q) use ($rankCategoryId) {
+                $activeCountQuery->whereHas('person.rank', function ($q) use ($rankCategoryId) {
                     $q->where('rank_category_id', $rankCategoryId);
                 });
-                $archiveCountQuery->whereHas('person.rank', function($q) use ($rankCategoryId) {
+                $archiveCountQuery->whereHas('person.rank', function ($q) use ($rankCategoryId) {
                     $q->where('rank_category_id', $rankCategoryId);
                 });
             }
@@ -884,18 +909,18 @@ class LedgersController extends Controller
         $type = $field->type;
         switch ($type) {
             case 'number':
-                return $value->value_number !== null ? (float)$value->value_number : ($value->value_string ?: null);
+                return $value->value_number !== null ? (float) $value->value_number : ($value->value_string ?: null);
             case 'date':
                 return $value->value_date ? $value->value_date->format('Y-m-d') : ($value->value_string ?: null);
             case 'datetime':
                 return $value->value_string;
             case 'boolean':
-                return (bool)$value->value_boolean;
+                return (bool) $value->value_boolean;
             case 'select':
                 $val = $value->value_string;
                 if ($field->options && is_array($field->options)) {
                     foreach ($field->options as $option) {
-                        if (is_array($option) && isset($option['value']) && (string)$option['value'] === (string)$val) {
+                        if (is_array($option) && isset($option['value']) && (string) $option['value'] === (string) $val) {
                             return $option['label'] ?? $val;
                         }
                     }
@@ -1028,10 +1053,26 @@ class LedgersController extends Controller
         }
 
         $year = strtr($year, [
-            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
-            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
-            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
-            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+            '٠' => '0',
+            '١' => '1',
+            '٢' => '2',
+            '٣' => '3',
+            '٤' => '4',
+            '٥' => '5',
+            '٦' => '6',
+            '٧' => '7',
+            '٨' => '8',
+            '٩' => '9',
+            '۰' => '0',
+            '۱' => '1',
+            '۲' => '2',
+            '۳' => '3',
+            '۴' => '4',
+            '۵' => '5',
+            '۶' => '6',
+            '۷' => '7',
+            '۸' => '8',
+            '۹' => '9',
         ]);
 
         $year = preg_replace('/[\s\x{200E}\x{200F}]+/u', '', $year);
@@ -1091,9 +1132,11 @@ class LedgersController extends Controller
         // same person + same year is blocked whether the older entry is active or archived.
         $query = LedgerEntry::where('ledger_id', 'secret-reports-ledger')
             ->where('person_id', $personId)
-            ->with(['values' => function ($q) use ($yearField) {
-                $q->where('field_id', $yearField->id);
-            }]);
+            ->with([
+                'values' => function ($q) use ($yearField) {
+                    $q->where('field_id', $yearField->id);
+                }
+            ]);
 
         if ($excludeEntryId !== null) {
             $query->where('id', '!=', $excludeEntryId);
@@ -1132,7 +1175,9 @@ class LedgersController extends Controller
 
         return match ($ledgerId) {
             'medical-decisions-ledger', 'work-injuries-ledger', 'disease-reporting-ledger' => [
-                'field_key' => $ledgerId === 'disease-reporting-ledger' ? 'returnToWorkDate' : 'returnDate',
+                'field_keys' => $ledgerId === 'medical-decisions-ledger' 
+                    ? ['returnDate', 'renewalDate'] 
+                    : ($ledgerId === 'disease-reporting-ledger' ? ['returnToWorkDate'] : ['returnDate']),
                 'comparison' => 'lte',
             ],
             'annual-leave-ledger', 'sick-leave-ledger', 'emergency-leave-ledger' => [
@@ -1168,14 +1213,20 @@ class LedgersController extends Controller
         ], true);
     }
 
-    private function getDateDrivenArchiveField(LedgerDefinition $ledger): ?LedgerField
+    private function getDateDrivenArchiveFields(LedgerDefinition $ledger): \Illuminate\Support\Collection
     {
         $config = $this->getDateDrivenArchiveConfig($ledger);
         if (!$config) {
-            return null;
+            return collect();
         }
 
-        return $ledger->fields->firstWhere('key', $config['field_key']);
+        $keys = $config['field_keys'] ?? [$config['field_key']];
+        return $ledger->fields->whereIn('key', $keys);
+    }
+
+    private function getDateDrivenArchiveField(LedgerDefinition $ledger): ?LedgerField
+    {
+        return $this->getDateDrivenArchiveFields($ledger)->first();
     }
 
     private function getDateDrivenArchiveValue(LedgerDefinition $ledger, LedgerEntry $entry, array $data = []): ?string
@@ -1185,24 +1236,31 @@ class LedgersController extends Controller
             return null;
         }
 
-        if (array_key_exists($config['field_key'], $data)) {
-            return $this->normalizeLedgerDateValue($data[$config['field_key']]);
-        }
-
-        $archiveDateField = $this->getDateDrivenArchiveField($ledger);
-        if (!$archiveDateField) {
+        $fields = $this->getDateDrivenArchiveFields($ledger);
+        if ($fields->isEmpty()) {
             return null;
         }
 
-        $value = $entry->relationLoaded('values')
-            ? $entry->values->firstWhere('field_id', $archiveDateField->id)
-            : LedgerEntryValue::where('entry_id', $entry->id)->where('field_id', $archiveDateField->id)->first();
+        $dates = [];
+        foreach ($fields as $field) {
+            $val = null;
+            if (array_key_exists($field->key, $data)) {
+                $val = $this->normalizeLedgerDateValue($data[$field->key]);
+            } else {
+                $value = $entry->relationLoaded('values')
+                    ? $entry->values->firstWhere('field_id', $field->id)
+                    : LedgerEntryValue::where('entry_id', $entry->id)->where('field_id', $field->id)->first();
 
-        if (!$value) {
-            return null;
+                if ($value) {
+                    $val = $this->normalizeLedgerDateValue($value->value_date ?? $value->value_string);
+                }
+            }
+            if ($val) {
+                $dates[] = $val;
+            }
         }
 
-        return $this->normalizeLedgerDateValue($value->value_date ?? $value->value_string);
+        return !empty($dates) ? min($dates) : null;
     }
 
     private function shouldAutoArchiveByDate(LedgerDefinition|string $ledger, ?string $archiveDate, ?string $today = null): bool
@@ -1223,10 +1281,19 @@ class LedgersController extends Controller
             : $archiveDate <= $today;
     }
 
-    private function getDateDrivenArchiveExistsSql(LedgerDefinition|string $ledger, ?LedgerField $archiveDateField, string $today): ?string
+    private function getDateDrivenArchiveExistsSql(LedgerDefinition|string $ledger, string $today): ?string
     {
         $config = $this->getDateDrivenArchiveConfig($ledger);
-        if (!$config || !$archiveDateField) {
+        if (!$config) {
+            return null;
+        }
+
+        if (is_string($ledger)) {
+            $ledger = LedgerDefinition::with('fields')->findOrFail($ledger);
+        }
+
+        $fields = $this->getDateDrivenArchiveFields($ledger);
+        if ($fields->isEmpty()) {
             return null;
         }
 
@@ -1234,16 +1301,21 @@ class LedgersController extends Controller
         $stringCutoff = $config['comparison'] === 'lt' ? $today : "{$today}T23:59:59";
         $stringOperator = $config['comparison'] === 'lt' ? '<' : '<=';
 
-        return "EXISTS (
-            SELECT 1
-            FROM ledger_entry_values v
-            WHERE v.entry_id = ledger_entries.id
-              AND v.field_id = {$archiveDateField->id}
-              AND (
-                    (v.value_date IS NOT NULL AND v.value_date {$dateOperator} '{$today}')
-                 OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string {$stringOperator} '{$stringCutoff}')
-              )
-        )";
+        $fieldSqls = [];
+        foreach ($fields as $field) {
+            $fieldSqls[] = "EXISTS (
+                SELECT 1
+                FROM ledger_entry_values v
+                WHERE v.entry_id = ledger_entries.id
+                  AND v.field_id = {$field->id}
+                  AND (
+                        (v.value_date IS NOT NULL AND v.value_date {$dateOperator} '{$today}')
+                     OR (v.value_string IS NOT NULL AND v.value_string != '' AND v.value_string {$stringOperator} '{$stringCutoff}')
+                  )
+            )";
+        }
+
+        return "(" . implode(" OR ", $fieldSqls) . ")";
     }
 
     private function syncDateDrivenArchiveState(LedgerDefinition $ledger, LedgerEntry $entry, array $data = []): void
@@ -1281,7 +1353,7 @@ class LedgersController extends Controller
     {
         return LedgerDefinition::query()
             ->pluck('id')
-            ->filter(fn ($ledgerId) => $this->userCanSeeLedgerInArchive((string) $ledgerId))
+            ->filter(fn($ledgerId) => $this->userCanSeeLedgerInArchive((string) $ledgerId))
             ->values()
             ->all();
     }
@@ -1328,15 +1400,30 @@ class LedgersController extends Controller
             // Guess the target date from common "from" fields in data
             $targetDate = null;
             $possibleDateKeys = [
-                'fromDate', 'from_date', 'startDate', 'start_date', 'durationFrom', 'duration_from',
-                'travelDate', 'travel_date', 'absenceDate', 'absence_date',
-                'secondmentStartDate', 'secondment_start_date',
-                'delegationFrom', 'delegation_from',
-                'diseaseReportingDate', 'disease_reporting_date',
-                'hireDate', 'hire_date',
-                'courseStartDate', 'course_start_date',
-                'penaltyDate', 'penalty_date',
-                'decisionDate', 'decision_date',
+                'fromDate',
+                'from_date',
+                'startDate',
+                'start_date',
+                'durationFrom',
+                'duration_from',
+                'travelDate',
+                'travel_date',
+                'absenceDate',
+                'absence_date',
+                'secondmentStartDate',
+                'secondment_start_date',
+                'delegationFrom',
+                'delegation_from',
+                'diseaseReportingDate',
+                'disease_reporting_date',
+                'hireDate',
+                'hire_date',
+                'courseStartDate',
+                'course_start_date',
+                'penaltyDate',
+                'penalty_date',
+                'decisionDate',
+                'decision_date',
                 'date'
             ];
             foreach ($possibleDateKeys as $dKey) {
@@ -1348,8 +1435,9 @@ class LedgersController extends Controller
 
             // Validate personnel work status before creating entry
             if (!empty($data['personId']) && !$this->skipsWorkStatusValidationForLedger($id)) {
-                $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($data['personId'], $targetDate,$id);
-                if ($statusError) return $statusError;
+                $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($data['personId'], $targetDate, $id);
+                if ($statusError)
+                    return $statusError;
             }
 
             if ($id === 'secret-reports-ledger' && !empty($data['personId'])) {
@@ -1373,9 +1461,9 @@ class LedgersController extends Controller
                 if ($travelDateField) {
                     $exists = LedgerEntry::where('ledger_id', $id)
                         ->where('person_id', $data['personId'])
-                        ->whereHas('values', function($q) use ($travelDateField, $dateOnly) {
+                        ->whereHas('values', function ($q) use ($travelDateField, $dateOnly) {
                             $q->where('field_id', $travelDateField->id)
-                              ->where('value_string', 'LIKE', $dateOnly . '%');
+                                ->where('value_string', 'LIKE', $dateOnly . '%');
                         })
                         ->exists();
 
@@ -1423,7 +1511,7 @@ class LedgersController extends Controller
                     // Store value in appropriate column based on field type
                     switch ($field['type']) {
                         case 'number':
-                            $entryValue['value_number'] = $value ? (float)$value : null;
+                            $entryValue['value_number'] = $value ? (float) $value : null;
                             break;
                         case 'date':
                             $entryValue['value_date'] = $value ? $value : null;
@@ -1464,7 +1552,7 @@ class LedgersController extends Controller
 
             $this->syncDateDrivenArchiveState($ledger, $entry, $data);
             $entry->load('person', 'values.field');
-            
+
             // Create reminder if requested
             $this->createReminderFromRequest($request, $entry, $entry->person_id, "قيد جديد: {$ledger->name}", "تنبيه متابعة للقيد رقم {$entry->serial_number} في {$ledger->name}");
 
@@ -1472,12 +1560,12 @@ class LedgersController extends Controller
             $attributes = $entry->attributesToArray();
             $ledgerValues = $entry->getFormattedValues();
             $finalAttributes = array_merge($attributes, $ledgerValues);
-            
+
             activity('ledger')
-               ->performedOn($entry)
-               ->causedBy(auth()->user())
-               ->withProperties(['attributes' => $finalAttributes])
-               ->log('created');
+                ->performedOn($entry)
+                ->causedBy(auth()->user())
+                ->withProperties(['attributes' => $finalAttributes])
+                ->log('created');
 
             event(new LedgerEntryCreated($entry, $ledger, auth()->user()));
 
@@ -1498,15 +1586,15 @@ class LedgersController extends Controller
     {
         try {
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
-            
+
             // Get the entry by ID (entryIndex is the entry ID)
             $entry = LedgerEntry::with('values.field')->findOrFail($entryIndex);
-            
+
             // Capture old state for manual activity log
             $oldAttributes = $entry->attributesToArray();
             $oldValues = $entry->getFormattedValues();
             $oldState = array_merge($oldAttributes, $oldValues);
-            
+
             if ($entry->ledger_id !== $id) {
                 return response()->json([
                     'success' => false,
@@ -1533,15 +1621,30 @@ class LedgersController extends Controller
             // Guess the target date from common "from" fields in data
             $targetDate = null;
             $possibleDateKeys = [
-                'fromDate', 'from_date', 'startDate', 'start_date', 'durationFrom', 'duration_from',
-                'travelDate', 'travel_date', 'absenceDate', 'absence_date',
-                'secondmentStartDate', 'secondment_start_date',
-                'delegationFrom', 'delegation_from',
-                'diseaseReportingDate', 'disease_reporting_date',
-                'hireDate', 'hire_date',
-                'courseStartDate', 'course_start_date',
-                'penaltyDate', 'penalty_date',
-                'decisionDate', 'decision_date',
+                'fromDate',
+                'from_date',
+                'startDate',
+                'start_date',
+                'durationFrom',
+                'duration_from',
+                'travelDate',
+                'travel_date',
+                'absenceDate',
+                'absence_date',
+                'secondmentStartDate',
+                'secondment_start_date',
+                'delegationFrom',
+                'delegation_from',
+                'diseaseReportingDate',
+                'disease_reporting_date',
+                'hireDate',
+                'hire_date',
+                'courseStartDate',
+                'course_start_date',
+                'penaltyDate',
+                'penalty_date',
+                'decisionDate',
+                'decision_date',
                 'date'
             ];
             foreach ($possibleDateKeys as $dKey) {
@@ -1555,10 +1658,11 @@ class LedgersController extends Controller
             // Only validate if we are CHANGING the person linked to this entry.
             // If the same person is kept, their status may be "on mission" due to this very entry,
             // so we must skip the validation to allow editing other fields freely.
-            $isPersonChanging = array_key_exists('personId', $data) && (string)$data['personId'] !== (string)$entry->person_id;
+            $isPersonChanging = array_key_exists('personId', $data) && (string) $data['personId'] !== (string) $entry->person_id;
             if (!empty($personId) && $isPersonChanging && !$this->skipsWorkStatusValidationForLedger($id)) {
                 $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId, $targetDate, $id);
-                if ($statusError) return $statusError;
+                if ($statusError)
+                    return $statusError;
             }
 
             if ($id === 'secret-reports-ledger' && !empty($personId)) {
@@ -1573,7 +1677,7 @@ class LedgersController extends Controller
                     $yearField &&
                     $secretReportYear !== null &&
                     !$isArchiveOnlySecretReportUpdate &&
-                    $this->hasSecretReportDuplicate($yearField, $personId, $secretReportYear, (int)$entry->id)
+                    $this->hasSecretReportDuplicate($yearField, $personId, $secretReportYear, (int) $entry->id)
                 ) {
                     return response()->json([
                         'success' => false,
@@ -1603,10 +1707,10 @@ class LedgersController extends Controller
                         $duplicateExists = LedgerEntry::where('ledger_id', $id)
                             ->where('person_id', $personId)
                             ->where('is_archived', false)
-                            ->where('id', '!=', (int)$entry->id) // Explicitly cast to int and use $entry->id
-                            ->whereHas('values', function($q) use ($travelDateField, $dateOnly) {
+                            ->where('id', '!=', (int) $entry->id) // Explicitly cast to int and use $entry->id
+                            ->whereHas('values', function ($q) use ($travelDateField, $dateOnly) {
                                 $q->where('field_id', $travelDateField->id)
-                                  ->where('value_string', 'LIKE', $dateOnly . '%');
+                                    ->where('value_string', 'LIKE', $dateOnly . '%');
                             })
                             ->exists();
 
@@ -1650,7 +1754,7 @@ class LedgersController extends Controller
                 $updateData['notes'] = $data['notes'];
             }
             if (array_key_exists('is_archived', $data)) {
-                $updateData['is_archived'] = (bool)$data['is_archived'];
+                $updateData['is_archived'] = (bool) $data['is_archived'];
             }
             if (!empty($updateData)) {
                 $entry->update($updateData);
@@ -1700,7 +1804,7 @@ class LedgersController extends Controller
                     // Store value in appropriate column based on field type
                     switch ($field['type']) {
                         case 'number':
-                            $entryValue['value_number'] = $value ? (float)$value : null;
+                            $entryValue['value_number'] = $value ? (float) $value : null;
                             break;
                         case 'date':
                             $entryValue['value_date'] = $value ? $value : null;
@@ -1748,7 +1852,7 @@ class LedgersController extends Controller
             $newAttributes = $entry->attributesToArray();
             $newValues = $entry->getFormattedValues();
             $newState = array_merge($newAttributes, $newValues);
-            
+
             activity('ledger')
                 ->performedOn($entry)
                 ->causedBy(auth()->user())
@@ -1789,9 +1893,9 @@ class LedgersController extends Controller
                 ], 404);
             }
             $entry->load('person');
-            
+
             $personId = $entry->person_id;
-            
+
             // Delete entry and its values (cascade delete handled by migration)
             $entry->delete();
 
@@ -1853,7 +1957,7 @@ class LedgersController extends Controller
         try {
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
             $entryIds = collect($validated['entry_ids'])
-                ->map(fn ($entryId) => (int) $entryId)
+                ->map(fn($entryId) => (int) $entryId)
                 ->unique()
                 ->values();
             $archive = (bool) $validated['archive'];
@@ -1969,7 +2073,7 @@ class LedgersController extends Controller
         try {
             $ledger = LedgerDefinition::findOrFail($id);
             $entryIds = collect($validated['entry_ids'])
-                ->map(fn ($entryId) => (int) $entryId)
+                ->map(fn($entryId) => (int) $entryId)
                 ->unique()
                 ->values();
 
@@ -2060,7 +2164,7 @@ class LedgersController extends Controller
             }
 
             $entryIds = collect($validated['entry_ids'])
-                ->map(fn ($entryId) => (int) $entryId)
+                ->map(fn($entryId) => (int) $entryId)
                 ->unique()
                 ->values();
             $archive = (bool) $validated['archive'];
@@ -2161,22 +2265,24 @@ class LedgersController extends Controller
     {
         try {
             $this->authorizeDashboardLedgerReadAccess((string) $id);
-            $ledger = LedgerDefinition::with(['fields' => function($q) {
-                $q->orderBy('sort_order');
-            }])->findOrFail($id);
+            $ledger = LedgerDefinition::with([
+                'fields' => function ($q) {
+                    $q->orderBy('sort_order');
+                }
+            ])->findOrFail($id);
 
             return response()->json([
                 'success' => true,
                 'ledger_id' => $ledger->id,
                 'ledger_name' => $ledger->name,
-                'fields' => $ledger->fields->map(function($field) {
+                'fields' => $ledger->fields->map(function ($field) {
                     return [
                         'id' => $field->id,
                         'key' => $field->key,
                         'label' => $field->label,
                         'type' => $field->type,
                         'sort_order' => $field->sort_order,
-                        'required' => (bool)$field->required,
+                        'required' => (bool) $field->required,
                         'options' => $field->options,
                     ];
                 }),
@@ -2193,11 +2299,14 @@ class LedgersController extends Controller
     {
         try {
             $this->authorizeDashboardLedgerReadAccess((string) $id);
-            $ledger = LedgerDefinition::with(['fields' => function($q) {
-                $q->orderBy('sort_order');
-            }, 'entries' => function($q) {
-                $q->with('values');
-            }])->findOrFail($id);
+            $ledger = LedgerDefinition::with([
+                'fields' => function ($q) {
+                    $q->orderBy('sort_order');
+                },
+                'entries' => function ($q) {
+                    $q->with('values');
+                }
+            ])->findOrFail($id);
 
             $today = date('Y-m-d');
             $endKeys = ['returnDate', 'endDate', 'toDate', 'durationTo', 'returnToWorkDate', 'delegationTo', 'secondmentEndDate', 'renewalDate', 'liftDate'];
@@ -2206,7 +2315,7 @@ class LedgersController extends Controller
             $emptyCheck = "";
 
             if ($archiveField) {
-                $valCol = match (strtolower((string)$archiveField->type)) {
+                $valCol = match (strtolower((string) $archiveField->type)) {
                     'number', 'currency', 'float', 'integer' => 'value_number',
                     'date' => 'value_date',
                     'boolean' => 'value_boolean',
@@ -2215,7 +2324,7 @@ class LedgersController extends Controller
                 $emptyCheck = ($valCol === 'value_string') ? " AND v.{$valCol} != ''" : "";
             }
 
-            $data = $ledger->entries->map(function($entry) use ($ledger) {
+            $data = $ledger->entries->map(function ($entry) use ($ledger) {
                 $row = [
                     'id' => $entry->id,
                     'serial_number' => $entry->serial_number,
@@ -2240,23 +2349,31 @@ class LedgersController extends Controller
                 $activeCountQuery->where('person_id', $request->person_id);
                 $archiveCountQuery->where('person_id', $request->person_id);
             }
-            
+
             if ($request->has('active_today') && $request->input('active_today') == 'true') {
-                 $activeCountQuery->where('ledger_entries.person_id', '>', 0);
-                 $archiveCountQuery->where('ledger_entries.person_id', '>', 0);
+                $activeCountQuery->where('ledger_entries.person_id', '>', 0);
+                $archiveCountQuery->where('ledger_entries.person_id', '>', 0);
             }
 
             // Status Logic for Counts
             $activeCountQuery->where('is_archived', false);
-            if ($archiveField) {
-                $activeCountQuery->whereRaw("NOT EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$archiveField->id} AND (v.{$valCol} < '{$today}' AND v.{$valCol} IS NOT NULL{$emptyCheck}))");
+            if ($this->usesDateDrivenArchiveLedger($ledger)) {
+                $sql = $this->getDateDrivenArchiveExistsSql($ledger, $today);
+                if ($sql) {
+                    $activeCountQuery->whereRaw("NOT {$sql}");
+                }
             }
 
-            if ($archiveField) {
-                $archiveCountQuery->where(function($q) use ($archiveField, $today, $valCol, $emptyCheck) {
-                    $q->where('is_archived', true)
-                      ->orWhereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$archiveField->id} AND (v.{$valCol} < '{$today}' AND v.{$valCol} IS NOT NULL{$emptyCheck}))");
-                });
+            if ($this->usesDateDrivenArchiveLedger($ledger)) {
+                $sql = $this->getDateDrivenArchiveExistsSql($ledger, $today);
+                if ($sql) {
+                    $archiveCountQuery->where(function ($q) use ($sql) {
+                        $q->where('is_archived', true)
+                            ->orWhereRaw($sql);
+                    });
+                } else {
+                    $archiveCountQuery->where('is_archived', true);
+                }
             } else {
                 $archiveCountQuery->where('is_archived', true);
             }
@@ -2268,11 +2385,11 @@ class LedgersController extends Controller
             $totalFiltered = $data->count();
 
             return response()->json([
-                "draw"            => intval($request->input('draw', 1)),
-                "recordsTotal"    => intval($totalData),
+                "draw" => intval($request->input('draw', 1)),
+                "recordsTotal" => intval($totalData),
                 "recordsFiltered" => intval($totalFiltered),
-                "data"            => $data,
-                "counts"          => [
+                "data" => $data,
+                "counts" => [
                     "active" => $activeCount,
                     "archive" => $archiveCount
                 ]
@@ -2290,23 +2407,26 @@ class LedgersController extends Controller
     {
         try {
             $this->authorizeDashboardLedgerReadAccess((string) $id);
-            $ledger = LedgerDefinition::with(['fields' => function($q) {
-                $q->orderBy('sort_order');
-            }, 'entries' => function($q) {
-                $q->with('values');
-            }])->findOrFail($id);
+            $ledger = LedgerDefinition::with([
+                'fields' => function ($q) {
+                    $q->orderBy('sort_order');
+                },
+                'entries' => function ($q) {
+                    $q->with('values');
+                }
+            ])->findOrFail($id);
 
-            $fields = $ledger->fields->map(function($field) {
+            $fields = $ledger->fields->map(function ($field) {
                 return [
                     'key' => $field->key,
                     'label' => $field->label,
                     'type' => $field->type,
                     'sort_order' => $field->sort_order,
-                    'required' => (bool)$field->required,
+                    'required' => (bool) $field->required,
                 ];
             });
 
-            $entries = $ledger->entries->map(function($entry) use ($ledger) {
+            $entries = $ledger->entries->map(function ($entry) use ($ledger) {
                 $row = [
                     'serial_number' => $entry->serial_number,
                     'notes' => $entry->notes,
@@ -2333,7 +2453,7 @@ class LedgersController extends Controller
 
             $fileName = "ledger_{$ledger->id}_export_" . now()->format('Y-m-d_H-i') . ".json";
 
-            return response()->streamDownload(function() use ($exportData) {
+            return response()->streamDownload(function () use ($exportData) {
                 echo json_encode($exportData, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
             }, $fileName, [
                 'Content-Type' => 'application/json',
@@ -2349,24 +2469,27 @@ class LedgersController extends Controller
     public function exportAllLedgers()
     {
         try {
-            $ledgers = LedgerDefinition::with(['fields' => function($q) {
-                $q->orderBy('sort_order');
-            }, 'entries' => function($q) {
-                $q->with('values');
-            }])->get();
+            $ledgers = LedgerDefinition::with([
+                'fields' => function ($q) {
+                    $q->orderBy('sort_order');
+                },
+                'entries' => function ($q) {
+                    $q->with('values');
+                }
+            ])->get();
 
-            $exportData = $ledgers->map(function($ledger) {
-                $fields = $ledger->fields->map(function($field) {
+            $exportData = $ledgers->map(function ($ledger) {
+                $fields = $ledger->fields->map(function ($field) {
                     return [
                         'key' => $field->key,
                         'label' => $field->label,
                         'type' => $field->type,
                         'sort_order' => $field->sort_order,
-                        'required' => (bool)$field->required,
+                        'required' => (bool) $field->required,
                     ];
                 });
 
-                $entries = $ledger->entries->map(function($entry) use ($ledger) {
+                $entries = $ledger->entries->map(function ($entry) use ($ledger) {
                     $row = [
                         'serial_number' => $entry->serial_number,
                         'notes' => $entry->notes,
@@ -2394,7 +2517,7 @@ class LedgersController extends Controller
 
             $fileName = "all_ledgers_export_" . now()->format('Y-m-d_H-i') . ".json";
 
-            return response()->streamDownload(function() use ($exportData) {
+            return response()->streamDownload(function () use ($exportData) {
                 echo json_encode(['ledgers' => $exportData], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
             }, $fileName, [
                 'Content-Type' => 'application/json',
@@ -2410,9 +2533,11 @@ class LedgersController extends Controller
     {
         try {
             $this->authorizeDashboardLedgerReadAccess((string) $id);
-            $ledger = LedgerDefinition::with(['fields' => function($q) {
-                $q->orderBy('sort_order');
-            }])->findOrFail($id);
+            $ledger = LedgerDefinition::with([
+                'fields' => function ($q) {
+                    $q->orderBy('sort_order');
+                }
+            ])->findOrFail($id);
 
             return response()->json([
                 'success' => true,
@@ -2429,9 +2554,11 @@ class LedgersController extends Controller
     {
         try {
             $this->authorizeDashboardLedgerReadAccess((string) $id);
-            $ledger = LedgerDefinition::with(['fields' => function($q) {
-                $q->orderBy('sort_order');
-            }])->findOrFail($id);
+            $ledger = LedgerDefinition::with([
+                'fields' => function ($q) {
+                    $q->orderBy('sort_order');
+                }
+            ])->findOrFail($id);
 
             return response()->json([
                 'success' => true,
@@ -2444,7 +2571,7 @@ class LedgersController extends Controller
             ], 404);
         }
     }
-    
+
     public function alimonyReport()
     {
         $this->authorizeDashboardFixedRouteAccess(
@@ -2452,9 +2579,11 @@ class LedgersController extends Controller
             DashboardTestPermissions::permission('deviants-secret-monitoring', 'alimony-ledger'),
         );
 
-        $ledger = LedgerDefinition::with(['fields' => function($q) {
-            $q->orderBy('sort_order');
-        }])->findOrFail('alimony-ledger');
+        $ledger = LedgerDefinition::with([
+            'fields' => function ($q) {
+                $q->orderBy('sort_order');
+            }
+        ])->findOrFail('alimony-ledger');
 
         return Inertia::render('dashboard/ledgers/AlimonyReport', [
             'ledger' => $ledger,
@@ -2469,9 +2598,11 @@ class LedgersController extends Controller
                 DashboardTestPermissions::permission('deviants-secret-monitoring', 'alimony-ledger'),
             );
 
-            $ledger = LedgerDefinition::with(['fields' => function($q) {
-                $q->orderBy('sort_order');
-            }])->findOrFail('alimony-ledger');
+            $ledger = LedgerDefinition::with([
+                'fields' => function ($q) {
+                    $q->orderBy('sort_order');
+                }
+            ])->findOrFail('alimony-ledger');
 
             // Get all persons who have entries in alimony-ledger
             $defaultDept = Department::where('default', true)->first();
@@ -2479,9 +2610,9 @@ class LedgersController extends Controller
 
             $personIdsQuery = LedgerEntry::where('ledger_id', 'alimony-ledger')
                 ->whereNotNull('person_id');
-            
+
             if ($defaultDeptId) {
-                $personIdsQuery->whereHas('person', function($q) use ($defaultDeptId) {
+                $personIdsQuery->whereHas('person', function ($q) use ($defaultDeptId) {
                     $q->where('department_id', $defaultDeptId);
                 });
             }
@@ -2509,7 +2640,7 @@ class LedgersController extends Controller
                         foreach ($ledger->fields as $field) {
                             $value = $entry->values->firstWhere('field_id', $field->id);
                             $val = $value ? $this->getFieldValue($value, $field) : null;
-                            
+
                             // Don't overwrite basic info if already set and the value is null
                             if ($val !== null || !isset($data[$field->key])) {
                                 $data[$field->key] = $val;
@@ -2545,9 +2676,11 @@ class LedgersController extends Controller
             DashboardTestPermissions::permission('sick', 'disease-reporting-ledger'),
         );
 
-        $ledger = LedgerDefinition::with(['fields' => function($q) {
-            $q->orderBy('sort_order');
-        }])->findOrFail('disease-reporting-ledger');
+        $ledger = LedgerDefinition::with([
+            'fields' => function ($q) {
+                $q->orderBy('sort_order');
+            }
+        ])->findOrFail('disease-reporting-ledger');
 
         return Inertia::render('dashboard/ledgers/DiseaseReportingReport', [
             'ledger' => $ledger,
@@ -2562,9 +2695,11 @@ class LedgersController extends Controller
                 DashboardTestPermissions::permission('sick', 'disease-reporting-ledger'),
             );
 
-            $ledger = LedgerDefinition::with(['fields' => function($q) {
-                $q->orderBy('sort_order');
-            }])->findOrFail('disease-reporting-ledger');
+            $ledger = LedgerDefinition::with([
+                'fields' => function ($q) {
+                    $q->orderBy('sort_order');
+                }
+            ])->findOrFail('disease-reporting-ledger');
 
             $status = $request->input('status', 'active');
             $today = date('Y-m-d');
@@ -2576,7 +2711,7 @@ class LedgersController extends Controller
 
             $personIdsQuery = LedgerEntry::where('ledger_id', 'disease-reporting-ledger')
                 ->whereNotNull('person_id')
-                ->whereHas('person', function($q) use ($defaultDeptId) {
+                ->whereHas('person', function ($q) use ($defaultDeptId) {
                     $q->doesntHaveExternalTransfers();
 
                     if ($defaultDeptId) {
@@ -2602,7 +2737,8 @@ class LedgersController extends Controller
                         ->get();
 
                     $latestEntry = $allEntries->first();
-                    if (!$latestEntry) return null;
+                    if (!$latestEntry)
+                        return null;
 
                     // Determine if latest entry is archived
                     $isArchived = $latestEntry->is_archived;
@@ -2613,11 +2749,16 @@ class LedgersController extends Controller
                         }
                     }
 
-                    if ($isArchived) $archiveCount++; else $activeCount++;
+                    if ($isArchived)
+                        $archiveCount++;
+                    else
+                        $activeCount++;
 
                     // Filter based on status for the returned list
-                    if ($status === 'active' && $isArchived) return null;
-                    if ($status === 'archive' && !$isArchived) return null;
+                    if ($status === 'active' && $isArchived)
+                        return null;
+                    if ($status === 'archive' && !$isArchived)
+                        return null;
 
                     // Format entries for history
                     $formattedEntries = $allEntries->map(function ($entry) use ($ledger) {
@@ -2674,10 +2815,12 @@ class LedgersController extends Controller
             DashboardTestPermissions::permission('sick', 'medical-active-report'),
         );
 
-        $ledger = LedgerDefinition::with(['fields' => function($q) {
-            $q->orderBy('sort_order');
-        }])->findOrFail('medical-decisions-ledger');
- 
+        $ledger = LedgerDefinition::with([
+            'fields' => function ($q) {
+                $q->orderBy('sort_order');
+            }
+        ])->findOrFail('medical-decisions-ledger');
+
         return Inertia::render('dashboard/ledgers/MedicalActiveReport', [
             'ledger' => $ledger,
         ]);
@@ -2691,9 +2834,11 @@ class LedgersController extends Controller
                 DashboardTestPermissions::permission('sick', 'medical-active-report'),
             );
 
-            $ledger = LedgerDefinition::with(['fields' => function($q) {
-                $q->orderBy('sort_order');
-            }])->findOrFail('medical-decisions-ledger');
+            $ledger = LedgerDefinition::with([
+                'fields' => function ($q) {
+                    $q->orderBy('sort_order');
+                }
+            ])->findOrFail('medical-decisions-ledger');
 
             $status = $request->input('status', 'active');
             $search = $request->input('search');
@@ -2703,7 +2848,7 @@ class LedgersController extends Controller
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
             $personnelQuery = Personnel::query()
-                ->whereHas('ledgerEntries', function($q) {
+                ->whereHas('ledgerEntries', function ($q) {
                     $q->where('ledger_id', 'medical-decisions-ledger');
                 })
                 ->with(['rank', 'subDepartment']);
@@ -2713,9 +2858,13 @@ class LedgersController extends Controller
             }
 
             if ($search) {
-                $personnelQuery->where(function($q) use ($search) {
+                $personnelQuery->where(function ($q) use ($search) {
                     $q->where('name', 'LIKE', "%{$search}%")
-                      ->orWhere('police_number', 'LIKE', "%{$search}%");
+                        ->orWhere('police_number', 'LIKE', "%{$search}%")
+                        ->orWhereHas('ledgerEntries', function ($sq) use ($search) {
+                            $sq->where('ledger_id', 'medical-decisions-ledger')
+                                ->where('notes', 'LIKE', "%{$search}%");
+                        });
                 });
             }
 
@@ -2741,7 +2890,8 @@ class LedgersController extends Controller
             $processedPersonnel = $personnelList->map(function ($person) use ($ledger, $status, $today, $allEntriesByPerson, &$activeCountTotal, &$archiveCountTotal) {
                 $allEntries = $allEntriesByPerson->get($person->id) ?: collect();
                 $latestEntry = $allEntries->first();
-                if (!$latestEntry) return null;
+                if (!$latestEntry)
+                    return null;
 
                 // Format ALL entries for history
                 $formattedEntries = $allEntries->map(function ($entry) use ($ledger, $today) {
@@ -2758,48 +2908,29 @@ class LedgersController extends Controller
                         $data[$field->key] = $value ? $this->getFieldValue($value, $field) : null;
                     }
 
-                    // Fallbacks for legacy
-                    if (empty($data['lastDecisionDate']) && !empty($data['announcementDate'])) {
-                        $data['lastDecisionDate'] = $data['announcementDate'];
-                    }
-                    if (empty($data['decisionDuration'])) {
-                        $data['decisionDuration'] = 6;
-                    }
-                    if (empty($data['renewalDate']) && !empty($data['lastDecisionDate']) && !empty($data['decisionDuration'])) {
-                        try {
-                            $startDate = new \DateTime($data['lastDecisionDate']);
-                            $duration = (int)$data['decisionDuration'];
-                            $startDate->modify("+{$duration} months");
-                            $data['renewalDate'] = $startDate->format('Y-m-d');
-                        } catch (\Exception $e) {}
-                    }
-                    
+                    // Unified Archiving Logic
+                    $isArchived = $entry->is_archived || $this->shouldAutoArchiveByDate($ledger, $this->getDateDrivenArchiveValue($ledger, $entry), $today);
+                    $data['is_archived_actual'] = $isArchived;
+
                     return $data;
                 });
 
-                // Determine if latest entry is archived
                 $latestEntryData = $formattedEntries->first();
-                $isArchived = (bool) $latestEntry->is_archived;
-                $returnDate = $this->normalizeLedgerDateValue($latestEntryData['returnDate'] ?? null);
+                if (!$latestEntryData)
+                    return null;
 
-                if (!$isArchived && $this->shouldAutoArchiveByDate($ledger, $returnDate, $today)) {
-                    $isArchived = true;
-                }
+                $isArchived = $latestEntryData['is_archived_actual'];
 
-                if (!$isArchived && !empty($latestEntryData['renewalDate'])) {
-                    try {
-                        $rDate = new \DateTime($latestEntryData['renewalDate']);
-                        if ($rDate->format('Y-m-d') < $today) {
-                            $isArchived = true;
-                        }
-                    } catch(\Exception $e) {}
-                }
-
-                if ($isArchived) $archiveCountTotal++; else $activeCountTotal++;
+                if ($isArchived)
+                    $archiveCountTotal++;
+                else
+                    $activeCountTotal++;
 
                 // Filter based on status for the returned list
-                if ($status === 'active' && $isArchived) return null;
-                if ($status === 'archive' && !$isArchived) return null;
+                if ($status === 'active' && $isArchived)
+                    return null;
+                if ($status === 'archive' && !$isArchived)
+                    return null;
 
                 return array_merge($latestEntryData, [
                     'person_id_real' => $person->id,
@@ -2836,9 +2967,11 @@ class LedgersController extends Controller
             DashboardTestPermissions::permission('specialized', 'incentive-bonuses-ledger'),
         );
 
-        $ledger = LedgerDefinition::with(['fields' => function($q) {
-            $q->orderBy('sort_order');
-        }])->findOrFail('incentive-bonuses-ledger');
+        $ledger = LedgerDefinition::with([
+            'fields' => function ($q) {
+                $q->orderBy('sort_order');
+            }
+        ])->findOrFail('incentive-bonuses-ledger');
 
         return Inertia::render('dashboard/ledgers/IncentiveBonusesReport', [
             'ledger' => $ledger,
@@ -2854,9 +2987,10 @@ class LedgersController extends Controller
             );
 
             $ledger = LedgerDefinition::where('id', 'incentive-bonuses-ledger')
-                ->with(['fields' => function($q) { $q->orderBy('sort_order'); }])
+                ->with(['fields' => function ($q) {
+                    $q->orderBy('sort_order'); }])
                 ->firstOrFail();
-            
+
             $bonusDateField = $ledger->fields->where('key', 'bonusGrantDate')->first();
 
             // Fetch all personnel with their collective incentive bonuses
@@ -2888,10 +3022,11 @@ class LedgersController extends Controller
 
             $data = $personnel->map(function ($person) use ($entriesByPerson, $bonusDateFieldId) {
                 $entries = $entriesByPerson->get($person->id) ?: collect();
-                
+
                 // Sort by date then format to years
-                $years = $entries->map(function($entry) use ($bonusDateFieldId) {
-                    if (!$bonusDateFieldId) return null;
+                $years = $entries->map(function ($entry) use ($bonusDateFieldId) {
+                    if (!$bonusDateFieldId)
+                        return null;
                     $val = $entry->values->where('field_id', $bonusDateFieldId)->first();
                     if ($val && ($val->value_date || $val->value_text)) {
                         $dateStr = $val->value_date ?: $val->value_text;
@@ -2967,7 +3102,8 @@ class LedgersController extends Controller
             }
 
             // --- Pre-fetch all relevant ledger field IDs once for performance ---
-            $f = function($l, $k) { return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
+            $f = function ($l, $k) {
+                return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
 
             $fieldIds = [
                 'absF' => $f('absent-personnel-ledger', 'absenceDate'),
@@ -2982,14 +3118,22 @@ class LedgersController extends Controller
                 'extDegT' => $f('external-delegation-ledger', 'delegationTo'),
                 'forMinF' => $f('foreign-ministry-secondment-ledger', 'secondmentStartDate'),
                 'forMinT' => $f('foreign-ministry-secondment-ledger', 'secondmentEndDate'),
-                'annF' => $f('annual-leave-ledger', 'fromDate'), 'annT' => $f('annual-leave-ledger', 'toDate'),
-                'emgF' => $f('emergency-leave-ledger', 'fromDate'), 'emgT' => $f('emergency-leave-ledger', 'toDate'),
-                'sckF' => $f('sick-leave-ledger', 'fromDate'), 'sckT' => $f('sick-leave-ledger', 'toDate'),
-                'spcF' => $f('special-leave-ledger', 'durationFrom'), 'spcT' => $f('special-leave-ledger', 'durationTo'),
-                'intMisF' => $f('internal-mission-ledger', 'travelDate'), 'intMisT' => $f('internal-mission-ledger', 'returnDate'),
-                'extMisF' => $f('external-mission-ledger', 'travelDate'), 'extMisT' => $f('external-mission-ledger', 'returnDate'),
-                'pkMisF' => $f('peacekeeping-mission-ledger', 'travelDate'), 'pkMisT' => $f('peacekeeping-mission-ledger', 'returnDate'),
-                'disF' => $f('disease-reporting-ledger', 'diseaseReportingDate'), 'disT' => $f('disease-reporting-ledger', 'returnToWorkDate'),
+                'annF' => $f('annual-leave-ledger', 'fromDate'),
+                'annT' => $f('annual-leave-ledger', 'toDate'),
+                'emgF' => $f('emergency-leave-ledger', 'fromDate'),
+                'emgT' => $f('emergency-leave-ledger', 'toDate'),
+                'sckF' => $f('sick-leave-ledger', 'fromDate'),
+                'sckT' => $f('sick-leave-ledger', 'toDate'),
+                'spcF' => $f('special-leave-ledger', 'durationFrom'),
+                'spcT' => $f('special-leave-ledger', 'durationTo'),
+                'intMisF' => $f('internal-mission-ledger', 'travelDate'),
+                'intMisT' => $f('internal-mission-ledger', 'returnDate'),
+                'extMisF' => $f('external-mission-ledger', 'travelDate'),
+                'extMisT' => $f('external-mission-ledger', 'returnDate'),
+                'pkMisF' => $f('peacekeeping-mission-ledger', 'travelDate'),
+                'pkMisT' => $f('peacekeeping-mission-ledger', 'returnDate'),
+                'disF' => $f('disease-reporting-ledger', 'diseaseReportingDate'),
+                'disT' => $f('disease-reporting-ledger', 'returnToWorkDate'),
                 'extTrF' => $f('external-departments-transfers-ledger', 'transferDate'),
             ];
 
@@ -2998,18 +3142,18 @@ class LedgersController extends Controller
             // Get personnel
             $query = Personnel::with(['rank', 'subDepartment'])
                 ->where('department_id', $defaultDept->id)
-                ->whereNotExists(function($q) use ($fieldIds, $monthStart) {
+                ->whereNotExists(function ($q) use ($fieldIds, $monthStart) {
                     $q->select(DB::raw(1))
-                      ->from('ledger_entries as le_tr')
-                      ->join('ledger_entry_values as lev_tr', 'le_tr.id', '=', 'lev_tr.entry_id')
-                      ->whereColumn('le_tr.person_id', 'personnel.id')
-                      ->where('le_tr.ledger_id', 'external-departments-transfers-ledger')
-                      ->where('lev_tr.field_id', $fieldIds['extTrF'])
-                      ->where('lev_tr.value_date', '<', $monthStart);
+                        ->from('ledger_entries as le_tr')
+                        ->join('ledger_entry_values as lev_tr', 'le_tr.id', '=', 'lev_tr.entry_id')
+                        ->whereColumn('le_tr.person_id', 'personnel.id')
+                        ->where('le_tr.ledger_id', 'external-departments-transfers-ledger')
+                        ->where('lev_tr.field_id', $fieldIds['extTrF'])
+                        ->where('lev_tr.value_date', '<', $monthStart);
                 });
 
             if ($subDeptId) {
-                $query->whereIn('sub_department_id', SubDepartment::getRecursiveIds((int)$subDeptId));
+                $query->whereIn('sub_department_id', SubDepartment::getRecursiveIds((int) $subDeptId));
             }
 
             $personnel = $query->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
@@ -3031,11 +3175,20 @@ class LedgersController extends Controller
             // i.e. entries where: from_date <= monthEnd AND (to_date >= monthStart OR to_date IS NULL)
             // Fetch entries for relevant ledgers
             $relevantLedgers = [
-                'absent-personnel-ledger', 'suspended-personnel-ledger',
-                'internal-delegation-ledger', 'external-delegation-ledger', 'foreign-ministry-secondment-ledger',
-                'annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger',
-                'internal-mission-ledger', 'external-mission-ledger', 'peacekeeping-mission-ledger',
-                'disease-reporting-ledger', 'external-departments-transfers-ledger',
+                'absent-personnel-ledger',
+                'suspended-personnel-ledger',
+                'internal-delegation-ledger',
+                'external-delegation-ledger',
+                'foreign-ministry-secondment-ledger',
+                'annual-leave-ledger',
+                'emergency-leave-ledger',
+                'sick-leave-ledger',
+                'special-leave-ledger',
+                'internal-mission-ledger',
+                'external-mission-ledger',
+                'peacekeeping-mission-ledger',
+                'disease-reporting-ledger',
+                'external-departments-transfers-ledger',
             ];
 
             // Get all entries matching these personnel in these ledgers
@@ -3077,21 +3230,23 @@ class LedgersController extends Controller
                 ->whereIn('team_personnel.personnel_id', $personnelIds)
                 ->where(function ($q) use ($monthEnd) {
                     $q->whereNull('teams.start_date')
-                      ->orWhere('teams.start_date', '<=', $monthEnd);
+                        ->orWhere('teams.start_date', '<=', $monthEnd);
                 })
                 ->where(function ($q) use ($monthStart) {
                     $q->whereNull('teams.end_date')
-                      ->orWhere('teams.end_date', '>=', $monthStart);
+                        ->orWhere('teams.end_date', '>=', $monthStart);
                 })
                 ->select('team_personnel.personnel_id', 'teams.start_date', 'teams.end_date')
                 ->get()
                 ->groupBy('personnel_id');
 
             // Status check functions
-            $checkDateRange = function($personEntries, $ledgerId, $fromFieldId, $toFieldId, $date) {
-                if (!$personEntries || !$fromFieldId || !$toFieldId) return false;
+            $checkDateRange = function ($personEntries, $ledgerId, $fromFieldId, $toFieldId, $date) {
+                if (!$personEntries || !$fromFieldId || !$toFieldId)
+                    return false;
                 foreach ($personEntries as $entry) {
-                    if ($entry->ledger_id !== $ledgerId) continue;
+                    if ($entry->ledger_id !== $ledgerId)
+                        continue;
                     $fromVal = $entry->values->where('field_id', $fromFieldId)->first();
                     $toVal = $entry->values->where('field_id', $toFieldId)->first();
                     $from = $fromVal ? ($fromVal->value_date ? $fromVal->value_date->format('Y-m-d') : $fromVal->value_string) : null;
@@ -3105,10 +3260,7 @@ class LedgersController extends Controller
 
             $today = \Carbon\Carbon::now()->format('Y-m-d');
 
-            $data = $personnel->map(function ($person) use (
-                $entries, $rests, $absences, $hospitals, $teamAssignments, $fieldIds, $checkDateRange,
-                $daysInMonth, $startDate, $today, $monthStart
-            ) {
+            $data = $personnel->map(function ($person) use ($entries, $rests, $absences, $hospitals, $teamAssignments, $fieldIds, $checkDateRange, $daysInMonth, $startDate, $today, $monthStart) {
                 $personEntries = $entries->get($person->id) ?: collect();
 
                 // Check for external transfer date
@@ -3161,8 +3313,10 @@ class LedgersController extends Controller
                         // where returnToWorkDate is null or hasn't passed yet
                         $isSuspended = false;
                         foreach ($personEntries as $entry) {
-                            if ($entry->ledger_id !== 'suspended-personnel-ledger') continue;
-                            if ($entry->is_archived) continue;
+                            if ($entry->ledger_id !== 'suspended-personnel-ledger')
+                                continue;
+                            if ($entry->is_archived)
+                                continue;
                             $retVal = $entry->values->where('field_id', $fieldIds['susT'])->first();
                             $returnDate = $retVal && $retVal->value_date ? $retVal->value_date->format('Y-m-d') : null;
                             // Also check extension period
@@ -3179,7 +3333,8 @@ class LedgersController extends Controller
                                 break;
                             }
                         }
-                        if ($isSuspended) $status = 'إيقاف';
+                        if ($isSuspended)
+                            $status = 'إيقاف';
                     }
 
                     if ($status === 'حاضر' || $status === '') { // Only continue checks if not already determined as higher priority
@@ -3198,18 +3353,24 @@ class LedgersController extends Controller
                             $status = 'مستشفى';
                         } elseif ($checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date)) {
                             $status = 'اجازه مرضي';
-                        } elseif ($checkDateRange($personEntries, 'internal-delegation-ledger', $fieldIds['intDegF'], $fieldIds['intDegT'], $date)
+                        } elseif (
+                            $checkDateRange($personEntries, 'internal-delegation-ledger', $fieldIds['intDegF'], $fieldIds['intDegT'], $date)
                             || $checkDateRange($personEntries, 'external-delegation-ledger', $fieldIds['extDegF'], $fieldIds['extDegT'], $date)
-                            || $checkDateRange($personEntries, 'foreign-ministry-secondment-ledger', $fieldIds['forMinF'], $fieldIds['forMinT'], $date)) {
+                            || $checkDateRange($personEntries, 'foreign-ministry-secondment-ledger', $fieldIds['forMinF'], $fieldIds['forMinT'], $date)
+                        ) {
                             $status = 'ندب';
-                        } elseif ($checkDateRange($personEntries, 'annual-leave-ledger', $fieldIds['annF'], $fieldIds['annT'], $date)
+                        } elseif (
+                            $checkDateRange($personEntries, 'annual-leave-ledger', $fieldIds['annF'], $fieldIds['annT'], $date)
                             || $checkDateRange($personEntries, 'emergency-leave-ledger', $fieldIds['emgF'], $fieldIds['emgT'], $date)
                             || $checkDateRange($personEntries, 'sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], $date)
-                            || $checkDateRange($personEntries, 'special-leave-ledger', $fieldIds['spcF'], $fieldIds['spcT'], $date)) {
+                            || $checkDateRange($personEntries, 'special-leave-ledger', $fieldIds['spcF'], $fieldIds['spcT'], $date)
+                        ) {
                             $status = 'ج';
-                        } elseif ($checkDateRange($personEntries, 'internal-mission-ledger', $fieldIds['intMisF'], $fieldIds['intMisT'], $date)
+                        } elseif (
+                            $checkDateRange($personEntries, 'internal-mission-ledger', $fieldIds['intMisF'], $fieldIds['intMisT'], $date)
                             || $checkDateRange($personEntries, 'external-mission-ledger', $fieldIds['extMisF'], $fieldIds['extMisT'], $date)
-                            || $checkDateRange($personEntries, 'peacekeeping-mission-ledger', $fieldIds['pkMisF'], $fieldIds['pkMisT'], $date)) {
+                            || $checkDateRange($personEntries, 'peacekeeping-mission-ledger', $fieldIds['pkMisF'], $fieldIds['pkMisT'], $date)
+                        ) {
                             $status = 'م';
                         }
                     }
@@ -3238,7 +3399,7 @@ class LedgersController extends Controller
                         }
                     }
 
-                    $days[(string)$d] = $status;
+                    $days[(string) $d] = $status;
                 }
 
                 return [
@@ -3271,25 +3432,41 @@ class LedgersController extends Controller
 
             $date = $request->input('date', date('Y-m-d'));
             $defaultDept = Department::where('default', true)->first();
-            if (!$defaultDept) return response()->json(['success' => false, 'message' => 'no default department']);
+            if (!$defaultDept)
+                return response()->json(['success' => false, 'message' => 'no default department']);
 
             // Map field IDs
-            $f = function($l, $k) { return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
+            $f = function ($l, $k) {
+                return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
             $fieldIds = [
-                'annF' => $f('annual-leave-ledger', 'fromDate'), 'annT' => $f('annual-leave-ledger', 'toDate'),
-                'emgF' => $f('emergency-leave-ledger', 'fromDate'), 'emgT' => $f('emergency-leave-ledger', 'toDate'),
-                'sckF' => $f('sick-leave-ledger', 'fromDate'), 'sckT' => $f('sick-leave-ledger', 'toDate'),
-                'spcF' => $f('special-leave-ledger', 'durationFrom'), 'spcT' => $f('special-leave-ledger', 'durationTo'),
-                'absF' => $f('absent-personnel-ledger', 'absenceDate'), 'absT' => $f('absent-personnel-ledger', 'returnDate'),
-                'susF' => $f('suspended-personnel-ledger', 'appointmentDate'), 'susT' => $f('suspended-personnel-ledger', 'returnToWorkDate'),
-                'susExtF' => $f('suspended-personnel-ledger', 'suspensionExtensionFrom'), 'susExtT' => $f('suspended-personnel-ledger', 'suspensionExtensionTo'),
-                'disF' => $f('disease-reporting-ledger', 'diseaseReportingDate'), 'disT' => $f('disease-reporting-ledger', 'returnToWorkDate'),
-                'intMisF' => $f('internal-mission-ledger', 'travelDate'), 'intMisT' => $f('internal-mission-ledger', 'returnDate'),
-                'extMisF' => $f('external-mission-ledger', 'travelDate'), 'extMisT' => $f('external-mission-ledger', 'returnDate'),
-                'pkMisF' => $f('peacekeeping-mission-ledger', 'travelDate'), 'pkMisT' => $f('peacekeeping-mission-ledger', 'returnDate'),
-                'intDegF' => $f('internal-delegation-ledger', 'delegationFrom'), 'intDegT' => $f('internal-delegation-ledger', 'delegationTo'),
-                'extDegF' => $f('external-delegation-ledger', 'delegationFrom'), 'extDegT' => $f('external-delegation-ledger', 'delegationTo'),
-                'forMinF' => $f('foreign-ministry-secondment-ledger', 'secondmentStartDate'), 'forMinT' => $f('foreign-ministry-secondment-ledger', 'secondmentEndDate'),
+                'annF' => $f('annual-leave-ledger', 'fromDate'),
+                'annT' => $f('annual-leave-ledger', 'toDate'),
+                'emgF' => $f('emergency-leave-ledger', 'fromDate'),
+                'emgT' => $f('emergency-leave-ledger', 'toDate'),
+                'sckF' => $f('sick-leave-ledger', 'fromDate'),
+                'sckT' => $f('sick-leave-ledger', 'toDate'),
+                'spcF' => $f('special-leave-ledger', 'durationFrom'),
+                'spcT' => $f('special-leave-ledger', 'durationTo'),
+                'absF' => $f('absent-personnel-ledger', 'absenceDate'),
+                'absT' => $f('absent-personnel-ledger', 'returnDate'),
+                'susF' => $f('suspended-personnel-ledger', 'appointmentDate'),
+                'susT' => $f('suspended-personnel-ledger', 'returnToWorkDate'),
+                'susExtF' => $f('suspended-personnel-ledger', 'suspensionExtensionFrom'),
+                'susExtT' => $f('suspended-personnel-ledger', 'suspensionExtensionTo'),
+                'disF' => $f('disease-reporting-ledger', 'diseaseReportingDate'),
+                'disT' => $f('disease-reporting-ledger', 'returnToWorkDate'),
+                'intMisF' => $f('internal-mission-ledger', 'travelDate'),
+                'intMisT' => $f('internal-mission-ledger', 'returnDate'),
+                'extMisF' => $f('external-mission-ledger', 'travelDate'),
+                'extMisT' => $f('external-mission-ledger', 'returnDate'),
+                'pkMisF' => $f('peacekeeping-mission-ledger', 'travelDate'),
+                'pkMisT' => $f('peacekeeping-mission-ledger', 'returnDate'),
+                'intDegF' => $f('internal-delegation-ledger', 'delegationFrom'),
+                'intDegT' => $f('internal-delegation-ledger', 'delegationTo'),
+                'extDegF' => $f('external-delegation-ledger', 'delegationFrom'),
+                'extDegT' => $f('external-delegation-ledger', 'delegationTo'),
+                'forMinF' => $f('foreign-ministry-secondment-ledger', 'secondmentStartDate'),
+                'forMinT' => $f('foreign-ministry-secondment-ledger', 'secondmentEndDate'),
                 'extTrF' => $f('external-departments-transfers-ledger', 'transferDate'),
             ];
 
@@ -3301,24 +3478,33 @@ class LedgersController extends Controller
 
             // 2. Fetch all personnel with basic data
             $personnel = Personnel::where('department_id', $defaultDept->id)
-                ->whereNotExists(function($q) use ($fieldIds, $date) {
+                ->whereNotExists(function ($q) use ($fieldIds, $date) {
                     $q->select(DB::raw(1))
-                      ->from('ledger_entries as le_tr')
-                      ->join('ledger_entry_values as lev_tr', 'le_tr.id', '=', 'lev_tr.entry_id')
-                      ->whereColumn('le_tr.person_id', 'personnel.id')
-                      ->where('le_tr.ledger_id', 'external-departments-transfers-ledger')
-                      ->where('lev_tr.field_id', $fieldIds['extTrF'])
-                      ->where('lev_tr.value_date', '<', $date);
+                        ->from('ledger_entries as le_tr')
+                        ->join('ledger_entry_values as lev_tr', 'le_tr.id', '=', 'lev_tr.entry_id')
+                        ->whereColumn('le_tr.person_id', 'personnel.id')
+                        ->where('le_tr.ledger_id', 'external-departments-transfers-ledger')
+                        ->where('lev_tr.field_id', $fieldIds['extTrF'])
+                        ->where('lev_tr.value_date', '<', $date);
                 })
                 ->get(['id', 'name', 'sub_department_id']);
             $personnelIds = $personnel->pluck('id')->toArray();
 
             // 3. Pre-fetch all necessary data for the date (Ledgers, Rests, Absences, Teams)
             $relevantLedgers = [
-                'annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger',
-                'absent-personnel-ledger', 'suspended-personnel-ledger', 'disease-reporting-ledger',
-                'internal-mission-ledger', 'external-mission-ledger', 'peacekeeping-mission-ledger',
-                'internal-delegation-ledger', 'external-delegation-ledger', 'foreign-ministry-secondment-ledger',
+                'annual-leave-ledger',
+                'emergency-leave-ledger',
+                'sick-leave-ledger',
+                'special-leave-ledger',
+                'absent-personnel-ledger',
+                'suspended-personnel-ledger',
+                'disease-reporting-ledger',
+                'internal-mission-ledger',
+                'external-mission-ledger',
+                'peacekeeping-mission-ledger',
+                'internal-delegation-ledger',
+                'external-delegation-ledger',
+                'foreign-ministry-secondment-ledger',
                 'external-departments-transfers-ledger'
             ];
 
@@ -3332,7 +3518,7 @@ class LedgersController extends Controller
 
             $rests = DB::table('rests')
                 ->where('from_date', '<=', $date)
-                ->where(function($q) use ($date) {
+                ->where(function ($q) use ($date) {
                     $q->whereNull('to_date')->orWhere('to_date', '>=', $date);
                 })
                 ->pluck('personnel_id')->toArray();
@@ -3354,7 +3540,7 @@ class LedgersController extends Controller
 
             $hospitalsByDay = DB::table('hospitals')
                 ->where('start_date', '<=', $date)
-                ->where(function($q) use ($date) {
+                ->where(function ($q) use ($date) {
                     $q->whereNull('end_date')->orWhere('end_date', '>', $date);
                 })
                 ->pluck('personnel_id')->toArray();
@@ -3365,12 +3551,26 @@ class LedgersController extends Controller
                 $subId = $person->sub_department_id ?: 0;
                 if (!isset($statsBySubDept[$subId])) {
                     $statsBySubDept[$subId] = [
-                        'force' => 0, 'annual' => 0, 'emergency' => 0, 'sick' => 0, 'rest' => 0,
-                        'absent' => 0, 'suspended' => 0, 'hospital' => 0, 'intMis' => 0, 'extMis' => 0,
-                        'pkMis' => 0, 'intDeg' => 0, 'extDeg' => 0, 'forMin' => 0, 'team' => 0, 'outside' => 0, 'net' => 0
+                        'force' => 0,
+                        'annual' => 0,
+                        'emergency' => 0,
+                        'sick' => 0,
+                        'rest' => 0,
+                        'absent' => 0,
+                        'suspended' => 0,
+                        'hospital' => 0,
+                        'intMis' => 0,
+                        'extMis' => 0,
+                        'pkMis' => 0,
+                        'intDeg' => 0,
+                        'extDeg' => 0,
+                        'forMin' => 0,
+                        'team' => 0,
+                        'outside' => 0,
+                        'net' => 0
                     ];
                 }
-                
+
                 $pEntries = $entries->get($person->id) ?: collect();
 
                 // Check for external transfer date
@@ -3399,18 +3599,22 @@ class LedgersController extends Controller
                     $isOutside = true;
                 }
 
-                $check = function($lid, $fidFrom, $fidTo, $inclusive = false) use ($pEntries, $date) {
-                    if (!$fidFrom || !$fidTo) return false;
+                $check = function ($lid, $fidFrom, $fidTo, $inclusive = false) use ($pEntries, $date) {
+                    if (!$fidFrom || !$fidTo)
+                        return false;
                     foreach ($pEntries as $e) {
-                        if ($e->ledger_id !== $lid) continue;
+                        if ($e->ledger_id !== $lid)
+                            continue;
                         $vF = $e->values->where('field_id', $fidFrom)->first();
                         $vT = $e->values->where('field_id', $fidTo)->first();
                         $f = $vF ? ($vF->value_date ? $vF->value_date->format('Y-m-d') : null) : null;
                         $t = $vT ? ($vT->value_date ? $vT->value_date->format('Y-m-d') : null) : null;
                         if ($inclusive) {
-                            if ($f && $f <= $date && (!$t || $t >= $date)) return true;
+                            if ($f && $f <= $date && (!$t || $t >= $date))
+                                return true;
                         } else {
-                            if ($f && $f <= $date && (!$t || $t > $date)) return true;
+                            if ($f && $f <= $date && (!$t || $t > $date))
+                                return true;
                         }
                     }
                     return false;
@@ -3418,15 +3622,19 @@ class LedgersController extends Controller
 
                 // Priority Check
                 if (in_array($person->id, $teamAssignments)) {
-                    $statsBySubDept[$subId]['team']++; $isOutside = true;
+                    $statsBySubDept[$subId]['team']++;
+                    $isOutside = true;
                 } elseif ($check('absent-personnel-ledger', $fieldIds['absF'], $fieldIds['absT'], true)) {
-                    $statsBySubDept[$subId]['absent']++; $isOutside = true;
+                    $statsBySubDept[$subId]['absent']++;
+                    $isOutside = true;
                 } else {
                     // Check suspension: non-archived entry where returnToWorkDate is null or hasn't passed
                     $isSuspended = false;
                     foreach ($pEntries as $e) {
-                        if ($e->ledger_id !== 'suspended-personnel-ledger') continue;
-                        if ($e->is_archived) continue;
+                        if ($e->ledger_id !== 'suspended-personnel-ledger')
+                            continue;
+                        if ($e->is_archived)
+                            continue;
                         $retVal = $e->values->where('field_id', $fieldIds['susT'])->first();
                         $returnDate = $retVal && $retVal->value_date ? $retVal->value_date->format('Y-m-d') : null;
                         $extF2 = $e->values->where('field_id', $fieldIds['susExtF'])->first();
@@ -3438,42 +3646,61 @@ class LedgersController extends Controller
                         $inExt = $extFrom2 && $extTo2 && $extFrom2 <= $date && $extTo2 >= $date;
 
                         if (($startDateSus2 === null || $startDateSus2 <= $date) && ($inExt || $returnDate === null || $returnDate >= $date)) {
-                            $isSuspended = true; break;
+                            $isSuspended = true;
+                            break;
                         }
                     }
 
                     if ($isSuspended) {
-                        $statsBySubDept[$subId]['suspended']++; $isOutside = true;
+                        $statsBySubDept[$subId]['suspended']++;
+                        $isOutside = true;
                     } elseif ($check('sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], true) || $check('disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], true)) {
-                        $statsBySubDept[$subId]['sick']++; $isOutside = true;
+                        $statsBySubDept[$subId]['sick']++;
+                        $isOutside = true;
                     } elseif (in_array($person->id, $hospitalsByDay)) {
-                        $statsBySubDept[$subId]['hospital']++; $isOutside = true;
+                        $statsBySubDept[$subId]['hospital']++;
+                        $isOutside = true;
                     } elseif ($check('annual-leave-ledger', $fieldIds['annF'], $fieldIds['annT'], true)) {
-                        $statsBySubDept[$subId]['annual']++; $isOutside = true;
+                        $statsBySubDept[$subId]['annual']++;
+                        $isOutside = true;
                     } elseif ($check('emergency-leave-ledger', $fieldIds['emgF'], $fieldIds['emgT'], false)) {
-                        $statsBySubDept[$subId]['emergency']++; $isOutside = true;
+                        $statsBySubDept[$subId]['emergency']++;
+                        $isOutside = true;
                     } elseif ($check('special-leave-ledger', $fieldIds['spcF'], $fieldIds['spcT'], true)) {
-                        $statsBySubDept[$subId]['annual']++; $isOutside = true;
+                        $statsBySubDept[$subId]['annual']++;
+                        $isOutside = true;
                     } elseif ($check('internal-mission-ledger', $fieldIds['intMisF'], $fieldIds['intMisT'], false)) {
-                        $statsBySubDept[$subId]['intMis']++; $isOutside = true;
+                        $statsBySubDept[$subId]['intMis']++;
+                        $isOutside = true;
                     } elseif ($check('external-mission-ledger', $fieldIds['extMisF'], $fieldIds['extMisT'], false)) {
-                        $statsBySubDept[$subId]['extMis']++; $isOutside = true;
+                        $statsBySubDept[$subId]['extMis']++;
+                        $isOutside = true;
                     } elseif ($check('peacekeeping-mission-ledger', $fieldIds['pkMisF'], $fieldIds['pkMisT'], false)) {
-                        $statsBySubDept[$subId]['pkMis']++; $isOutside = true;
+                        $statsBySubDept[$subId]['pkMis']++;
+                        $isOutside = true;
                     } elseif ($check('internal-delegation-ledger', $fieldIds['intDegF'], $fieldIds['intDegT'], true)) {
-                        $statsBySubDept[$subId]['intDeg']++; $isOutside = true;
+                        $statsBySubDept[$subId]['intDeg']++;
+                        $isOutside = true;
                     } elseif ($check('external-delegation-ledger', $fieldIds['extDegF'], $fieldIds['extDegT'], true)) {
-                        $statsBySubDept[$subId]['extDeg']++; $isOutside = true;
+                        $statsBySubDept[$subId]['extDeg']++;
+                        $isOutside = true;
                     } elseif ($check('foreign-ministry-secondment-ledger', $fieldIds['forMinF'], $fieldIds['forMinT'], true)) {
-                        $statsBySubDept[$subId]['forMin']++; $isOutside = true;
+                        $statsBySubDept[$subId]['forMin']++;
+                        $isOutside = true;
                     } elseif (in_array($person->id, $absences)) {
-                        $statsBySubDept[$subId]['absent']++; $isOutside = true;
+                        $statsBySubDept[$subId]['absent']++;
+                        $isOutside = true;
                     } else {
                         // Check Rests
                         $isActiveRest = false;
-                        foreach ($rests as $pId) if ($pId == $person->id) { $isActiveRest = true; break; }
+                        foreach ($rests as $pId)
+                            if ($pId == $person->id) {
+                                $isActiveRest = true;
+                                break;
+                            }
                         if ($isActiveRest) {
-                            $statsBySubDept[$subId]['rest']++; $isOutside = true;
+                            $statsBySubDept[$subId]['rest']++;
+                            $isOutside = true;
                         }
                     }
                 }
@@ -3497,3 +3724,4 @@ class LedgersController extends Controller
         }
     }
 }
+

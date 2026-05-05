@@ -353,20 +353,13 @@ export function MyDatePicker({
             return;
         }
 
-        window.requestAnimationFrame(() => {
-            const menuLists = Array.from(document.querySelectorAll<HTMLElement>(".react-select__menu-list"));
-            const activeMenuList = menuLists.find((menuList) => menuList.querySelector(".react-select__option--is-selected"));
-            const selectedOption = activeMenuList?.querySelector<HTMLElement>(".react-select__option--is-selected");
-
-            if (!activeMenuList || !selectedOption) {
-                return;
-            }
-
-            const targetScrollTop =
-                selectedOption.offsetTop - activeMenuList.clientHeight / 2 + selectedOption.clientHeight / 2;
-
-            activeMenuList.scrollTop = Math.max(targetScrollTop, 0);
-        });
+        // Small delay to ensure the menu is portalled and rendered
+        setTimeout(() => {
+            const selectedOptions = document.querySelectorAll(".react-select__option--is-selected");
+            selectedOptions.forEach(option => {
+                option.scrollIntoView({ block: 'center', behavior: 'auto' });
+            });
+        }, 50);
     }, []);
 
     const renderCalendarNavigator = React.useCallback(
@@ -383,7 +376,7 @@ export function MyDatePicker({
             const lowerYearLimit = (props.minDate ?? new Date(1900, 0, 1)).getFullYear();
             const upperYearLimit = (props.maxDate ?? new Date(2100, 11, 31)).getFullYear();
             const yearOptions: SelectOption[] = Array.from({ length: upperYearLimit - lowerYearLimit + 1 }, (_, index) => {
-                const year = lowerYearLimit + index;
+                const year = upperYearLimit - index;
                 return {
                     value: String(year),
                     label: toArabicNumerals(String(year)),

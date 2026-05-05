@@ -75,16 +75,18 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
       if (field.key === 'workUnit') column.title = 'الجهة';
       if (field.key === 'rank') column.title = 'الدرجة';
       if (field.key === 'lastDecisionDate') column.title = 'تاريخ القرار';
+      if (field.key === 'decision') column.title = 'القرار';
       if (field.key === 'serialNumber') column.title = 'م';
 
       // Render decision fields as clickable icons instead of raw text
-      const decisionFields: Record<string, { color: string; label: string }> = {
-        commissionResult: { color: 'amber', label: 'نتيجة القومسيون' },
-        medicalCommitteeDecision66: { color: 'purple', label: 'قرار م51/66' },
-        decision259: { color: 'blue', label: 'قرار 259' },
-        lightWorkDecision: { color: 'green', label: 'عمل خفيف' },
-        mentalPatientsDecision: { color: 'rose', label: 'نفسيين' },
-      };
+        const decisionFields: Record<string, { color: string; label: string }> = {
+          commissionResult: { color: 'amber', label: 'نتيجة القومسيون' },
+          medicalCommitteeDecision66: { color: 'purple', label: 'قرار م51/66' },
+          decision259: { color: 'blue', label: 'قرار 259' },
+          lightWorkDecision: { color: 'green', label: 'عمل خفيف' },
+          mentalPatientsDecision: { color: 'rose', label: 'نفسيين' },
+          decision: { color: 'indigo', label: 'القرار' },
+        };
 
       if (decisionFields[field.key]) {
         const { color, label } = decisionFields[field.key];
