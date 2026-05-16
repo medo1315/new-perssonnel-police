@@ -26,8 +26,18 @@ class PersonnelHelper
      */
     public static function validateWorkStatus($personnelId, $targetDate = null, $ledgerId = null, $ignoreRestId = null)
     {
-        // Exception: External Transfer can be recorded regardless of current status
-        if ($ledgerId === 'external-departments-transfers-ledger' || $ledgerId === 'external_departments_transfers_ledger') {
+        // Exception: External Transfer and Administrative/Penalties ledgers can be recorded regardless of current status
+        $exemptLedgers = [
+            'external-departments-transfers-ledger',
+            'external_departments_transfers_ledger',
+            'penalties-clearance-ledger',
+            'minor-penalties-ledger',
+            'major-penalties-ledger',
+            'disciplinary-cases-register-ledger',
+            'judicial-follow-up-ledger',
+            'memorandum-census-ledger',
+        ];
+        if ($ledgerId && in_array($ledgerId, $exemptLedgers, true)) {
             return null;
         }
 
@@ -83,8 +93,18 @@ class PersonnelHelper
      */
     public static function validateMultipleWorkStatus(array $personnelIds, $targetDate = null, $ledgerId = null, $ignoreRestId = null)
     {
-        // Exception: External Transfer can be recorded regardless of current status
-        if ($ledgerId === 'external-departments-transfers-ledger' || $ledgerId === 'external_departments_transfers_ledger') {
+        // Exception: External Transfer and Administrative/Penalties ledgers can be recorded regardless of current status
+        $exemptLedgers = [
+            'external-departments-transfers-ledger',
+            'external_departments_transfers_ledger',
+            'penalties-clearance-ledger',
+            'minor-penalties-ledger',
+            'major-penalties-ledger',
+            'disciplinary-cases-register-ledger',
+            'judicial-follow-up-ledger',
+            'memorandum-census-ledger',
+        ];
+        if ($ledgerId && in_array($ledgerId, $exemptLedgers, true)) {
             return null;
         }
 

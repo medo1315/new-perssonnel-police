@@ -1850,7 +1850,11 @@ class LedgersController extends Controller
             'judicial-follow-up-ledger',
             'memorandum-census-ledger',
             'external-departments-transfers-ledger',
-            'external_departments_transfers_ledger'
+            'external_departments_transfers_ledger',
+            'penalties-clearance-ledger',
+            'minor-penalties-ledger',
+            'major-penalties-ledger',
+            'disciplinary-cases-register-ledger'
         ], true);
     }
 
