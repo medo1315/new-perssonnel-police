@@ -12,7 +12,9 @@ use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Services\NotificationService;
-
+use App\Events\LedgerEntryCreated;
+use App\Events\LedgerEntryUpdated;
+use App\Events\LedgerEntryDeleted;
 use App\Traits\HasReminders;
 
 class SecretMonitoringController extends Controller
@@ -146,6 +148,7 @@ class SecretMonitoringController extends Controller
         try {
             DB::beginTransaction();
 
+            $ledger = LedgerDefinition::findOrFail($ledgerId);
             $person = Personnel::with(['rank', 'department'])->findOrFail($request->personId);
 
             // Validate personnel work status (must be "في العمل" on the requested start date)
@@ -220,8 +223,8 @@ class SecretMonitoringController extends Controller
 
             DB::commit();
 
-            // Trigger notification
-            $this->notificationService->notifySecretMonitoringAdded($entry->load('person'));
+            // Trigger notification via standard event
+            event(new LedgerEntryCreated($entry, $ledger, auth()->user()));
 
             return response()->json([
                 'success' => true,
@@ -254,6 +257,7 @@ class SecretMonitoringController extends Controller
         try {
             DB::beginTransaction();
 
+            $ledger = LedgerDefinition::findOrFail($ledgerId);
             $entry = LedgerEntry::where('ledger_id', $ledgerId)->findOrFail($id);
 
             // Get Field IDs
@@ -321,6 +325,9 @@ class SecretMonitoringController extends Controller
 
             DB::commit();
 
+            // Trigger notification via standard event
+            event(new LedgerEntryUpdated($entry, $ledger, auth()->user()));
+
             return response()->json([
                 'success' => true,
                 'message' => 'تم تحديث بيانات الملاحظة السرية بنجاح',
@@ -355,6 +362,9 @@ class SecretMonitoringController extends Controller
 
             DB::commit();
 
+            // Trigger notification via standard event
+            event(new LedgerEntryDeleted($entry, LedgerDefinition::find($ledgerId), auth()->user()));
+
             return response()->json([
                 'success' => true,
                 'message' => 'تم حذف الفرد من الملاحظة السرية بنجاح',
@@ -388,13 +398,15 @@ class SecretMonitoringController extends Controller
             ], 404);
         }
 
-        DB::transaction(function () use ($entries) {
+        DB::transaction(function () use ($entries, $ledgerId) {
             foreach ($entries as $entry) {
+                /** @var \App\Models\LedgerEntry $entry */
                 LedgerEntryValue::where('entry_id', $entry->id)->delete();
                 \App\Models\Reminder::where('related_model_type', get_class($entry))
                     ->where('related_model_id', $entry->id)
                     ->delete();
                 $entry->delete();
+                event(new LedgerEntryDeleted($entry, LedgerDefinition::find($ledgerId), auth()->user()));
             }
         });
 

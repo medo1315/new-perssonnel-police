@@ -29,6 +29,12 @@ interface VacationEntry {
     toDate: string | null;
     duration: number;
     notes: string;
+    reminder?: {
+        id: number;
+        remind_at: string;
+        frequency: string;
+        is_active: boolean;
+    } | null;
 }
 
 interface Props {
@@ -166,7 +172,6 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         'sick': 'sick-leave-ledger',
         'emergency': 'emergency-leave-ledger',
         'special': 'special-leave-ledger',
-        'hajj': 'hajj-umrah-ledger',
     };
 
     const statCards: VacationStatCard[] = [
@@ -174,14 +179,6 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         { title: ledgerNames.emergency, count: counts.emergency, icon: Clock, color: 'from-orange-500 to-orange-600', shadow: 'shadow-orange-500/20', typeKey: 'emergency' },
         { title: ledgerNames.sick, count: counts.sick, icon: AlertCircle, color: 'from-red-500 to-red-600', shadow: 'shadow-red-500/20', typeKey: 'sick' },
         { title: ledgerNames.special, count: counts.special, icon: FileText, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20', typeKey: 'special' },
-        {
-            title: ledgerNames.hajj,
-            icon: BookOpen,
-            color: 'from-emerald-500 to-teal-600',
-            shadow: 'shadow-emerald-500/20',
-            count: counts.hajj,
-            typeKey: 'hajj'
-        },
     ];
 
     const [search, setSearch] = useState(() => {
@@ -333,7 +330,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
 
 
                 {/* Stat Cards Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-5 lg:grid-cols-5 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-4 gap-6">
                     {statCards.map((stat, index) => {
                         const isActive = activeType === stat.title;
                         return (
@@ -498,6 +495,16 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
                                 buttons: [
                                     'pdf'
                                 ],
+                                createdRow: (row: HTMLTableRowElement, data: any) => {
+                                    const urlParams = new URLSearchParams(window.location.search);
+                                    const highlightPersonId = urlParams.get('highlight_person_id');
+                                    if (highlightPersonId && String(data.person_id) === String(highlightPersonId)) {
+                                        row.classList.add('bg-blue-50/80', 'dark:bg-blue-900/30', 'ring-2', 'ring-blue-500', 'ring-inset');
+                                        setTimeout(() => {
+                                            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                        }, 500);
+                                    }
+                                },
                                 drawCallback: function () {
                                     const searchTerm = searchRef.current;
                                     const wrapper = (this as any).api?.().table?.().container?.();

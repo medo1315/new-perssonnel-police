@@ -128,7 +128,23 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
       return () => window.removeEventListener('popstate', handlePopState);
     }
   }, []);
+
+  // New Effect: If we have a highlight but no search query, try to get the person's name for filtering
+  useEffect(() => {
+    const highlightId = currentUrlParams.get('highlight');
+    if (highlightId && !searchQuery) {
+      axios.get(`/api/ledgers/${ledger.id}/entries/${highlightId}`)
+        .then(res => {
+          if (res.data && res.data.person?.name) {
+            setSearchQuery(res.data.person.name);
+          }
+        })
+        .catch(err => console.error("Could not fetch entry for auto-search", err));
+    }
+  }, [ledger?.id]);
+
   const [counts, setCounts] = useState({ active: 0, archive: 0 });
+  const [countsLoading, setCountsLoading] = useState(false);
 
   const endDateField = useMemo(() => {
     if (!ledger || !ledger.fields) return null;
@@ -188,6 +204,40 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     setSelectedEntryIds(new Set());
   }, [ledger?.id, currentTab, searchQuery, fieldFilters]);
 
+  const fetchCounts = useCallback(() => {
+    if (!ledger) return;
+    setCountsLoading(true);
+    
+    const params = new URLSearchParams();
+    if (Object.keys(fieldFilters).length > 0) {
+      params.append('field_filters', JSON.stringify(fieldFilters));
+    }
+    
+    const urlParams = new URLSearchParams(window.location.search);
+    const personId = urlParams.get('person_id');
+    if (personId) params.append('person_id', personId);
+    
+    const rankCategoryId = urlParams.get('rank_category_id');
+    if (rankCategoryId) params.append('rank_category_id', rankCategoryId);
+
+    const departmentId = urlParams.get('department_id');
+    if (departmentId) params.append('department_id', departmentId);
+
+    axios.get(`/api/ledgers/${ledger.id}/status-counts?${params.toString()}`)
+      .then(res => {
+        setCounts({
+          active: res.data.active || 0,
+          archive: res.data.archive || 0
+        });
+      })
+      .catch(err => console.error("Error fetching counts", err))
+      .finally(() => setCountsLoading(false));
+  }, [ledger, fieldFilters]);
+
+  useEffect(() => {
+    fetchCounts();
+  }, [fetchCounts, currentTab]); // Re-fetch counts when tab or filters change
+
 
 
   // Helper function to reload table
@@ -244,6 +294,12 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   }, [searchQuery, fieldFilters]);
 
   useEffect(() => {
+    if (currentUrlParams.get('highlight')) {
+      reloadTable();
+    }
+  }, [currentUrlParams, reloadTable]);
+
+  useEffect(() => {
     reloadTable();
   }, [currentTab, reloadTable]);
 
@@ -272,6 +328,11 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
           d.rank_category_id = rankCategoryId;
         }
 
+        const departmentId = urlParams.get('department_id');
+        if (departmentId) {
+          d.department_id = departmentId;
+        }
+
         d.status = currentTab;
 
         const view = urlParams.get('view');
@@ -279,16 +340,18 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
           d.active_today = 'true';
         }
 
+        const highlightPersonId = urlParams.get('highlight_person_id');
+        if (highlightPersonId) {
+          d.highlight_person_id = highlightPersonId;
+        }
+
         return d;
       },
       dataSrc: (json: any) => {
-        if (json.counts) {
-          setCounts(json.counts);
-        }
         return json.data;
       }
     };
-  }, [ledger, currentTab, endDateField]);
+  }, [ledger, currentTab, endDateField, pageUrl]);
 
   const tableColumns = useMemo(() => {
     if (!ledger || !ledger.fields) return [];
@@ -907,6 +970,26 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                         </Button>
                       </div>
                     )}
+                    {currentUrlParams.get('highlight') && (
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="default" className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 border-0 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          عرض سجل محدد
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2 text-xs text-slate-500 hover:text-indigo-600"
+                          onClick={() => {
+                            const url = new URL(window.location.href);
+                            url.searchParams.delete('highlight');
+                            router.visit(url.pathname + '?' + url.searchParams.toString());
+                          }}
+                        >
+                          عرض الكل
+                        </Button>
+                      </div>
+                    )}
                     {activeTodayView && (
                       <div className="flex items-center gap-1.5">
                         <Badge variant="default" className="px-3 py-1 bg-amber-500 hover:bg-amber-600 border-0 flex items-center gap-1.5 animate-pulse">
@@ -969,9 +1052,12 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                     >
                       <CheckCircle2 className="w-4 h-4" />
                       السارية
-                      {counts.active > 0 && (
-                        <span className="bg-blue-100 text-blue-600 px-2 py-0.5 rounded-full text-[15px] ml-1">
-                          {toArabicNumerals(counts.active)}
+                      {(countsLoading || counts.active > 0) && (
+                        <span className={cn(
+                          "px-2 py-0.5 rounded-full text-[15px] ml-1 transition-all min-w-[24px] text-center",
+                          countsLoading ? "bg-slate-200 text-slate-400 animate-pulse" : "bg-blue-100 text-blue-600"
+                        )}>
+                          {countsLoading ? '...' : toArabicNumerals(counts.active)}
                         </span>
                       )}
                     </TabsTrigger>
@@ -981,9 +1067,12 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                     >
                       <Archive className="w-4 h-4" />
                       الأرشيف
-                      {counts.archive > 0 && (
-                        <span className="bg-amber-100 text-amber-600 px-2 py-0.5 rounded-full text-[15px] ml-1">
-                          {toArabicNumerals(counts.archive)}
+                      {(countsLoading || counts.archive > 0) && (
+                        <span className={cn(
+                          "px-2 py-0.5 rounded-full text-[15px] ml-1 transition-all min-w-[24px] text-center",
+                          countsLoading ? "bg-slate-200 text-slate-400 animate-pulse" : "bg-amber-100 text-amber-600"
+                        )}>
+                          {countsLoading ? '...' : toArabicNumerals(counts.archive)}
                         </span>
                       )}
                     </TabsTrigger>
@@ -1164,6 +1253,16 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                         processing: true,
                         serverSide: true,
                       order: ledger?.id === 'incentive-bonuses-ledger' ? [[canBulkSelect ? 1 : 0, 'asc']] : [[canBulkSelect ? 1 : 0, 'desc']],
+                      createdRow: (row: HTMLTableRowElement, data: any) => {
+                        const urlParams = new URLSearchParams(window.location.search);
+                        const highlightPersonId = urlParams.get('highlight_person_id');
+                        if (highlightPersonId && String(data.person_id) === String(highlightPersonId)) {
+                          row.classList.add('bg-blue-50/80', 'dark:bg-blue-900/30', 'ring-2', 'ring-blue-500', 'ring-inset');
+                          setTimeout(() => {
+                            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                          }, 500);
+                        }
+                      },
                       drawCallback: function () {
                         const searchTerm = searchRef.current;
                         const wrapper = (this as any).api?.().table?.().container?.();

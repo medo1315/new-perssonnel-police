@@ -60,6 +60,7 @@ export default function Backup() {
     const [creatingProgress, setCreatingProgress] = useState(0);
     const [deleteBackupId, setDeleteBackupId] = useState<string | null>(null);
     const [restoreBackupId, setRestoreBackupId] = useState<string | null>(null);
+    const [showClearAllDialog, setShowClearAllDialog] = useState(false);
 
     useEffect(() => {
         setBackups(initialBackups);
@@ -122,6 +123,22 @@ export default function Backup() {
             },
             onError: () => {
                 toast.error('حدث خطأ أثناء الحذف');
+            }
+        });
+    };
+
+    const handleClearAllData = () => {
+        router.post(route('backup.clear-all-data'), {}, {
+            onSuccess: () => {
+                toast.success('تم مسح جميع البيانات بنجاح');
+                setShowClearAllDialog(false);
+                setTimeout(() => {
+                    window.location.reload();
+                }, 1000);
+            },
+            onError: () => {
+                toast.error('فشل مسح البيانات');
+                setShowClearAllDialog(false);
             }
         });
     };
@@ -244,6 +261,15 @@ export default function Backup() {
                             >
                                 <Upload className="w-5 h-5" />
                                 رفع نسخة احتياطية
+                            </Button>
+                            <div className="flex-1" />
+                            <Button
+                                onClick={() => setShowClearAllDialog(true)}
+                                variant="destructive"
+                                className="bg-red-600 hover:bg-red-700 text-white shadow-md flex-row-reverse gap-2"
+                            >
+                                <Trash2 className="w-5 h-5" />
+                                مسح كافة البيانات من النظام
                             </Button>
                         </div>
 
@@ -387,6 +413,43 @@ export default function Backup() {
                                 حذف
                             </AlertDialogAction>
                             <AlertDialogCancel>إلغاء</AlertDialogCancel>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
+
+                {/* تنبيه مسح كافة البيانات */}
+                <AlertDialog open={showClearAllDialog} onOpenChange={setShowClearAllDialog}>
+                    <AlertDialogContent dir="rtl" className="dark:bg-slate-800 border-2 border-red-500">
+                        <AlertDialogHeader>
+                            <AlertDialogTitle className="text-right text-red-600 dark:text-red-400 flex items-center gap-2">
+                                <ShieldAlert className="w-6 h-6" />
+                                تحذير أمني خطير: مسح كافة بيانات النظام
+                            </AlertDialogTitle>
+                            <AlertDialogDescription className="text-right dark:text-slate-300 space-y-4">
+                                <p className="font-bold text-lg text-slate-900 dark:text-white">
+                                    أنت على وشك القيام بعملية مسح شاملة لكافة البيانات الموجودة على النظام.
+                                </p>
+                                <ul className="list-disc list-inside space-y-1 text-slate-700 dark:text-slate-400">
+                                    <li>سيتم حذف جميع الجهات والأقسام.</li>
+                                    <li>سيتم حذف جميع سجلات الأفراد والقوة.</li>
+                                    <li>سيتم مسح كافة الدفاتر والمأموريات والأجازات.</li>
+                                    <li>سيتم حذف كافة المرفقات والملفات المرفوعة.</li>
+                                </ul>
+                                <p className="bg-red-50 dark:bg-red-900/20 p-3 rounded-lg border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 font-bold">
+                                    تنبيه: هذا الإجراء نهائي ولا يمكن التراجع عنه بأي شكل من الأشكال إلا في حال وجود نسخة احتياطية خارجية.
+                                </p>
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter className="flex-row-reverse gap-2 mt-4">
+                            <AlertDialogAction
+                                onClick={handleClearAllData}
+                                className="bg-red-600 hover:bg-red-700 text-white font-bold px-8"
+                            >
+                                نعم، أنا متأكد - امسح كل البيانات
+                            </AlertDialogAction>
+                            <AlertDialogCancel className="border-slate-300 dark:border-slate-600">
+                                إلغاء العملية
+                            </AlertDialogCancel>
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>

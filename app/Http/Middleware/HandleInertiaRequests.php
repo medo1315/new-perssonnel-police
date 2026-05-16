@@ -55,7 +55,21 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             'globalNotifications' => [
                 'unreadCount' => ($user && $user->can('view-notifications')) ? Notification::where('read', false)->forDepartment($defaultDeptId)->count() : 0,
-                'recent' => ($user && $user->can('view-notifications')) ? Notification::orderBy('created_at', 'desc')->forDepartment($defaultDeptId)->take(8)->get() : [],
+                'recent' => ($user && $user->can('view-notifications')) ? Notification::with('actor')->orderBy('created_at', 'desc')->forDepartment($defaultDeptId)->take(8)->get()->map(function($n) {
+                    return [
+                        'id'                 => $n->id,
+                        'type'               => $n->type,
+                        'category'           => $n->category,
+                        'read'               => $n->read,
+                        'title'              => $n->title,
+                        'message'            => $n->message,
+                        'actor_name'         => $n->actor ? $n->actor->name : null,
+                        'created_at'         => $n->created_at,
+                        'related_model_type' => $n->related_model_type,
+                        'related_model_id'   => $n->related_model_id,
+                        'metadata'           => $n->metadata,
+                    ];
+                }) : [],
             ],
             'systemLogo' => \App\Models\SystemSetting::get('system_logo'),
             'defaultDepartment' => $defaultDept,

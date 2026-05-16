@@ -14,12 +14,12 @@ import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import FilterBuilder, { FilterConfig } from '@/components/ui/filterBuilder';
 import { type SelectOption } from '@/components/ui/react-select-wrapper';
 
-export default function Evaluation() {
+export default function Evaluation({ initialSearch = '' }: { initialSearch?: string }) {
   const { can } = usePermissions();
   const { evaluation_due_count, ranks = [], departments = [], subdepartments = [] } = usePage<SharedData>().props;
   const eligibleForEvaluation = evaluation_due_count || 0;
   const tableRef = useRef<any>(null);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(initialSearch);
   const [showFilter, setShowFilter] = useState(false);
 
   // Filter states
@@ -37,7 +37,7 @@ export default function Evaluation() {
     rank: '',
     department: '',
     sub_department: '',
-    search: '',
+    search: initialSearch,
   });
 
   // Update ref whenever filters change
@@ -53,7 +53,7 @@ export default function Evaluation() {
   // Options for filters
   const rankOptions: SelectOption[] = useMemo(() => ranks.map(r => ({ value: String(r.id), label: r.title })), [ranks]);
   const departmentOptions: SelectOption[] = useMemo(() => departments.map(d => ({ value: String(d.id), label: d.name })), [departments]);
-  const subDepartmentOptions: SelectOption[] = useMemo(() => subdepartments.map(s => ({ value: String(s.id), label: s.name })), [subdepartments]);
+  const subDepartmentOptions: SelectOption[] = useMemo(() => subdepartments.map(s => ({ value: String(s.id), label: s.full_name })), [subdepartments]);
 
   const filters: FilterConfig[] = useMemo(() => [
     {
@@ -511,7 +511,7 @@ export default function Evaluation() {
                   serverSide: true,
                   pageLength: 25,
                   scrollX: true,
-                  searching: false,
+                  searching: true,
                   ordering: true,
                   layout: {
                     topStart: 'buttons',

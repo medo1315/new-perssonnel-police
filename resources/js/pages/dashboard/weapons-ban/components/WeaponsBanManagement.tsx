@@ -3,7 +3,7 @@ import kfrawyImg from '@/assets/kfrawy.png';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { BulkActionsBar } from '@/components/bulk-actions/BulkActionsBar';
 import { BulkConfirmDialog } from '@/components/bulk-actions/BulkConfirmDialog';
-import { CheckCircle2, History, Plus, Search, ShieldAlert, Archive, Printer, RotateCw } from 'lucide-react';
+import { CheckCircle2, History, Plus, Search, ShieldAlert, Archive, Printer, RotateCw, ClipboardList } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toArabicNumerals, formatDateArabic, formatDateForInput } from '@/lib/utils';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -349,7 +349,22 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
             const durationArr = (durationVal && durationVal > 0)
                 ? toArabicNumerals(String(durationVal))
                 : 'قرار ساري';
-            const renewalDate = row.liftDate ? formatDateArabic(row.liftDate) : 'قرار ساري';
+            let renewalDate = row.liftDate ? formatDateArabic(row.liftDate) : 'قرار ساري';
+            let renewalDateStyle = '';
+
+            if (row.liftDate) {
+                const date = new Date(row.liftDate);
+                if (!isNaN(date.getTime())) {
+                    const now = new Date();
+                    now.setHours(0, 0, 0, 0);
+                    const target = new Date(date);
+                    target.setHours(0, 0, 0, 0);
+                    const diffDays = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                    if (diffDays <= 5) {
+                        renewalDateStyle = 'color: #dc2626; font-weight: bold;';
+                    }
+                }
+            }
 
             return `<tr>
                 <td style="border:1px solid #000;padding:8px;text-align:center;font-weight:bold;width:40px;">${toArabicNumerals(idx + 1)}</td>
@@ -359,7 +374,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
                 <td style="border:1px solid #000;padding:8px;text-align:center;padding-right:5px;padding-left:5px;">${diagnosis}</td>
                 <td style="border:1px solid #000;padding:8px;text-align:center;width:110px;">${lastDecisionDate}</td>
                 <td style="border:1px solid #000;padding:8px;text-align:center;width:100px;">${durationArr}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;width:110px;">${renewalDate}</td>
+                <td style="border:1px solid #000;padding:8px;text-align:center;width:110px;${renewalDateStyle}">${renewalDate}</td>
             </tr>`;
         }).join('');
 
@@ -447,7 +462,31 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
             }
         },
         { title: 'المدة', data: 'duration', className: 'text-center font-bold', searchable: false, render: (d: any) => toArabicNumerals(String(parseInt(d) || 0)) },
-        { title: 'تاريخ الرفع', data: 'liftDate', className: 'text-center', searchable: false, render: (d: any) => formatDateArabic(d) },
+        {
+            title: 'تاريخ الرفع',
+            data: 'liftDate',
+            className: 'text-center',
+            searchable: false,
+            render: (d: any) => {
+                if (!d || d === '-') return '-';
+                const date = new Date(d);
+                if (isNaN(date.getTime())) return formatDateArabic(d);
+
+                const now = new Date();
+                now.setHours(0, 0, 0, 0);
+                const target = new Date(date);
+                target.setHours(0, 0, 0, 0);
+
+                const diffTime = target.getTime() - now.getTime();
+                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+                const formattedDate = formatDateArabic(d);
+                if (currentTab === 'active' && diffDays <= 5) {
+                    return `<span class="text-red-600 font-bold">${formattedDate}</span>`;
+                }
+                return formattedDate;
+            }
+        },
         {
             title: 'ملاحظات',
             data: 'notes',
@@ -539,6 +578,15 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
                                 >
                                     <Printer className="w-5 h-5" />
                                     طباعة
+                                </Button>
+
+                                <Button
+                                    onClick={() => router.visit(`/ledgers/${ledgerId}`)}
+                                    variant="outline"
+                                    className="border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 px-6 rounded-xl h-12 flex items-center gap-2 shadow-sm transition-all font-bold"
+                                >
+                                    <ClipboardList className="w-5 h-5" />
+                                    الدفتر الكامل
                                 </Button>
 
                                 {canAdd && (

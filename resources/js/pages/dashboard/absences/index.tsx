@@ -565,19 +565,19 @@ export default function AbsencesIndex({
 
                     <CardContent className="space-y-6 p-6">
                         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" dir="rtl">
-                            <TabsList className="mb-4 grid h-14 w-full grid-cols-2 rounded-2xl bg-slate-50 p-2 dark:bg-slate-800">
+                            <TabsList className="mb-8 grid h-20 w-full grid-cols-2 rounded-3xl bg-white/40 dark:bg-slate-900/40 backdrop-blur-md border border-slate-200 dark:border-slate-800 p-2.5 shadow-lg gap-3">
                                 <TabsTrigger
                                     value="current"
-                                    className="flex items-center gap-2 rounded-xl data-[state=active]:bg-blue-600 data-[state=active]:text-white"
+                                    className="flex items-center justify-center gap-3 rounded-2xl text-xl font-black transition-all data-[state=active]:bg-blue-600 data-[state=active]:text-white data-[state=active]:shadow-xl group"
                                 >
-                                    <Clock className="w-4 h-4" />
+                                    <Clock className="w-6 h-6 group-data-[state=active]:scale-110 transition-transform" />
                                     غياب اليوم
                                 </TabsTrigger>
                                 <TabsTrigger
                                     value="history"
-                                    className="flex items-center gap-2 rounded-xl data-[state=active]:bg-slate-700 data-[state=active]:text-white"
+                                    className="flex items-center justify-center gap-3 rounded-2xl text-xl font-black transition-all data-[state=active]:bg-slate-700 data-[state=active]:text-white data-[state=active]:shadow-xl group"
                                 >
-                                    <Database className="w-4 h-4" />
+                                    <Database className="w-6 h-6 group-data-[state=active]:scale-110 transition-transform" />
                                     السجل الكامل
                                 </TabsTrigger>
                             </TabsList>

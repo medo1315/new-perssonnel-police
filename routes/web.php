@@ -98,6 +98,8 @@ Route::middleware(['auth'])->group(function () {
                 DashboardTestPermissions::permission('vacations', 'vacations.index'),
             ),
         );
+        Route::get('api/vacations/data', [VacationController::class, 'data'])->name('api.vacations.data')->middleware('permission:view-vacations');
+        Route::get('api/vacations/datatable', [VacationController::class, 'datatable'])->name('api.vacations.datatable')->middleware('permission:view-vacations');
         Route::post('vacations/store', [VacationController::class, 'store'])->name('vacations.store')->middleware('permission:add-vacations');
         Route::post('vacations/bulk-delete', [VacationController::class, 'bulkDestroy'])->name('vacations.bulk-delete')->middleware('permission:delete-vacations');
         Route::put('vacations/{id}', [VacationController::class, 'update'])->name('vacations.update')->middleware('permission:edit-vacations');
@@ -105,6 +107,7 @@ Route::middleware(['auth'])->group(function () {
 
         // Rests
         Route::get('rests', [RestController::class, 'index'])->name('rests.index')->middleware('permission:view-rests');
+        Route::get('api/rests/datatable', [RestController::class, 'datatable'])->name('api.rests.datatable')->middleware('permission:view-rests');
         Route::get('api/rests/personnel-search', [RestController::class, 'searchPersonnel'])->name('rests.personnel-search')->middleware('permission:view-rests');
         Route::post('rests', [RestController::class, 'store'])->name('rests.store')->middleware('permission:add-rests');
         Route::post('rests/bulk-delete', [RestController::class, 'bulkDestroy'])->name('rests.bulk-delete')->middleware('permission:delete-rests');
@@ -114,6 +117,7 @@ Route::middleware(['auth'])->group(function () {
         // Absences
         Route::controller(AbsenceController::class)->group(function () {
             Route::get('/absences', 'index')->name('absences.index')->middleware('permission:view-absences');
+            Route::get('/api/absences/datatable', 'datatable')->name('api.absences.datatable')->middleware('permission:view-absences');
             Route::get('/absences/search-personnel', 'searchPersonnel')->name('absences.personnel-search')->middleware('permission:view-absences');
             Route::post('/absences', 'store')->name('absences.store')->middleware('permission:add-absences');
             Route::post('/absences/bulk-delete', 'bulkDestroy')->name('absences.bulk-delete')->middleware('permission:delete-absences');
@@ -295,6 +299,7 @@ Route::middleware(['auth'])->group(function () {
                 DashboardTestPermissions::permission('main', 'departments.default-sub-departments'),
             ),
         );
+        Route::get('api/departments/sub-departments-list', 'allSubDepartmentsList')->name('departments.all-sub-departments-list')->middleware('permission:view-dashboard');
         Route::get('departments/{id}', 'showDepartment')->name('department.show')->middleware(
             DashboardTestPermissions::compatMiddleware(
                 'view-department-overview',
@@ -427,6 +432,7 @@ Route::middleware(['auth'])->group(function () {
         });
 
         // View ledger entries
+        Route::get('api/ledgers/multiple-counts', 'getMultipleLedgersCounts')->name('ledgers.multiple-counts');
         Route::get('api/ledgers/{id}/entries/count', 'getEntriesCount')->name('ledgers.entries.count');
         Route::get('api/ledgers/{id}/status-counts', 'getLedgerStatusCounts')->name('ledgers.status-counts');
         Route::get('api/ledgers/{id}/entries', 'getEntries')->name('ledgers.entries.index');
@@ -502,6 +508,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('backup/restore/{id}', 'restore')->name('backup.restore');
         Route::get('backup/download/{id}', 'download')->name('backup.download');
         Route::delete('backup/delete/{id}', 'destroy')->name('backup.delete');
+        Route::post('backup/clear-all-data', 'clearAllData')->name('backup.clear-all-data');
     });
 
     // Notifications
@@ -612,6 +619,12 @@ Route::middleware(['auth'])->group(function () {
                 DashboardTestPermissions::permission('teams', 'teams.index'),
             ),
         );
+        Route::get('api/teams/active-personnel-data', 'activePersonnelData')->name('teams.active-personnel-data')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-teams',
+                DashboardTestPermissions::permission('teams', 'teams.index'),
+            ),
+        );
         Route::get('api/teams/statistics', 'statistics')->name('teams.statistics')->middleware(
             DashboardTestPermissions::compatMiddleware(
                 'view-teams',
@@ -643,6 +656,7 @@ Route::middleware(['auth'])->group(function () {
         Route::post('teams/{team}/restore', 'restore')->name('teams.restore')->middleware('permission:restore-teams');
         Route::post('teams/{team}/complete', 'complete')->name('teams.complete')->middleware('permission:complete-teams');
         Route::get('teams/personnel-by-type/{type}', 'personnelByType')->name('teams.personnel-by-type')->middleware('permission:view-teams')->where('type', '.*');
+        Route::post('teams/{team}/personnel/{personnel}/update-dates', 'updatePersonnelDates')->name('teams.personnel.update-dates')->middleware('permission:edit-teams');
         Route::post('teams/{team}/save-results', 'saveResults')->name('teams.save-results')->middleware('permission:save-team-results');
     });
 

@@ -561,14 +561,49 @@ export default function PrintSettings({ departments, defaultDepartment, systemLo
 
                                                         if (headers.length === 0) return;
 
-                                                        // Generate as HTML table - Excel reads this correctly
-                                                        // preserving Arabic text and putting each header in its own column
+                                                        const style = `
+                                                            <style>
+                                                                table { border-collapse: collapse; width: 100%; }
+                                                                th { 
+                                                                    background-color: #F8CBAD; 
+                                                                    border: 1.5pt solid black; 
+                                                                    font-weight: bold; 
+                                                                    padding: 8px; 
+                                                                    text-align: center;
+                                                                    font-family: 'Arial', sans-serif;
+                                                                }
+                                                                td { 
+                                                                    border: 1pt solid black; 
+                                                                    padding: 6px; 
+                                                                    height: 25px;
+                                                                    text-align: center;
+                                                                }
+                                                                .col-wide { width: 300px; }
+                                                                .col-notes { width: 400px; }
+                                                                .col-small { width: 50px; }
+                                                            </style>
+                                                        `;
+
                                                         const tableHtml = [
                                                             '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">',
-                                                            '<head><meta charset="UTF-8"></head>',
+                                                            '<head><meta charset="UTF-8">',
+                                                            style,
+                                                            '<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>',
+                                                            '<x:Name>Sheet1</x:Name>',
+                                                            '<x:WorksheetOptions><x:DisplayRightToLeft/></x:WorksheetOptions>',
+                                                            '</x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->',
+                                                            '</head>',
                                                             '<body dir="rtl"><table>',
-                                                            '<tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr>',
-                                                            '<tr>' + headers.map(() => '<td></td>').join('') + '</tr>',
+                                                            '<thead><tr>' + headers.map(h => {
+                                                                let className = '';
+                                                                if (h === 'الاسم' || h.includes('اسم')) className = 'class="col-wide"';
+                                                                if (h === 'ملاحظات' || h.includes('ملاحظة')) className = 'class="col-notes"';
+                                                                if (h === 'م') className = 'class="col-small"';
+                                                                return `<th ${className}>${h}</th>`;
+                                                            }).join('') + '</tr></thead>',
+                                                            '<tbody>' + Array(20).fill(0).map(() => 
+                                                                '<tr>' + headers.map(() => '<td></td>').join('') + '</tr>'
+                                                            ).join('') + '</tbody>',
                                                             '</table></body></html>',
                                                         ].join('');
 
@@ -579,7 +614,6 @@ export default function PrintSettings({ departments, defaultDepartment, systemLo
                                                         a.download = filename;
                                                         a.click();
                                                         URL.revokeObjectURL(url);
-
                                                     }}
                                                     className="flex items-center gap-2 px-6 py-3 rounded-2xl bg-green-600 hover:bg-green-700 text-white font-bold text-base shadow-lg shadow-green-500/30 transition-all duration-200 hover:scale-105"
                                                 >

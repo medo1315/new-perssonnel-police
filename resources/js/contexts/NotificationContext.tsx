@@ -89,16 +89,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         refresh();
     }, [refresh]);
 
-    // Background polling
-    useEffect(() => {
-        if (!auth.user || !auth.permissions.includes('view-notifications')) return;
 
-        const interval = setInterval(() => {
-            refresh();
-        }, 15000); // 15 seconds
-
-        return () => clearInterval(interval);
-    }, [auth.user, auth.permissions, refresh]);
 
     return (
         <NotificationContext.Provider value={{ unreadCount, recent, refresh, markAsRead, markAllAsRead }}>

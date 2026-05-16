@@ -29,7 +29,10 @@ export function normalizeArabic(text: string | undefined | null): string {
 export function toArabicNumerals(num: string | number | undefined | null): string {
     if (num === null || num === undefined) return '';
     const arabicNumerals = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    return String(num).replace(/[0-9]/g, (w) => arabicNumerals[+w]);
+    return String(num)
+        .replace(/[0-9]/g, (w) => arabicNumerals[+w])
+        .replace(/AM/g, 'ص')
+        .replace(/PM/g, 'م');
 }
 
 export function fromArabicNumerals(text: string | undefined | null): string {
@@ -88,8 +91,8 @@ export function formatDateArabic(dateStr: string | Date | undefined | null): str
         }
     }
 
-    // Use LTR mark (\u200E) to prevent RTL flipping and ensure Year/Month/Day order
-    return toArabicNumerals(`\u200E${year}/${month}/${day}`);
+    // Let the RTL direction handle the display (Day-Month-Year)
+    return toArabicNumerals(`${day}-${month}-${year}`);
 }
 
 export function formatDateTimeArabic(dateTimeStr: string | undefined | null): string {
@@ -109,7 +112,7 @@ export function formatDateTimeArabic(dateTimeStr: string | undefined | null): st
         const period = hour24 >= 12 ? 'م' : 'ص';
         const hour12 = hour24 === 0 ? 12 : hour24 > 12 ? hour24 - 12 : hour24;
         const hourStr = String(hour12).padStart(2, '0');
-        const datePart = toArabicNumerals(`\u200E${year}/${month}/${day}`);
+        const datePart = toArabicNumerals(`${day}-${month}-${year}`);
         const timePart = toArabicNumerals(`${hourStr}:${minute}`) + ' ' + period;
         return `${datePart}<br><span class="text-xs text-slate-500">${timePart}</span>`;
     }

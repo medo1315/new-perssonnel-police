@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Users, Search, Filter, Download, Printer } from 'lucide-react';
 import { ReactSelect } from '@/components/ui/react-select-wrapper';
 import * as XLSX from 'xlsx';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { COURSE_TYPE_NAMES } from '@/types/course-types';
 import { route } from 'ziggy-js';
 
@@ -81,7 +81,8 @@ export function ViewMembersDialog({
             'الاسم': member.name,
             'الجهة': member.sub_department?.name || 'غير محدد',
             'النتيجة': member.result || 'لم ترصد النتيجة',
-            'رقم الشرطة': member.police_number
+            'تاريخ الابتداء': member.pivot?.start_date || team?.start_date || '',
+            'تاريخ الانتهاء': member.pivot?.end_date || team?.end_date || ''
         }));
 
         // Create workbook and worksheet
@@ -100,7 +101,7 @@ export function ViewMembersDialog({
     };
 
     const handlePrint = () => {
-        const headers = ['م', 'الدرجة', 'الاسم', 'الجهة', 'النتيجة', 'رقم الشرطة'];
+        const headers = ['م', 'الدرجة', 'الاسم', 'الجهة', 'النتيجة', 'تاريخ الابتداء', 'تاريخ الانتهاء'];
         const headerRow = headers.map(h => `<th style="border:1px solid #ccc;padding:8px;background:#f0f0f0;font-weight:bold">${h}</th>`).join('');
         const bodyRows = filteredMembers.map((member: any, idx: number) =>
             `<tr>
@@ -109,7 +110,8 @@ export function ViewMembersDialog({
                 <td style="border:1px solid #ccc;padding:6px;text-align:right">${member.name || '-'}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${member.sub_department?.name || 'غير محدد'}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${member.result || 'لم ترصد النتيجة'}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(member.police_number || '')}</td>
+                <td style="border:1px solid #ccc;padding:6px;text-align:center;font-size:14px;font-weight:bold">${formatDateArabic(member.pivot?.start_date || team?.start_date || '')}</td>
+                <td style="border:1px solid #ccc;padding:6px;text-align:center;font-size:14px;font-weight:bold">${formatDateArabic(member.pivot?.end_date || team?.end_date || '')}</td>
             </tr>`
         ).join('');
         const printWindow = window.open('', '_blank');
@@ -253,7 +255,8 @@ export function ViewMembersDialog({
                                 <tr>
                                     <th className="p-4 font-bold text-slate-700 dark:text-slate-300 w-16 text-center border-b border-slate-200/60 dark:border-slate-800/60 rounded-tr-xl">م</th>
                                     <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60">الدرجة / الاسم</th>
-                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center-im">رقم الشرطة</th>
+                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center-im">تاريخ الابتداء</th>
+                                    <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center-im">تاريخ الانتهاء</th>
                                     <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center-im">الجهة</th>
                                     <th className="p-4 font-bold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-800/60 text-center-im">النتيجة</th>
                                     {renderAction && (
@@ -274,15 +277,17 @@ export function ViewMembersDialog({
                                                 {/* <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 border border-slate-200/50 dark:border-slate-700/50 flex items-center justify-center text-slate-600 dark:text-slate-400 text-[15px] shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300">
                                                     {member.rank?.title?.charAt(0) || 'ف'}
                                                 </div> */}
-                                                <span className="text-[15px] leading-tight flex-1">{member.rank?.title || ''} / {member.name}</span>
+                                                <span className="text-[17px] leading-tight flex-1 font-black">{member.rank?.title || ''} / {member.name}</span>
                                             </a>
                                         </td>
-                                        <td className=" text-center-im font-bold">
-                                            {toArabicNumerals(member.police_number)}
-
+                                        <td className=" text-center-im font-bold text-[15px]">
+                                            {formatDateArabic(member.pivot?.start_date || team?.start_date || '-')}
+                                        </td>
+                                        <td className=" text-center-im font-bold text-[15px]">
+                                            {formatDateArabic(member.pivot?.end_date || team?.end_date || '-')}
                                         </td>
                                         <td className=" text-center-im">
-                                            <span className="text-[13px] text-slate-600 dark:text-slate-400 font-medium">
+                                            <span className="text-[15px] text-slate-700 dark:text-slate-300 font-bold">
                                                 {member.sub_department?.name || 'غير محدد'}
                                             </span>
                                         </td>

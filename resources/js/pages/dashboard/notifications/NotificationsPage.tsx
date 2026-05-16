@@ -36,6 +36,10 @@ interface NotificationItem {
         ledger_id?: string;
         route_name?: string;
         search_term?: string;
+        person_name?: string;
+        department_id?: number;
+        route_param?: any;
+        source?: string;
     };
 }
 
@@ -103,18 +107,53 @@ export default function NotificationsPage() {
             handleMarkAsRead(notification.id);
         }
 
-        // If we have a ledger_id, go to that ledger
-        if (notification.metadata?.ledger_id) {
-            router.visit(route('ledgers.view', notification.metadata.ledger_id), {
-                data: notification.metadata.entry_id ? { highlight: notification.metadata.entry_id } : {}
-            });
+        // If we have a direct route_name (like teams.index)
+        if (notification.metadata?.route_name) {
+            let url = route(notification.metadata.route_name, notification.metadata.route_param as any) as unknown as string;
+            if (notification.metadata.search_term) {
+                url += (url.includes('?') ? '&' : '?') + 'search=' + encodeURIComponent(notification.metadata.search_term);
+            }
+            router.visit(url);
             return;
         }
 
-        // If we have a direct route_name (like teams.index)
-        if (notification.metadata?.route_name) {
-            router.visit(route(notification.metadata.route_name), {
-                data: notification.metadata.search_term ? { search: notification.metadata.search_term } : {}
+        // Fallback for license notifications (for existing ones or those without explicit route_name)
+        if (notification.metadata?.source === 'personnel_field' && notification.message.includes('رخصة قيادة')) {
+            let name = '';
+            const match = notification.message.match(/الفرد:\s*(.*?)(?:\s+منذ|\s+اليوم|$)/);
+            if (match) {
+                name = match[1].trim();
+            }
+            let url = route('dashboard.drivers') as unknown as string;
+            if (name) {
+                url += (url.includes('?') ? '&' : '?') + 'search=' + encodeURIComponent(name);
+            }
+            router.visit(url);
+            return;
+        }
+
+        // Fallback for evaluation notifications
+        if (notification.message.includes('مستحق للتقييم')) {
+            let name = '';
+            const match = notification.message.match(/الفرد:\s*(.*?)\s*مستحق/);
+            if (match) {
+                name = match[1].trim();
+            }
+            let url = route('dashboard.evaluation') as unknown as string;
+            if (name) {
+                url += (url.includes('?') ? '&' : '?') + 'search=' + encodeURIComponent(name);
+            }
+            router.visit(url);
+            return;
+        }
+
+        // If we have a ledger_id, go to that ledger
+        if (notification.metadata?.ledger_id) {
+            router.visit(route('ledgers.view', notification.metadata.ledger_id), {
+                data: {
+                    ...(notification.metadata.entry_id ? { highlight: notification.metadata.entry_id } : {}),
+                    ...(notification.metadata.person_name ? { search: notification.metadata.person_name } : {})
+                }
             });
             return;
         }
@@ -324,18 +363,18 @@ export default function NotificationsPage() {
                                     ))
                                 ) : (
                                     <Card className="border-0 shadow-lg bg-white dark:bg-slate-900 dark:border-slate-800">
-                                        <CardContent className="p-12">
-                                            <div className="text-center">
-                                                <div className="bg-slate-100 dark:bg-slate-800 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
-                                                    <Bell className="w-10 h-10 text-slate-400 dark:text-slate-200" />
+                                        <CardContent className="p-20">
+                                            <div className="flex flex-col items-center justify-center min-h-[300px] text-center">
+                                                <div className="bg-slate-100 dark:bg-slate-800 w-24 h-24 rounded-full flex items-center justify-center mb-6 animate-pulse">
+                                                    <Bell className="w-12 h-12 text-slate-400 dark:text-slate-200" />
                                                 </div>
-                                                <h3 className="text-lg text-slate-700 dark:text-slate-100 mb-2">
+                                                <h3 className="text-2xl font-bold text-slate-700 dark:text-slate-100 mb-3">
                                                     لا توجد إشعارات
                                                 </h3>
-                                                <p className="text-sm text-slate-500 dark:text-slate-400">
+                                                <p className="text-lg text-slate-500 dark:text-slate-400 max-w-md">
                                                     {selectedTab === 'unread'
-                                                        ? 'جميع الإشعارات مقروءة'
-                                                        : 'لا توجد إشعارات في هذه الفئة'}
+                                                        ? 'جميل جداً! لقد قرأت جميع الإشعارات.'
+                                                        : 'هذه القائمة فارغة حالياً، لا توجد تنبيهات هنا.'}
                                                 </p>
                                             </div>
                                         </CardContent>

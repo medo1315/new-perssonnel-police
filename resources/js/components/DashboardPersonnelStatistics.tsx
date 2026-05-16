@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { route } from 'ziggy-js';
+import { router } from '@inertiajs/react';
 
 import { StatisticsDetailDialog } from '@/components/StatisticsDetailDialog';
 import { Button } from '@/components/ui/button';
@@ -78,7 +79,7 @@ export function DashboardPersonnelStatistics({
         statistics.internal_mission +
         statistics.external_mission +
         statistics.peacekeeping_mission +
-        (statistics.daily_mission || 0);
+        statistics.daily_mission;
 
     const totalSecondments =
         statistics.internal_secondment +
@@ -90,7 +91,6 @@ export function DashboardPersonnelStatistics({
         statistics.emergency_leave +
         statistics.sick_leave +
         statistics.special_leave +
-        statistics.hajj_leave +
         statistics.rest +
         statistics.absent +
         statistics.hospital +
@@ -124,12 +124,7 @@ export function DashboardPersonnelStatistics({
             color: '#a855f7',
             category: 'special_leave',
         },
-        {
-            label: 'حج وعمرة',
-            value: statistics.hajj_leave,
-            color: '#14b8a6',
-            category: 'hajj_leave',
-        },
+
         {
             label: 'راحات',
             value: statistics.rest,
@@ -155,10 +150,28 @@ export function DashboardPersonnelStatistics({
             category: 'suspension',
         },
         {
-            label: 'مأمورية',
-            value: totalMissions,
+            label: 'مأمورية يومية',
+            value: statistics.daily_mission,
             color: '#06b6d4',
+            category: 'daily_mission',
+        },
+        {
+            label: 'مأمورية داخلية',
+            value: statistics.internal_mission,
+            color: '#0d9488',
             category: 'internal_mission',
+        },
+        {
+            label: 'مأمورية خارجية',
+            value: statistics.external_mission,
+            color: '#14b8a6',
+            category: 'external_mission',
+        },
+        {
+            label: 'مأمورية حفظ السلام',
+            value: statistics.peacekeeping_mission,
+            color: '#2dd4bf',
+            category: 'peacekeeping_mission',
         },
         {
             label: 'انتداب',
@@ -214,12 +227,12 @@ export function DashboardPersonnelStatistics({
         const pathData =
             item.value > 0
                 ? [
-                      `M ${x1} ${y1}`,
-                      `A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`,
-                      `L ${ix2} ${iy2}`,
-                      `A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${ix1} ${iy1}`,
-                      'Z',
-                  ].join(' ')
+                    `M ${x1} ${y1}`,
+                    `A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`,
+                    `L ${ix2} ${iy2}`,
+                    `A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${ix1} ${iy1}`,
+                    'Z',
+                ].join(' ')
                 : '';
 
         currentAngle = endAngle;
@@ -233,6 +246,27 @@ export function DashboardPersonnelStatistics({
     );
 
     const handleCategoryClick = (key: string, label: string) => {
+        if (label === 'مأمورية' || label.includes('مأمورية')) {
+            let tab = 'daily';
+            if (label.includes('داخلية')) tab = 'internal';
+            else if (label.includes('خارجية')) tab = 'external';
+            else if (label.includes('حفظ السلام')) tab = 'peacekeeping';
+            
+            router.visit(route('missions.index') + `?tab=${tab}`);
+            return;
+        }
+        if (label === 'انتداب') {
+            router.visit(route('secondments.index'));
+            return;
+        }
+        if (label === 'مستشفى') {
+            router.visit(route('hospitals.index'));
+            return;
+        }
+        if (key.includes('leave')) {
+            router.visit(route('vacations.index'));
+            return;
+        }
         setSelectedCategory({ key, label });
         setDetailDialogOpen(true);
     };
@@ -242,9 +276,9 @@ export function DashboardPersonnelStatistics({
         const safeHex =
             normalizedHex.length === 3
                 ? normalizedHex
-                      .split('')
-                      .map((char) => `${char}${char}`)
-                      .join('')
+                    .split('')
+                    .map((char) => `${char}${char}`)
+                    .join('')
                 : normalizedHex;
 
         const value = Number.parseInt(safeHex, 16);
@@ -263,12 +297,12 @@ export function DashboardPersonnelStatistics({
     const getStatisticCardStyle = (color: string): CSSProperties | undefined =>
         useStatisticAccentColors
             ? {
-                  borderColor: toRgba(color, 0.28),
-                  borderRightColor: color,
-                  borderRightWidth: 3,
-                  background: `linear-gradient(180deg, ${toRgba(color, 0.12)} 0%, rgba(255, 255, 255, 0.98) 100%)`,
-                  boxShadow: `0 18px 36px -30px ${toRgba(color, 0.45)}`,
-              }
+                borderColor: toRgba(color, 0.28),
+                borderRightColor: color,
+                borderRightWidth: 3,
+                background: `linear-gradient(180deg, ${toRgba(color, 0.12)} 0%, rgba(255, 255, 255, 0.98) 100%)`,
+                boxShadow: `0 18px 36px -30px ${toRgba(color, 0.45)}`,
+            }
             : undefined;
 
     const getStatisticLabelStyle = (color: string): CSSProperties | undefined =>

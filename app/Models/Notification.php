@@ -71,6 +71,20 @@ class Notification extends Model
                         });
                     });
             })
+            // Notifications related to LedgerEntry
+            ->orWhere(function ($sq) use ($departmentId) {
+                $sq->whereIn('related_model_type', ['LedgerEntry', 'App\Models\LedgerEntry'])
+                    ->whereIn('related_model_id', function ($eq) use ($departmentId) {
+                        $eq->select('id')->from('ledger_entries')
+                           ->whereIn('person_id', function($pq) use ($departmentId) {
+                               $pq->select('id')->from('personnel')->where('department_id', $departmentId);
+                           });
+                    });
+            })
+            // Notifications with department_id in metadata (Crucial for deleted personnel)
+            ->orWhere(function ($sq) use ($departmentId) {
+                $sq->where('metadata->department_id', $departmentId);
+            })
             // Allow global notifications
             ->orWhereNull('related_model_type');
         });

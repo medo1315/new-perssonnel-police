@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Head, router } from '@inertiajs/react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import {
@@ -20,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic, cn } from '@/lib/utils';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { route } from 'ziggy-js';
 import { usePermissions } from '@/hooks/usePermissions';
@@ -65,15 +65,29 @@ export default function RemindersPage({ reminders }: Props) {
     const [searchTerm, setSearchTerm] = useState('');
     const [deleteId, setDeleteId] = useState<number | null>(null);
 
-    const filteredReminders = reminders.filter(r =>
+    // Optimistic state
+    const [localReminders, setLocalReminders] = useState(reminders);
+    useEffect(() => {
+        setLocalReminders(reminders);
+    }, [reminders]);
+
+    const filteredReminders = localReminders.filter(r =>
         r.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
         r.person?.name.toLowerCase().includes(searchTerm.toLowerCase())
     );
 
     const handleToggle = (id: number) => {
+        // Optimistic update
+        setLocalReminders(prev => prev.map(r => r.id === id ? { ...r, is_active: !r.is_active } : r));
+
         router.post(route('reminders.toggle', id), {}, {
             preserveScroll: true,
-            onSuccess: () => toast.success('تم تحديث حالة التنبيه')
+            only: ['reminders'],
+            onSuccess: () => toast.success('تم تحديث حالة التنبيه'),
+            onError: () => {
+                setLocalReminders(reminders);
+                toast.error('حدث خطأ أثناء التحديث');
+            }
         });
     };
 
@@ -213,14 +227,20 @@ export default function RemindersPage({ reminders }: Props) {
                                                 <div className="flex items-start justify-between gap-4 mb-4">
                                                     <div className="space-y-1">
                                                         <div className="flex items-center gap-2 flex-wrap">
-                                                            <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100">
+                                                            <h3 className={cn(
+                                                                "text-2xl font-black transition-all",
+                                                                !reminder.is_active ? "text-slate-500 dark:text-slate-500" : "text-slate-800 dark:text-slate-100"
+                                                            )}>
                                                                 {reminder.title}
                                                             </h3>
                                                             <Badge variant="secondary" className="bg-slate-100 text-slate-600 text-[10px]">
                                                                 تكرار: {getFrequencyLabel(reminder.frequency)}
                                                             </Badge>
                                                         </div>
-                                                        <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed">
+                                                        <p className={cn(
+                                                            "text-base sm:text-lg font-bold leading-relaxed transition-all",
+                                                            !reminder.is_active ? "text-slate-400 dark:text-slate-500" : "text-slate-600 dark:text-slate-400"
+                                                        )}>
                                                             {reminder.description}
                                                         </p>
                                                     </div>
@@ -228,13 +248,28 @@ export default function RemindersPage({ reminders }: Props) {
                                                     <div className="flex items-center gap-1">
                                                         {can('toggle-reminders') && (
                                                             <Button
-                                                                variant="ghost"
-                                                                size="icon"
+                                                                variant={reminder.is_active ? "outline" : "ghost"}
+                                                                size="sm"
                                                                 onClick={() => handleToggle(reminder.id)}
-                                                                className={`rounded-full ${reminder.is_active ? 'text-blue-600' : 'text-slate-400'}`}
-                                                                title={reminder.is_active ? 'إيقاف مؤقت' : 'تفعيل'}
+                                                                className={cn(
+                                                                    "rounded-xl gap-2 h-9",
+                                                                    reminder.is_active 
+                                                                        ? "border-green-200 text-green-600 hover:bg-green-50 hover:text-green-700 dark:border-green-900/30 dark:text-green-400" 
+                                                                        : "text-slate-400"
+                                                                )}
+                                                                title={reminder.is_active ? 'تحديد كمنتهي' : 'إعادة تفعيل'}
                                                             >
-                                                                {reminder.is_active ? <ToggleRight className="w-8 h-8" /> : <ToggleLeft className="w-8 h-8" />}
+                                                                {reminder.is_active ? (
+                                                                    <>
+                                                                        <CheckCircle2 className="w-4 h-4" />
+                                                                        <span className="text-xs font-bold">إتمام</span>
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <Clock className="w-4 h-4" />
+                                                                        <span className="text-xs font-bold">إعادة تفعيل</span>
+                                                                    </>
+                                                                )}
                                                             </Button>
                                                         )}
                                                         {can('delete-reminders') && (

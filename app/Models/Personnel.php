@@ -125,7 +125,7 @@ class Personnel extends Model
 
     public function teams()
     {
-        return $this->belongsToMany(Team::class, 'team_personnel', 'personnel_id', 'team_id')->withPivot('result')->withTimestamps();
+        return $this->belongsToMany(Team::class, 'team_personnel', 'personnel_id', 'team_id')->withPivot(['result', 'start_date', 'end_date'])->withTimestamps();
     }
 
     public function ledgerEntries()
@@ -144,6 +144,13 @@ class Personnel extends Model
                 ->where('external_transfer_entries.ledger_id', self::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
                 ->where('external_transfer_entries.is_archived', false);
         });
+    }
+
+    public function scopeWherePresent($query, $date = null)
+    {
+        $date = $date ?: now()->format('Y-m-d');
+        $awaySql = \App\Helpers\PersonnelHelper::getAwayFromWorkSql($date);
+        return $query->whereRaw("NOT ({$awaySql})");
     }
 
     private function qualifiedColumnForCurrentQuery($query, string $column): string

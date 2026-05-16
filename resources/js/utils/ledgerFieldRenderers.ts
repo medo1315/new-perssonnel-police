@@ -11,6 +11,19 @@ const escapeHtml = (value: unknown): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+/**
+ * Highlights matching text with a mark tag
+ */
+export const highlightText = (text: string, searchTerm: string): string => {
+  if (!searchTerm || !text) return text;
+  
+  // Escape special characters in search term
+  const escapedSearchTerm = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(`(${escapedSearchTerm})`, 'gi');
+  
+  return text.replace(regex, '<mark class="bg-yellow-100/80 dark:bg-yellow-500/20 text-yellow-900 dark:text-yellow-100 px-0.5 rounded-sm font-bold border-b-2 border-yellow-400 dark:border-yellow-500 shadow-sm">$1</mark>');
+};
+
 const normalizeAttachmentValue = (value: unknown): LedgerAttachment | null => {
   if (!value) return null;
 
@@ -40,7 +53,7 @@ export const sortFieldsByOrder = (fields: LedgerField[]): LedgerField[] => {
 /**
  * Generates table columns from ledger fields
  */
-export const generateTableColumns = (ledger: LedgerDefinition | null): CustomColumn[] => {
+export const generateTableColumns = (ledger: LedgerDefinition | null, searchTerm: string = '', includeActions: boolean = false): CustomColumn[] => {
   if (!ledger || !ledger.fields) return [];
 
   const sortedFields = sortFieldsByOrder(ledger.fields).filter(f => {
@@ -54,7 +67,7 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
   });
   let columns: CustomColumn[] = sortedFields.map((field: LedgerField) => {
     const column: CustomColumn = {
-      title: field.label,
+      title: field.label || '',
       data: field.key,
       className: 'text-center align-middle whitespace-nowrap',
       orderable: true,
@@ -196,14 +209,26 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
           ? `<span class="inline-flex mr-1 text-red-500" title="ممنوع من السلاح"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shield-alert"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg></span>`
           : '';
 
+        const secondaryStatus = row.person_secondary_status || row.personSecondaryStatus;
+        const secondaryStatusUrl = row.person_secondary_status_url || row.personSecondaryStatusUrl;
+        const personId = row.person_id || row.personId;
+        const cleanStatus = secondaryStatus ? String(secondaryStatus).replace(/^\s*-\s*/, '') : '';
+        
+        const statusBadge = cleanStatus ? `
+          <a href="${secondaryStatusUrl || '#'}" class="mt-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold border border-amber-200 inline-block hover:bg-amber-200 transition-colors cursor-pointer decoration-none">
+            ${cleanStatus}
+          </a>` : '';
+
         if (row.personId && row.fullName) {
-          return `<div class="flex flex-col items-center justify-center gap-1 py-1">
+          return `<div class="flex flex-col items-center justify-center gap-0.5 py-1">
             <a href="${route('personnel.view', row.personId)}" class="text-blue-600 hover:text-blue-800 hover:underline font-semibold leading-tight">${row.fullName}</a>
+            ${statusBadge}
             ${banIcon ? `<div class="text-red-500 scale-110" title="ممنوع من السلاح">${banIcon.replace('mr-1', '')}</div>` : ''}
           </div>`;
         }
-        return `<div class="flex flex-col items-center justify-center gap-1 py-1">
-          <span class="leading-tight">${row.fullName || '-'}</span>
+        return `<div class="flex flex-col items-center justify-center gap-0.5 py-1">
+          <span class="leading-tight font-semibold">${row.fullName || '-'}</span>
+          ${statusBadge}
           ${banIcon ? `<div class="text-red-500 scale-110" title="ممنوع من السلاح">${banIcon.replace('mr-1', '')}</div>` : ''}
         </div>`;
       };
@@ -274,7 +299,25 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
 
     if (field.type === 'date') {
       column.className = 'text-center align-middle whitespace-nowrap font-bold';
-      column.render = (data: any) => formatDateArabic(data);
+      column.render = (data: any) => {
+        if (!data) return '-';
+        let colorClass = '';
+        if ((ledger.id === 'medical-decisions-ledger' && field.key === 'renewalDate') ||
+            (['weapons-ban-medical-ledger', 'weapons-ban-criminal-ledger', 'weapons-ban-political-ledger'].includes(ledger.id) && field.key === 'liftDate')) {
+          const date = new Date(data);
+          if (!isNaN(date.getTime())) {
+            const now = new Date();
+            now.setHours(0, 0, 0, 0);
+            const target = new Date(date);
+            target.setHours(0, 0, 0, 0);
+            const diffDays = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+            if (diffDays <= 5) {
+              colorClass = 'text-red-600 font-extrabold';
+            }
+          }
+        }
+        return colorClass ? `<span class="${colorClass}">${formatDateArabic(data)}</span>` : formatDateArabic(data);
+      };
     }
 
     if (field.type === 'datetime') {
@@ -317,10 +360,20 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
     }
 
     // Always display fields ending with 'Number' in Arabic numerals (policeNumber, majorNumber, minorNumber, etc.)
-    if (field.key.endsWith('Number')) {
+    // Except for serialNumber which has its own renderer for row indexing
+    if (field.key.endsWith('Number') && field.key !== 'serialNumber') {
       column.render = (data: any) => {
         if (!data) return '-';
         return toArabicNumerals(data);
+      };
+    }
+
+    // Add special rendering for the name/fullName columns to include highlighting
+    if (field.key === 'fullName' || field.key === 'name') {
+      column.render = (data: any) => {
+        if (!data) return '<span class="text-slate-300">-</span>';
+        const highlighted = searchTerm ? highlightText(data, searchTerm) : data;
+        return `<span class="font-bold text-blue-700 dark:text-blue-400 cursor-pointer hover:text-blue-900 dark:hover:text-blue-300 transition-colors">${highlighted}</span>`;
       };
     }
 
@@ -376,6 +429,39 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
               const diffTime = end.getTime() - start.getTime();
               const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
               return toArabicNumerals(diffDays >= 0 ? diffDays : 0);
+            }
+          }
+          return '-';
+        }
+      });
+    }
+  }
+
+  // Add virtual "Expiry Date" column for Secret Observation Ledger
+  if (ledger.id === 'secret-observation-ledger') {
+    const targetIndex = columns.findIndex(col => col.data === 'desertionDate');
+    if (targetIndex !== -1) {
+      columns.splice(targetIndex + 1, 0, {
+        title: 'تاريخ انتهاء اخر قرار',
+        data: null,
+        className: 'text-center align-middle font-bold',
+        render: (_data: any, _type: any, row: any) => {
+          if (row.desertionDate) {
+            const date = new Date(row.desertionDate);
+            if (!isNaN(date.getTime())) {
+              const expiryDate = new Date(date);
+              expiryDate.setDate(expiryDate.getDate() + 90);
+              
+              const now = new Date();
+              now.setHours(0, 0, 0, 0);
+              const target = new Date(expiryDate);
+              target.setHours(0, 0, 0, 0);
+              const diffDays = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+              
+              const colorClass = diffDays <= 5 ? 'text-red-600 font-extrabold' : '';
+              const formattedDate = formatDateArabic(expiryDate.toISOString().split('T')[0]);
+              
+              return colorClass ? `<span class="${colorClass}">${formattedDate}</span>` : formattedDate;
             }
           }
           return '-';
@@ -453,6 +539,28 @@ export const generateTableColumns = (ledger: LedgerDefinition | null): CustomCol
     });
   }
 
+  if (includeActions) {
+    columns.push({
+      title: 'إجراءات',
+      data: null,
+      className: 'text-center align-middle',
+      orderable: false,
+      searchable: false,
+      render: (_data: any, _type: any, row: any, meta: any) => {
+        return `
+          <div class="flex items-center justify-center gap-1">
+            <button class="ledger-edit-btn p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100 transition-colors shadow-sm" data-index="${meta.row}" title="تعديل">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-edit"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>
+            </button>
+            <button class="ledger-delete-btn p-1.5 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 transition-colors shadow-sm" data-index="${meta.row}" title="حذف">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+            </button>
+          </div>
+        `;
+      }
+    });
+  }
+
   return columns;
 };
 
@@ -500,6 +608,19 @@ export const generateCsvData = (
       row['المدة (يوم)'] = duration;
     }
 
+    if (ledgerId === 'secret-observation-ledger') {
+      let expiry = '-';
+      if (entry.desertionDate) {
+        const date = new Date(entry.desertionDate as string);
+        if (!isNaN(date.getTime())) {
+          const expiryDate = new Date(date);
+          expiryDate.setDate(expiryDate.getDate() + 90);
+          expiry = formatDateArabic(expiryDate.toISOString().split('T')[0]);
+        }
+      }
+      row['تاريخ انتهاء اخر قرار'] = expiry;
+    }
+
     // Add virtual "Duration" for leave ledgers export
     if (ledgerId && leaveLedgers.includes(ledgerId)) {
       let duration = '-';
@@ -545,6 +666,15 @@ export const generateCsvString = (
       headerLabels.splice(targetLabelIndex + 1, 0, 'المدة (يوم)');
     } else {
       headerLabels.push('المدة (يوم)');
+    }
+  }
+
+  if (ledgerId === 'secret-observation-ledger') {
+    const targetLabelIndex = sortedFields.findIndex(f => f.key === 'desertionDate');
+    if (targetLabelIndex !== -1) {
+      headerLabels.splice(targetLabelIndex + 1, 0, 'تاريخ انتهاء اخر قرار');
+    } else {
+      headerLabels.push('تاريخ انتهاء اخر قرار');
     }
   }
 

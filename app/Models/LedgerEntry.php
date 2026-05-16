@@ -35,6 +35,17 @@ class LedgerEntry extends Model
             // Explicitly delete values to ensure cleanup even without DB cascade
             // usage of query builder delete() to avoid N+1 queries, but standard LogsActivity on values won't trigger (which is desired to avoid clutter)
             $entry->values()->delete();
+
+            // Cleanup associated reminders
+            $entry->reminder()?->delete();
+
+            // If this entry is linked to a team, remove the person from that team participation
+            if ($entry->team_id && $entry->person_id) {
+                $team = \App\Models\Team::find($entry->team_id);
+                if ($team) {
+                    $team->personnel()->detach($entry->person_id);
+                }
+            }
         });
     }
 
@@ -108,5 +119,10 @@ class LedgerEntry extends Model
     public function person()
     {
         return $this->belongsTo(Personnel::class, 'person_id');
+    }
+
+    public function reminder()
+    {
+        return $this->morphOne(Reminder::class, 'related_model');
     }
 }

@@ -118,12 +118,11 @@ class DepartmentController extends Controller
                 'department_id' => $defaultDept->id,
                 'sub_department_id' => null // Clear sub-department since they moved departments
             ]);
-        } else {
-            // If this is the last department, we might still have problems due to NOT NULL constraint
-            // But usually there is more than one. If not, we block.
-            if (\App\Models\Personnel::where('department_id', $id)->exists()) {
-                return redirect()->route('departments.index')->withErrors(['error' => 'لا يمكن حذف آخر جهة موجودة وبها أفراد']);
-            }
+        } 
+        
+        // Delete personnel associated with this department if no other department exists
+        if (!$defaultDept) {
+            \App\Models\Personnel::where('department_id', $id)->delete();
         }
 
         // Delete sub-departments first
@@ -167,7 +166,7 @@ class DepartmentController extends Controller
             'department' => $department,
             'ranks' => \App\Models\Rank::all(),
             'departments' => \App\Models\Department::orderByDesc('default')->get(),
-            'subdepartments' => \App\Models\SubDepartment::all(),
+            'subdepartments' => \App\Models\SubDepartment::with('parent')->get(),
             'governates' => \App\Models\Governate::all(),
             'personnel_count' => \App\Models\Personnel::where('department_id', $id)->doesntHaveExternalTransfers()->count(),
         ]);
@@ -182,17 +181,23 @@ class DepartmentController extends Controller
             return [
                 'id' => $child->id,
                 'name' => $child->name,
-                'count' => \App\Models\Personnel::whereIn('sub_department_id', $child->getAllDescendantIds())->doesntHaveExternalTransfers()->count(),
+                'count' => \App\Models\Personnel::whereIn('sub_department_id', $child->getAllDescendantIds())
+                    ->doesntHaveExternalTransfers()
+                    ->wherePresent()
+                    ->count(),
             ];
         });
 
-        $totalPersonnelCount = \App\Models\Personnel::whereIn('sub_department_id', SubDepartment::getRecursiveIds($id))->doesntHaveExternalTransfers()->count();
+        $totalPersonnelCount = \App\Models\Personnel::whereIn('sub_department_id', SubDepartment::getRecursiveIds($id))
+            ->doesntHaveExternalTransfers()
+            ->wherePresent()
+            ->count();
 
         return Inertia::render('dashboard/departments/SubDepartmentDetail', [
             'subDepartment' => $subDepartment,
             'ranks' => \App\Models\Rank::all(),
             'departments' => \App\Models\Department::orderByDesc('default')->get(),
-            'subdepartments' => \App\Models\SubDepartment::all(),
+            'subdepartments' => \App\Models\SubDepartment::with('parent')->get(),
             'governates' => \App\Models\Governate::all(),
             'personnel_count' => $totalPersonnelCount,
             'internalSections' => $children,
@@ -239,6 +244,13 @@ class DepartmentController extends Controller
         $subDepartments = SubDepartment::where('department_id', $department->id)
             ->select('id', 'name')
             ->get();
+
+        return response()->json($subDepartments);
+    }
+
+    public function allSubDepartmentsList()
+    {
+        $subDepartments = SubDepartment::with('parent')->orderBy('name')->get();
 
         return response()->json($subDepartments);
     }

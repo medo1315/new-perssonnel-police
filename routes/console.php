@@ -18,11 +18,11 @@ Schedule::call(function () {
 Schedule::call(function (NotificationService $service) {
     $service->checkLicenseExpiry();
     $service->checkPersonnelLicenseExpiry();
-    $service->checkMissionsExpiry();
+    // $service->checkMissionsExpiry();
     $service->checkVacationsExpiry();
     $service->checkEvaluationsDue();
     $service->checkWeaponsBanMedicalLiftDate();
-})->everyFourHours();
+})->hourly();
 
 Schedule::call(function (NotificationService $service) {
     $service->checkReminders();

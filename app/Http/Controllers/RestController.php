@@ -6,6 +6,7 @@ use App\Helpers\ArabicHelper;
 use App\Models\Department;
 use App\Models\Personnel;
 use App\Models\Rest;
+use App\Models\Notification;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,102 @@ use Inertia\Inertia;
 
 class RestController extends Controller
 {
+    public function datatable(Request $request)
+    {
+        $today = now()->toDateString();
+        $query = Rest::with([
+            'department:id,name',
+            'personnel:id,name,police_number,rank_id,sub_department_id',
+            'personnel.rank:id,title',
+            'personnel.subDepartment:id,name',
+        ]);
+
+        if ($request->has('personnel_id')) {
+            $query->where('personnel_id', $request->input('personnel_id'));
+        }
+
+        if ($request->input('active_only') === 'true') {
+            $query->activeOn($today);
+        }
+
+        if ($request->has('department_id') && !empty($request->input('department_id'))) {
+            $deptId = (int) $request->input('department_id');
+            $subDeptIds = \App\Models\SubDepartment::getRecursiveIds($deptId);
+            $query->whereHas('personnel', function($q) use ($subDeptIds) {
+                $q->whereIn('sub_department_id', $subDeptIds);
+            });
+        }
+
+        if ($request->has('sub_department_id') && !empty($request->input('sub_department_id'))) {
+            $subDeptId = (int) $request->input('sub_department_id');
+            $query->whereHas('personnel', function($q) use ($subDeptId) {
+                $q->where('sub_department_id', $subDeptId);
+            });
+        }
+
+        if ($request->has('rank_id') && !empty($request->input('rank_id'))) {
+            $rankId = (int) $request->input('rank_id');
+            $query->whereHas('personnel', function($q) use ($rankId) {
+                $q->where('rank_id', $rankId);
+            });
+        }
+
+        if ($request->has('governorate_id') && !empty($request->input('governorate_id'))) {
+            $govId = (int) $request->input('governorate_id');
+            $query->whereHas('personnel', function($q) use ($govId) {
+                $q->where('governorate_id', $govId);
+            });
+        }
+
+        $totalRecords = (clone $query)->count();
+
+        // Search
+        $searchValue = $request->input('search.value');
+        if ($searchValue) {
+            $query->whereHas('personnel', function ($q) use ($searchValue) {
+                $q->where('name', 'like', "%{$searchValue}%")
+                  ->orWhere('police_number', 'like', "%{$searchValue}%");
+            });
+        }
+
+        $filteredRecords = (clone $query)->count();
+
+        // Order
+        $orderColumnIndex = $request->input('order.0.column');
+        $orderDir = $request->input('order.0.dir', 'desc');
+        if ($orderColumnIndex !== null) {
+            $columns = ['id', 'personnel_id', 'from_date', 'to_date'];
+            $orderColumn = $columns[$orderColumnIndex] ?? 'from_date';
+            $query->orderBy($orderColumn, $orderDir);
+        } else {
+            $query->orderByDesc('from_date')->orderByDesc('id');
+        }
+
+        // Pagination
+        $start = $request->input('start', 0);
+        $length = $request->input('length', 10);
+        $data = $query->skip($start)->take($length)->get();
+
+        $transformed = $data->map(fn (Rest $rest) => [
+            'id' => $rest->id,
+            'personnel_id' => $rest->personnel_id,
+            'fullName' => $rest->personnel?->name ?? 'غير محدد',
+            'rank' => $rest->personnel?->rank?->title ?? 'غير محدد',
+            'police_number' => $rest->personnel?->police_number,
+            'workUnit' => $rest->personnel?->subDepartment?->name ?? $rest->department?->name ?? 'غير محدد',
+            'from_date' => $rest->from_date,
+            'to_date' => $rest->to_date,
+            'duration' => \Carbon\Carbon::parse($rest->from_date)->diffInDays(\Carbon\Carbon::parse($rest->to_date)) + 1,
+            'created_at' => $rest->created_at?->format('Y-m-d H:i:s'),
+        ]);
+
+        return response()->json([
+            'draw' => intval($request->input('draw')),
+            'recordsTotal' => $totalRecords,
+            'recordsFiltered' => $filteredRecords,
+            'data' => $transformed,
+        ]);
+    }
     public function index()
     {
         $today = now()->toDateString();
@@ -157,6 +254,22 @@ class RestController extends Controller
 
         $count = count($validated['personnel_ids']);
 
+        // Trigger notifications
+        $actorName = auth()->user()->name;
+        foreach ($validated['personnel_ids'] as $personId) {
+            $person = Personnel::find($personId);
+            Notification::create([
+                'type' => 'info',
+                'title' => 'تسجيل راحة',
+                'message' => "قام {$actorName} بتسجيل راحة للفرد: {$person->name} من " . \Carbon\Carbon::parse($validated['from_date'])->format('Y-m-d') . " إلى " . \Carbon\Carbon::parse($validated['to_date'])->format('Y-m-d'),
+                'category' => 'ledger',
+                'actor_id' => auth()->id(),
+                'related_model_type' => 'Personnel',
+                'related_model_id' => $personId,
+                'metadata' => ['person_id' => $personId, 'route_name' => 'rests.index'],
+            ]);
+        }
+
         return response()->json([
             'success' => true,
             'message' => $count === 1
@@ -185,6 +298,20 @@ class RestController extends Controller
 
         $rest->update($validated);
 
+        // Trigger notification
+        $actorName = auth()->user()->name;
+        $person = Personnel::find($rest->personnel_id);
+        Notification::create([
+            'type' => 'info',
+            'title' => 'تعديل راحة',
+            'message' => "قام {$actorName} بتعديل راحة للفرد: {$person->name} (من: " . \Carbon\Carbon::parse($rest->from_date)->format('Y-m-d') . ")",
+            'category' => 'ledger',
+            'actor_id' => auth()->id(),
+            'related_model_type' => 'Personnel',
+            'related_model_id' => $rest->personnel_id,
+            'metadata' => ['person_id' => $rest->personnel_id, 'route_name' => 'rests.index'],
+        ]);
+
         return response()->json([
             'success' => true,
             'message' => 'تم تعديل الراحة بنجاح',
@@ -193,7 +320,22 @@ class RestController extends Controller
 
     public function destroy(Rest $rest)
     {
+        $personId = $rest->personnel_id;
+        $personName = $rest->personnel?->name ?? 'غير محدد';
+        
         $rest->delete();
+
+        // Trigger notification
+        Notification::create([
+            'type' => 'warning',
+            'title' => 'حذف راحة',
+            'message' => "قام " . auth()->user()->name . " بحذف راحة للفرد: {$personName}",
+            'category' => 'ledger',
+            'actor_id' => auth()->id(),
+            'related_model_type' => 'Personnel',
+            'related_model_id' => $personId,
+            'metadata' => ['person_id' => $personId, 'route_name' => 'rests.index'],
+        ]);
 
         return response()->json([
             'success' => true,
@@ -226,7 +368,23 @@ class RestController extends Controller
         }
 
         DB::transaction(function () use ($rests) {
-            $rests->each->delete();
+            $actorName = auth()->user()->name;
+            foreach ($rests as $rest) {
+                /** @var \App\Models\Rest $rest */
+                $personName = $rest->personnel?->name ?? 'غير محدد';
+                
+                Notification::create([
+                    'type' => 'warning',
+                    'title' => 'حذف راحة (جماعي)',
+                    'message' => "قام {$actorName} بحذف راحة للفرد: {$personName}",
+                    'category' => 'ledger',
+                    'actor_id' => auth()->id(),
+                    'related_model_type' => 'Personnel',
+                    'related_model_id' => $rest->personnel_id,
+                ]);
+                
+                $rest->delete();
+            }
         });
 
         return response()->json([
@@ -334,11 +492,11 @@ class RestController extends Controller
 
     private function transformRest(Rest $rest, string $today): array
     {
-        $fromDate = $rest->from_date?->format('Y-m-d');
-        $toDate = $rest->to_date?->format('Y-m-d');
+        $fromDate = \Carbon\Carbon::parse($rest->from_date)->format('Y-m-d');
+        $toDate = \Carbon\Carbon::parse($rest->to_date)->format('Y-m-d');
         $isActive = $fromDate && $toDate && $fromDate <= $today && $toDate >= $today;
         $duration = $rest->from_date && $rest->to_date
-            ? $rest->from_date->diffInDays($rest->to_date) + 1
+            ? \Carbon\Carbon::parse($rest->from_date)->diffInDays(\Carbon\Carbon::parse($rest->to_date)) + 1
             : 0;
 
         return [

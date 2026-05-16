@@ -30,6 +30,16 @@ import type { SelectOption } from '@/components/ui/react-select-wrapper';
 
 
 import { usePermissions } from '@/hooks/usePermissions';
+import { MissionsManagement } from '../missions/components/MissionsManagement';
+import { SecondmentsManagement } from './components/SecondmentsManagement';
+import { AbsencesManagement } from './components/AbsencesManagement';
+import { RestsManagement } from './components/RestsManagement';
+import { TeamPersonnelManagement } from './components/TeamPersonnelManagement';
+import { VacationsManagement } from '../vacations/components/VacationsManagement';
+import { generateTableColumns, highlightText } from '@/utils/ledgerFieldRenderers';
+import axios from 'axios';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { ArrowLeft } from 'lucide-react';
 
 
 export default function PersonnelManagement() {
@@ -64,6 +74,11 @@ export default function PersonnelManagement() {
     const [statusFilter, setStatusFilter] = useRemember<string>('', 'personnel-status-filter');
     const [nameFilter, setNameFilter] = useRemember<string>('', 'personnel-name-filter');
     const [policeNumberFilter, setPoliceNumberFilter] = useRemember<string>('', 'personnel-police-number-filter');
+
+    const [activeLedgerId, setActiveLedgerId] = useState<string | null>(null);
+    const [activeLedgerLabel, setActiveLedgerLabel] = useState<string | null>(null);
+    const [ledgerDefinition, setLedgerDefinition] = useState<any>(null);
+    const [loadingLedger, setLoadingLedger] = useState(false);
 
     const exportByRankRef = useRef(false);
 
@@ -109,7 +124,7 @@ export default function PersonnelManagement() {
 
     // تحويل المصفوفات إلى options لـ react-select
     const rankOptions: SelectOption[] = useMemo(() => ranks.map(rank => ({ value: String(rank.id), label: rank.title })), [ranks]);
-    const subDepartmentOptions: SelectOption[] = useMemo(() => subdepartments.map(subdept => ({ value: String(subdept.id), label: subdept.parent_id ? `-- ${subdept.name}` : subdept.name })), [subdepartments]);
+    const subDepartmentOptions: SelectOption[] = useMemo(() => subdepartments.map(subdept => ({ value: String(subdept.id), label: subdept.full_name })), [subdepartments]);
     const DepartmentOptions: SelectOption[] = useMemo(() => departments.map(dept => ({ value: String(dept.id), label: dept.name })), [departments]);
     const governorateOptions: SelectOption[] = useMemo(() => governates.map(gov => ({ value: String(gov.id), label: gov.governate_name })), [governates]);
 
@@ -254,6 +269,44 @@ export default function PersonnelManagement() {
         return () => clearTimeout(timeOutId);
     }, [search, rankFilter, subDepartmentFilter, DepartmentFilter, governorateFilter, personnel_count]);
 
+    const handleLedgerSwitch = async (ledgerId: string, label: string) => {
+        if (!ledgerId) return;
+
+        // If the same ledger is clicked, toggle it off
+        if (activeLedgerId === ledgerId) {
+            handleBackToPersonnel();
+            return;
+        }
+        
+        setActiveLedgerId(ledgerId);
+        setActiveLedgerLabel(label);
+        
+        if (['missions', 'internal-mission-ledger', 'external-mission-ledger', 'peacekeeping-mission-ledger', 'daily-mission-ledger', 'secondments', 'absences', 'rests', 'vacations', 'teams'].includes(ledgerId)) {
+            // These are handled by specific components or special logic
+            setLedgerDefinition(null);
+            return;
+        }
+
+        setLoadingLedger(true);
+        try {
+            const response = await axios.get(`/api/ledgers/${ledgerId}/definition`);
+            if (response.data.success) {
+                setLedgerDefinition(response.data.data || response.data.ledger);
+            }
+        } catch (error) {
+            console.error('Failed to fetch ledger definition:', error);
+            toast.error('فشل في تحميل تعريف الدفتر');
+        } finally {
+            setLoadingLedger(false);
+        }
+    };
+
+    const handleBackToPersonnel = () => {
+        setActiveLedgerId(null);
+        setActiveLedgerLabel(null);
+        setLedgerDefinition(null);
+    };
+
 
     // ربط الأحداث للأزرار في DataTable
     useEffect(() => {
@@ -288,23 +341,35 @@ export default function PersonnelManagement() {
 
                 // وإلا نبني الرابط بناءً على ledger_id
                 if (ledgerId) {
+                    const personName = statusBadge.getAttribute('data-person-name');
+                    const searchParam = personName ? `&search=${encodeURIComponent(personName)}` : '';
+                    const searchParamQuestion = personName ? `?search=${encodeURIComponent(personName)}` : '';
+
                     // صفحة الانتداب
                     if (ledgerId === 'internal-delegation-ledger') {
-                        router.visit(route('secondments.index') + '?tab=internal-delegation-ledger');
+                        router.visit(route('secondments.index') + '?tab=internal-delegation-ledger' + searchParam);
                     } else if (ledgerId === 'external-delegation-ledger') {
-                        router.visit(route('secondments.index') + '?tab=external-delegation-ledger');
+                        router.visit(route('secondments.index') + '?tab=external-delegation-ledger' + searchParam);
                     } else if (ledgerId === 'foreign-ministry-secondment-ledger') {
-                        router.visit(route('secondments.index') + '?tab=foreign-ministry-secondment-ledger');
+                        router.visit(route('secondments.index') + '?tab=foreign-ministry-secondment-ledger' + searchParam);
                     }
                     // صفحة المأموريات
                     else if (ledgerId === 'internal-mission-ledger') {
-                        router.visit(route('missions.index') + '?tab=internal');
+                        router.visit(route('missions.index') + '?tab=internal' + searchParam);
                     } else if (ledgerId === 'external-mission-ledger') {
-                        router.visit(route('missions.index') + '?tab=external');
+                        router.visit(route('missions.index') + '?tab=external' + searchParam);
                     } else if (ledgerId === 'peacekeeping-mission-ledger') {
-                        router.visit(route('missions.index') + '?tab=peacekeeping');
+                        router.visit(route('missions.index') + '?tab=peacekeeping' + searchParam);
                     } else if (ledgerId === 'daily-mission-ledger') {
-                        router.visit(route('missions.index') + '?tab=daily');
+                        router.visit(route('missions.index') + '?tab=daily' + searchParam);
+                    }
+                    // صفحة الراحات
+                    else if (ledgerId === 'rest' || ledgerId === 'rests') {
+                        router.visit(route('rests.index') + '?tab=current' + searchParam);
+                    }
+                    // صفحة الغياب
+                    else if (ledgerId === 'absence') {
+                        router.visit(route('absences.index') + searchParamQuestion);
                     }
                     // صفحة الأجازات
                     else if (
@@ -313,15 +378,15 @@ export default function PersonnelManagement() {
                         ledgerId === 'emergency-leave-ledger' ||
                         ledgerId === 'special-leave-ledger'
                     ) {
-                        router.visit(route('vacations.index'));
+                        router.visit(route('vacations.index') + (personName ? `?search=${encodeURIComponent(personName)}` : ''));
                     }
                     // صفحة الفرق والتدريب
                     else if (ledgerId === 'team' || ledgerId.includes('team') || ledgerId.includes('training')) {
-                        router.visit(route('teams.index'));
+                        router.visit(route('teams.index') + (personName ? `?search=${encodeURIComponent(personName)}` : ''));
                     }
                     // الدفاتر الأخرى
                     else {
-                        router.visit(`/ledgers/${ledgerId}?person_id=${personId}`);
+                        router.visit(`/ledgers/${ledgerId}?person_id=${personId}` + searchParam);
                     }
                 }
                 return;
@@ -437,21 +502,22 @@ export default function PersonnelManagement() {
     const tableColumns = useMemo(() => [
         {
             title: 'م',
-            data: 'id',
+            data: null,
             name: 'id',
             className: 'text-center font-bold w-12',
-            render: (data: any) => toArabicNumerals(data),
+            render: (_data: any, _type: any, _row: any, meta: any) => toArabicNumerals(meta.row + meta.settings._iDisplayStart + 1),
             searchable: false,
-            orderable: true,
+            orderable: false,
         },
         {
             title: 'الاسم',
             data: 'name',
             className: 'min-w-[140px]',
             render: (_data: any, _type: any, row: any) => {
+                const highlightedName = search ? highlightText(row.name, search) : row.name;
                 return `
           <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">
-            ${row.name}
+            ${highlightedName}
           </span>
         `;
             },
@@ -559,7 +625,7 @@ export default function PersonnelManagement() {
                 return `
             <span 
               class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${classes} shadow-sm whitespace-nowrap ${cursorClass}"
-              ${(data.ledger_id || row.status_target_url) ? `data-action="view-status-ledger" data-ledger-id="${data.ledger_id || ''}" data-person-id="${row.id}" data-target-url="${row.status_target_url || ''}"` : ''}
+              ${(data.ledger_id || row.status_target_url) ? `data-action="view-status-ledger" data-ledger-id="${data.ledger_id || ''}" data-person-id="${row.id}" data-person-name="${row.name}" data-target-url="${row.status_target_url || ''}"` : ''}
             >
               <span class="w-1.5 h-1.5 rounded-full bg-white ml-2 animate-pulse"></span>
               ${data.label}${untilText}
@@ -691,68 +757,116 @@ export default function PersonnelManagement() {
                     </CardHeader>
                     <CardContent className="space-y-5 pt-5 px-5 pb-5">
                         {/* الإحصائيات الخاصة بالفلاتر */}
-                        {stats && stats.stats.length > 0 && (
-                            <div className="rounded-xl overflow-hidden">
-                                <div className="flex items-center justify-between mb-3 px-1">
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-1 h-5 rounded-full bg-gradient-to-b from-blue-500 to-blue-600" />
-                                        <h3 className="text-sm font-bold text-slate-600 dark:text-slate-300">
-                                            إحصائية الأفراد المعروضين
-                                        </h3>
-                                        <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-xs font-bold tabular-nums">
-                                            {toArabicNumerals(stats.total)}
-                                        </span>
-                                    </div>
-                                    {loadingStats && (
-                                        <div className="flex items-center gap-1.5 text-blue-500">
-                                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                                            <span className="text-[10px] font-medium">جاري التحديث</span>
+                        {stats && stats.stats.length > 0 && (() => {
+                            const vacationStats = stats.stats.filter(s => s.ledger_id === 'vacations' || s.label.includes('أجازة'));
+                            const regularStats = stats.stats.filter(s => s.ledger_id !== 'vacations' && !s.label.includes('أجازة'));
+                            const totalVacations = vacationStats.reduce((acc, s) => acc + s.count, 0);
+
+                            const colorMap: Record<string, { bg: string; shadow: string }> = {
+                                red: { bg: 'bg-gradient-to-br from-red-500 to-red-600 text-white border-red-600/50 dark:from-red-700 dark:to-red-800 dark:border-red-700/50', shadow: 'shadow-red-500/20' },
+                                amber: { bg: 'bg-gradient-to-br from-amber-500 to-amber-600 text-white border-amber-600/50 dark:from-amber-700 dark:to-amber-800 dark:border-amber-700/50', shadow: 'shadow-amber-500/20' },
+                                orange: { bg: 'bg-gradient-to-br from-orange-500 to-orange-600 text-white border-orange-600/50 dark:from-orange-700 dark:to-orange-800 dark:border-orange-700/50', shadow: 'shadow-orange-500/20' },
+                                blue: { bg: 'bg-gradient-to-br from-blue-500 to-blue-600 text-white border-blue-600/50 dark:from-blue-700 dark:to-blue-800 dark:border-blue-700/50', shadow: 'shadow-blue-500/20' },
+                                emerald: { bg: 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white border-emerald-600/50 dark:from-emerald-700 dark:to-emerald-800 dark:border-emerald-700/50', shadow: 'shadow-emerald-500/20' },
+                                teal: { bg: 'bg-gradient-to-br from-teal-500 to-teal-600 text-white border-teal-600/50 dark:from-teal-700 dark:to-teal-800 dark:border-teal-700/50', shadow: 'shadow-teal-500/20' },
+                                cyan: { bg: 'bg-gradient-to-br from-cyan-500 to-cyan-600 text-white border-cyan-600/50 dark:from-cyan-700 dark:to-cyan-800 dark:border-cyan-700/50', shadow: 'shadow-cyan-500/20' },
+                                indigo: { bg: 'bg-gradient-to-br from-blue-600 to-blue-700 text-white border-blue-700/50 dark:from-blue-800 dark:to-blue-900 dark:border-blue-800/50', shadow: 'shadow-blue-600/20' },
+                                violet: { bg: 'bg-gradient-to-br from-teal-500 to-teal-600 text-white border-teal-600/50 dark:from-teal-700 dark:to-teal-800 dark:border-teal-700/50', shadow: 'shadow-teal-500/20' },
+                                fuchsia: { bg: 'bg-gradient-to-br from-cyan-600 to-cyan-700 text-white border-cyan-700/50 dark:from-cyan-800 dark:to-cyan-900 dark:border-cyan-800/50', shadow: 'shadow-cyan-600/20' },
+                                purple: { bg: 'bg-gradient-to-br from-slate-600 to-slate-700 text-white border-slate-700/50 dark:from-slate-800 dark:to-slate-900 dark:border-slate-800/50', shadow: 'shadow-slate-600/20' },
+                                rose: { bg: 'bg-gradient-to-br from-rose-500 to-rose-600 text-white border-rose-600/50 dark:from-rose-700 dark:to-rose-800 dark:border-rose-700/50', shadow: 'shadow-rose-500/20' },
+                                slate: { bg: 'bg-gradient-to-br from-slate-500 to-slate-600 text-white border-slate-600/50 dark:from-slate-700 dark:to-slate-800 dark:border-slate-700/50', shadow: 'shadow-slate-500/20' },
+                            };
+
+                            return (
+                                <div className="space-y-4 font-sans">
+                                    <div className="flex items-center justify-between mb-3 px-1">
+                                        <div className="flex items-center gap-2">
+                                            <div className="w-1 h-5 rounded-full bg-gradient-to-b from-blue-500 to-blue-600" />
+                                            <h3 className="text-sm font-bold text-slate-600 dark:text-slate-300">
+                                                إحصائية الأفراد المعروضين
+                                            </h3>
+                                            <span className="inline-flex items-center justify-center px-3 py-1 rounded-md bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-lg font-bold tabular-nums border border-blue-200 dark:border-blue-700 shadow-sm">
+                                                {toArabicNumerals(stats.total)}
+                                            </span>
                                         </div>
-                                    )}
-                                </div>
-                                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
-                                    {stats.stats.map((stat, idx) => {
-                                        const colorMap: Record<string, { bg: string; shadow: string }> = {
-                                            red: { bg: 'bg-gradient-to-br from-red-500 to-red-600 text-white border-red-600/50 dark:from-red-700 dark:to-red-800 dark:border-red-700/50', shadow: 'shadow-red-500/20' },
-                                            amber: { bg: 'bg-gradient-to-br from-amber-500 to-amber-600 text-white border-amber-600/50 dark:from-amber-700 dark:to-amber-800 dark:border-amber-700/50', shadow: 'shadow-amber-500/20' },
-                                            orange: { bg: 'bg-gradient-to-br from-orange-500 to-orange-600 text-white border-orange-600/50 dark:from-orange-700 dark:to-orange-800 dark:border-orange-700/50', shadow: 'shadow-orange-500/20' },
-                                            blue: { bg: 'bg-gradient-to-br from-blue-500 to-blue-600 text-white border-blue-600/50 dark:from-blue-700 dark:to-blue-800 dark:border-blue-700/50', shadow: 'shadow-blue-500/20' },
-                                            emerald: { bg: 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white border-emerald-600/50 dark:from-emerald-700 dark:to-emerald-800 dark:border-emerald-700/50', shadow: 'shadow-emerald-500/20' },
-                                            teal: { bg: 'bg-gradient-to-br from-teal-500 to-teal-600 text-white border-teal-600/50 dark:from-teal-700 dark:to-teal-800 dark:border-teal-700/50', shadow: 'shadow-teal-500/20' },
-                                            cyan: { bg: 'bg-gradient-to-br from-cyan-500 to-cyan-600 text-white border-cyan-600/50 dark:from-cyan-700 dark:to-cyan-800 dark:border-cyan-700/50', shadow: 'shadow-cyan-500/20' },
-                                            indigo: { bg: 'bg-gradient-to-br from-indigo-500 to-indigo-600 text-white border-indigo-600/50 dark:from-indigo-700 dark:to-indigo-800 dark:border-indigo-700/50', shadow: 'shadow-indigo-500/20' },
-                                            violet: { bg: 'bg-gradient-to-br from-violet-500 to-violet-600 text-white border-violet-600/50 dark:from-violet-700 dark:to-violet-800 dark:border-violet-700/50', shadow: 'shadow-violet-500/20' },
-                                            fuchsia: { bg: 'bg-gradient-to-br from-fuchsia-500 to-fuchsia-600 text-white border-fuchsia-600/50 dark:from-fuchsia-700 dark:to-fuchsia-800 dark:border-fuchsia-700/50', shadow: 'shadow-fuchsia-500/20' },
-                                            purple: { bg: 'bg-gradient-to-br from-purple-500 to-purple-600 text-white border-purple-600/50 dark:from-purple-700 dark:to-purple-800 dark:border-purple-700/50', shadow: 'shadow-purple-500/20' },
-                                            rose: { bg: 'bg-gradient-to-br from-rose-500 to-rose-600 text-white border-rose-600/50 dark:from-rose-700 dark:to-rose-800 dark:border-rose-700/50', shadow: 'shadow-rose-500/20' },
-                                            slate: { bg: 'bg-gradient-to-br from-slate-500 to-slate-600 text-white border-slate-600/50 dark:from-slate-700 dark:to-slate-800 dark:border-slate-700/50', shadow: 'shadow-slate-500/20' },
-                                        };
-                                        const colors = colorMap[stat.color] || colorMap.slate;
-                                        const isSelected = statusFilter === stat.label;
-                                        return (
-                                            <div
-                                                key={idx}
-                                                onClick={() => setStatusFilter(isSelected ? '' : stat.label)}
-                                                className={`relative flex justify-between items-center p-3 rounded-xl border cursor-pointer ${colors.bg} shadow-md ${colors.shadow} transition-all duration-200 ${isSelected ? 'ring-2 ring-offset-2 ring-blue-400 dark:ring-blue-500 scale-[1.04] shadow-lg' : 'hover:scale-[1.03] hover:shadow-lg'} active:scale-[0.98]`}
-                                            >
-                                                {isSelected && (
-                                                    <div className="absolute top-1 left-1">
-                                                        <span className="flex h-2.5 w-2.5">
-                                                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
-                                                            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white shadow-sm" />
-                                                        </span>
-                                                    </div>
-                                                )}
-                                                <span className="font-bold text-sm whitespace-nowrap">{stat.label}</span>
-                                                <span className="text-lg font-black bg-white/25 backdrop-blur-sm px-2.5 py-0.5 rounded-lg border border-white/20 shadow-inner min-w-[2rem] text-center tabular-nums">
-                                                    {toArabicNumerals(stat.count)}
-                                                </span>
+                                        {loadingStats && (
+                                            <div className="flex items-center gap-1.5 text-blue-500">
+                                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                                <span className="text-[10px] font-medium">جاري التحديث</span>
                                             </div>
-                                        );
-                                    })}
+                                        )}
+                                    </div>
+
+                                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                                        {regularStats.map((stat, idx) => {
+                                            const colors = colorMap[stat.color] || colorMap.slate;
+                                            const isSelected = (stat.ledger_id && activeLedgerId === stat.ledger_id) || (statusFilter === stat.label);
+                                            return (
+                                                <div
+                                                    key={idx}
+                                                    onClick={() => {
+                                                        if (stat.ledger_id) {
+                                                            handleLedgerSwitch(stat.ledger_id, stat.label);
+                                                            setStatusFilter('');
+                                                        } else {
+                                                            if (statusFilter === stat.label) {
+                                                                setStatusFilter('');
+                                                            } else {
+                                                                setStatusFilter(stat.label);
+                                                                handleBackToPersonnel();
+                                                            }
+                                                        }
+                                                    }}
+                                                    className={`relative flex justify-between items-center p-3 rounded-xl border cursor-pointer ${colors.bg} shadow-md ${colors.shadow} transition-all duration-200 ${isSelected ? 'ring-2 ring-offset-2 ring-blue-400 dark:ring-blue-500 scale-[1.04] shadow-lg' : 'hover:scale-[1.03] hover:shadow-lg'} active:scale-[0.98]`}
+                                                >
+                                                    {isSelected && (
+                                                        <div className="absolute top-1 left-1">
+                                                            <span className="flex h-2.5 w-2.5">
+                                                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                                                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white shadow-sm" />
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    <span className="font-bold text-lg whitespace-nowrap">{stat.label}</span>
+                                                    <span className="text-3xl font-bold bg-white/30 backdrop-blur-md px-3.5 py-1 rounded-xl border border-white/30 shadow-inner min-w-[3rem] text-center tabular-nums leading-tight">
+                                                        {toArabicNumerals(stat.count)}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })}
+
+                                        {/* Vacations Card (Simplified) */}
+                                        {vacationStats.length > 0 && (() => {
+                                            const colors = colorMap.orange;
+                                            const isSelected = activeLedgerId === 'vacations' || statusFilter === 'أجازة';
+                                            return (
+                                                <div
+                                                    onClick={() => {
+                                                        handleLedgerSwitch('vacations', 'أجازة');
+                                                        setStatusFilter('');
+                                                    }}
+                                                    className={`relative flex justify-between items-center p-3 rounded-xl border cursor-pointer ${colors.bg} shadow-md ${colors.shadow} transition-all duration-200 ${isSelected ? 'ring-2 ring-offset-2 ring-blue-400 dark:ring-blue-500 scale-[1.04] shadow-lg' : 'hover:scale-[1.03] hover:shadow-lg'} active:scale-[0.98]`}
+                                                >
+                                                    {isSelected && (
+                                                        <div className="absolute top-1 left-1">
+                                                            <span className="flex h-2.5 w-2.5">
+                                                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
+                                                                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-white shadow-sm" />
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    <span className="font-bold text-lg whitespace-nowrap">الأجازات</span>
+                                                    <span className="text-3xl font-bold bg-white/30 backdrop-blur-md px-3.5 py-1 rounded-xl border border-white/30 shadow-inner min-w-[3rem] text-center tabular-nums leading-tight">
+                                                        {toArabicNumerals(totalVacations)}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })()}
+                                    </div>
                                 </div>
-                            </div>
-                        )}
+                            );
+                        })()}
 
                         {/* شريط البحث */}
                         <div className="space-y-3">
@@ -958,86 +1072,221 @@ export default function PersonnelManagement() {
                             </div>
                         )}
 
-                        {/* الجدول */}
+                        {/* الجدول أو عرض الدفتر */}
                         <div className="rounded-xl overflow-hidden border border-slate-100 dark:border-slate-700">
-                            <CustomDataTable
-                                ref={tableRef}
-                                columns={tableColumns}
-                                ajax={ajaxConfig}
-                                options={{
-                                    processing: true,
-                                    serverSide: true,
-                                    scrollX: true,
-                                    searching: false,
-                                    ordering: true,
-                                    order: [[0, 'asc']], // Default sort by excel_m initially
-                                    layout: {
-                                        topStart: 'buttons',
-                                    },
-                                    buttons: [
-                                        'copy',
-                                        'csv',
-                                        'excel',
-                                        'pdf',
-                                        'print',
-                                        'colvis',
-                                    ],
-                                    drawCallback: function () {
-                                        // Collect all active text filters to highlight
-                                        const termsToHighlight = [
-                                            filtersRef.current.search,
-                                            filtersRef.current.name,
-                                            filtersRef.current.police_number
-                                        ].filter(t => t && t.trim().length > 0) as string[];
+                            {activeLedgerId ? (
+                                <div className="bg-white dark:bg-slate-800 p-4 animate-in slide-in-from-bottom-2 duration-300">
+                                    <div className="flex items-center justify-between mb-6">
+                                        <div className="flex items-center gap-3">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={handleBackToPersonnel}
+                                                className="rounded-xl border-slate-200 dark:border-slate-600 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 gap-1.5"
+                                            >
+                                                <ArrowLeft className="w-4 h-4" />
+                                                رجوع للأفراد
+                                            </Button>
+                                            <div className="h-8 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
+                                            <h2 className="text-xl font-black text-slate-800 dark:text-white flex items-center gap-2">
+                                                <span className="w-2 h-6 bg-blue-600 rounded-full" />
+                                                دفتر: {activeLedgerLabel}
+                                            </h2>
+                                        </div>
+                                    </div>
 
-                                        const wrapper = (this as any).api?.().table?.().container?.();
-                                        const tbody = wrapper
-                                            ? (wrapper as HTMLElement).querySelector('tbody')
-                                            : document.querySelector('.dataTables_wrapper tbody');
-
-                                        if (!tbody || termsToHighlight.length === 0) return;
-
-                                        // Support Arabic numerals for search highlight
-                                        const expandedTerms = new Set<string>();
-                                        termsToHighlight.forEach(term => {
-                                            const t = term.trim();
-                                            expandedTerms.add(t);
-                                            const arabicTerm = toArabicNumerals(t);
-                                            if (arabicTerm !== t) {
-                                                expandedTerms.add(arabicTerm);
+                                    {(activeLedgerId === 'missions' || activeLedgerId?.includes('mission')) && (
+                                        <MissionsManagement 
+                                            type={
+                                                activeLedgerId === 'daily-mission-ledger' ? 'daily_mission' :
+                                                activeLedgerId === 'external-mission-ledger' ? 'external_mission' :
+                                                activeLedgerId === 'peacekeeping-mission-ledger' ? 'un_mission' :
+                                                'internal_mission'
                                             }
-                                        });
+                                            countMode="active" 
+                                            departmentId={DepartmentFilter}
+                                            subDepartmentId={subDepartmentFilter}
+                                            rankId={rankFilter}
+                                            governorateId={governorateFilter}
+                                            showTabs={false} 
+                                            globalSearch={search}
+                                        />
+                                    )}
 
-                                        const escapedTerms = Array.from(expandedTerms).map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-                                        const regex = new RegExp(`(${escapedTerms.join('|')})`, 'gi');
+                                    {activeLedgerId === 'secondments' && (
+                                        <SecondmentsManagement 
+                                            initialFilter={activeLedgerLabel}
+                                            departmentId={DepartmentFilter}
+                                            subDepartmentId={subDepartmentFilter}
+                                            rankId={rankFilter}
+                                            governorateId={governorateFilter}
+                                            showTabs={false}
+                                        />
+                                    )}
 
-                                        tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
-                                            // Skip action column cells
-                                            if (td.querySelector('.action-btn')) return;
+                                    {activeLedgerId === 'absences' && (
+                                        <AbsencesManagement 
+                                            departmentId={DepartmentFilter}
+                                            subDepartmentId={subDepartmentFilter}
+                                            rankId={rankFilter}
+                                            governorateId={governorateFilter}
+                                        />
+                                    )}
 
-                                            const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
-                                            const textNodes: Text[] = [];
-                                            while (walker.nextNode()) {
-                                                textNodes.push(walker.currentNode as Text);
-                                            }
+                                    {activeLedgerId === 'rests' && (
+                                        <RestsManagement 
+                                            departmentId={DepartmentFilter}
+                                            subDepartmentId={subDepartmentFilter}
+                                            rankId={rankFilter}
+                                            governorateId={governorateFilter}
+                                        />
+                                    )}
+                                    {activeLedgerId === 'vacations' && (
+                                        <VacationsManagement 
+                                            departmentId={DepartmentFilter}
+                                            subDepartmentId={subDepartmentFilter}
+                                            rankId={rankFilter}
+                                            governorateId={governorateFilter}
+                                            globalSearch={search}
+                                            showTabs={true}
+                                        />
+                                    )}
+                                    {activeLedgerId === 'teams' && (
+                                        <TeamPersonnelManagement 
+                                            departmentId={DepartmentFilter}
+                                            subDepartmentId={subDepartmentFilter}
+                                            rankId={rankFilter}
+                                            governorateId={governorateFilter}
+                                            search={search}
+                                        />
+                                    )}
 
-                                            textNodes.forEach((node) => {
-                                                const text = node.textContent || '';
-                                                if (!regex.test(text)) return;
-                                                regex.lastIndex = 0; // Reset regex state
+                                    {!['missions', 'internal-mission-ledger', 'external-mission-ledger', 'peacekeeping-mission-ledger', 'daily-mission-ledger', 'secondments', 'absences', 'rests', 'vacations', 'teams'].includes(activeLedgerId) && (
+                                        <>
+                                            {loadingLedger ? (
+                                                <div className="flex flex-col items-center justify-center py-20 gap-4">
+                                                    <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+                                                    <p className="text-slate-500 font-bold">جاري تحميل تعريف الدفتر...</p>
+                                                </div>
+                                            ) : (
+                                                <CustomDataTable
+                                                    key={`${activeLedgerId}-${DepartmentFilter}-${subDepartmentFilter}-${rankFilter}-${governorateFilter}`}
+                                                    columns={generateTableColumns(ledgerDefinition)}
+                                                    ajax={{
+                                                        url: `/api/ledgers/${activeLedgerId}/entries`,
+                                                        data: (d: any) => {
+                                                            if (DepartmentFilter) d.department_id = DepartmentFilter;
+                                                            if (subDepartmentFilter) d.sub_department_id = subDepartmentFilter;
+                                                            if (rankFilter) d.rank_id = rankFilter;
+                                                            if (governorateFilter) d.governorate_id = governorateFilter;
+                                                            
+                                                            // Force active date only for promotion training ledger
+                                                            if (activeLedgerId === 'promotion-training-groups-ledger') {
+                                                                d.active_today = 'true';
+                                                            }
+                                                            
+                                                            return d;
+                                                        }
+                                                    }}
+                                                    options={{
+                                                        processing: true,
+                                                        serverSide: true,
+                                                        scrollX: true,
+                                                        searching: true,
+                                                        ordering: true,
+                                                        pageLength: 25,
+                                                        layout: {
+                                                            topStart: 'buttons',
+                                                            topEnd: 'pageLength',
+                                                        },
+                                                        buttons: ['copy', 'excel', 'pdf', 'print', 'colvis']
+                                                    }}
+                                                />
+                                            )}
+                                        </>
+                                    )}
+                                </div>
+                            ) : (
+                                <CustomDataTable
+                                    ref={tableRef}
+                                    columns={tableColumns}
+                                    ajax={ajaxConfig}
+                                    options={{
+                                        processing: true,
+                                        serverSide: true,
+                                        scrollX: true,
+                                        searching: false,
+                                        ordering: true,
+                                        order: [[0, 'asc']], // Default sort by excel_m initially
+                                        layout: {
+                                            topStart: 'buttons',
+                                            topEnd: 'pageLength',
+                                        },
+                                        buttons: [
+                                            'copy',
+                                            'csv',
+                                            'excel',
+                                            'pdf',
+                                            'print',
+                                            'colvis',
+                                        ],
+                                        drawCallback: function () {
+                                            // Collect all active text filters to highlight
+                                            const termsToHighlight = [
+                                                filtersRef.current.search,
+                                                filtersRef.current.name,
+                                                filtersRef.current.police_number
+                                            ].filter(t => t && t.trim().length > 0) as string[];
 
-                                                const span = document.createElement('span');
-                                                span.innerHTML = text.replace(
-                                                    regex,
-                                                    '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
-                                                );
-                                                node.parentNode?.replaceChild(span, node);
+                                            const wrapper = (this as any).api?.().table?.().container?.();
+                                            const tbody = wrapper
+                                                ? (wrapper as HTMLElement).querySelector('tbody')
+                                                : document.querySelector('.dataTables_wrapper tbody');
+
+                                            if (!tbody || termsToHighlight.length === 0) return;
+
+                                            // Support Arabic numerals for search highlight
+                                            const expandedTerms = new Set<string>();
+                                            termsToHighlight.forEach(term => {
+                                                const t = term.trim();
+                                                expandedTerms.add(t);
+                                                const arabicTerm = toArabicNumerals(t);
+                                                if (arabicTerm !== t) {
+                                                    expandedTerms.add(arabicTerm);
+                                                }
                                             });
-                                        });
-                                    },
-                                } as any}
-                                search={search}
-                            />
+
+                                            const escapedTerms = Array.from(expandedTerms).map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+                                            const regex = new RegExp(`(${escapedTerms.join('|')})`, 'gi');
+
+                                            tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
+                                                // Skip action column cells
+                                                if (td.querySelector('.action-btn')) return;
+
+                                                const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
+                                                const textNodes: Text[] = [];
+                                                while (walker.nextNode()) {
+                                                    textNodes.push(walker.currentNode as Text);
+                                                }
+
+                                                textNodes.forEach((node) => {
+                                                    const text = node.textContent || '';
+                                                    if (!regex.test(text)) return;
+                                                    regex.lastIndex = 0; // Reset regex state
+
+                                                    const span = document.createElement('span');
+                                                    span.innerHTML = text.replace(
+                                                        regex,
+                                                        '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
+                                                    );
+                                                    node.parentNode?.replaceChild(span, node);
+                                                });
+                                            });
+                                        },
+                                    } as any}
+                                    search={search}
+                                />
+                            )}
                         </div>
                     </CardContent>
                 </Card>
@@ -1062,9 +1311,7 @@ export default function PersonnelManagement() {
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 </AlertDialog>
-
-
-        </div>
+            </div>
         </DashboardLayout>
     );
 }

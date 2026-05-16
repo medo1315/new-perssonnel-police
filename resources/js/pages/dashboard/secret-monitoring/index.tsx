@@ -141,7 +141,34 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
         {
             title: 'تاريخ آخر قرار',
             data: 'desertion_date',
-            render: (data: any) => `<span class="text-sm font-bold text-slate-700 dark:text-slate-300 px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg">${data ? formatDateArabic(data) : '-'}</span>`,
+            render: (data: any) => {
+                if (!data) return '-';
+                return `<span class="text-sm font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg shadow-sm border border-transparent">${formatDateArabic(data)}</span>`;
+            },
+            className: 'text-center',
+        },
+        {
+            title: 'تاريخ انتهاء اخر قرار',
+            data: 'desertion_date',
+            render: (data: any) => {
+                if (!data) return '-';
+                const date = new Date(data);
+                const expiryDate = new Date(date);
+                expiryDate.setDate(expiryDate.getDate() + 90);
+                
+                const now = new Date();
+                now.setHours(0, 0, 0, 0);
+                const target = new Date(expiryDate);
+                target.setHours(0, 0, 0, 0);
+                const diffDays = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                
+                const isWarning = diffDays <= 5;
+                const colorClass = isWarning 
+                    ? "text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30 font-extrabold" 
+                    : "text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/10";
+
+                return `<span class="text-sm font-bold ${colorClass} px-3 py-1 rounded-lg shadow-sm border ${isWarning ? 'border-red-200 dark:border-red-800' : 'border-blue-100 dark:border-blue-800'}">${formatDateArabic(expiryDate.toISOString().split('T')[0])}</span>`;
+            },
             className: 'text-center',
         },
         {
@@ -321,16 +348,26 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                 <Card className="border-0 shadow-lg bg-white dark:bg-slate-800 rounded-3xl overflow-hidden">
                     <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-blue-50/50 to-white dark:from-slate-800 dark:to-slate-800">
                         <CardTitle className="flex items-center justify-between flex-row-reverse gap-3 text-slate-800 dark:text-slate-100">
-                            {(can('add-secret-monitoring') || can('add-ledger-entries')) && (
+                            <div className="flex items-center gap-2 flex-row-reverse">
+                                {(can('add-secret-monitoring') || can('add-ledger-entries')) && (
+                                    <Button
+                                        onClick={() => setIsAddDialogOpen(true)}
+                                        size="sm"
+                                        className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-500/30 flex-row-reverse gap-2 px-6 h-10 rounded-xl"
+                                    >
+                                        <Plus className="w-5 h-5 text-white" />
+                                        <span className="font-bold">إدراج فرد جديد</span>
+                                    </Button>
+                                )}
                                 <Button
-                                    onClick={() => setIsAddDialogOpen(true)}
-                                    size="sm"
-                                    className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-lg shadow-blue-500/30 flex-row-reverse gap-2 px-6 h-10 rounded-xl"
+                                    onClick={() => router.visit(route('ledgers.view', { id: 'secret-observation-ledger' }))}
+                                    variant="outline"
+                                    className="border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 px-6 h-10 rounded-xl flex items-center gap-2 shadow-sm transition-all font-bold whitespace-nowrap"
                                 >
-                                    <Plus className="w-5 h-5 text-white" />
-                                    <span className="font-bold">إدراج فرد جديد</span>
+                                    <Eye className="w-4 h-4" />
+                                    الدفتر كامل
                                 </Button>
-                            )}
+                            </div>
                             <span className="text-right font-mono font-semibold flex items-center gap-2">
                                 <div className="w-2 h-2 rounded-full bg-blue-600"></div>
                                 {ledgerName} - {toArabicNumerals(totalCount)} فرد
@@ -548,7 +585,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                                                 </div>
                                             </div>
 
-                                            <div className="grid grid-cols-3 gap-4">
+                                            <div className="grid grid-cols-4 gap-4">
                                                 <div className="space-y-1">
                                                     <span className="text-xs text-slate-500 font-medium">رقم القرار</span>
                                                     <div className="text-sm font-bold text-slate-700 dark:text-slate-300">
@@ -563,8 +600,30 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                                                 </div>
                                                 <div className="space-y-1">
                                                     <span className="text-xs text-slate-500 font-medium">تاريخ آخر قرار</span>
-                                                    <div className={`text-sm font-bold ${item.desertion_date ? 'text-rose-600' : 'text-slate-700 dark:text-slate-300'}`}>
+                                                    <div className="text-sm font-bold text-slate-700 dark:text-slate-300">
                                                         {item.desertion_date ? formatDateArabic(item.desertion_date) : '-'}
+                                                    </div>
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <span className="text-xs text-slate-500 font-medium">تاريخ انتهاء اخر قرار</span>
+                                                    <div className={(() => {
+                                                        if (!item.desertion_date) return "text-sm font-bold text-slate-700 dark:text-slate-300";
+                                                        const date = new Date(item.desertion_date);
+                                                        const expiryDate = new Date(date);
+                                                        expiryDate.setDate(expiryDate.getDate() + 90);
+                                                        
+                                                        const now = new Date();
+                                                        now.setHours(0, 0, 0, 0);
+                                                        expiryDate.setHours(0, 0, 0, 0);
+                                                        const diff = Math.ceil((expiryDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                                                        return diff <= 5 ? "text-sm font-extrabold text-red-600 animate-pulse dark:text-red-400" : "text-sm font-bold text-blue-600 dark:text-blue-400";
+                                                    })()}>
+                                                        {(() => {
+                                                            if (!item.desertion_date) return '-';
+                                                            const date = new Date(item.desertion_date);
+                                                            date.setDate(date.getDate() + 90);
+                                                            return formatDateArabic(date.toISOString().split('T')[0]);
+                                                        })()}
                                                     </div>
                                                 </div>
                                             </div>

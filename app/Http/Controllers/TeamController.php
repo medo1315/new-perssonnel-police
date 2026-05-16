@@ -43,17 +43,23 @@ class TeamController extends Controller
             $query->where('department_id', $defaultDeptId);
         }
 
-        $activePersonnel = $query->with(['rank', 'subDepartment'])->get();
+        $activePersonnel = $query->with(['rank', 'subDepartment', 'teams' => function ($q) {
+            $q->where('status', 'active');
+        }])->get();
 
         return Inertia::render('dashboard/teams/index', [
             'activePersonnelCount' => $activePersonnel->count(),
             'activePersonnel' => $activePersonnel->map(function ($p) {
+                $activeTeam = $p->teams->first();
                 return [
                     'id' => $p->id,
                     'name' => $p->name,
                     'police_number' => $p->police_number,
                     'rank' => $p->rank ? $p->rank->title : '',
                     'sub_department' => $p->subDepartment ? $p->subDepartment->name : '',
+                    'team_name' => $activeTeam ? ($activeTeam->name ?: $activeTeam->type) : '',
+                    'team_start_date' => $activeTeam ? ($activeTeam->pivot->start_date ?? $activeTeam->start_date) : null,
+                    'team_end_date' => $activeTeam ? ($activeTeam->pivot->end_date ?? $activeTeam->end_date) : null,
                 ];
             }),
         ]);
@@ -63,16 +69,13 @@ class TeamController extends Controller
     {
         $status = $request->get('status', 'active');
         $type = $request->get('type');
-        $startingFromToday = $request->boolean('starting_from_today');
 
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-        $query = Team::query();
-
-        if ($startingFromToday) {
-            $query->where('start_date', '=', now()->toDateString());
-        }
+        $query = Team::with(['reminder' => function($q) {
+            $q->where('user_id', auth()->id());
+        }]);
 
         if ($defaultDeptId) {
             $query->where(function($q) use ($defaultDeptId) {
@@ -98,25 +101,51 @@ class TeamController extends Controller
 
         return DataTables::of($query)
             ->filter(function ($query) use ($request, $defaultDeptId) {
-            // Read our custom search param (avoids conflict with DataTables built-in search)
-            $search = $request->input('custom_search');
+                // Read our custom search param (avoids conflict with DataTables built-in search)
+                $search = $request->input('custom_search');
 
-            if (!empty($search)) {
-                $pattern = \App\Helpers\ArabicHelper::getRegexPattern($search);
+                if (!empty($search)) {
+                    $pattern = \App\Helpers\ArabicHelper::getRegexPattern($search);
 
-                // STRICT: Only show teams that contain a person matching the search within the department
-                $query->whereHas('personnel', function ($pQ) use ($search, $pattern, $defaultDeptId) {
-                            $pQ->where(function ($q) use ($search, $pattern) {
-                                    $q->whereRaw("name REGEXP ?", [$pattern])
+                    $query->where(function ($q) use ($search, $pattern, $defaultDeptId) {
+                        // A. Search in Team fields
+                        $q->whereRaw("teams.name REGEXP ?", [$pattern])
+                            ->orWhereRaw("teams.type REGEXP ?", [$pattern])
+                            ->orWhere('teams.course_number', 'like', "%{$search}%")
+                            // B. Search in Personnel (existing logic)
+                            ->orWhereHas('personnel', function ($pQ) use ($search, $pattern, $defaultDeptId) {
+                                $pQ->where(function ($sq) use ($search, $pattern) {
+                                    $sq->whereRaw("name REGEXP ?", [$pattern])
                                         ->orWhere('police_number', 'like', "%{$search}%");
                                 });
-                            if ($defaultDeptId) {
-                                $pQ->where('department_id', $defaultDeptId);
-                            }
-                        });
-                    }
-                }, true)
+                                if ($defaultDeptId) {
+                                    $pQ->where('department_id', $defaultDeptId);
+                                }
+                            });
+                    });
+                }
+            }, true)
             ->addColumn('matched_person_name', function ($row) use ($request, $defaultDeptId) {
+            // Priority 1: highlight_person_id - direct navigation from FullForce status click
+            $highlightPersonId = $request->input('highlight_person_id');
+            if (!empty($highlightPersonId)) {
+                $exists = \Illuminate\Support\Facades\DB::table('team_personnel')
+                    ->join('personnel', 'personnel.id', '=', 'team_personnel.personnel_id')
+                    ->where('team_personnel.team_id', $row->id)
+                    ->where('personnel.id', (int) $highlightPersonId)
+                    ->exists();
+
+                if ($exists) {
+                    $person = \Illuminate\Support\Facades\DB::table('personnel')
+                        ->where('id', (int) $highlightPersonId)
+                        ->select('name')
+                        ->first();
+                    return $person ? $person->name : null;
+                }
+                return null;
+            }
+
+            // Priority 2: custom_search - text search from teams page
             $search = $request->input('custom_search');
 
             if (!empty($search)) {
@@ -126,10 +155,9 @@ class TeamController extends Controller
                     ->join('team_personnel', 'personnel.id', '=', 'team_personnel.personnel_id')
                     ->where('team_personnel.team_id', $row->id)
                     ->where(function ($q) use ($pattern, $search) {
-                    $q->whereRaw("personnel.name REGEXP ?", [$pattern])
-                        ->orWhere('personnel.police_number', 'like', "%{$search}%");
-                }
-                );
+                        $q->whereRaw("personnel.name REGEXP ?", [$pattern])
+                            ->orWhere('personnel.police_number', 'like', "%{$search}%");
+                    });
 
                 if ($defaultDeptId) {
                     $personQuery->where('personnel.department_id', $defaultDeptId);
@@ -141,6 +169,63 @@ class TeamController extends Controller
             }
             return null;
         })
+            ->addIndexColumn()
+            ->make(true);
+    }
+
+    public function activePersonnelData(Request $request)
+    {
+        $today = now()->format('Y-m-d');
+        $secondaryStatusSql = \App\Helpers\PersonnelHelper::secondaryStatusSql($today);
+        $secondaryStatusUrlSql = \App\Helpers\PersonnelHelper::secondaryStatusUrlSql($today);
+
+        $query = Personnel::whereHas('teams', function ($q) {
+            $q->where('status', 'active');
+        })->with(['rank', 'subDepartment', 'teams' => function ($q) {
+            $q->where('status', 'active')->withPivot(['result', 'start_date', 'end_date']);
+        }])
+        ->select('personnel.*')
+        ->selectRaw("{$secondaryStatusSql} as person_secondary_status")
+        ->selectRaw("{$secondaryStatusUrlSql} as person_secondary_status_url");
+
+        // Apply filters
+        if ($request->has('department_id')) {
+            $query->where('personnel.department_id', $request->department_id);
+        }
+        if ($request->has('sub_department_id')) {
+            $query->where('personnel.sub_department_id', $request->sub_department_id);
+        }
+        if ($request->has('rank_id')) {
+            $query->where('personnel.rank_id', $request->rank_id);
+        }
+        if ($request->has('governorate_id')) {
+            $query->where('personnel.governorate_id', $request->governorate_id);
+        }
+
+        return DataTables::of($query)
+            ->filter(function ($q) use ($request) {
+                $search = $request->input('custom_search');
+                if (!empty($search)) {
+                    $pattern = \App\Helpers\ArabicHelper::getRegexPattern($search);
+                    $q->where(function ($sq) use ($search, $pattern) {
+                        $sq->whereRaw("name REGEXP ?", [$pattern])
+                            ->orWhere('police_number', 'like', "%{$search}%");
+                    });
+                }
+            }, true)
+            ->addColumn('team_name', function ($row) {
+                $team = $row->teams->first();
+                if (!$team) return '-';
+                return $team->name ?? $team->type;
+            })
+            ->addColumn('team_start_date', function ($row) {
+                $team = $row->teams->first();
+                return $team ? ($team->pivot->start_date ?? $team->start_date) : '';
+            })
+            ->addColumn('team_end_date', function ($row) {
+                $team = $row->teams->first();
+                return $team ? ($team->pivot->end_date ?? $team->end_date) : '';
+            })
             ->addIndexColumn()
             ->make(true);
     }
@@ -303,6 +388,15 @@ class TeamController extends Controller
             // Register only new members in the ledger
             if (!empty($newMembers)) {
                 $this->registerTeamMembersInLedger($team, $newMembers);
+            }
+
+            // Find and cleanup ledger entries for removed members
+            $removedMembers = array_diff($oldMemberIds, $validated['member_ids']);
+            if (!empty($removedMembers)) {
+                LedgerEntry::where('team_id', $team->id)
+                    ->whereIn('person_id', $removedMembers)
+                    ->get()
+                    ->each->delete();
             }
         }
 
@@ -713,13 +807,17 @@ class TeamController extends Controller
         ]);
     }
 
-    public function personnelByType($type)
+    public function personnelByType(Request $request, $type)
     {
+        $year = $request->get('year');
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-        $query = Personnel::whereHas('teams', function ($q) use ($type) {
-            $q->where('type', $type);
+        $query = Personnel::whereHas('teams', function ($q) use ($type, $year) {
+            $q->where('teams.type', $type);
+            if ($year) {
+                $q->whereRaw('YEAR(COALESCE(team_personnel.start_date, teams.start_date)) = ?', [$year]);
+            }
         });
 
         if ($defaultDeptId) {
@@ -727,14 +825,48 @@ class TeamController extends Controller
         }
 
         $personnel = $query->with(['rank', 'department', 'subDepartment', 'governorate', 'teams' => function ($q) use ($type) {
-                $q->where('type', $type)->withPivot('result');
+                $q->where('type', $type)->withPivot(['result', 'start_date', 'end_date']);
             }])
-            ->get();
+            ->get()
+            ->sortByDesc(function($p) {
+                $team = $p->teams->first();
+                $start = $team->pivot->start_date ?? $team->start_date ?? '';
+                $end = $team->pivot->end_date ?? $team->end_date ?? '';
+                return $start . '_' . $end;
+            })
+            ->values();
+
+        // Get all unique years for this team type and department, respecting pivot overrides
+        $availableYears = \DB::table('teams')
+            ->join('team_personnel', 'teams.id', '=', 'team_personnel.team_id')
+            ->join('personnel', 'team_personnel.personnel_id', '=', 'personnel.id')
+            ->where('teams.type', $type)
+            ->when($defaultDeptId, function($q) use ($defaultDeptId) {
+                return $q->where('personnel.department_id', $defaultDeptId);
+            })
+            ->selectRaw('DISTINCT YEAR(COALESCE(team_personnel.start_date, teams.start_date)) as year')
+            ->whereNotNull(\DB::raw('COALESCE(team_personnel.start_date, teams.start_date)'))
+            ->orderByDesc('year')
+            ->pluck('year');
 
         return Inertia::render('dashboard/teams/PersonnelByType', [
             'type' => $type,
             'personnel' => $personnel,
+            'availableYears' => $availableYears,
+            'selectedYear' => (int)$year,
         ]);
+    }
+
+    public function updatePersonnelDates(Request $request, Team $team, Personnel $personnel)
+    {
+        $validated = $request->validate([
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date',
+        ]);
+
+        $team->personnel()->updateExistingPivot($personnel->id, $validated);
+
+        return redirect()->back()->with('success', 'تم تحديث تواريخ الفرد بنجاح');
     }
 
     public function restore(Request $request, Team $team)
@@ -876,7 +1008,22 @@ class TeamController extends Controller
 
             // Map Values based on Ledger Type
             $values = [];
-            if ($ledgerId === 'peacekeeping-mission-ledger') {
+            if ($ledgerId === 'promotion-training-groups-ledger') {
+                // Promotion training ledger (Consolidated)
+                $values = [
+                    'serialNumber' => $maxSerial,
+                    'policeNumber' => $member->police_number,
+                    'rank' => $member->rank ? $member->rank->title : '',
+                    'fullName' => $member->name,
+                    'workUnit' => $member->subDepartment ? $member->subDepartment->name : '',
+                    'groupType' => $team->type,
+                    'location' => $team->location ?? '',
+                    'startDate' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
+                    'endDate' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
+                    'notes' => $team->description ?? '',
+                ];
+            }
+            elseif ($ledgerId === 'peacekeeping-mission-ledger') {
                 $values = [
                     'serialNumber' => $maxSerial,
                     'fullName' => $member->name,
@@ -889,22 +1036,8 @@ class TeamController extends Controller
                     'returnDate' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
                 ];
             }
-            elseif ($ledgerId === 'promotion-training-groups-ledger') {
-                // Promotion training ledger
-                $values = [
-                    'serialNumber' => $maxSerial,
-                    'policeNumber' => $member->police_number,
-                    'rank' => $member->rank ? $member->rank->title : '',
-                    'fullName' => $member->name,
-                    'workUnit' => $member->subDepartment ? $member->subDepartment->name : '',
-                    'groupType' => $team->type,
-                    'startDate' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
-                    'endDate' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
-                    'notes' => $team->description ?? '',
-                ];
-            }
             else {
-                // Educational teams ledgers (assistants/officers/soldiers)
+                // Educational teams ledgers (assistants/officers/soldiers) - Fallback
                 $values = [
                     'serialNumber' => $maxSerial,
                     'rank' => $member->rank ? $member->rank->title : '',
@@ -974,20 +1107,21 @@ class TeamController extends Controller
             $fieldsMap = $ledgerDef->fields->keyBy('key');
             $values = [];
 
-            if ($entry->ledger_id === 'peacekeeping-mission-ledger') {
+            if ($entry->ledger_id === 'promotion-training-groups-ledger') {
+                $values = [
+                    'groupType' => $team->type,
+                    'location' => $team->location ?? '',
+                    'startDate' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
+                    'endDate' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
+                    'notes' => $team->description ?? '',
+                ];
+            }
+            elseif ($entry->ledger_id === 'peacekeeping-mission-ledger') {
                 $values = [
                     'country' => $team->location,
                     'destinationEntity' => $team->name,
                     'travelDate' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
                     'returnDate' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
-                ];
-            }
-            elseif ($entry->ledger_id === 'promotion-training-groups-ledger') {
-                $values = [
-                    'groupType' => $team->type,
-                    'startDate' => $team->start_date ? date('Y-m-d', strtotime($team->start_date)) : null,
-                    'endDate' => $team->end_date ? date('Y-m-d', strtotime($team->end_date)) : null,
-                    'notes' => $team->description ?? '',
                 ];
             }
             else {
@@ -1047,63 +1181,8 @@ class TeamController extends Controller
      */
     protected function getLedgerIdForMember(Personnel $member, Team $team): ?string
     {
-        // 1. Check for specific team types first
-        if ($team->type === 'un_mission') {
-            return 'peacekeeping-mission-ledger';
-        }
-
-        $isPromotionTraining = mb_stripos($team->type, 'التأهيل للترقي') !== false ||
-            mb_stripos($team->name, 'التأهيل للترقي') !== false;
-
-        if ($isPromotionTraining) {
-            return 'promotion-training-groups-ledger';
-        }
-
-        // 2. Educational teams - route based on rank
-        $rankTitle = ArabicHelper::normalize($member->rank ? $member->rank->title : '');
-        $rankCategoryName = ArabicHelper::normalize($member->rank && $member->rank->rankCategory
-            ? $member->rank->rankCategory->name
-            : '');
-
-        // Match keywords (normalized)
-        $assistantKeywords = [
-            ArabicHelper::normalize('أمين'),
-            ArabicHelper::normalize('مساعد'),
-            ArabicHelper::normalize('ملازم'),
-            ArabicHelper::normalize('نقيب'),
-            ArabicHelper::normalize('رائد'),
-            ArabicHelper::normalize('مقدم'),
-            ArabicHelper::normalize('عقيد'),
-            ArabicHelper::normalize('عميد'),
-            ArabicHelper::normalize('لواء'),
-            ArabicHelper::normalize('مراقب'), // Added for "مراقب شرطة" which was missing
-            ArabicHelper::normalize('معاون'), // Added for "معاون امن" which was missing
-            ArabicHelper::normalize('مندوب'), // Added for "مندوب شرطة" which was missing
-        ];
-
-        $officerKeywords = [
-            ArabicHelper::normalize('رقيب'),
-            ArabicHelper::normalize('مساعد أول'), // Note: this might overlap with 'مساعد' but Assistant-1 is usually NCO
-            ArabicHelper::normalize('صف'),
-            ArabicHelper::normalize('عريف'),
-        ];
-
-        // Check for Assistants/Officers (Educational Teams Assistants Ledger)
-        foreach ($assistantKeywords as $keyword) {
-            if (mb_stripos($rankTitle, $keyword) !== false) {
-                return 'educational-teams-assistants-ledger';
-            }
-        }
-
-        // Check for NCOs (Educational Teams Officers Ledger)
-        foreach ($officerKeywords as $keyword) {
-            if (mb_stripos($rankTitle, $keyword) !== false || mb_stripos($rankCategoryName, $keyword) !== false) {
-                return 'educational-teams-officers-ledger';
-            }
-        }
-
-        // Default to Soldiers Ledger
-        return 'educational-teams-soldiers-ledger';
+        // Redirect all teams to the Promotion Training Groups Ledger as requested
+        return 'promotion-training-groups-ledger';
     }
 
     protected function getPeriodicTrainingReportLedgers(): array

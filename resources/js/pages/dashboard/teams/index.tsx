@@ -7,12 +7,14 @@ import { TeamsGeneral } from './TeamsGeneral';
 import { TeamsManagement } from './TeamsManagement';
 import { TeamsSummary } from './TeamsSummary';
 import { TeamsArchive } from './TeamsArchive';
-import { Users, Archive, CheckCircle2, Layers } from 'lucide-react';
+import { Users, Archive, CheckCircle2, Layers, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ShieldAlert } from 'lucide-react';
+import { route } from 'ziggy-js';
 
 export default function TeamsPage() {
     const { can } = usePermissions();
@@ -33,7 +35,7 @@ export default function TeamsPage() {
     const handleTabChange = (value: string) => {
         if (value === activeTab) return;
         setActiveTab(value);
-        
+
         const url = new URL(window.location.href);
         url.searchParams.set('tab', value);
         window.history.pushState(window.history.state, '', url.toString());
@@ -49,6 +51,46 @@ export default function TeamsPage() {
         window.addEventListener('popstate', handlePopState);
         return () => window.removeEventListener('popstate', handlePopState);
     }, []);
+
+    const statsByDepartment = activePersonnel ? Object.entries(
+        activePersonnel.reduce((acc: Record<string, number>, person: any) => {
+            const dept = person.sub_department || 'غير محدد';
+            acc[dept] = (acc[dept] || 0) + 1;
+            return acc;
+        }, {})
+    ).sort((a: any, b: any) => b[1] - a[1]) : [];
+
+    const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' } | null>(null);
+
+    const requestSort = (key: string) => {
+        let direction: 'asc' | 'desc' = 'asc';
+        if (sortConfig && sortConfig.key === key && sortConfig.direction === 'asc') {
+            direction = 'desc';
+        }
+        setSortConfig({ key, direction });
+    };
+
+    const getSortIcon = (key: string) => {
+        if (sortConfig?.key !== key) return <ArrowUpDown className="w-3 h-3 opacity-30" />;
+        return sortConfig.direction === 'asc'
+            ? <ArrowUp className="w-3 h-3 text-blue-600 dark:text-blue-400" />
+            : <ArrowDown className="w-3 h-3 text-blue-600 dark:text-blue-400" />;
+    };
+
+    const [selectedDept, setSelectedDept] = useState<string | null>(null);
+
+    const sortedPersonnel = activePersonnel ? [...activePersonnel]
+        .filter(p => !selectedDept || p.sub_department === selectedDept)
+        .sort((a, b) => {
+            if (!sortConfig) return 0;
+            const { key, direction } = sortConfig;
+            const aValue = a[key] || '';
+            const bValue = b[key] || '';
+            if (aValue < bValue) return direction === 'asc' ? -1 : 1;
+            if (aValue > bValue) return direction === 'asc' ? 1 : -1;
+            return 0;
+        }) : [];
+
     return (
         <DashboardLayout>
             <Head title="الفرق" />
@@ -113,60 +155,245 @@ export default function TeamsPage() {
                         </TabsContent>
 
                         <TabsContent value="teams" className="mt-0 outline-none space-y-4">
-                            <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
-                                        <Users className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                            <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all hover:shadow-md">
+                                <div className="flex items-center gap-4">
+                                    <div className="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center shadow-inner">
+                                        <Users className="w-6 h-6 text-blue-600 dark:text-blue-400" />
                                     </div>
                                     <div>
-                                        <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">إجمالي الأفراد في الفرق النشطة</h3>
-                                        <p className="text-xs text-slate-500 dark:text-slate-400">جميع الأفراد المشاركين حالياً</p>
+                                        <h3 className="text-base font-black text-slate-800 dark:text-slate-100">إحصائيات الفرق النشطة</h3>
+                                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">توزيع الأفراد المشاركين حسب جهات العمل</p>
                                     </div>
                                 </div>
+
                                 <Dialog>
                                     <DialogTrigger asChild>
-                                        <button className="flex items-center gap-2 px-4 py-2 bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/20 dark:hover:bg-blue-900/40 text-blue-600 dark:text-blue-400 rounded-lg transition-colors border border-blue-100 dark:border-blue-800/50 cursor-pointer">
-                                            <span className="text-lg font-bold font-mono">{toArabicNumerals(activePersonnelCount || 0)}</span>
-                                            <span className="text-sm font-medium">فرد</span>
+                                        <button className="flex items-center gap-4 px-6 py-3 bg-gradient-to-l from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white rounded-2xl transition-all shadow-lg shadow-blue-200 dark:shadow-none active:scale-95 cursor-pointer group">
+                                            <div className="flex flex-col items-start leading-tight">
+                                                <span className="text-[10px] font-black uppercase tracking-wider opacity-70">إجمالي الأفراد</span>
+                                                <div className="flex items-baseline gap-1.5">
+                                                    <span className="text-2xl font-black">{toArabicNumerals(activePersonnelCount || 0)}</span>
+                                                    <span className="text-xs font-bold opacity-80">فرد</span>
+                                                </div>
+                                            </div>
                                         </button>
                                     </DialogTrigger>
-                                    <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col" dir="rtl">
-                                        <DialogHeader>
-                                            <DialogTitle className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                                                <Users className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                                                الأفراد في الفرق النشطة
-                                                <span className="text-sm bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full mr-2">
-                                                    {toArabicNumerals(activePersonnelCount || 0)} فرد
-                                                </span>
-                                            </DialogTitle>
-                                        </DialogHeader>
-                                        <div className="flex-1 overflow-y-auto pr-2" style={{ scrollbarWidth: 'thin' }}>
-                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '8px', paddingRight: '4px' }}>
-                                                {activePersonnel?.map((person: any, idx: number) => (
-                                                    // @ts-ignore
-                                                    <a key={person.id} href={route('personnel.view', person.id)} className="flex items-center gap-2.5 py-2.5 px-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/10 hover:border-blue-200 transition-all shadow-sm hover:shadow">
-                                                        <span className="w-6 h-6 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-xs font-bold flex items-center justify-center flex-shrink-0 leading-none pt-[6px] pr-[-1px]">
-                                                            {toArabicNumerals(idx + 1)}
-                                                        </span>
-                                                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate flex-1 min-w-0">
-                                                            {person.rank} / {person.name}
-                                                        </span>
-                                                        {person.sub_department && (
-                                                            <span className="text-[10px] text-slate-500 truncate max-w-[80px] flex-shrink-0 bg-slate-50 dark:bg-slate-800/50 px-1.5 py-0.5 rounded">
-                                                                {person.sub_department}
-                                                            </span>
-                                                        )}
-                                                        <span className="text-[11px] font-medium text-slate-500 flex-shrink-0 font-mono">
-                                                            {toArabicNumerals(person.police_number)}
-                                                        </span>
-                                                    </a>
-                                                ))}
-                                                {!activePersonnel?.length && (
-                                                    <div className="col-span-full text-center py-8 text-slate-500 dark:text-slate-400 font-bold">
-                                                        لا يوجد أفراد في الفرق النشطة حالياً
+                                    <DialogContent className="sm:max-w-[92vw] lg:max-w-[1100px] xl:max-w-[1250px] w-[95vw] max-h-[95vh] flex flex-col font-['Cairo'] p-0 overflow-hidden border-none shadow-2xl rounded-[2.5rem]" dir="rtl">
+                                        <div className="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 p-8 text-white relative">
+                                            <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -mr-32 -mt-32 blur-3xl"></div>
+                                            <div className="absolute bottom-0 left-0 w-48 h-48 bg-blue-400/10 rounded-full -ml-24 -mb-24 blur-2xl"></div>
+
+                                            <DialogHeader className="relative z-10 text-right">
+                                                <div className="flex items-center justify-between gap-8">
+                                                    <div className="flex items-center gap-5">
+                                                        <div className="w-16 h-16 rounded-[1.25rem] bg-white/15 backdrop-blur-xl flex items-center justify-center shadow-2xl border border-white/20 ring-4 ring-white/5">
+                                                            <Users className="w-9 h-9 text-white" />
+                                                        </div>
+                                                        <div className="flex flex-col gap-1">
+                                                            <DialogTitle className="text-2xl font-black text-white tracking-tight">
+                                                                إحصائيات وتفاصيل الفرق النشطة
+                                                            </DialogTitle>
+                                                            <p className="text-sm font-bold text-blue-100/80">
+                                                                عرض تحليلي للأفراد المشاركين حالياً حسب جهات العمل
+                                                            </p>
+                                                        </div>
                                                     </div>
-                                                )}
-                                            </div>
+
+                                                    <div className="flex flex-col items-end bg-white/10 backdrop-blur-md px-6 py-3 rounded-2xl border border-white/10 shadow-lg">
+                                                        <div className="flex items-baseline gap-2">
+                                                            <span className="text-4xl font-black font-mono tracking-tighter">{toArabicNumerals(activePersonnelCount || 0)}</span>
+                                                            <span className="text-sm font-bold opacity-80">فرد</span>
+                                                        </div>
+                                                        <span className="text-[10px] font-black uppercase tracking-[0.2em] opacity-60 mt-1">إجمالي القوة الحالية</span>
+                                                    </div>
+                                                </div>
+                                            </DialogHeader>
+                                        </div>
+
+                                        <div className="flex-1 overflow-y-auto p-6 space-y-6" style={{ scrollbarWidth: 'thin' }}>
+                                            {/* احصائية جهات العمل */}
+                                            <section className="space-y-4">
+                                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                                                    {statsByDepartment.map(([dept, count]: any) => {
+                                                        const isActive = selectedDept === dept;
+                                                        return (
+                                                            <button
+                                                                key={dept}
+                                                                onClick={() => setSelectedDept(isActive ? null : dept)}
+                                                                className={`flex flex-row items-center justify-between p-3.5 rounded-xl border transition-all group gap-3 text-right shadow-sm relative overflow-hidden ${isActive
+                                                                    ? 'bg-blue-600 border-blue-600 text-white shadow-md scale-[1.02] z-10'
+                                                                    : 'bg-white dark:bg-slate-800/40 border-slate-200/60 dark:border-slate-700/50 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:border-blue-200 text-slate-700 dark:text-slate-300'
+                                                                    }`}
+                                                            >
+                                                                <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                                                                    <div className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all shadow-inner ${isActive ? 'bg-white/20' : 'bg-blue-50 dark:bg-blue-900/30 group-hover:bg-blue-600'
+                                                                        }`}>
+                                                                        <div className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : 'bg-blue-600 group-hover:bg-white'
+                                                                            }`}></div>
+                                                                    </div>
+                                                                    <span className={`text-[13px] font-black truncate ${isActive ? 'text-white' : 'text-slate-700 dark:text-slate-300'
+                                                                        }`}>{toArabicNumerals(dept)}</span>
+                                                                </div>
+
+                                                                <div className="flex items-baseline gap-1.5 shrink-0">
+                                                                    <span className={`text-xl font-black tracking-tight ${isActive ? 'text-white' : 'text-blue-600 dark:text-blue-400'
+                                                                        }`}>{toArabicNumerals(count)}</span>
+                                                                    <span className={`text-[11px] font-black uppercase ${isActive ? 'text-blue-100' : 'text-slate-400 dark:text-slate-500'
+                                                                        }`}>فرد</span>
+                                                                </div>
+
+                                                                {isActive && (
+                                                                    <div className="absolute top-0 right-0 w-6 h-6 bg-white/10 rounded-bl-full flex items-center justify-center pointer-events-none">
+                                                                        <CheckCircle2 className="w-2.5 h-2.5 text-white mr-1 mb-1" />
+                                                                    </div>
+                                                                )}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </section>
+
+                                            {/* جدول الأفراد التفصيلي */}
+                                            <section className="space-y-4">
+                                                <div className="flex items-center justify-between mb-1 px-1">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="w-2 h-6 bg-indigo-600 rounded-full"></div>
+                                                        <div className="flex flex-col">
+                                                            <h3 className="text-base font-black text-slate-800 dark:text-slate-100 tracking-tight">بيانات الأفراد التفصيلية</h3>
+                                                            {selectedDept && (
+                                                                <span className="text-[10px] font-bold text-blue-600 dark:text-blue-400 animate-in fade-in slide-in-from-right-1">
+                                                                    عرض أفراد: {selectedDept}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        {selectedDept && (
+                                                            <button
+                                                                onClick={() => setSelectedDept(null)}
+                                                                className="text-[10px] font-black text-red-600 hover:text-red-700 underline decoration-red-200 underline-offset-4 px-2"
+                                                            >
+                                                                إلغاء التصفية
+                                                            </button>
+                                                        )}
+                                                        <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 px-4 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                                                            <span className="w-2 h-2 rounded-full bg-green-500"></span>
+                                                            <span className="text-xs font-black text-slate-600 dark:text-slate-400">
+                                                                {selectedDept ? 'المعروض حالياً:' : 'إجمالي القوة:'} {toArabicNumerals(sortedPersonnel.length)}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div className="border rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-sm border-slate-200 dark:border-slate-800">
+                                                    <Table>
+                                                        <TableHeader className="bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-800">
+                                                            <TableRow className="hover:bg-transparent">
+                                                                <TableHead className="text-center w-20 font-black text-slate-800 dark:text-slate-200 h-14 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors group/th border-l border-slate-400 dark:border-slate-600" onClick={() => requestSort('id')}>
+                                                                    <div className="flex items-center justify-center gap-2">
+                                                                        <span>م</span>
+                                                                        {getSortIcon('id')}
+                                                                    </div>
+                                                                </TableHead>
+                                                                <TableHead className="text-center font-black text-slate-800 dark:text-slate-200 h-14 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors group/th border-l border-slate-400 dark:border-slate-600" onClick={() => requestSort('rank')}>
+                                                                    <div className="flex items-center justify-center gap-2">
+                                                                        <span>الدرجة</span>
+                                                                        {getSortIcon('rank')}
+                                                                    </div>
+                                                                </TableHead>
+                                                                <TableHead className="text-center font-black text-slate-800 dark:text-slate-200 h-14 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors group/th border-l border-slate-400 dark:border-slate-600" onClick={() => requestSort('name')}>
+                                                                    <div className="flex items-center justify-center gap-2">
+                                                                        <span>الاسم</span>
+                                                                        {getSortIcon('name')}
+                                                                    </div>
+                                                                </TableHead>
+                                                                <TableHead className="text-center font-black text-slate-800 dark:text-slate-200 h-14 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors group/th border-l border-slate-400 dark:border-slate-600" onClick={() => requestSort('team_name')}>
+                                                                    <div className="flex items-center justify-center gap-2">
+                                                                        <span>الفرقة</span>
+                                                                        {getSortIcon('team_name')}
+                                                                    </div>
+                                                                </TableHead>
+                                                                <TableHead className="text-center font-black text-slate-800 dark:text-slate-200 h-14 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors group/th border-l border-slate-400 dark:border-slate-600" onClick={() => requestSort('sub_department')}>
+                                                                    <div className="flex items-center justify-center gap-2">
+                                                                        <span>جهة العمل</span>
+                                                                        {getSortIcon('sub_department')}
+                                                                    </div>
+                                                                </TableHead>
+                                                                <TableHead className="text-center font-black text-slate-800 dark:text-slate-200 h-14 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors group/th border-l border-slate-400 dark:border-slate-600" onClick={() => requestSort('team_start_date')}>
+                                                                    <div className="flex items-center justify-center gap-2">
+                                                                        <span>تاريخ الابتداء</span>
+                                                                        {getSortIcon('team_start_date')}
+                                                                    </div>
+                                                                </TableHead>
+                                                                <TableHead className="text-center font-black text-slate-800 dark:text-slate-200 h-14 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors group/th" onClick={() => requestSort('team_end_date')}>
+                                                                    <div className="flex items-center justify-center gap-2">
+                                                                        <span>تاريخ الانتهاء</span>
+                                                                        {getSortIcon('team_end_date')}
+                                                                    </div>
+                                                                </TableHead>
+                                                            </TableRow>
+                                                        </TableHeader>
+                                                        <TableBody>
+                                                            {sortedPersonnel.map((person: any, idx: number) => (
+                                                                <TableRow key={person.id} className="hover:bg-blue-50/50 dark:hover:bg-blue-900/10 transition-colors border-b border-slate-300 dark:border-slate-700 last:border-0 group h-14">
+                                                                    <TableCell className="text-center border-l border-slate-300 dark:border-slate-700 p-0">
+                                                                        <div className="flex items-center justify-center w-full text-[13px] font-black text-slate-400 group-hover:text-blue-600 transition-colors">
+                                                                            {toArabicNumerals(idx + 1)}
+                                                                        </div>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-center border-l border-slate-300 dark:border-slate-700 p-0">
+                                                                        <div className="flex items-center justify-center w-full text-[16px] font-bold text-slate-700 dark:text-slate-300">
+                                                                            {person.rank}
+                                                                        </div>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-center border-l border-slate-300 dark:border-slate-700 p-0">
+                                                                        <div className="flex items-center justify-center w-full">
+                                                                            <a
+                                                                                href={route('personnel.view', person.id)}
+                                                                                className="text-[16px] font-black text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition-all underline decoration-slate-200 dark:decoration-slate-700 decoration-dotted underline-offset-4"
+                                                                            >
+                                                                                {person.name}
+                                                                            </a>
+                                                                        </div>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-center border-l border-slate-300 dark:border-slate-700 p-0">
+                                                                        <div className="flex items-center justify-center w-full text-[15px] font-black text-indigo-700 dark:text-indigo-300">
+                                                                            {toArabicNumerals(person.team_name || 'بدون')}
+                                                                        </div>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-center border-l border-slate-300 dark:border-slate-700 p-0">
+                                                                        <div className="flex items-center justify-center w-full text-[15px] font-black text-blue-700 dark:text-blue-300">
+                                                                            {toArabicNumerals(person.sub_department || 'غير محدد')}
+                                                                        </div>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-center border-l border-slate-300 dark:border-slate-700 p-0">
+                                                                        <div className="flex items-center justify-center w-full text-[15px] font-black text-slate-600 dark:text-slate-400">
+                                                                            {person.team_start_date ? formatDateArabic(person.team_start_date) : '-'}
+                                                                        </div>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-center p-0">
+                                                                        <div className="flex items-center justify-center w-full text-[15px] font-black text-slate-600 dark:text-slate-400">
+                                                                            {person.team_end_date ? formatDateArabic(person.team_end_date) : '-'}
+                                                                        </div>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                            {!sortedPersonnel.length && (
+                                                                <TableRow>
+                                                                    <TableCell colSpan={6} className="text-center py-20 bg-slate-50/50 dark:bg-slate-800/20">
+                                                                        <div className="flex flex-col items-center gap-3">
+                                                                            <Users className="w-12 h-12 text-slate-300 dark:text-slate-700" />
+                                                                            <p className="text-slate-500 dark:text-slate-400 font-black text-lg">
+                                                                                لا يوجد أفراد في الفرق النشطة حالياً
+                                                                            </p>
+                                                                        </div>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            )}
+                                                        </TableBody>
+                                                    </Table>
+                                                </div>
+                                            </section>
                                         </div>
                                     </DialogContent>
                                 </Dialog>

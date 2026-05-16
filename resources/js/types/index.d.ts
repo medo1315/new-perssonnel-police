@@ -74,6 +74,7 @@ export interface SubDepartment {
     updated_at?: string;
     personnel_count?: number;
     total_personnel_count?: number;
+    full_name: string;
 }
 export interface Governate {
     id: number,

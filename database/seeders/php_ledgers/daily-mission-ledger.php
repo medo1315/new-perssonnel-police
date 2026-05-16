@@ -15,6 +15,5 @@ return [
         ['id' => 'location', 'label' => 'المكان', 'type' => 'text'],
         ['id' => 'travelDate', 'label' => 'تاريخ القيام', 'type' => 'datetime'],
         ['id' => 'returnDate', 'label' => 'تاريخ العودة', 'type' => 'datetime'],
-        ['id' => 'actionsTaken', 'label' => 'الإجراءات', 'type' => 'textarea'],
     ],
 ];

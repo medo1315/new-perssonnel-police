@@ -23,7 +23,6 @@ interface EditVacationDialogProps {
         sick: string;
         emergency: string;
         special: string;
-        hajj: string;
     };
     vacation: {
         id: number;
@@ -35,6 +34,12 @@ interface EditVacationDialogProps {
         fromDate: string | null;
         toDate: string | null;
         notes: string;
+        reminder?: {
+            id: number;
+            remind_at: string;
+            frequency: string;
+            is_active: boolean;
+        } | null;
     } | null;
 }
 
@@ -62,11 +67,28 @@ export function EditVacationDialog({ open, onClose, onSuccess, vacation, ledgerN
                 toDate: vacation.toDate || '',
                 notes: vacation.notes || '',
             });
-            // Reset reminder state when switching vacations
-            setEnableReminder(false);
-            setRemindAt('');
-            setRemindTime('');
-            setFrequency('once');
+            
+            // Initialize reminder if it exists
+            if (vacation.reminder) {
+                setEnableReminder(true);
+                const dt = new Date(vacation.reminder.remind_at);
+                if (!isNaN(dt.getTime())) {
+                    const y = dt.getFullYear();
+                    const m = String(dt.getMonth() + 1).padStart(2, '0');
+                    const d = String(dt.getDate()).padStart(2, '0');
+                    const h = String(dt.getHours()).padStart(2, '0');
+                    const min = String(dt.getMinutes()).padStart(2, '0');
+                    
+                    setRemindAt(`${y}-${m}-${d}`);
+                    setRemindTime(`${h}:${min}`);
+                }
+                setFrequency(vacation.reminder.frequency || 'once');
+            } else {
+                setEnableReminder(false);
+                setRemindAt('');
+                setRemindTime('');
+                setFrequency('once');
+            }
         }
     }, [vacation]);
 
@@ -75,7 +97,6 @@ export function EditVacationDialog({ open, onClose, onSuccess, vacation, ledgerN
         { value: 'emergency', label: ledgerNames.emergency },
         { value: 'sick', label: ledgerNames.sick },
         { value: 'special', label: ledgerNames.special },
-        { value: 'hajj', label: ledgerNames.hajj },
     ];
 
     const loadPersonnel = async (inputValue: string) => {

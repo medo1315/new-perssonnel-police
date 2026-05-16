@@ -11,6 +11,9 @@ use Inertia\Inertia;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Services\NotificationService;
+use App\Events\LedgerEntryCreated;
+use App\Events\LedgerEntryUpdated;
+use App\Events\LedgerEntryDeleted;
 use App\Traits\HasReminders;
 
 class VacationController extends Controller
@@ -24,18 +27,34 @@ class VacationController extends Controller
     }
     public function index(Request $request)
     {
+        $data = $this->getVacationData($request);
+        
+        return Inertia::render('dashboard/vacations/index', [
+            'counts' => $data['counts'],
+            'activeEntries' => $data['activeEntries'],
+            'fromDate' => $data['fromDate'],
+            'toDate' => $data['toDate'],
+            'ledgerNames' => $data['ledgerNames']
+        ]);
+    }
+
+    public function data(Request $request)
+    {
+        return response()->json($this->getVacationData($request));
+    }
+
+    private function getVacationData(Request $request)
+    {
         $today = now()->format('Y-m-d');
         $fromDateRange = $request->input('from_date');
         $toDateRange = $request->input('to_date');
         
-        // Check if we should use the default "Active Today" filter
-        // We default to Today ONLY if no filter parameters are present at all (initial visit)
         $isInitialVisit = !$request->has('from_date') && !$request->has('to_date');
         
         $filterFrom = $fromDateRange;
         $filterTo = $toDateRange;
 
-        if ($isInitialVisit) {
+        if ($isInitialVisit && !$request->has('all') && !$request->has('person_id')) {
             $filterFrom = $today;
             $filterTo = $today;
         }
@@ -65,12 +84,6 @@ class VacationController extends Controller
                 'to' => 'durationTo',
                 'label' => 'أجازات خاصة'
             ],
-            'hajj' => [
-                'id' => 'hajj-umrah-ledger',
-                'from' => 'departureDate',
-                'to' => 'returnDate',
-                'label' => 'الحج والعمرة'
-            ],
         ];
 
         $counts = [];
@@ -85,7 +98,6 @@ class VacationController extends Controller
                 continue;
             }
 
-            // Get field IDs for date range
             $fromDateFieldId = DB::table('ledger_fields')->where('ledger_id', $ledgerId)->where('key', $config['from'])->value('id');
             $toDateFieldId = DB::table('ledger_fields')->where('ledger_id', $ledgerId)->where('key', $config['to'])->value('id');
 
@@ -97,17 +109,46 @@ class VacationController extends Controller
             $defaultDept = \App\Models\Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-            // Base query
-            $query = LedgerEntry::where('ledger_id', $ledgerId);
+            $query = LedgerEntry::where('ledger_id', $ledgerId)->where('is_archived', false);
 
-            if ($defaultDeptId) {
-                $query->whereHas('person', function($q) use ($defaultDeptId) {
+            // Filters
+            $query->whereHas('person', function($q) use ($defaultDeptId, $request, $today) {
+                if ($request->filled('department_id')) {
+                    $q->where('department_id', $request->input('department_id'));
+                } elseif ($defaultDeptId) {
                     $q->where('department_id', $defaultDeptId);
-                    $q->doesntHaveExternalTransfers();
-                });
-            }
+                }
 
-            // Apply date filtering ONLY if filters are set (either by user or by default Today)
+                if ($request->filled('sub_department_id')) {
+                    $subDeptIds = \App\Models\SubDepartment::getRecursiveIds((int) $request->input('sub_department_id'));
+                    $q->whereIn('sub_department_id', $subDeptIds);
+                }
+
+                if ($request->filled('rank_id')) {
+                    $q->where('rank_id', $request->input('rank_id'));
+                }
+
+                if ($request->filled('governorate_id')) {
+                    $q->where('governorate_id', $request->input('governorate_id'));
+                }
+
+                if ($request->filled('personnel_id')) {
+                    $q->where('id', $request->input('personnel_id'));
+                } elseif ($request->filled('person_id')) {
+                    $q->where('id', $request->input('person_id'));
+                }
+
+                $q->doesntHaveExternalTransfers();
+
+                // Status precedence filter: REMOVED to allow overlapping statuses (Missions + Vacations together)
+                /*
+                if (!$request->filled('person_id') && !$request->filled('personnel_id')) {
+                    $higherPrioritySql = \App\Helpers\PersonnelHelper::getHigherPriorityStatusSql($today);
+                    $q->whereRaw("NOT ({$higherPrioritySql})");
+                }
+                */
+            });
+
             if ($filterFrom || $filterTo) {
                 if ($filterFrom) {
                     $query->whereHas('values', function($q) use ($toDateFieldId, $filterFrom) {
@@ -125,7 +166,9 @@ class VacationController extends Controller
                 }
             }
 
-            $entries = $query->with(['person.rank', 'person.subDepartment', 'values.field'])->get();
+            $entries = $query->with(['person.rank', 'person.subDepartment', 'values.field', 'reminder' => function($q) {
+                $q->where('user_id', auth()->id());
+            }])->get();
 
             $counts[$key] = $entries->count();
 
@@ -161,16 +204,16 @@ class VacationController extends Controller
                     'toDate' => $toDate,
                     'duration' => $duration,
                     'notes' => $mappedValues['notes'] ?? '',
+                    'reminder' => $entry->reminder,
                 ];
             }
         }
 
-        // Sort by ID descending (newest first)
         usort($activeEntries, function($a, $b) {
             return $b['id'] <=> $a['id'];
         });
 
-        return Inertia::render('dashboard/vacations/index', [
+        return [
             'counts' => $counts,
             'activeEntries' => $activeEntries,
             'fromDate' => $fromDateRange,
@@ -180,16 +223,15 @@ class VacationController extends Controller
                 'sick' => $vacationConfigs['sick']['label'],
                 'emergency' => $vacationConfigs['emergency']['label'],
                 'special' => $vacationConfigs['special']['label'],
-                'hajj' => $vacationConfigs['hajj']['label'],
             ]
-        ]);
+        ];
     }
 
     public function store(Request $request)
     {
         $request->validate([
             'personId' => 'required|exists:personnel,id',
-            'type' => 'required|in:annual,sick,emergency,special,hajj',
+            'type' => 'required|in:annual,sick,emergency,special',
             'fromDate' => 'nullable|date',
             'toDate' => 'nullable|date',
             'notes' => 'nullable|string',
@@ -201,7 +243,6 @@ class VacationController extends Controller
             'sick' => ['id' => 'sick-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
             'emergency' => ['id' => 'emergency-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
             'special' => ['id' => 'special-leave-ledger', 'from' => 'durationFrom', 'to' => 'durationTo'],
-            'hajj' => ['id' => 'hajj-umrah-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],
         ];
 
         $config = $configs[$type];
@@ -211,7 +252,7 @@ class VacationController extends Controller
         $personId = $request->input('personId');
 
         // Validate personnel work status (must be "في العمل" on the requested start date)
-        $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId, $newFrom);
+        $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId, $newFrom, $ledgerId);
         if ($statusError) return $statusError;
 
         // Check for overlapping vacations in ALL vacation ledgers - ONLY if both dates are provided
@@ -316,13 +357,13 @@ class VacationController extends Controller
                 'sick' => 'مرضية',
                 'emergency' => 'طارئة',
                 'special' => 'خاصة',
-                'hajj' => 'حج وعمرة',
             ];
 
             // Create reminder if requested
             $this->createReminderFromRequest($request, $entry, $person->id, "عرض عودة من أجازة: {$person->name}", "تذكير بخصوص العودة من أجازة {$typeLabels[$type]} للفرد {$person->name}");
 
-            $this->notificationService->notifyVacationAdded($person, $typeLabels[$type] ?? $type);
+            $ledger = LedgerDefinition::find($ledgerId);
+            event(new LedgerEntryCreated($entry, $ledger, auth()->user()));
 
             return response()->json(['success' => true, 'message' => 'تم إضافة الأجازة بنجاح']);
         } catch (\Exception $e) {
@@ -335,7 +376,7 @@ class VacationController extends Controller
     {
         $request->validate([
             'personId' => 'required|exists:personnel,id',
-            'type' => 'required|in:annual,sick,emergency,special,hajj',
+            'type' => 'required|in:annual,sick,emergency,special',
             'fromDate' => 'nullable|date',
             'toDate' => 'nullable|date',
             'notes' => 'nullable|string',
@@ -355,7 +396,6 @@ class VacationController extends Controller
                 'sick' => ['id' => 'sick-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
                 'emergency' => ['id' => 'emergency-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
                 'special' => ['id' => 'special-leave-ledger', 'from' => 'durationFrom', 'to' => 'durationTo'],
-                'hajj' => ['id' => 'hajj-umrah-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],
             ];
 
             $targetConfig = $configs[$type];
@@ -458,9 +498,11 @@ class VacationController extends Controller
                 'sick' => 'مرضية',
                 'emergency' => 'طارئة',
                 'special' => 'خاصة',
-                'hajj' => 'حج وعمرة',
             ];
             $this->createReminderFromRequest($request, $entry, $person->id, "عرض عودة من أجازة: {$person->name}", "تذكير بخصوص العودة من أجازة {$typeLabels[$type]} للفرد {$person->name}");
+
+            $ledger = LedgerDefinition::find($targetLedgerId);
+            event(new LedgerEntryUpdated($entry, $ledger, auth()->user()));
 
             return response()->json(['success' => true, 'message' => 'تم تعديل الأجازة بنجاح']);
         } catch (\Exception $e) {
@@ -473,7 +515,10 @@ class VacationController extends Controller
     {
         try {
             $entry = LedgerEntry::findOrFail($id);
+            $ledger = LedgerDefinition::find($entry->ledger_id);
             $entry->delete(); // Cascade deletes values via FK
+
+            event(new LedgerEntryDeleted($entry, $ledger, auth()->user()));
 
             return response()->json(['success' => true, 'message' => 'تم حذف الأجازة بنجاح']);
         } catch (\Exception $e) {
@@ -494,7 +539,6 @@ class VacationController extends Controller
             'sick-leave-ledger',
             'emergency-leave-ledger',
             'special-leave-ledger',
-            'hajj-umrah-ledger',
         ];
 
         $entries = LedgerEntry::whereIn('ledger_id', $vacationLedgerIds)
@@ -509,7 +553,12 @@ class VacationController extends Controller
         }
 
         DB::transaction(function () use ($entries) {
-            $entries->each->delete();
+            foreach ($entries as $entry) {
+                /** @var \App\Models\LedgerEntry $entry */
+                $ledger = LedgerDefinition::find($entry->ledger_id);
+                $entry->delete();
+                event(new LedgerEntryDeleted($entry, $ledger, auth()->user()));
+            }
         });
 
         return response()->json([

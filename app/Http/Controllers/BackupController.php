@@ -440,6 +440,66 @@ class BackupController extends Controller
         return back()->with('error', 'الملف غير موجود');
     }
 
+    public function clearAllData()
+    {
+        try {
+            DB::beginTransaction();
+            
+            // Disable foreign key checks
+            DB::statement('SET FOREIGN_KEY_CHECKS=0');
+
+            // Tables to clear (in order to avoid most constraint issues)
+            $tables = [
+                'ledger_entry_values',
+                'ledger_entries',
+                'personnel_record_attachments',
+                'personnel_records',
+                'team_personnel',
+                'teams',
+                'rests',
+                'absences',
+                'hospitals',
+                'prisons',
+                'daily_statistics',
+                'course_types',
+                'personnel',
+                'sub_departments',
+                'departments',
+                'activity_log',
+                'notifications',
+                'reminders'
+            ];
+
+            foreach ($tables as $table) {
+                if (DB::getSchemaBuilder()->hasTable($table)) {
+                    DB::table($table)->truncate();
+                }
+            }
+
+            // Re-enable foreign key checks
+            DB::statement('SET FOREIGN_KEY_CHECKS=1');
+            
+            DB::commit();
+
+            // Clear attachments files
+            $attachmentsPath = storage_path('app/private/personnel_records');
+            if (file_exists($attachmentsPath)) {
+                $this->deleteDirectory($attachmentsPath);
+                mkdir($attachmentsPath, 0755, true);
+            }
+
+            Log::warning("System Data Wipe: All personnel, departments, and ledger data have been cleared by user ID: " . auth()->id());
+            
+            return back()->with('success', 'تم مسح جميع البيانات من النظام بنجاح');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            DB::statement('SET FOREIGN_KEY_CHECKS=1');
+            Log::error("Data Wipe Failed: " . $e->getMessage());
+            return back()->with('error', 'فشل مسح البيانات: ' . $e->getMessage());
+        }
+    }
+
     private function getBackupsList()
     {
         $directory = storage_path('app/backups');

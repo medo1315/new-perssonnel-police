@@ -184,7 +184,7 @@ export default function AddPersonnel() {
         if (subDepartments.length) {
             return subDepartments.map((subDept) => ({
                 value: String(subDept.id),
-                label: subDept.parent_id ? `-- ${subDept.name}` : subDept.name,
+                label: subDept.full_name || subDept.name,
             }));
         }
         return [];
@@ -571,33 +571,6 @@ export default function AddPersonnel() {
                                             )}
                                         </div>
 
-                                        <div className="space-y-2">
-                                            <Label
-                                                htmlFor="excelM"
-                                                className="text-base text-slate-700 dark:text-slate-200"
-                                            >
-                                                مسلسل كشف الإدارة (م)
-                                            </Label>
-                                            <Input
-                                                id="excelM"
-                                                value={basicInfo.excelM}
-                                                onChange={(e) =>
-                                                    setBasicInfo({
-                                                        ...basicInfo,
-                                                        excelM:
-                                                            e.target.value,
-                                                    })
-                                                }
-                                                placeholder="أدخل المسلسل من ملف الإكسيل"
-                                                dir="rtl"
-                                                className={`h-12 ${errors.excel_m ? 'border-red-500 border-2' : ''}`}
-                                            />
-                                            {errors.excel_m && (
-                                                <p className="text-sm text-red-500 mt-1">
-                                                    {errors.excel_m}
-                                                </p>
-                                            )}
-                                        </div>
 
                                         <div className="space-y-2">
                                             <Label

@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Save, Info, Paperclip, Upload, X, FileText } from 'lucide-react';
+import { Save, Info, Paperclip, Upload, X, FileText, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import axios from 'axios';
 import MyAsyncSelect from '@/components/ui/myComponent/myAsyncSelect';
@@ -22,6 +22,7 @@ import { ScannerButton } from '@/components/ScannerButton';
 
 // Constants
 const PERSONNEL_AUTOFILL_FIELDS = new Set([
+  'fullName',
   'rank',
   'policeNumber',
   'unit',
@@ -105,12 +106,14 @@ export function LedgerRegisterDialog({
   const [personnelMultiInput, setPersonnelMultiInput] = useState<Record<string, string>>({});
   const [nextSerialNumber, setNextSerialNumber] = useState(1);
   const [personnel, setPersonnel] = useState<Personnel[]>([]);
+  const [allSubDepartments, setAllSubDepartments] = useState<{ value: string; label: string }[]>([]);
 
   const [enableReminder, setEnableReminder] = useState(false);
   const [remindAt, setRemindAt] = useState('');
   const [remindTime, setRemindTime] = useState('');
   const [frequency, setFrequency] = useState('once');
   const isViewMode = mode === 'view';
+  const [selectedPersonnelOptions, setSelectedPersonnelOptions] = useState<any[]>([]);
   // Fetch next serial number when ledger changes
   useEffect(() => {
     if (ledger) {
@@ -121,6 +124,7 @@ export function LedgerRegisterDialog({
     }
   }, [ledger]);
 
+  // Fetch personnel data
   // Fetch personnel data
   useEffect(() => {
     const url = initialPersonId ? `/api/personnel?include_transferred=1` : '/api/personnel';
@@ -133,6 +137,24 @@ export function LedgerRegisterDialog({
         setPersonnel([]);
       });
   }, [initialPersonId]);
+
+  // Fetch all sub-departments for selection (used in secondment ledgers)
+  useEffect(() => {
+    if (open && ledger && [
+      'internal-delegation-ledger',
+      'external-delegation-ledger'
+    ].includes(ledger.id)) {
+      axios.get('/api/departments/sub-departments-list')
+        .then(res => {
+          const options = (res.data || []).map((dept: any) => ({
+            value: dept.name,
+            label: dept.name
+          }));
+          setAllSubDepartments(options);
+        })
+        .catch(err => console.error('Failed to fetch departments', err));
+    }
+  }, [open, ledger]);
 
   const prepareDefaultFormValues = useCallback(
     (targetLedger: LedgerDefinition) => {
@@ -181,27 +203,63 @@ export function LedgerRegisterDialog({
         initialValues.notes = entry.notes ?? '';
         setFormValues(initialValues);
 
+        // Initialize reminder if it exists
+        if (entry.reminder) {
+          setEnableReminder(true);
+          const dt = new Date(entry.reminder.remind_at);
+          if (!isNaN(dt.getTime())) {
+            const y = dt.getFullYear();
+            const m = String(dt.getMonth() + 1).padStart(2, '0');
+            const d = String(dt.getDate()).padStart(2, '0');
+            const h = String(dt.getHours()).padStart(2, '0');
+            const min = String(dt.getMinutes()).padStart(2, '0');
+            setRemindAt(`${y}-${m}-${d}`);
+            setRemindTime(`${h}:${min}`);
+          }
+          setFrequency(entry.reminder.frequency || 'once');
+        } else {
+          setEnableReminder(false);
+          setRemindAt('');
+          setRemindTime('');
+          setFrequency('once');
+        }
+
         // Auto-select person if personId is present
         const effectivePersonId = entry.personId || entry.person_id || (entry.person && entry.person.id);
-        if (effectivePersonId) {
+        const personName = entry.person_name || entry.fullName || (entry.person && entry.person.name);
+        const policeNumber = entry.person_police_number || entry.policeNumber || (entry.person && entry.person.police_number);
+
+        if (effectivePersonId && personName) {
+          const option = {
+            value: String(effectivePersonId),
+            label: `${personName}${policeNumber ? ` (${toArabicNumerals(policeNumber)})` : ''}`
+          };
           setSelectedPersonnelId(String(effectivePersonId));
+          setSelectedPersonnelOptions([option]);
+        } else if (effectivePersonId) {
+          setSelectedPersonnelId(String(effectivePersonId));
+          // If we have ID but no name, we might need to fetch it or rely on the fallback search
         } else {
           // Fallback to searching by police number or name if no explicit link exists
-          const policeNumber = entry.policeNumber;
-          const fullName = entry.fullName;
+          const searchPoliceNumber = entry.policeNumber;
+          const searchFullName = entry.fullName;
 
-          if (policeNumber || fullName) {
-            const searchTerm = policeNumber || fullName;
+          if (searchPoliceNumber || searchFullName) {
+            const searchTerm = searchPoliceNumber || searchFullName;
             fetch(`/api/personnel?search=${encodeURIComponent(String(searchTerm))}`)
               .then(res => res.json())
               .then(data => {
                 const results = data.data || [];
                 const matchedPerson = results.find((p: any) =>
-                  (policeNumber && String(p.police_number) === String(policeNumber)) ||
-                  (fullName && p.name === fullName)
+                  (searchPoliceNumber && String(p.police_number) === String(searchPoliceNumber)) ||
+                  (searchFullName && p.name === searchFullName)
                 );
                 if (matchedPerson) {
                   setSelectedPersonnelId(matchedPerson.id);
+                  setSelectedPersonnelOptions([{
+                    value: matchedPerson.id,
+                    label: `${matchedPerson.name}${matchedPerson.rank ? ` – ${matchedPerson.rank}` : ''}${matchedPerson.police_number ? ` (${toArabicNumerals(matchedPerson.police_number)})` : ''}`
+                  }]);
                 }
               })
               .catch(() => { });
@@ -211,12 +269,14 @@ export function LedgerRegisterDialog({
         const defaults = prepareDefaultFormValues(ledger);
         setFormValues(defaults);
         setSelectedPersonnelId(null);
+        setSelectedPersonnelOptions([]);
       }
     }
     if (!open) {
       setFormValues({});
       setSelectedPersonnelId(null);
       setPersonnelMultiInput({});
+      setSelectedPersonnelOptions([]);
     }
   }, [ledger, open, entry, prepareDefaultFormValues]);
 
@@ -297,7 +357,7 @@ export function LedgerRegisterDialog({
         // More robust check: use entry.id if available, otherwise use entryIndex
         const entryId = entry?.id || entryIndex;
 
-        const submitData = {
+        const submitData: any = {
           ...sanitizedEntry,
           personId: selectedPersonnelId,
           notes: formValues.notes,
@@ -306,13 +366,21 @@ export function LedgerRegisterDialog({
           frequency: enableReminder ? frequency : null,
         };
 
+        if (selectedPersonnelOptions.length > 1) {
+          submitData.personIds = selectedPersonnelOptions.map(opt => opt.value);
+        }
+
         const hasFileAttachment = Object.values(submitData).some((value) => isFileValue(value));
 
         if (hasFileAttachment) {
           const formData = new FormData();
 
           Object.entries(submitData).forEach(([key, value]) => {
-            appendFormDataValue(formData, key, value);
+            if (key === 'personIds' && Array.isArray(value)) {
+              value.forEach(id => formData.append('personIds[]', id));
+            } else {
+              appendFormDataValue(formData, key, value);
+            }
           });
 
           if (isEditing && entryId) {
@@ -402,7 +470,7 @@ export function LedgerRegisterDialog({
         console.error('Error saving entry:', error);
       }
     },
-    [ledger, formValues, entry, entryIndex, nextSerialNumber, selectedPersonnelId, prepareDefaultFormValues, onClose, onRefresh, isViewMode, enableReminder, remindAt, remindTime, frequency],
+    [ledger, formValues, entry, entryIndex, nextSerialNumber, selectedPersonnelId, prepareDefaultFormValues, onClose, onRefresh, isViewMode, enableReminder, remindAt, remindTime, frequency, selectedPersonnelOptions],
   );
 
   const personnelOptions = useMemo(
@@ -471,14 +539,16 @@ export function LedgerRegisterDialog({
   }, [ledger, formValues.absenceDate, formValues.returnDate, formValues.fromDate, formValues.toDate]);
 
   const handlePersonnelSelect = useCallback(
-    (personId: string | null) => {
+    (selection: any) => {
       if (!ledger) return;
 
-      if (!personId) {
+      const options = Array.isArray(selection) ? selection : (selection ? [selection] : []);
+      setSelectedPersonnelOptions(options);
+
+      if (options.length === 0) {
         setSelectedPersonnelId(null);
         setFormValues((previous) => {
           const next = { ...previous };
-          next.fullName = '';
           PERSONNEL_AUTOFILL_FIELDS.forEach((fieldId) => {
             if (ledger?.fields?.some((field: LedgerField) => field.key === fieldId)) {
               next[fieldId] = '';
@@ -488,6 +558,26 @@ export function LedgerRegisterDialog({
         });
         return;
       }
+
+      if (options.length > 1) {
+        // Multi-select mode
+        setSelectedPersonnelId(options[0].value);
+        
+        // Clear individual autofill fields because they differ per person
+        setFormValues((previous) => {
+          const next = { ...previous };
+          PERSONNEL_AUTOFILL_FIELDS.forEach((fieldId) => {
+            if (ledger?.fields?.some((field: LedgerField) => field.key === fieldId)) {
+              next[fieldId] = '';
+            }
+          });
+          return next;
+        });
+        return;
+      }
+
+      // Single select mode (exactly one person)
+      const personId = options[0].value;
 
       // Fetch person data from API
       fetch(`/api/personnel/${personId}`)
@@ -626,6 +716,20 @@ export function LedgerRegisterDialog({
     const value = field.type === 'multi-select'
       ? (Array.isArray(rawValue) ? rawValue : [])
       : (rawValue ?? '');
+
+    // Label overrides for secondment ledgers
+    let fieldLabel = field.label;
+    if (ledger && [
+      'internal-delegation-ledger',
+      'external-delegation-ledger',
+      'foreign-ministry-secondment-ledger'
+    ].includes(ledger.id)) {
+      if (field.key === 'delegationFrom' || field.key === 'secondmentStartDate') fieldLabel = 'تاريخ القرار';
+      if (field.key === 'delegationTo' || field.key === 'secondmentEndDate') fieldLabel = 'تاريخ انتهاء القرار';
+      if (field.key === 'delegatedUnit') fieldLabel = 'إلى (جهة الانتداب)';
+      if (field.key === 'workUnit') fieldLabel = 'من (جهة العمل)';
+    }
+
     const requiredMark = field.required ? <span className="text-red-500 mr-1">*</span> : null;
     const wrapperClass = field.type === 'textarea' ? 'md:col-span-3' : (FIELD_LAYOUT_OVERRIDES[field.key] ?? 'xl:col-span-1');
     const isReadOnly = isViewMode || field.key === 'serialNumber' || !!field.meta?.readonly;
@@ -660,30 +764,49 @@ export function LedgerRegisterDialog({
       }
     }
 
+    // Hide delegation reason for secondment ledgers as requested
+    if (field.key === 'delegationReason' && [
+      'internal-delegation-ledger',
+      'external-delegation-ledger',
+      'foreign-ministry-secondment-ledger'
+    ].includes(ledger?.id || '')) {
+      return null;
+    }
+
+    // Hide decisionDate to avoid repetition with delegationFrom/secondmentStartDate which we renamed to 'تاريخ القرار'
+    if (field.key === 'decisionDate' && [
+      'internal-delegation-ledger',
+      'external-delegation-ledger',
+      'foreign-ministry-secondment-ledger'
+    ].includes(ledger?.id || '')) {
+      return null;
+    }
+
     if (field.key === 'fullName' && ledgerHasPersonnelLink) {
       // تحضير القيمة الحالية لعرضها في البحث
       const fullNameValue = formValues['fullName'] || '';
       const policeNumberValue = formValues['policeNumber'] || '';
 
-      const selectedOption = selectedPersonnelId && (fullNameValue || policeNumberValue) ? {
-        value: selectedPersonnelId,
-        label: `${fullNameValue} - ${toArabicNumerals(policeNumberValue)}`
-      } : null;
+      const isBulkMode = selectedPersonnelOptions.length > 1;
+      const selectedOption = !isViewMode
+        ? selectedPersonnelOptions 
+        : (selectedPersonnelId && (fullNameValue || policeNumberValue) ? {
+            value: selectedPersonnelId,
+            label: `${fullNameValue} - ${toArabicNumerals(policeNumberValue)}`
+          } : null);
 
       return (
         <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
+          <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
+            {requiredMark}
+            {fieldLabel}
+          </Label>
           <MyAsyncSelect
-            // className="w-full"
             placeholder={field.placeholder ?? 'ابحث عن فرد...'}
-            label={field.label}
             value={selectedOption}
-            onChange={(selectedOption) => {
-              if (selectedOption) {
-                handlePersonnelSelect(selectedOption.value);
-              } else {
-                handlePersonnelSelect(null);
-              }
-            }}
+            isMulti={!isViewMode}
+            isDisabled={isViewMode}
+            onChange={(selection) => handlePersonnelSelect(selection)}
             loadOptions={(inputValue, callback) => {
               if (!inputValue) {
                 callback([]);
@@ -707,6 +830,11 @@ export function LedgerRegisterDialog({
                 });
             }}
           />
+          {isBulkMode && (
+            <p className="text-[10px] text-primary mt-1 pr-1 font-medium italic">
+              * تم تفعيل وضع التسجيل الجماعي. سيتم جلب البيانات تلقائياً لكل فرد.
+            </p>
+          )}
         </div>
       );
     }
@@ -716,7 +844,7 @@ export function LedgerRegisterDialog({
         <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
           <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
             {requiredMark}
-            {field.label}
+            {fieldLabel}
           </Label>
           <Input
             id={`ledger-field-${field.key}`}
@@ -733,13 +861,74 @@ export function LedgerRegisterDialog({
       );
     }
 
+    // Force Input for delegatedUnit in foreign-ministry-secondment-ledger
+    // or Select for other delegation ledgers
+    if (field.key === 'delegatedUnit' && [
+      'internal-delegation-ledger',
+      'external-delegation-ledger',
+      'foreign-ministry-secondment-ledger'
+    ].includes(ledger?.id || '')) {
+      if (ledger?.id === 'internal-delegation-ledger') {
+        return (
+          <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
+            <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
+              {requiredMark}
+              {fieldLabel}
+            </Label>
+            <ReactSelect
+              options={allSubDepartments}
+              value={value}
+              onChange={(selected: any) =>
+                setFormValues((previous) => ({ ...previous, [field.key]: selected }))
+              }
+              isDisabled={inputDisabled}
+              placeholder="اختر الجهة المنتدب إليها..."
+              isRtl={true}
+              isSearchable={true}
+              className="react-select-container text-right h-9"
+              classNamePrefix="react-select"
+              styles={{
+                control: (base) => ({
+                  ...base,
+                  minHeight: '36px',
+                  borderRadius: '0.375rem',
+                  borderColor: '#e2e8f0',
+                }),
+              }}
+            />
+          </div>
+        );
+      }
+
+      return (
+        <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
+          <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
+            {requiredMark}
+            {fieldLabel}
+          </Label>
+          <Input
+            id={`ledger-field-${field.key}`}
+            type="text"
+            value={value}
+            onChange={(event) =>
+              setFormValues((previous) => ({ ...previous, [field.key]: event.target.value }))
+            }
+            placeholder={field.placeholder ?? "أدخل الجهة المنتدب إليها..."}
+            required={field.required}
+            disabled={inputDisabled}
+            className="text-right w-full h-9"
+          />
+        </div>
+      );
+    }
+
     switch (field.type) {
       case 'textarea':
         return (
           <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
             <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
               {requiredMark}
-              {field.label}
+              {fieldLabel}
             </Label>
             <Textarea
               id={`ledger-field-${field.key}`}
@@ -764,7 +953,7 @@ export function LedgerRegisterDialog({
               disabled={inputDisabled}
             />
             <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700 cursor-pointer">
-              {field.label}
+              {fieldLabel}
               {requiredMark}
             </Label>
           </div>
@@ -774,7 +963,7 @@ export function LedgerRegisterDialog({
           <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
             <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
               {requiredMark}
-              {field.label}
+              {fieldLabel}
             </Label>
             <ReactSelect
               options={field.options || []}
@@ -794,7 +983,7 @@ export function LedgerRegisterDialog({
           <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
             <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
               {requiredMark}
-              {field.label}
+              {fieldLabel}
             </Label>
             <ReactSelect
               isMulti
@@ -1138,7 +1327,7 @@ export function LedgerRegisterDialog({
             <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
               <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
                 {requiredMark}
-                {field.label}
+                {fieldLabel}
               </Label>
               <MyDatePicker
                 value={value}
@@ -1157,7 +1346,7 @@ export function LedgerRegisterDialog({
             <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
               <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
                 {requiredMark}
-                {field.label}
+                {fieldLabel}
               </Label>
               <Input
                 id={`ledger-field-${field.key}`}
@@ -1178,7 +1367,7 @@ export function LedgerRegisterDialog({
           <div key={field.key} className={`space-y-1 w-full ${wrapperClass}`}>
             <Label htmlFor={`ledger-field-${field.key}`} className="text-sm font-medium text-slate-700">
               {requiredMark}
-              {field.label}
+              {fieldLabel}
             </Label>
             <Input
               id={`ledger-field-${field.key}`}
@@ -1218,12 +1407,12 @@ export function LedgerRegisterDialog({
       }}
     >
       <DialogContent
-        className="sm:max-w-[900px] max-h-[90vh] flex flex-col overflow-hidden"
+        className="sm:max-w-[900px] max-h-[90vh] flex flex-col overflow-hidden font-cairo"
         dir="rtl"
         onPointerDownOutside={(e) => e.preventDefault()}
       >
         <DialogHeader className="text-right shrink-0">
-          <DialogTitle className="text-xl font-semibold text-slate-800">
+          <DialogTitle className="text-xl font-bold text-slate-800">
             {entry || entryIndex !== null ? 'تعديل بيانات القيد في' : 'تسجيل قيد جديد في'} {ledger.name}
           </DialogTitle>
           <DialogDescription className="text-sm text-slate-500">

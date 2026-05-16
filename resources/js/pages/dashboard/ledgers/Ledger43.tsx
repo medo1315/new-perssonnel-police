@@ -409,7 +409,7 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                     <style>
                         * { margin: 0; padding: 0; box-sizing: border-box; }
                         body {
-                            font-family: 'Arial', 'Tahoma', sans-serif;
+                            font-family: Arial, sans-serif;
                             background: #fff;
                             margin: 0;
                             padding: 0;
@@ -420,7 +420,7 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                             width: max-content;
                             margin: 0 auto;
                         }
-                        h2 { text-align: center; margin-bottom: 12px; font-size: 18px; font-weight: 900; text-decoration: underline; }
+                        h2 { text-align: center; margin-bottom: 20px; font-size: 20px; font-weight: bold; color: #000080; white-space: nowrap; font-family: Arial, sans-serif; }
                         table { border-collapse: collapse; border: 2px solid #000; margin: 0 auto; width: auto; }
                         th { border: 1px solid #000; background: #f0f0f0; padding: 5px 4px; font-weight: bold; text-align: center; font-size: 12px; white-space: nowrap; }
                         td { border: 1px solid #000; padding: 5px 4px; text-align: center; font-size: 12px; white-space: nowrap; }
@@ -516,14 +516,23 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
         const printWindow = window.open('', '_blank');
         if (!printWindow) return;
 
-        const dayHeaders = Array.from({ length: daysInMonth }, (_, i) =>
-            `<th style="border:1px solid #000; padding:1px; text-align:center; font-weight:bold; font-size:13px; min-width:18px;">${toArabicNumerals(i + 1)}</th>`
-        ).join('');
+        const [year, month] = selectedMonth.split('-').map(Number);
+        const dayHeaders = Array.from({ length: daysInMonth }, (_, i) => {
+            const date = new Date(year, month - 1, i + 1);
+            const dayName = new Intl.DateTimeFormat('ar-EG', { weekday: 'long' }).format(date);
+            return `<th style="border:1px solid #000; padding:0; text-align:center; font-weight:bold; min-width:26px; vertical-align: bottom;">
+                <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%;">
+                    <div style="writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: 12px; font-weight: 900; padding: 4px 0; font-family: 'Cairo', sans-serif;">${dayName}</div>
+                    <div style="width: 100%; background: #f0f0f0; padding: 1px 0; font-size: 11px; font-weight: 900; border-top: 1px solid #000; font-family: 'Cairo', sans-serif; text-align: center;">${toArabicNumerals(i + 1)}</div>
+                </div>
+            </th>`;
+        }).join('');
 
         const totalHeaders = Object.keys(STATUS_COLORS).map(status =>
-            `<th style="border:1px solid #000; padding:1px; text-align:center; font-weight:bold; font-size:12px; min-width:24px; background:${STATUS_COLORS[status].bg}; color:#000" title="${STATUS_LABELS[status] || status}">${STATUS_PRINT_SYMBOLS[status]}</th>`
+            `<th style="border:1px solid #000; padding:1px; text-align:center; font-weight:bold; font-size:12px; min-width:24px; background:${STATUS_COLORS[status].bg}; color:#000; font-family: 'Cairo', sans-serif;" title="${STATUS_LABELS[status] || status}">${STATUS_PRINT_SYMBOLS[status]}</th>`
         ).join('');
 
+        
         const tableRows = personnel.map((p, idx) => {
             const activeDaysStatuses = Array.from({ length: daysInMonth }, (_, i) => {
                 const s = p.days[String(i + 1)];
@@ -555,6 +564,7 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                 <tr>
                     <td style="border:1px solid #000; padding:2px; text-align:center; font-weight:bold; font-size:14px">${toArabicNumerals(idx + 1)}</td>
                     <td style="border:1px solid #000; padding:2px; text-align:right; font-weight:bold; font-size:16px; white-space:nowrap; padding-right:6px">${p.name}</td>
+                    <td style="border:1px solid #000; padding:2px; text-align:center; font-weight:bold; font-size:14px">${p.rank || '-'}</td>
                     ${dayCells}
                     ${totalCells}
                 </tr>
@@ -565,15 +575,16 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
             <html dir="rtl">
             <head>
                 <title>دفتر ٤٣ - ${selectedMonthLabel}</title>
+                <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
                 <style>
                     @media print { .no-print { display: none !important; } @page { size: landscape; margin: 5mm; } }
-                    body { font-family: 'Arial', sans-serif; padding: 0; margin: 0; background: #fff; }
+                    body { font-family: 'Cairo', sans-serif; padding: 0; margin: 0; background: #fff; }
                     #wrapper { transform-origin: top right; width: max-content; padding: 10mm; }
                     table { border-collapse: collapse; border: 2px solid #000; table-layout: auto; }
-                    th { border: 1px solid #000; background: #f1f5f9; padding: 2px 4px; font-weight: bold; }
-                    td { border: 1px solid #000; padding: 2px 4px; }
-                    h2 { text-align: center; margin-bottom: 15px; font-size: 20px; text-decoration: underline; font-weight: bold; }
-                    .legend { display: flex; gap: 8px; justify-content: center; margin: 10px 0; flex-wrap: wrap; font-size: 10px; }
+                    th { border: 1px solid #000; background: #f1f5f9; padding: 2px 4px; font-weight: bold; font-family: 'Cairo', sans-serif; }
+                    td { border: 1px solid #000; padding: 2px 4px; font-family: 'Cairo', sans-serif; }
+                    h2 { text-align: center; margin-bottom: 15px; font-size: 24px; text-decoration: underline; font-weight: bold; font-family: 'Cairo', sans-serif; }
+                    .legend { display: flex; gap: 8px; justify-content: center; margin: 10px 0; flex-wrap: wrap; font-size: 11px; font-family: 'Cairo', sans-serif; }
                     .legend-item { display: flex; align-items: center; gap: 4px; border-radius: 9999px; padding: 2px 8px; border: 1px solid; color: #000 !important; }
                     .no-print-btn { position: fixed; top: 10px; right: 10px; padding: 8px 16px; background: #ef4444; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; z-index: 9999; }
                 </style>
@@ -594,10 +605,11 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                     <table>
                         <thead>
                             <tr>
-                                <th rowspan="2" style="width:30px; font-size:14px">م</th>
-                                <th rowspan="2" style="min-width:220px; font-size:16px">الاسم</th>
-                                <th colspan="${daysInMonth}" style="font-size:16px">أيام الشهر</th>
-                                <th colspan="${Object.keys(STATUS_COLORS).length}" style="font-size:16px">تجميع الحالة</th>
+                                <th rowspan="2" style="width:30px; font-size:14px; font-family: 'Cairo', sans-serif;">م</th>
+                                <th rowspan="2" style="min-width:220px; font-size:16px; font-family: 'Cairo', sans-serif;">الاسم</th>
+                                <th rowspan="2" style="width:100px; font-size:14px; font-family: 'Cairo', sans-serif;">الدرجة</th>
+                                <th colspan="${daysInMonth}" style="font-size:16px; font-family: 'Cairo', sans-serif;">أيام الشهر</th>
+                                <th colspan="${Object.keys(STATUS_COLORS).length}" style="font-size:16px; font-family: 'Cairo', sans-serif;">تجميع الحالة</th>
                             </tr>
                             <tr>
                                 ${dayHeaders}
@@ -828,7 +840,7 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                                 <p className="font-bold text-xl text-slate-400 text-center">لا يوجد أفراد في هذه الجهة</p>
                             </div>
                         ) : (
-                            <div className="overflow-x-auto border-t border-slate-200 pb-20">
+                            <div className="overflow-auto border-t border-slate-200 custom-scrollbar max-h-[calc(100vh-320px)] relative">
                                 <style>{`
                                     .ledger43-table {
                                         border-collapse: separate;
@@ -836,43 +848,68 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                                         width: max-content;
                                         min-width: 100%;
                                     }
+                                    .custom-scrollbar::-webkit-scrollbar {
+                                        width: 10px;
+                                        height: 10px;
+                                    }
+                                    .custom-scrollbar::-webkit-scrollbar-track {
+                                        background: #f8fafc;
+                                    }
+                                    .custom-scrollbar::-webkit-scrollbar-thumb {
+                                        background: #cbd5e1;
+                                        border-radius: 10px;
+                                        border: 2px solid #f8fafc;
+                                    }
+                                    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+                                        background: #94a3b8;
+                                    }
                                     .ledger43-table th, .ledger43-table td {
                                         border-bottom: 1px solid #e2e8f0;
-                                        border-left: 1px solid #e2e8f0;
+                                        border-left: 2px solid #cbd5e1;
                                         text-align: center;
                                         vertical-align: middle;
                                         background: white;
                                     }
                                     .ledger43-table th {
-                                        background: #f8fafc;
-                                        color: #334155;
-                                        font-weight: 800;
-                                        padding: 8px 4px;
-                                        font-size: 0.8rem;
-                                        position: relative;
+                                        background: #f1f5f9;
+                                        color: #1e293b;
+                                        font-weight: 900;
+                                        padding: 10px 4px;
+                                        font-size: 0.85rem;
+                                        position: sticky;
+                                        top: 0;
+                                        z-index: 30;
+                                        border-bottom: 2px solid #cbd5e1 !important;
+                                    }
+                                    .ledger43-table thead tr:nth-child(2) th {
+                                        top: 41px; /* Height of the first header row */
+                                        z-index: 30;
                                     }
                                     /* Sticky behavior for RTL (right instead of left) */
                                     .ledger43-table .col-serial {
                                         position: sticky;
                                         right: 0;
                                         z-index: 10;
-                                        min-width: 40px;
-                                        max-width: 40px;
+                                        min-width: 45px;
+                                        max-width: 45px;
+                                        box-shadow: -1px 0 0 #e2e8f0;
                                     }
                                     .ledger43-table .col-name {
                                         position: sticky;
-                                        right: 40px;
+                                        right: 45px;
                                         z-index: 10;
-                                        min-width: 240px;
-                                        max-width: 240px;
+                                        min-width: 250px;
+                                        max-width: 250px;
                                         border-left: 2px solid #cbd5e1 !important;
+                                        box-shadow: -1px 0 0 #e2e8f0;
                                         overflow: hidden;
                                         word-wrap: break-word;
                                         white-space: normal;
                                     }
-                                    .ledger43-table th.col-serial, .ledger43-table th.col-name {
-                                        z-index: 20;
-                                        background: #f1f5f9;
+                                    .ledger43-table th.col-serial, 
+                                    .ledger43-table th.col-name {
+                                        z-index: 40;
+                                        background: #e2e8f0;
                                     }
                                     .ledger43-table tbody tr:hover td { background: #f8fafc; }
                                     .ledger43-table tbody tr:hover td.col-serial, 
@@ -913,9 +950,20 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                                         outline: 2px solid currentColor;
                                         outline-offset: -1px;
                                     }
+                                    .ledger43-table .day-header {
+                                        writing-mode: vertical-rl;
+                                        transform: rotate(180deg);
+                                        white-space: nowrap;
+                                        padding: 8px 2px;
+                                        font-size: 0.85rem;
+                                        font-weight: 900;
+                                        font-family: 'Cairo', sans-serif;
+                                        min-height: 85px;
+                                        height: 85px;
+                                    }
                                 `}</style>
-                                <table className="ledger43-table border-t border-r border-slate-200">
-                                    <thead className="sticky top-0 z-30 shadow-sm">
+                                <table className="ledger43-table">
+                                    <thead>
                                         <tr>
                                             <th className="col-serial border-b-2 border-slate-300" rowSpan={2}>م</th>
                                             <th className="col-name border-b-2 border-slate-300" rowSpan={2}>الاسم</th>
@@ -923,9 +971,19 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                                             <th colSpan={Object.keys(STATUS_COLORS).length} className="border-b border-slate-200 bg-[#e2e8f0] text-center py-2">تجميع الحالة</th>
                                         </tr>
                                         <tr>
-                                            {Array.from({ length: daysInMonth }, (_, i) => (
-                                                <th key={`head-day-${i + 1}`} className="border-b-2 border-slate-300">{toArabicNumerals(i + 1)}</th>
-                                            ))}
+                                            {Array.from({ length: daysInMonth }, (_, i) => {
+                                                const [year, month] = selectedMonth.split('-').map(Number);
+                                                const date = new Date(year, month - 1, i + 1);
+                                                const dayName = new Intl.DateTimeFormat('ar-EG', { weekday: 'long' }).format(date);
+                                                return (
+                                                    <th key={`head-day-${i + 1}`} className="border-b-2 border-slate-300 p-0">
+                                                        <div className="flex flex-col items-center justify-between h-full min-h-[110px]">
+                                                            <span className="day-header flex-1 flex items-center justify-center">{dayName}</span>
+                                                            <span className="text-[12px] font-black bg-slate-200/80 w-full py-1 text-slate-800 border-t border-slate-300 text-center-im">{toArabicNumerals(i + 1)}</span>
+                                                        </div>
+                                                    </th>
+                                                );
+                                            })}
                                             {Object.entries(STATUS_COLORS).map(([status, colors], i) => (
                                                 <th
                                                     key={`head-total-${status}`}

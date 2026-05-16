@@ -662,12 +662,6 @@ export default function PersonnelView() {
                           </div>
                         </div>
 
-                        <div className="space-y-2">
-                          <Label className="text-base text-slate-700 dark:text-slate-200">مسلسل كشف الإدارة (م)</Label>
-                          <div className="h-12 flex items-center px-4 bg-slate-50 dark:bg-slate-700 rounded-lg border font-mono">
-                            {toArabicNumerals(person.excel_m) || '-'}
-                          </div>
-                        </div>
 
                         <div className="space-y-2">
                           <Label className="text-base text-slate-700 dark:text-slate-200">تاريخ الميلاد</Label>

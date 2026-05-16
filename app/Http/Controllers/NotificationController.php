@@ -13,28 +13,31 @@ class NotificationController extends Controller
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-        $query = Notification::orderBy('created_at', 'desc')->forDepartment($defaultDeptId);
+        // Base query: department filter only, no read/unread filter
+        $baseQuery = Notification::orderBy('created_at', 'desc')->forDepartment($defaultDeptId);
 
+        // Always compute all counts from the full (unfiltered) base query
+        $allCount    = (clone $baseQuery)->count();
+        $unreadCount = (clone $baseQuery)->where('read', false)->count();
+        $readCount   = (clone $baseQuery)->where('read', true)->count();
+
+        // Apply tab filter only to paginated results
+        $filteredQuery = clone $baseQuery;
         if ($request->has('filter')) {
             if ($request->filter === 'unread') {
-                $query->where('read', false);
+                $filteredQuery->where('read', false);
             } elseif ($request->filter === 'read') {
-                $query->where('read', true);
+                $filteredQuery->where('read', true);
             }
         }
 
-        $allNotificationsQuery = clone $query;
-        $unreadCount = (clone $query)->where('read', false)->count();
-        $readCount = (clone $query)->where('read', true)->count();
-        $allCount = $query->count();
-
-        $notifications = $query->paginate(20)->withQueryString();
+        $notifications = $filteredQuery->paginate(20)->withQueryString();
 
         return Inertia::render('dashboard/notifications/NotificationsPage', [
             'notifications' => $notifications,
-            'allCount' => $allCount,
-            'unreadCount' => $unreadCount,
-            'readCount' => $readCount,
+            'allCount'      => $allCount,
+            'unreadCount'   => $unreadCount,
+            'readCount'     => $readCount,
         ]);
     }
 

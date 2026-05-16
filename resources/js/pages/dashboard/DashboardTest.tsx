@@ -1556,9 +1556,9 @@ function SpecializedShortcutGroupCard({
                                                         {toArabicNumerals(
                                                             (ledgers_counts &&
                                                                 ledgers_counts[
-                                                                    countKey
+                                                                countKey
                                                                 ]) ||
-                                                                0,
+                                                            0,
                                                         )}
                                                     </span>
                                                 )}
@@ -1632,7 +1632,7 @@ export default function DashboardTest() {
                     'dashboard_expandedGroups',
                 );
                 if (stored) return JSON.parse(stored);
-            } catch (e) {}
+            } catch (e) { }
             return mapExpandedGroups(navigationGroups, () => false);
         },
     );
@@ -2211,7 +2211,7 @@ export default function DashboardTest() {
                                                         <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
                                                             {!isSearchingPersonnel &&
                                                                 personnelSearchResults.length ===
-                                                                    0 && (
+                                                                0 && (
                                                                     <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-5 text-center text-lg text-slate-500">
                                                                         لا يوجد
                                                                         فرد
@@ -2307,7 +2307,7 @@ export default function DashboardTest() {
                                     {filteredGroups.map((group) => {
                                         const styles =
                                             dashboardNavigationGroupStyles[
-                                                group.key
+                                            group.key
                                             ];
                                         const GroupIcon = group.icon;
                                         const previewItems = group.items.slice(
@@ -2400,13 +2400,13 @@ export default function DashboardTest() {
                                                                                 )}
                                                                                 {remainingItemsCount >
                                                                                     0 && (
-                                                                                    <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                                                                        +
-                                                                                        {toArabicNumerals(
-                                                                                            remainingItemsCount,
-                                                                                        )}
-                                                                                    </span>
-                                                                                )}
+                                                                                        <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                                                            +
+                                                                                            {toArabicNumerals(
+                                                                                                remainingItemsCount,
+                                                                                            )}
+                                                                                        </span>
+                                                                                    )}
                                                                             </div>
                                                                         </div>
                                                                     </div>
@@ -2474,11 +2474,10 @@ export default function DashboardTest() {
                                         <DialogTrigger asChild>
                                             <button
                                                 type="button"
-                                                className={`w-full text-right transition-colors ${
-                                                    isSpecializedSectionExpanded
-                                                        ? 'bg-slate-50/80'
-                                                        : 'bg-slate-50/65 hover:bg-slate-50/85'
-                                                }`}
+                                                className={`w-full text-right transition-colors ${isSpecializedSectionExpanded
+                                                    ? 'bg-slate-50/80'
+                                                    : 'bg-slate-50/65 hover:bg-slate-50/85'
+                                                    }`}
                                             >
                                                 <div className="cursor-pointer px-4 py-4 sm:px-5">
                                                     <div className="flex items-start justify-between gap-3">
@@ -2529,13 +2528,13 @@ export default function DashboardTest() {
                                                                     )}
                                                                     {remainingSpecializedGroupsCount >
                                                                         0 && (
-                                                                        <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                                                            +
-                                                                            {toArabicNumerals(
-                                                                                remainingSpecializedGroupsCount,
-                                                                            )}
-                                                                        </span>
-                                                                    )}
+                                                                            <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                                                +
+                                                                                {toArabicNumerals(
+                                                                                    remainingSpecializedGroupsCount,
+                                                                                )}
+                                                                            </span>
+                                                                        )}
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -2584,11 +2583,10 @@ export default function DashboardTest() {
                                         <DialogTrigger asChild>
                                             <button
                                                 type="button"
-                                                className={`w-full text-right transition-colors ${
-                                                    isSecondarySectionExpanded
-                                                        ? 'bg-slate-50/80'
-                                                        : 'bg-slate-50/65 hover:bg-slate-50/85'
-                                                }`}
+                                                className={`w-full text-right transition-colors ${isSecondarySectionExpanded
+                                                    ? 'bg-slate-50/80'
+                                                    : 'bg-slate-50/65 hover:bg-slate-50/85'
+                                                    }`}
                                             >
                                                 <div className="cursor-pointer px-4 py-4 sm:px-5">
                                                     <div className="flex items-start justify-between gap-3">
@@ -2636,13 +2634,13 @@ export default function DashboardTest() {
                                                                     )}
                                                                     {remainingSecondaryGroupsCount >
                                                                         0 && (
-                                                                        <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                                                            +
-                                                                            {toArabicNumerals(
-                                                                                remainingSecondaryGroupsCount,
-                                                                            )}
-                                                                        </span>
-                                                                    )}
+                                                                            <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                                                +
+                                                                                {toArabicNumerals(
+                                                                                    remainingSecondaryGroupsCount,
+                                                                                )}
+                                                                            </span>
+                                                                        )}
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -2722,7 +2720,7 @@ export default function DashboardTest() {
                                                         'teams.index' &&
                                                         card.isDialog &&
                                                         teamsShortcutGroups.length >
-                                                            0 && (
+                                                        0 && (
                                                             <div className="mt-4 flex flex-wrap justify-start gap-2">
                                                                 {teamsSectionPreviewTitles.map(
                                                                     (title) => (
@@ -2738,13 +2736,13 @@ export default function DashboardTest() {
                                                                 )}
                                                                 {remainingTeamsGroupsCount >
                                                                     0 && (
-                                                                    <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                                                        +
-                                                                        {toArabicNumerals(
-                                                                            remainingTeamsGroupsCount,
-                                                                        )}
-                                                                    </span>
-                                                                )}
+                                                                        <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                                            +
+                                                                            {toArabicNumerals(
+                                                                                remainingTeamsGroupsCount,
+                                                                            )}
+                                                                        </span>
+                                                                    )}
                                                             </div>
                                                         )}
 
@@ -2752,7 +2750,7 @@ export default function DashboardTest() {
                                                         'service-termination.dialog' &&
                                                         card.isDialog &&
                                                         serviceTerminationShortcutGroups.length >
-                                                            0 && (
+                                                        0 && (
                                                             <div className="mt-4 flex flex-wrap justify-start gap-2">
                                                                 {serviceTerminationSectionPreviewTitles.map(
                                                                     (title) => (
@@ -2768,13 +2766,13 @@ export default function DashboardTest() {
                                                                 )}
                                                                 {remainingServiceTerminationGroupsCount >
                                                                     0 && (
-                                                                    <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                                                        +
-                                                                        {toArabicNumerals(
-                                                                            remainingServiceTerminationGroupsCount,
-                                                                        )}
-                                                                    </span>
-                                                                )}
+                                                                        <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                                            +
+                                                                            {toArabicNumerals(
+                                                                                remainingServiceTerminationGroupsCount,
+                                                                            )}
+                                                                        </span>
+                                                                    )}
                                                             </div>
                                                         )}
 
@@ -2782,7 +2780,7 @@ export default function DashboardTest() {
                                                         'general.dialog' &&
                                                         card.isDialog &&
                                                         generalPopupGroups.length >
-                                                            0 && (
+                                                        0 && (
                                                             <div className="mt-4 flex flex-wrap justify-start gap-2">
                                                                 {generalSectionPreviewTitles.map(
                                                                     (title) => (
@@ -2798,13 +2796,13 @@ export default function DashboardTest() {
                                                                 )}
                                                                 {remainingGeneralGroupsCount >
                                                                     0 && (
-                                                                    <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                                                        +
-                                                                        {toArabicNumerals(
-                                                                            remainingGeneralGroupsCount,
-                                                                        )}
-                                                                    </span>
-                                                                )}
+                                                                        <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                                            +
+                                                                            {toArabicNumerals(
+                                                                                remainingGeneralGroupsCount,
+                                                                            )}
+                                                                        </span>
+                                                                    )}
                                                             </div>
                                                         )}
 
@@ -2812,7 +2810,7 @@ export default function DashboardTest() {
                                                         'deviants-secret-monitoring.dialog' &&
                                                         card.isDialog &&
                                                         deviantsShortcutGroups.length >
-                                                            0 && (
+                                                        0 && (
                                                             <div className="mt-4 flex flex-wrap justify-start gap-2">
                                                                 {deviantsSectionPreviewTitles.map(
                                                                     (title) => (
@@ -2828,13 +2826,13 @@ export default function DashboardTest() {
                                                                 )}
                                                                 {remainingDeviantsGroupsCount >
                                                                     0 && (
-                                                                    <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                                                        +
-                                                                        {toArabicNumerals(
-                                                                            remainingDeviantsGroupsCount,
-                                                                        )}
-                                                                    </span>
-                                                                )}
+                                                                        <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                                            +
+                                                                            {toArabicNumerals(
+                                                                                remainingDeviantsGroupsCount,
+                                                                            )}
+                                                                        </span>
+                                                                    )}
                                                             </div>
                                                         )}
 
@@ -2842,7 +2840,7 @@ export default function DashboardTest() {
                                                         'appointment-evaluations.dialog' &&
                                                         card.isDialog &&
                                                         appointmentEvaluationsShortcutGroups.length >
-                                                            0 && (
+                                                        0 && (
                                                             <div className="mt-4 flex flex-wrap justify-start gap-2">
                                                                 {appointmentEvaluationsSectionPreviewTitles.map(
                                                                     (title) => (
@@ -2858,13 +2856,13 @@ export default function DashboardTest() {
                                                                 )}
                                                                 {remainingAppointmentEvaluationsGroupsCount >
                                                                     0 && (
-                                                                    <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
-                                                                        +
-                                                                        {toArabicNumerals(
-                                                                            remainingAppointmentEvaluationsGroupsCount,
-                                                                        )}
-                                                                    </span>
-                                                                )}
+                                                                        <span className="rounded-full border border-dashed border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                                                                            +
+                                                                            {toArabicNumerals(
+                                                                                remainingAppointmentEvaluationsGroupsCount,
+                                                                            )}
+                                                                        </span>
+                                                                    )}
                                                             </div>
                                                         )}
 
@@ -3107,9 +3105,9 @@ export default function DashboardTest() {
                                     if (
                                         card.isDialog &&
                                         card.route ===
-                                            'service-termination.dialog' &&
+                                        'service-termination.dialog' &&
                                         serviceTerminationShortcutGroups.length >
-                                            0
+                                        0
                                     ) {
                                         return (
                                             <Dialog
@@ -3166,7 +3164,7 @@ export default function DashboardTest() {
                                     if (
                                         card.isDialog &&
                                         card.route ===
-                                            'deviants-secret-monitoring.dialog' &&
+                                        'deviants-secret-monitoring.dialog' &&
                                         deviantsShortcutGroups.length > 0
                                     ) {
                                         return (
@@ -3222,9 +3220,9 @@ export default function DashboardTest() {
                                     if (
                                         card.isDialog &&
                                         card.route ===
-                                            'appointment-evaluations.dialog' &&
+                                        'appointment-evaluations.dialog' &&
                                         appointmentEvaluationsShortcutGroups.length >
-                                            0
+                                        0
                                     ) {
                                         return (
                                             <Dialog

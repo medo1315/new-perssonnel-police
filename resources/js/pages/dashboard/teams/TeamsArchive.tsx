@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import { router } from '@inertiajs/react';
 import { CustomDataTable } from '@/components/ui/data-table';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Archive, RotateCcw, Trash2, Download, Edit2 } from 'lucide-react';
-import { toArabicNumerals } from '@/lib/utils';
+import { Archive, RotateCcw, Trash2, Download, Edit2, X } from 'lucide-react';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { route } from 'ziggy-js';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -111,6 +111,37 @@ export function TeamsArchive() {
         });
     };
 
+    const [search, setSearch] = useState(() => {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('search') || '';
+    });
+
+    const searchRef = useRef(search);
+
+    // Sync refs with state
+    useEffect(() => {
+        searchRef.current = search;
+        const timer = setTimeout(() => {
+            const api = tableRef.current?.getApi?.();
+            if (api) {
+                api.ajax.reload();
+            }
+        }, 500);
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    const handleClearSearch = () => {
+        setSearch('');
+        const api = tableRef.current?.getApi?.();
+        if (api) {
+            api.search('').draw();
+        }
+        // Remove search param from URL
+        const url = new URL(window.location.href);
+        url.searchParams.delete('search');
+        window.history.replaceState({}, '', url);
+    };
+
     const handleViewMembers = async (rowData: any) => {
         setViewTeamContent(rowData);
         setViewTeamMembers([]);
@@ -142,23 +173,36 @@ export function TeamsArchive() {
                 </CardHeader>
                 <CardContent className="pt-6 space-y-4">
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-                        <div className="flex-1">
+                        <div className="flex-1 relative">
                             <Input
                                 type="text"
                                 placeholder="ابحث في الأرشيف..."
-                                onChange={(e) => {
-                                    const api = tableRef.current?.getApi?.();
-                                    if (api) api.search(e.target.value).draw();
-                                }}
-                                className="h-12 text-right"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                className="h-12 text-right pr-4 pl-12"
                             />
+                            {search && (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={handleClearSearch}
+                                    className="absolute left-2 top-1/2 -translate-y-1/2 h-8 px-2 text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+                                >
+                                    <X className="w-4 h-4 ml-1" />
+                                    إلغاء الفلتر
+                                </Button>
+                            )}
                         </div>
                     </div>
                     <CustomDataTable
                         ref={tableRef}
                         ajax={{
                             url: route('teams.data'),
-                            data: { status: 'archived' }
+                            data: (d: any) => {
+                                d.status = 'archived';
+                                d.custom_search = searchRef.current;
+                                return d;
+                            }
                         }}
                         options={{
                             layout: {
@@ -200,13 +244,13 @@ export function TeamsArchive() {
                                 title: 'تاريخ البداية',
                                 data: 'start_date',
                                 className: 'text-center font-bold text-slate-600 dark:text-slate-400 min-w-[120px]',
-                                render: (data: any) => data ? toArabicNumerals(data.split('T')[0]) : '-'
+                                render: (data: any) => formatDateArabic(data)
                             },
                             {
                                 title: 'تاريخ الانتهاء',
                                 data: 'end_date',
                                 className: 'text-center font-bold text-slate-600 dark:text-slate-400 min-w-[120px]',
-                                render: (data: any) => data ? toArabicNumerals(data.split('T')[0]) : '-'
+                                render: (data: any) => formatDateArabic(data)
                             },
                             {
                                 title: 'الأفراد',

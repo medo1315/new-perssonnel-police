@@ -44,7 +44,19 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { ViewMembersDialog } from './ViewMembersDialog';
 import { ReminderSection } from '@/components/ReminderSection';
-export function TeamsManagement() {
+interface TeamsManagementProps {
+    departmentId?: string | number | null;
+    subDepartmentId?: string | number | null;
+    rankId?: string | number | null;
+    governorateId?: string | number | null;
+}
+
+export function TeamsManagement({ 
+    departmentId, 
+    subDepartmentId, 
+    rankId, 
+    governorateId 
+}: TeamsManagementProps) {
     const { can } = usePermissions();
     const tableRef = useRef<any>(null);
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -56,23 +68,17 @@ export function TeamsManagement() {
     const [isSavingCourseType, setIsSavingCourseType] = useState(false);
     const [teamTypeInputValue, setTeamTypeInputValue] = useState('');
     const [personnelInputValue, setPersonnelInputValue] = useState('');
-    const [showStartingFromToday, setShowStartingFromToday] = useState(false);
     const [search, setSearch] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         return params.get('search') || '';
     });
 
     const searchRef = useRef(search);
-    const showStartingFromTodayRef = useRef(showStartingFromToday);
 
     // Sync refs with state
     useEffect(() => {
         searchRef.current = search;
     }, [search]);
-
-    useEffect(() => {
-        showStartingFromTodayRef.current = showStartingFromToday;
-    }, [showStartingFromToday]);
 
 
     // Results Modal State
@@ -102,7 +108,7 @@ export function TeamsManagement() {
             }
         }, 500);
         return () => clearTimeout(timer);
-    }, [search, showStartingFromToday]);
+    }, [search]);
 
     const handleClearSearch = () => {
         setSearch('');
@@ -187,6 +193,22 @@ export function TeamsManagement() {
 
     const handleEditTeam = async (team: any) => {
         setEditingTeam(team);
+        const reminderData = team.reminder ? (() => {
+            const dt = new Date(team.reminder.remind_at);
+            if (!isNaN(dt.getTime())) {
+                const y = dt.getFullYear();
+                const m = String(dt.getMonth() + 1).padStart(2, '0');
+                const d = String(dt.getDate()).padStart(2, '0');
+                const h = String(dt.getHours()).padStart(2, '0');
+                const min = String(dt.getMinutes()).padStart(2, '0');
+                return {
+                    remindAt: `${y}-${m}-${d}`,
+                    remindTime: `${h}:${min}`
+                };
+            }
+            return { remindAt: '', remindTime: '' };
+        })() : { remindAt: '', remindTime: '' };
+
         setData({
             name: team.name,
             type: team.type || '',
@@ -196,6 +218,10 @@ export function TeamsManagement() {
             start_date: team.start_date ? team.start_date.split('T')[0] : '',
             end_date: team.end_date ? team.end_date.split('T')[0] : '',
             member_ids: [],
+            enableReminder: !!team.reminder,
+            remindAt: reminderData.remindAt,
+            remindTime: reminderData.remindTime,
+            frequency: team.reminder ? team.reminder.frequency : 'once',
         });
         setConflictErrors([]);
         setIsModalOpen(true);
@@ -228,6 +254,7 @@ export function TeamsManagement() {
             onSuccess: () => {
                 tableRef.current?.getApi?.().ajax.reload();
                 fetchStats();
+                router.reload({ only: ['activePersonnelCount', 'activePersonnel'] });
                 toast.success('تم حذف الفرقة بنجاح');
                 setIsDeleteDialogOpen(false);
                 setTeamToDelete(null);
@@ -240,6 +267,7 @@ export function TeamsManagement() {
             onSuccess: () => {
                 tableRef.current?.getApi?.().ajax.reload();
                 fetchStats();
+                router.reload({ only: ['activePersonnelCount', 'activePersonnel'] });
                 toast.success('تم نقل الفرقة للأرشيف');
             },
         });
@@ -275,6 +303,7 @@ export function TeamsManagement() {
                 setIsResultsModalOpen(false);
                 tableRef.current?.getApi?.().ajax.reload();
                 fetchStats();
+                router.reload({ only: ['activePersonnelCount', 'activePersonnel'] });
                 toast.success('تم حفظ النتائج بنجاح');
             },
             onError: () => {
@@ -331,6 +360,7 @@ export function TeamsManagement() {
                 });
                 tableRef.current?.getApi?.().ajax.reload();
                 fetchStats();
+                router.reload({ only: ['activePersonnelCount', 'activePersonnel'] });
                 setSelectedPersonnelOptions([]);
                 setConflictErrors([]);
                 setIsModalOpen(false);
@@ -339,6 +369,7 @@ export function TeamsManagement() {
                 await axios.post(route('teams.store'), data);
                 tableRef.current?.getApi?.().ajax.reload();
                 fetchStats();
+                router.reload({ only: ['activePersonnelCount', 'activePersonnel'] });
                 setSelectedPersonnelOptions([]);
                 setConflictErrors([]);
                 setIsModalOpen(false);
@@ -427,17 +458,6 @@ export function TeamsManagement() {
                                 </Button>
                             )}
                         </div>
-                        <div className="flex items-center gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 h-12 shadow-sm transition-all hover:border-blue-300">
-                            <Label htmlFor="starting-today" className="text-sm font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
-                                عرض الفرق التي تبدأ من اليوم
-                            </Label>
-                            <Switch
-                                id="starting-today"
-                                checked={showStartingFromToday}
-                                onCheckedChange={setShowStartingFromToday}
-                                className="data-[state=checked]:bg-blue-600"
-                            />
-                        </div>
                     </div>
                     <CustomDataTable
                         ref={tableRef}
@@ -446,7 +466,14 @@ export function TeamsManagement() {
                             data: (d: any) => {
                                 d.status = 'active';
                                 d.custom_search = searchRef.current;
-                                d.starting_from_today = showStartingFromTodayRef.current;
+                                if (departmentId) d.department_id = departmentId;
+                                if (subDepartmentId) d.sub_department_id = subDepartmentId;
+                                if (rankId) d.rank_id = rankId;
+                                if (governorateId) d.governorate_id = governorateId;
+                                // Pass highlight_person_id from URL if present
+                                const urlParams = new URLSearchParams(window.location.search);
+                                const highlightPersonId = urlParams.get('highlight_person_id');
+                                if (highlightPersonId) d.highlight_person_id = highlightPersonId;
                                 return d;
                             }
                         }}
@@ -462,6 +489,10 @@ export function TeamsManagement() {
                                 if (data.matched_person_name) {
                                     row.style.backgroundColor = '#fef9c3';
                                     row.style.borderRight = '4px solid #eab308';
+                                    // Auto-scroll to highlighted row
+                                    setTimeout(() => {
+                                        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                    }, 600);
                                 } else {
                                     row.style.backgroundColor = '';
                                     row.style.borderRight = '';

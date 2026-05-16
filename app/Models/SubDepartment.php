@@ -13,7 +13,7 @@ class SubDepartment extends Model
     use LogsActivity;
 
     protected $guarded = [];
-    protected $appends = ['personnel_count'];
+    protected $appends = ['personnel_count', 'full_name'];
 
     public function getActivitylogOptions(): LogOptions
     {
@@ -44,6 +44,17 @@ class SubDepartment extends Model
     public function getPersonnelCountAttribute(): int
     {
         return $this->personnels()->doesntHaveExternalTransfers()->count();
+    }
+
+    public function getFullNameAttribute(): string
+    {
+        if ($this->parent_id) {
+            $parent = $this->parent;
+            if ($parent) {
+                return $parent->name . ' - ' . $this->name;
+            }
+        }
+        return $this->name;
     }
 
     /**

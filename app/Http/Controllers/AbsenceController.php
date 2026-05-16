@@ -6,6 +6,7 @@ use App\Helpers\ArabicHelper;
 use App\Models\Department;
 use App\Models\Personnel;
 use App\Models\Absence;
+use App\Models\Notification;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,101 @@ use Inertia\Inertia;
 
 class AbsenceController extends Controller
 {
+    public function datatable(Request $request)
+    {
+        $today = now()->toDateString();
+        $query = Absence::with([
+            'department:id,name',
+            'personnel:id,name,police_number,rank_id,sub_department_id',
+            'personnel.rank:id,title',
+            'personnel.subDepartment:id,name',
+        ]);
+
+        if ($request->has('personnel_id')) {
+            $query->where('personnel_id', $request->input('personnel_id'));
+        }
+
+        if ($request->input('active_only') === 'true') {
+            $query->whereDate('date', $today);
+        }
+
+        if ($request->has('department_id') && !empty($request->input('department_id'))) {
+            $deptId = (int) $request->input('department_id');
+            $subDeptIds = \App\Models\SubDepartment::getRecursiveIds($deptId);
+            $query->whereHas('personnel', function($q) use ($subDeptIds) {
+                $q->whereIn('sub_department_id', $subDeptIds);
+            });
+        }
+
+        if ($request->has('sub_department_id') && !empty($request->input('sub_department_id'))) {
+            $subDeptId = (int) $request->input('sub_department_id');
+            $query->whereHas('personnel', function($q) use ($subDeptId) {
+                $q->where('sub_department_id', $subDeptId);
+            });
+        }
+
+        if ($request->has('rank_id') && !empty($request->input('rank_id'))) {
+            $rankId = (int) $request->input('rank_id');
+            $query->whereHas('personnel', function($q) use ($rankId) {
+                $q->where('rank_id', $rankId);
+            });
+        }
+
+        if ($request->has('governorate_id') && !empty($request->input('governorate_id'))) {
+            $govId = (int) $request->input('governorate_id');
+            $query->whereHas('personnel', function($q) use ($govId) {
+                $q->where('governorate_id', $govId);
+            });
+        }
+
+        $totalRecords = (clone $query)->count();
+
+        // Search
+        $searchValue = $request->input('search.value');
+        if ($searchValue) {
+            $query->whereHas('personnel', function ($q) use ($searchValue) {
+                $q->where('name', 'like', "%{$searchValue}%")
+                  ->orWhere('police_number', 'like', "%{$searchValue}%");
+            });
+        }
+
+        $filteredRecords = (clone $query)->count();
+
+        // Order
+        $orderColumnIndex = $request->input('order.0.column');
+        $orderDir = $request->input('order.0.dir', 'desc');
+        if ($orderColumnIndex !== null) {
+            $columns = ['id', 'personnel_id', 'date'];
+            $orderColumn = $columns[$orderColumnIndex] ?? 'date';
+            $query->orderBy($orderColumn, $orderDir);
+        } else {
+            $query->orderByDesc('date')->orderByDesc('id');
+        }
+
+        // Pagination
+        $start = $request->input('start', 0);
+        $length = $request->input('length', 10);
+        $data = $query->skip($start)->take($length)->get();
+
+        $transformed = $data->map(fn (Absence $absence) => [
+            'id' => $absence->id,
+            'personnel_id' => $absence->personnel_id,
+            'fullName' => $absence->personnel?->name ?? 'غير محدد',
+            'rank' => $absence->personnel?->rank?->title ?? 'غير محدد',
+            'police_number' => $absence->personnel?->police_number,
+            'workUnit' => $absence->personnel?->subDepartment?->name ?? $absence->department?->name ?? 'غير محدد',
+            'date' => $absence->date,
+            'created_at' => $absence->created_at?->format('Y-m-d H:i:s'),
+        ]);
+
+        return response()->json([
+            'draw' => intval($request->input('draw')),
+            'recordsTotal' => $totalRecords,
+            'recordsFiltered' => $filteredRecords,
+            'data' => $transformed,
+        ]);
+    }
+
     public function index()
     {
         $today = now()->toDateString();
@@ -157,6 +253,26 @@ class AbsenceController extends Controller
 
         $count = count($validated['personnel_ids']);
 
+        // Trigger notifications
+        $actorName = auth()->user()->name;
+        foreach ($validated['personnel_ids'] as $personId) {
+            $person = Personnel::find($personId);
+            Notification::create([
+                'type' => 'info',
+                'title' => 'تسجيل غياب',
+                'message' => "قام {$actorName} بتسجيل غياب للفرد: {$person->name} بتاريخ " . \Carbon\Carbon::parse($validated['date'])->format('Y-m-d'),
+                'category' => 'ledger',
+                'actor_id' => auth()->id(),
+                'related_model_type' => 'Personnel',
+                'related_model_id' => $personId,
+                'metadata' => [
+                    'person_id' => $personId,
+                    'department_id' => $person->department_id,
+                    'route_name' => 'absences.index',
+                ],
+            ]);
+        }
+
         return response()->json([
             'success' => true,
             'message' => $count === 1
@@ -180,6 +296,20 @@ class AbsenceController extends Controller
 
         $absence->update($validated);
 
+        // Trigger notification
+        $actorName = auth()->user()->name;
+        $person = Personnel::find($absence->personnel_id);
+        Notification::create([
+            'type' => 'info',
+            'title' => 'تعديل غياب',
+            'message' => "قام {$actorName} بتعديل غياب للفرد: {$person->name} بتاريخ " . \Carbon\Carbon::parse($absence->date)->format('Y-m-d'),
+            'category' => 'ledger',
+            'actor_id' => auth()->id(),
+            'related_model_type' => 'Personnel',
+            'related_model_id' => $absence->personnel_id,
+            'metadata' => ['person_id' => $absence->personnel_id, 'route_name' => 'absences.index'],
+        ]);
+
         return response()->json([
             'success' => true,
             'message' => 'تم تعديل سجل الغياب بنجاح',
@@ -188,7 +318,27 @@ class AbsenceController extends Controller
 
     public function destroy(Absence $absence)
     {
+        $personId = $absence->personnel_id;
+        $personName = $absence->personnel?->name ?? 'غير محدد';
+        $absenceDate = \Carbon\Carbon::parse($absence->date)->format('Y-m-d');
+        
         $absence->delete();
+
+        // Trigger notification
+        Notification::create([
+            'type' => 'warning',
+            'title' => 'حذف غياب',
+            'message' => "قام " . auth()->user()->name . " بحذف غياب للفرد: {$personName} بتاريخ {$absenceDate}",
+            'category' => 'ledger',
+            'actor_id' => auth()->id(),
+            'related_model_type' => 'Personnel',
+            'related_model_id' => $personId,
+            'metadata' => [
+                'person_id' => $personId,
+                'department_id' => $absence->department_id,
+                'route_name' => 'absences.index',
+            ],
+        ]);
 
         return response()->json([
             'success' => true,
@@ -221,7 +371,28 @@ class AbsenceController extends Controller
         }
 
         DB::transaction(function () use ($absences) {
-            $absences->each->delete();
+            $actorName = auth()->user()->name;
+            foreach ($absences as $absence) {
+                /** @var \App\Models\Absence $absence */
+                $personName = $absence->personnel?->name ?? 'غير محدد';
+                $absenceDate = \Carbon\Carbon::parse($absence->date)->format('Y-m-d');
+                
+                Notification::create([
+                    'type' => 'warning',
+                    'title' => 'حذف غياب (جماعي)',
+                    'message' => "قام {$actorName} بحذف غياب للفرد: {$personName} بتاريخ {$absenceDate}",
+                    'category' => 'ledger',
+                    'actor_id' => auth()->id(),
+                    'related_model_type' => 'Personnel',
+                    'related_model_id' => $absence->personnel_id,
+                    'metadata' => [
+                        'person_id' => $absence->personnel_id,
+                        'department_id' => $absence->department_id,
+                    ],
+                ]);
+                
+                $absence->delete();
+            }
         });
 
         return response()->json([
@@ -327,7 +498,7 @@ class AbsenceController extends Controller
 
     private function transformAbsence(Absence $absence, string $today): array
     {
-        $date = $absence->date?->format('Y-m-d');
+        $date = \Carbon\Carbon::parse($absence->date)->format('Y-m-d');
         $isActive = $date === $today;
 
         return [

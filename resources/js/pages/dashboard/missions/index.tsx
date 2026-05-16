@@ -24,6 +24,9 @@ export default function Missions() {
         external: 0,
         peacekeeping: 0
     });
+    const totalMissionsCount = statistics 
+        ? statistics.internal_mission + statistics.external_mission + statistics.peacekeeping_mission + statistics.daily_mission
+        : Object.values(counts).reduce((acc, curr) => acc + curr, 0);
 
     const [activeTab, setActiveTab] = useRemember((() => {
         const urlParams = new URLSearchParams(window.location.search);
@@ -65,20 +68,38 @@ export default function Missions() {
             peacekeeping: 'peacekeeping-mission-ledger'
         };
 
-        Object.entries(missionLedgers).forEach(([key, ledgerId]) => {
-            let url = `/api/ledgers/${ledgerId}/entries/count`;
-            if (countMode === 'active') {
-                url += '?active_today=true';
-            }
-            axios.get(url)
-                .then(res => {
-                    setCounts(prev => ({ ...prev, [key]: res.data.count || 0 }));
-                })
-                .catch(err => console.error(`Failed to fetch ${key} count`, err));
-        });
+        const urlParams = new URLSearchParams(window.location.search);
+        const paramsObj: any = {
+            ledger_ids: Object.values(missionLedgers),
+            department_id: urlParams.get('department_id'),
+            sub_department_id: urlParams.get('sub_department_id'),
+            rank_id: urlParams.get('rank_id'),
+            governorate_id: urlParams.get('governorate_id'),
+        };
 
-        // Also fetch general statistics to keep everything in sync
-        axios.get('/api/dashboard/statistics')
+        if (countMode === 'active') {
+            paramsObj.active_today = 'true';
+        } else {
+            paramsObj.status = 'all';
+        }
+
+        // Fetch multiple ledger counts in one request
+        axios.get('/api/ledgers/multiple-counts', { params: paramsObj })
+            .then(res => {
+                if (res.data.success) {
+                    const newCounts: any = {};
+                    Object.entries(missionLedgers).forEach(([key, id]) => {
+                        newCounts[key] = res.data.counts[id] || 0;
+                    });
+                    setCounts(newCounts);
+                }
+            })
+            .catch(err => console.error('Failed to fetch multiple counts', err));
+
+        // Also fetch general statistics
+        const searchString = urlParams.toString();
+        const statsUrl = searchString ? `/api/dashboard/statistics?${searchString}` : '/api/dashboard/statistics';
+        axios.get(statsUrl)
             .then(res => setStatistics(res.data))
             .catch(err => console.error('Failed to fetch mission statistics', err));
     }, [countMode]);
@@ -118,95 +139,79 @@ export default function Missions() {
                                 <p className="text-lg text-blue-100 dark:text-blue-200 mt-2">متابعة المأموريات الجارية والسابقة وتنظيم الفرق المشاركة</p>
                             </div>
                         </div>
-                        <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/15 backdrop-blur-sm">
-                            <Plane className="w-10 h-10 text-white" />
+                        <div className="flex items-center gap-5 bg-white/10 backdrop-blur-lg px-8 py-5 rounded-[2rem] border border-white/20 shadow-2xl transition-all hover:bg-white/15">
+                            <div className="text-right">
+                                <p className="text-blue-100 text-[10px] sm:text-xs font-black mb-1 opacity-80 uppercase tracking-widest">
+                                    إجمالي المأموريات (النشطة)
+                                </p>
+                                <div className="flex items-baseline gap-2 justify-end">
+                                    <span className="text-4xl sm:text-5xl font-black text-white tracking-tighter drop-shadow-sm font-['Cairo']">
+                                        {toArabicNumerals(totalMissionsCount)}
+                                    </span>
+                                    <span className="text-white/70 text-xs font-bold">فرد</span>
+                                </div>
+                            </div>
+                            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-white/30 to-white/10 flex items-center justify-center shadow-inner border border-white/10 group">
+                                <Plane className="w-7 h-7 text-white group-hover:rotate-12 transition-transform" />
+                            </div>
                         </div>
                     </div>
                 </PageGradientHeader>
                 
-                {/* Switch: الكل / النشط حالياً */}
-                <div className="flex items-center justify-end gap-2">
-                    <span className="text-sm text-slate-500 dark:text-slate-400">العداد:</span>
-                    <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1 shadow-sm">
-                        <button
-                            onClick={() => setCountMode('all')}
-                            className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
-                                countMode === 'all'
-                                    ? 'bg-blue-600 text-white shadow-md'
-                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-                            }`}
-                        >
-                            الكل
-                        </button>
-                        <button
-                            onClick={() => setCountMode('active')}
-                            className={`px-4 py-1.5 rounded-lg text-sm font-bold transition-all ${
-                                countMode === 'active'
-                                    ? 'bg-green-600 text-white shadow-md'
-                                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-                            }`}
-                        >
-                            النشط حالياً
-                        </button>
-                    </div>
-                </div>
+
 
                 {/* التبويبات */}
                 <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full" dir="rtl">
-                    <TabsList className="w-full grid grid-cols-4 h-16 bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm border border-slate-200 dark:border-slate-800 rounded-2xl p-2 mb-8 shadow-sm">
+                    <TabsList className="w-full grid grid-cols-4 h-16 bg-white/40 dark:bg-slate-900/40 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl p-1 mb-10 shadow-lg gap-2">
                         <TabsTrigger
                             value="daily"
-                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center gap-2 flex-row-reverse text-base h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold"
+                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center justify-center gap-3 h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold px-4 group"
                         >
-                            <Badge variant="secondary" className="px-1.5 h-5 min-w-[20px] justify-center bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                            <span className="text-base md:text-lg font-bold">مأموريات يومية</span>
+                            <Badge variant="secondary" className="px-3 h-8 min-w-[42px] justify-center text-base font-black font-['Cairo'] rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 group-data-[state=active]:bg-amber-500 group-data-[state=active]:text-white transition-colors">
                                 {toArabicNumerals(counts.daily)}
                             </Badge>
-                            <Search className="w-4 h-4" />
-                            مأموريات يومية
                         </TabsTrigger>
                         <TabsTrigger
                             value="internal"
-                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center gap-2 flex-row-reverse text-base h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold"
+                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center justify-center gap-3 h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold px-4 group"
                         >
-                            <Badge variant="secondary" className="px-1.5 h-5 min-w-[20px] justify-center bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
+                            <span className="text-base md:text-lg font-bold">مأموريات داخلية</span>
+                            <Badge variant="secondary" className="px-3 h-8 min-w-[42px] justify-center text-base font-black font-['Cairo'] rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 group-data-[state=active]:bg-emerald-500 group-data-[state=active]:text-white transition-colors">
                                 {toArabicNumerals(counts.internal)}
                             </Badge>
-                            <Shield className="w-4 h-4" />
-                            مأموريات داخلية
                         </TabsTrigger>
                         <TabsTrigger
                             value="external"
-                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center gap-2 flex-row-reverse text-base h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold"
+                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center justify-center gap-3 h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold px-4 group"
                         >
-                            <Badge variant="secondary" className="px-1.5 h-5 min-w-[20px] justify-center bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300">
+                            <span className="text-base md:text-lg font-bold">مأموريات خارجية</span>
+                            <Badge variant="secondary" className="px-3 h-8 min-w-[42px] justify-center text-base font-black font-['Cairo'] rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 group-data-[state=active]:bg-cyan-500 group-data-[state=active]:text-white transition-colors">
                                 {toArabicNumerals(counts.external)}
                             </Badge>
-                            <Plane className="w-4 h-4" />
-                            مأموريات خارجية
                         </TabsTrigger>
                         <TabsTrigger
                             value="peacekeeping"
-                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center gap-2 flex-row-reverse text-base h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold"
+                            className="data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md flex items-center justify-center gap-3 h-full rounded-xl transition-all text-slate-700 dark:text-slate-300 font-bold px-4 group"
                         >
-                            <Badge variant="secondary" className="px-1.5 h-5 min-w-[20px] justify-center bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+                            <span className="text-base md:text-lg font-bold">حفظ السلام</span>
+                            <Badge variant="secondary" className="px-3 h-8 min-w-[42px] justify-center text-base font-black font-['Cairo'] rounded-lg bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 group-data-[state=active]:bg-blue-600 group-data-[state=active]:text-white transition-colors">
                                 {toArabicNumerals(counts.peacekeeping)}
                             </Badge>
-                            <Globe className="w-4 h-4" />
-                            مأموريات حفظ السلام
                         </TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="daily" className="mt-0 space-y-4">
-                        <MissionsDaily onRefreshCounts={fetchMissionCounts} countMode={countMode} />
+                        {activeTab === 'daily' && <MissionsDaily onRefreshCounts={fetchMissionCounts} countMode={countMode} />}
                     </TabsContent>
                     <TabsContent value="internal" className="mt-0 space-y-4">
-                        <MissionsInternal onRefreshCounts={fetchMissionCounts} countMode={countMode} />
+                        {activeTab === 'internal' && <MissionsInternal onRefreshCounts={fetchMissionCounts} countMode={countMode} />}
                     </TabsContent>
                     <TabsContent value="external" className="mt-0 space-y-4">
-                        <MissionsExternal onRefreshCounts={fetchMissionCounts} countMode={countMode} />
+                        {activeTab === 'external' && <MissionsExternal onRefreshCounts={fetchMissionCounts} countMode={countMode} />}
                     </TabsContent>
                     <TabsContent value="peacekeeping" className="mt-0 space-y-4">
-                        <MissionsPeacekeeping onRefreshCounts={fetchMissionCounts} countMode={countMode} />
+                        {activeTab === 'peacekeeping' && <MissionsPeacekeeping onRefreshCounts={fetchMissionCounts} countMode={countMode} />}
                     </TabsContent>
                 </Tabs>
             </div>

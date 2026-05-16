@@ -160,7 +160,7 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
     const defaultOptions: Config = {
       dom: options?.dom ?? 'lrtip',
       pageLength,
-      lengthMenu: [[25, 50, 100, 500, 1000, -1], [toArabicNumerals(25), toArabicNumerals(50), toArabicNumerals(100), toArabicNumerals(500), toArabicNumerals(1000), "الكل"]],
+      lengthMenu: [[10, 25, 50, 100, 500, 1000, -1], [toArabicNumerals(10), toArabicNumerals(25), toArabicNumerals(50), toArabicNumerals(100), toArabicNumerals(500), toArabicNumerals(1000), "الكل"]],
       // تفعيل السكرول الرأسي الافتراضي لكل الجداول (مثل الإكسيل)
       scrollY: (options as any).disableScrollY ? undefined : 'calc(100vh - 425px)',
       scrollCollapse: true,

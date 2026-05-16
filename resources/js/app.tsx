@@ -2,7 +2,6 @@ import '../css/app.css';
 
 import { createInertiaApp } from '@inertiajs/react';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
-import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { initializeTheme } from './hooks/use-appearance';
 
@@ -19,9 +18,7 @@ createInertiaApp({
         const root = createRoot(el);
 
         root.render(
-            <StrictMode>
-                <App {...props} />
-            </StrictMode>,
+            <App {...props} />,
         );
     },
     progress: {
@@ -31,3 +28,17 @@ createInertiaApp({
 
 // This will set light / dark mode on load...
 initializeTheme();
+
+// منع تكرار زر Backspace عند الضغط المطول لمنع الرجوع المتعدد في التاريخ
+window.addEventListener('keydown', (e) => {
+    if (e.key === 'Backspace' && e.repeat) {
+        const target = e.target as HTMLElement;
+        const isInput = target.tagName === 'INPUT' || 
+                        target.tagName === 'TEXTAREA' || 
+                        target.isContentEditable;
+        
+        if (!isInput) {
+            e.preventDefault();
+        }
+    }
+}, true);

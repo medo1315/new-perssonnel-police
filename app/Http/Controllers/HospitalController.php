@@ -6,6 +6,7 @@ use App\Helpers\ArabicHelper;
 use App\Models\Department;
 use App\Models\Personnel;
 use App\Models\Hospital;
+use App\Models\Notification;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -164,6 +165,22 @@ class HospitalController extends Controller
 
         $count = count($validated['personnel_ids']);
 
+        // Trigger notifications
+        $actorName = auth()->user()->name;
+        foreach ($validated['personnel_ids'] as $personId) {
+            $person = Personnel::find($personId);
+            Notification::create([
+                'type' => 'info',
+                'title' => 'تسجيل مستشفى',
+                'message' => "قام {$actorName} بتسجيل دخول مستشفى للفرد: {$person->name} بتاريخ {$validated['start_date']}",
+                'category' => 'ledger',
+                'actor_id' => auth()->id(),
+                'related_model_type' => 'Personnel',
+                'related_model_id' => $personId,
+                'metadata' => ['person_id' => $personId, 'route_name' => 'hospitals.index'],
+            ]);
+        }
+
         return response()->json([
             'success' => true,
             'message' => $count === 1
@@ -187,6 +204,20 @@ class HospitalController extends Controller
 
         $hospital->update($validated);
 
+        // Trigger notification
+        $actorName = auth()->user()->name;
+        $person = Personnel::find($hospital->personnel_id);
+        Notification::create([
+            'type' => 'info',
+            'title' => 'تعديل مستشفى',
+            'message' => "قام {$actorName} بتعديل سجل مستشفى للفرد: {$person->name} (دخول: " . \Carbon\Carbon::parse($hospital->start_date)->format('Y-m-d') . ")",
+            'category' => 'ledger',
+            'actor_id' => auth()->id(),
+            'related_model_type' => 'Personnel',
+            'related_model_id' => $hospital->personnel_id,
+            'metadata' => ['person_id' => $hospital->personnel_id, 'route_name' => 'hospitals.index'],
+        ]);
+
         return response()->json([
             'success' => true,
             'message' => 'تم تعديل سجل المستشفى بنجاح',
@@ -195,7 +226,22 @@ class HospitalController extends Controller
 
     public function destroy(Hospital $hospital)
     {
+        $personId = $hospital->personnel_id;
+        $personName = $hospital->personnel?->name ?? 'غير محدد';
+        
         $hospital->delete();
+
+        // Trigger notification
+        Notification::create([
+            'type' => 'warning',
+            'title' => 'حذف سجل مستشفى',
+            'message' => "قام " . auth()->user()->name . " بحذف سجل مستشفى للفرد: {$personName}",
+            'category' => 'ledger',
+            'actor_id' => auth()->id(),
+            'related_model_type' => 'Personnel',
+            'related_model_id' => $personId,
+            'metadata' => ['person_id' => $personId, 'route_name' => 'hospitals.index'],
+        ]);
 
         return response()->json([
             'success' => true,
@@ -228,7 +274,23 @@ class HospitalController extends Controller
         }
 
         DB::transaction(function () use ($hospitals) {
-            $hospitals->each->delete();
+            $actorName = auth()->user()->name;
+            foreach ($hospitals as $hospital) {
+                /** @var \App\Models\Hospital $hospital */
+                $personName = $hospital->personnel?->name ?? 'غير محدد';
+                
+                Notification::create([
+                    'type' => 'warning',
+                    'title' => 'حذف سجل مستشفى (جماعي)',
+                    'message' => "قام {$actorName} بحذف سجل مستشفى للفرد: {$personName}",
+                    'category' => 'ledger',
+                    'actor_id' => auth()->id(),
+                    'related_model_type' => 'Personnel',
+                    'related_model_id' => $hospital->personnel_id,
+                ]);
+                
+                $hospital->delete();
+            }
         });
 
         return response()->json([
@@ -343,9 +405,9 @@ class HospitalController extends Controller
                     $hospital->personnel?->name,
                 ])));
 
-                $dateStr = $hospital->start_date?->format('Y-m-d');
+                $dateStr = \Carbon\Carbon::parse($hospital->start_date)->format('Y-m-d');
                 if ($hospital->end_date) {
-                    $dateStr .= ' إلى ' . $hospital->end_date->format('Y-m-d');
+                    $dateStr .= ' إلى ' . \Carbon\Carbon::parse($hospital->end_date)->format('Y-m-d');
                 }
 
                 return ($personName ?: 'فرد غير محدد') . ' لديه سجل مستشفى بالفعل في الفترة (' . ArabicHelper::toArabicNumerals($dateStr) . ')';
@@ -356,8 +418,8 @@ class HospitalController extends Controller
 
     private function transformHospital(Hospital $hospital, string $today): array
     {
-        $startDate = $hospital->start_date?->format('Y-m-d');
-        $endDate = $hospital->end_date?->format('Y-m-d');
+        $startDate = \Carbon\Carbon::parse($hospital->start_date)->format('Y-m-d');
+        $endDate = $hospital->end_date ? \Carbon\Carbon::parse($hospital->end_date)->format('Y-m-d') : null;
         
         $isActive = ($startDate <= $today) && (!$endDate || $endDate >= $today);
 

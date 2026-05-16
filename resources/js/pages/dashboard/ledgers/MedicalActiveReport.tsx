@@ -92,6 +92,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
 
     // Edit states
     const [editDialogOpen, setEditDialogOpen] = useState(false);
+    const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
     const [selectedEntry, setSelectedEntry] = useState<any>(null);
 
     // Delete states
@@ -249,6 +250,23 @@ export default function MedicalActiveReport({ ledger }: Props) {
             const subDept = row.sub_department?.name || row.person_sub_dept || '-';
             const durationArr = row.decisionDuration ? toArabicNumerals(String(row.decisionDuration)) + ' شهور' : 'ساري';
 
+            let renewalDateText = row.renewalDate ? formatDateArabic(row.renewalDate) : 'قرار ساري';
+            let renewalDateStyle = '';
+
+            if (row.renewalDate) {
+                const date = new Date(row.renewalDate);
+                if (!isNaN(date.getTime())) {
+                    const now = new Date();
+                    now.setHours(0, 0, 0, 0);
+                    const target = new Date(date);
+                    target.setHours(0, 0, 0, 0);
+                    const diffDays = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                    if (diffDays <= 5) {
+                        renewalDateStyle = 'color: #dc2626; font-weight: bold;';
+                    }
+                }
+            }
+
             return `<tr>
                 <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${toArabicNumerals(idx + 1)}</td>
                 <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${rank}</td>
@@ -258,7 +276,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
                 <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${row.decision || '-'}</td>
                 <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${row.lastDecisionDate ? formatDateArabic(row.lastDecisionDate) : '-'}</td>
                 <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${durationArr}</td>
-                <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px">${row.renewalDate ? formatDateArabic(row.renewalDate) : 'قرار ساري'}</td>
+                <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px;${renewalDateStyle}">${renewalDateText}</td>
                 <td style="border:1px solid #000;padding:4px;text-align:right;font-weight:bold;font-size:15px;padding-right:6px">${row.notes || '-'}</td>
             </tr>`;
         }).join('');
@@ -373,7 +391,25 @@ export default function MedicalActiveReport({ ledger }: Props) {
         },
         {
             title: 'تجديد القرار', data: 'renewalDate', className: 'text-center font-bold',
-            render: (val: any) => val ? `<span class="text-blue-600 inline-block font-bold">${formatDateArabic(val)}</span>` : '<span class="text-green-600">قرار ساري</span>'
+            render: (val: any) => {
+                if (!val) return '<span class="text-green-600">قرار ساري</span>';
+                
+                const date = new Date(val);
+                let colorClass = 'text-blue-600';
+                
+                if (!isNaN(date.getTime())) {
+                    const now = new Date();
+                    now.setHours(0, 0, 0, 0);
+                    const target = new Date(date);
+                    target.setHours(0, 0, 0, 0);
+                    const diffDays = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                    if (diffDays <= 5) {
+                        colorClass = 'text-red-600';
+                    }
+                }
+                
+                return `<span class="${colorClass} inline-block font-bold">${formatDateArabic(val)}</span>`;
+            }
         },
         {
             title: 'الملاحظات', data: 'notes', className: 'text-center',
@@ -542,6 +578,15 @@ export default function MedicalActiveReport({ ledger }: Props) {
                             </div>
                         </div>
                         <div className="flex items-center gap-2">
+                            {can('add-ledger-entries') && (
+                                <Button
+                                    onClick={() => setRegisterDialogOpen(true)}
+                                    className="bg-green-600 hover:bg-green-700 gap-2 shadow-sm transition-all active:scale-95"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    إضافة قيد
+                                </Button>
+                            )}
                             <Button variant="outline" onClick={handlePrint} className="gap-2">
                                 <Printer className="w-4 h-4" />
                                 طباعة كشف
@@ -753,7 +798,25 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                         },
                                         {
                                             title: 'تجديد القرار', data: 'renewalDate', className: 'text-center font-bold',
-                                            render: (val: any) => val ? `<span class="text-blue-600">${formatDateArabic(val)}</span>` : '<span class="text-green-600">قرار ساري</span>'
+                                            render: (val: any) => {
+                                                if (!val) return '<span class="text-green-600">قرار ساري</span>';
+                                                
+                                                const date = new Date(val);
+                                                let colorClass = 'text-blue-600';
+                                                
+                                                if (!isNaN(date.getTime())) {
+                                                    const now = new Date();
+                                                    now.setHours(0, 0, 0, 0);
+                                                    const target = new Date(date);
+                                                    target.setHours(0, 0, 0, 0);
+                                                    const diffDays = Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+                                                    if (diffDays <= 5) {
+                                                        colorClass = 'text-red-600';
+                                                    }
+                                                }
+                                                
+                                                return `<span class="${colorClass}">${formatDateArabic(val)}</span>`;
+                                            }
                                         },
                                         {
                                             title: 'الرقم الصادر', data: 'serialNumber', className: 'text-center',
@@ -779,10 +842,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                         {
                                             title: 'الحالة', data: null, className: 'text-center',
                                             render: (_: any, __: any, row: any) => {
-                                                const today = new Date().toISOString().split('T')[0];
-                                                const isReturned = row.returnDate && row.returnDate <= today;
-                                                const isExp = row.renewalDate && row.renewalDate < today;
-                                                if (row.is_archived || isReturned || isExp) return '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold">مؤرشف</span>';
+                                                if (row.is_archived) return '<span class="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold">مؤرشف</span>';
                                                 return '<span class="px-2 py-0.5 bg-green-100 text-green-700 rounded text-[10px] font-bold">ساري</span>';
                                             }
                                         },
@@ -831,6 +891,16 @@ export default function MedicalActiveReport({ ledger }: Props) {
                             if (updated) setSelectedPerson(updated);
                         }
                     }}
+                />
+            )}
+
+            {/* Register Dialog */}
+            {ledger && (
+                <LedgerRegisterDialog
+                    open={registerDialogOpen}
+                    ledger={ledger}
+                    onClose={() => setRegisterDialogOpen(false)}
+                    onRefresh={fetchData}
                 />
             )}
 

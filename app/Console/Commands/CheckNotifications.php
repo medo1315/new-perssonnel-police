@@ -35,8 +35,8 @@ class CheckNotifications extends Command
         $this->info('Checking personnel license expiries...');
         $notificationService->checkPersonnelLicenseExpiry();
 
-        $this->info('Checking missions expiry...');
-        $notificationService->checkMissionsExpiry();
+        // $this->info('Checking missions expiry...');
+        // $notificationService->checkMissionsExpiry();
         
         $this->info('Checking vacations expiry...');
         $notificationService->checkVacationsExpiry();

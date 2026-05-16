@@ -561,7 +561,7 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                                     >
                                         <CheckCircle2 className="w-4 h-4" />
                                         البلاغات السارية
-                                        <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg text-xs mr-1 font-mono">
+                                        <span className="bg-blue-50 text-blue-600 px-3 py-1 rounded-xl text-base mr-1 font-mono font-black">
                                             {toArabicNumerals(counts.active)}
                                         </span>
                                     </TabsTrigger>
@@ -574,7 +574,7 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                                     >
                                         <History className="w-4 h-4" />
                                         الأرشيف
-                                        <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-lg text-xs mr-1 font-mono">
+                                        <span className="bg-slate-100 text-slate-600 px-3 py-1 rounded-xl text-base mr-1 font-mono font-black">
                                             {toArabicNumerals(counts.archive)}
                                         </span>
                                     </TabsTrigger>
@@ -591,6 +591,15 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                                             className="w-full pr-12 pl-4 py-3 bg-slate-50 dark:bg-slate-800/50 border-none rounded-xl focus:ring-2 focus:ring-blue-500/20 transition-all text-slate-700 dark:text-slate-200 outline-none h-12"
                                         />
                                     </div>
+
+                                    <Button
+                                        onClick={() => router.visit(route('ledgers.view', ledger.id))}
+                                        variant="outline"
+                                        className="border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50 px-6 rounded-xl h-12 flex items-center gap-2 shadow-sm transition-all font-bold whitespace-nowrap"
+                                    >
+                                        <ClipboardList className="w-5 h-5" />
+                                        الدفتر كامل
+                                    </Button>
                                 </div>
                             </div>
 
