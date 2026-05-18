@@ -23,6 +23,7 @@ interface EditVacationDialogProps {
         sick: string;
         emergency: string;
         special: string;
+        omrah: string;
     };
     vacation: {
         id: number;
@@ -97,6 +98,7 @@ export function EditVacationDialog({ open, onClose, onSuccess, vacation, ledgerN
         { value: 'emergency', label: ledgerNames.emergency },
         { value: 'sick', label: ledgerNames.sick },
         { value: 'special', label: ledgerNames.special },
+        { value: 'omrah', label: ledgerNames.omrah },
     ];
 
     const loadPersonnel = async (inputValue: string) => {

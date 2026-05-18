@@ -200,8 +200,8 @@ export const generateTableColumns = (ledger: LedgerDefinition | null, searchTerm
       if (field.key === 'returnToWorkDate') column.title = 'ت. العودة';
     }
 
-    // Make fullName clickable to navigate to person profile
-    if (field.key === 'fullName') {
+    // Make fullName/name clickable to navigate to person profile
+    if (field.key === 'fullName' || field.key === 'name') {
       column.className = 'text-center align-middle whitespace-nowrap text-blue-600 hover:text-blue-800 cursor-pointer';
       column.render = (_data: any, _type: any, row: any) => {
         const isBanned = row.removeFromWeaponsBan || row.f_removeFromWeaponsBan;
@@ -212,6 +212,7 @@ export const generateTableColumns = (ledger: LedgerDefinition | null, searchTerm
         const secondaryStatus = row.person_secondary_status || row.personSecondaryStatus;
         const secondaryStatusUrl = row.person_secondary_status_url || row.personSecondaryStatusUrl;
         const personId = row.person_id || row.personId;
+        const nameVal = _data || row.fullName || row.name || '';
         const cleanStatus = secondaryStatus ? String(secondaryStatus).replace(/^\s*-\s*/, '') : '';
         
         const statusBadge = cleanStatus ? `
@@ -219,15 +220,17 @@ export const generateTableColumns = (ledger: LedgerDefinition | null, searchTerm
             ${cleanStatus}
           </a>` : '';
 
-        if (row.personId && row.fullName) {
+        const highlighted = searchTerm ? highlightText(nameVal, searchTerm) : nameVal;
+
+        if (personId && nameVal) {
           return `<div class="flex flex-col items-center justify-center gap-0.5 py-1">
-            <a href="${route('personnel.view', row.personId)}" class="text-blue-600 hover:text-blue-800 hover:underline font-semibold leading-tight">${row.fullName}</a>
+            <a href="${route('personnel.view', personId)}" data-action="view-person" data-person-id="${personId}" class="text-blue-600 hover:text-blue-800 hover:underline font-bold leading-tight">${highlighted}</a>
             ${statusBadge}
             ${banIcon ? `<div class="text-red-500 scale-110" title="ممنوع من السلاح">${banIcon.replace('mr-1', '')}</div>` : ''}
           </div>`;
         }
         return `<div class="flex flex-col items-center justify-center gap-0.5 py-1">
-          <span class="leading-tight font-semibold">${row.fullName || '-'}</span>
+          <span class="leading-tight font-bold">${highlighted || '-'}</span>
           ${statusBadge}
           ${banIcon ? `<div class="text-red-500 scale-110" title="ممنوع من السلاح">${banIcon.replace('mr-1', '')}</div>` : ''}
         </div>`;
@@ -368,14 +371,6 @@ export const generateTableColumns = (ledger: LedgerDefinition | null, searchTerm
       };
     }
 
-    // Add special rendering for the name/fullName columns to include highlighting
-    if (field.key === 'fullName' || field.key === 'name') {
-      column.render = (data: any) => {
-        if (!data) return '<span class="text-slate-300">-</span>';
-        const highlighted = searchTerm ? highlightText(data, searchTerm) : data;
-        return `<span class="font-bold text-blue-700 dark:text-blue-400 cursor-pointer hover:text-blue-900 dark:hover:text-blue-300 transition-colors">${highlighted}</span>`;
-      };
-    }
 
     return column;
   });

@@ -123,9 +123,6 @@ export default function HospitalIndex({
     const [viewingDiagnosis, setViewingDiagnosis] = useState<HospitalRecord | null>(null);
     const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
     const [isBulkDeleting, setIsBulkDeleting] = useState(false);
-    const bulkSelection = useBulkSelection<HospitalRecord>({
-        resetDeps: [activeTab, search, subDepartmentFilter, fromDateFilter, toDateFilter, historyStatusFilter],
-    });
 
     // Filters state
     const [isFiltersOpen, setIsFiltersOpen] = useState(false);
@@ -134,6 +131,10 @@ export default function HospitalIndex({
     const [fromDateFilter, setFromDateFilter] = useState('');
     const [toDateFilter, setToDateFilter] = useState('');
     const [historyStatusFilter, setHistoryStatusFilter] = useState<HistoryStatusFilter>('all');
+
+    const bulkSelection = useBulkSelection<HospitalRecord>({
+        resetDeps: [activeTab, search, subDepartmentFilter, fromDateFilter, toDateFilter, historyStatusFilter],
+    });
 
 
     const handleRefresh = () => {

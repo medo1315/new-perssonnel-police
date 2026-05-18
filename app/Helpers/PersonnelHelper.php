@@ -315,12 +315,17 @@ class PersonnelHelper
         $restDateSql = $includeDates ? "CONCAT(' - راحة', COALESCE((SELECT CONCAT(' حتى ', {$datePart}) FROM rests r_sec2 WHERE r_sec2.personnel_id = personnel.id AND DATE(r_sec2.from_date) <= '{$today}' AND (r_sec2.to_date IS NULL OR DATE(r_sec2.to_date) >= '{$today}') ORDER BY to_date DESC LIMIT 1), ''))" : "' - راحة'";
         
         $valDatePart = $isSqlite ? "strftime('%Y/%m/%d', v2b_sec.value_date)" : "DATE_FORMAT(v2b_sec.value_date, '%Y/%m/%d')";
+        $hajjTypeFieldId = $fields['hajjType'];
         $vacationLabelSql = "CASE 
             WHEN le2b_sec.ledger_id = 'annual-leave-ledger' THEN 'أجازة دورية'
             WHEN le2b_sec.ledger_id = 'emergency-leave-ledger' THEN 'أجازة طارئة'
             WHEN le2b_sec.ledger_id = 'sick-leave-ledger' THEN 'أجازة مرضية'
             WHEN le2b_sec.ledger_id = 'special-leave-ledger' THEN 'أجازة خاصة'
-            WHEN le2b_sec.ledger_id = 'hajj-umrah-ledger' THEN 'أجازة حج وعمرة'
+            WHEN le2b_sec.ledger_id = 'hajj-umrah-ledger' THEN 
+                CASE 
+                    WHEN (SELECT value_string FROM ledger_entry_values v_type WHERE v_type.entry_id = le2b_sec.id AND v_type.field_id = {$hajjTypeFieldId} LIMIT 1) = 'hajj' THEN 'مأمورية خارجية - حج'
+                    ELSE 'أجازة حج وعمرة - عمرة'
+                END
             ELSE 'أجازة'
         END";
 
@@ -373,19 +378,51 @@ class PersonnelHelper
             ((le_sec_url.ledger_id = 'annual-leave-ledger' AND v1_sec_url.field_id = {$fields['annF']} AND v2_sec_url.field_id = {$fields['annT']}) OR 
              (le_sec_url.ledger_id = 'emergency-leave-ledger' AND v1_sec_url.field_id = {$fields['emgF']} AND v2_sec_url.field_id = {$fields['emgT']}) OR 
              (le_sec_url.ledger_id = 'sick-leave-ledger' AND v1_sec_url.field_id = {$fields['sckF']} AND v2_sec_url.field_id = {$fields['sckT']}) OR 
-             (le_sec_url.ledger_id = 'special-leave-ledger' AND v1_sec_url.field_id = {$fields['spcF']} AND v2_sec_url.field_id = {$fields['spcT']}) OR 
-             (le_sec_url.ledger_id = 'hajj-umrah-ledger' AND v1_sec_url.field_id = {$fields['hajjF']} AND v2_sec_url.field_id = {$fields['hajjT']}))
+             (le_sec_url.ledger_id = 'special-leave-ledger' AND v1_sec_url.field_id = {$fields['spcF']} AND v2_sec_url.field_id = {$fields['spcT']}))
+        ";
+
+        $hajjCondition = "
+            EXISTS (
+                SELECT 1 FROM ledger_entries le_hajj
+                JOIN ledger_entry_values v1_hajj ON le_hajj.id = v1_hajj.entry_id
+                JOIN ledger_entry_values v2_hajj ON le_hajj.id = v2_hajj.entry_id
+                JOIN ledger_entry_values v_type_hajj ON le_hajj.id = v_type_hajj.entry_id
+                WHERE le_hajj.person_id = personnel.id
+                AND le_hajj.is_archived = false
+                AND le_hajj.ledger_id = 'hajj-umrah-ledger'
+                AND v1_hajj.field_id = {$fields['hajjF']} AND v2_hajj.field_id = {$fields['hajjT']}
+                AND v_type_hajj.field_id = {$fields['hajjType']} AND v_type_hajj.value_string = 'hajj'
+                AND DATE(v1_hajj.value_date) <= '{$today}' AND (v2_hajj.value_date IS NULL OR DATE(v2_hajj.value_date) >= '{$today}')
+            )
+        ";
+
+        $omrahCondition = "
+            EXISTS (
+                SELECT 1 FROM ledger_entries le_omrah
+                JOIN ledger_entry_values v1_omrah ON le_omrah.id = v1_omrah.entry_id
+                JOIN ledger_entry_values v2_omrah ON le_omrah.id = v2_omrah.entry_id
+                JOIN ledger_entry_values v_type_omrah ON le_omrah.id = v_type_omrah.entry_id
+                WHERE le_omrah.person_id = personnel.id
+                AND le_omrah.is_archived = false
+                AND le_omrah.ledger_id = 'hajj-umrah-ledger'
+                AND v1_omrah.field_id = {$fields['hajjF']} AND v2_omrah.field_id = {$fields['hajjT']}
+                AND v_type_omrah.field_id = {$fields['hajjType']} AND v_type_omrah.value_string = 'omrah'
+                AND DATE(v1_omrah.value_date) <= '{$today}' AND (v2_omrah.value_date IS NULL OR DATE(v2_omrah.value_date) >= '{$today}')
+            )
         ";
 
         $restsUrl = route('rests.index');
         $absencesUrl = route('absences.index');
         $vacationsUrl = route('vacations.index');
+        $missionsUrl = route('missions.index');
 
         return "(CASE 
             WHEN EXISTS (SELECT 1 FROM rests r_sec_url WHERE r_sec_url.personnel_id = personnel.id AND DATE(r_sec_url.from_date) <= '{$today}' AND (r_sec_url.to_date IS NULL OR DATE(r_sec_url.to_date) >= '{$today}')) THEN 
                 CONCAT('{$restsUrl}', '?personnel_id=', personnel.id)
             WHEN EXISTS (SELECT 1 FROM absences a_sec_url WHERE a_sec_url.personnel_id = personnel.id AND DATE(a_sec_url.date) = '{$today}') THEN 
                 CONCAT('{$absencesUrl}', '?personnel_id=', personnel.id)
+            WHEN {$hajjCondition} THEN 
+                CONCAT('{$missionsUrl}', '?tab=external&personnel_id=', personnel.id)
             WHEN EXISTS (
                 SELECT 1 FROM ledger_entries le_sec_url 
                 JOIN ledger_entry_values v1_sec_url ON le_sec_url.id = v1_sec_url.entry_id 
@@ -395,6 +432,8 @@ class PersonnelHelper
                 AND {$vacationCondition}
                 AND DATE(v1_sec_url.value_date) <= '{$today}' AND (v2_sec_url.value_date IS NULL OR DATE(v2_sec_url.value_date) >= '{$today}')
             ) THEN 
+                CONCAT('{$vacationsUrl}', '?personnel_id=', personnel.id)
+            WHEN {$omrahCondition} THEN 
                 CONCAT('{$vacationsUrl}', '?personnel_id=', personnel.id)
             ELSE NULL
         END)";
@@ -438,6 +477,7 @@ class PersonnelHelper
             'spcT' => $f('special-leave-ledger', 'durationTo'),
             'hajjF' => $f('hajj-umrah-ledger', 'departureDate'),
             'hajjT' => $f('hajj-umrah-ledger', 'returnDate'),
+            'hajjType' => $f('hajj-umrah-ledger', 'type'),
             'extTrF' => $f('external-departments-transfers-ledger', 'transferDate'),
         ];
 

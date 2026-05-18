@@ -678,7 +678,20 @@ export function LedgerRegisterDialog({
   // Auto-select person when initialPersonId is provided (for new entries)
   useEffect(() => {
     if (open && ledger && !entry && initialPersonId) {
-      handlePersonnelSelect(initialPersonId);
+      // Fetch single person data to construct the full option and select them
+      fetch(`/api/personnel/${initialPersonId}`)
+        .then(res => res.json())
+        .then(data => {
+          const person = data.data;
+          if (person) {
+            const option = {
+              value: String(person.id),
+              label: `${person.name}${person.rank ? ` – ${person.rank}` : ''}${person.police_number || person.policeNumber ? ` (${toArabicNumerals(person.police_number || person.policeNumber)})` : ''}`
+            };
+            handlePersonnelSelect(option);
+          }
+        })
+        .catch(err => console.error("Error auto-selecting person:", err));
     }
   }, [open, ledger, entry, initialPersonId, handlePersonnelSelect]);
 

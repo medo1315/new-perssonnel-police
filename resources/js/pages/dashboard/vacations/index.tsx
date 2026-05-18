@@ -43,7 +43,7 @@ interface Props {
         sick: number;
         emergency: number;
         special: number;
-        hajj: number;
+        omrah: number;
     };
     activeEntries: VacationEntry[];
     fromDate: string;
@@ -53,7 +53,7 @@ interface Props {
         sick: string;
         emergency: string;
         special: string;
-        hajj: string;
+        omrah: string;
     };
 }
 
@@ -172,6 +172,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         'sick': 'sick-leave-ledger',
         'emergency': 'emergency-leave-ledger',
         'special': 'special-leave-ledger',
+        'omrah': 'hajj-umrah-ledger',
     };
 
     const statCards: VacationStatCard[] = [
@@ -179,6 +180,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         { title: ledgerNames.emergency, count: counts.emergency, icon: Clock, color: 'from-orange-500 to-orange-600', shadow: 'shadow-orange-500/20', typeKey: 'emergency' },
         { title: ledgerNames.sick, count: counts.sick, icon: AlertCircle, color: 'from-red-500 to-red-600', shadow: 'shadow-red-500/20', typeKey: 'sick' },
         { title: ledgerNames.special, count: counts.special, icon: FileText, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20', typeKey: 'special' },
+        { title: ledgerNames.omrah, count: counts.omrah, icon: BookOpen, color: 'from-emerald-500 to-emerald-600', shadow: 'shadow-emerald-500/20', typeKey: 'omrah' },
     ];
 
     const [search, setSearch] = useState(() => {
@@ -330,7 +332,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
 
 
                 {/* Stat Cards Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-4 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
                     {statCards.map((stat, index) => {
                         const isActive = activeType === stat.title;
                         return (

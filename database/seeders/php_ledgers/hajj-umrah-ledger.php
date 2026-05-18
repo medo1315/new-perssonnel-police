@@ -11,6 +11,10 @@ return [
         ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
         ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
         ['id' => 'fullName', 'label' => 'اســـــــــم', 'type' => 'text'],
+        ['id' => 'type', 'label' => 'النوع', 'type' => 'select', 'options' => [
+            ['value' => 'hajj', 'label' => 'حج'],
+            ['value' => 'omrah', 'label' => 'عمرة'],
+        ]],
         ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'departureDate', 'label' => 'القيام', 'type' => 'date'],
         ['id' => 'returnDate', 'label' => 'العودة', 'type' => 'date'],

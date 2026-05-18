@@ -223,11 +223,21 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     const departmentId = urlParams.get('department_id');
     if (departmentId) params.append('department_id', departmentId);
 
-    axios.get(`/api/ledgers/${ledger.id}/status-counts?${params.toString()}`)
-      .then(res => {
+    const subDepartmentId = urlParams.get('sub_department_id');
+    if (subDepartmentId) params.append('sub_department_id', subDepartmentId);
+
+    const queryString = params.toString();
+    const activeUrl = `/api/ledgers/${ledger.id}/entries/count?status=active${queryString ? '&' + queryString : ''}`;
+    const archiveUrl = `/api/ledgers/${ledger.id}/entries/count?status=archive${queryString ? '&' + queryString : ''}`;
+
+    Promise.all([
+      axios.get(activeUrl),
+      axios.get(archiveUrl)
+    ])
+      .then(([activeRes, archiveRes]) => {
         setCounts({
-          active: res.data.active || 0,
-          archive: res.data.archive || 0
+          active: activeRes.data.count || 0,
+          archive: archiveRes.data.count || 0
         });
       })
       .catch(err => console.error("Error fetching counts", err))
@@ -534,9 +544,10 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     setEditingIndex(null);
     setAlternateLedger(null);
 
-    // Refresh table
+    // Refresh table and counters
     reloadTable();
-  }, [reloadTable]);
+    fetchCounts();
+  }, [reloadTable, fetchCounts]);
 
   const handleDelete = useCallback(() => {
     if (!selectedEntryId || !ledger) return;
@@ -550,6 +561,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
             return next;
           });
           reloadTable();
+          fetchCounts();
           toast.success(response.data?.message || 'تم حذف القيد بنجاح');
         } else {
           toast.error(response.data?.message || 'فشل حذف القيد');
@@ -562,7 +574,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
         setDeleteDialogOpen(false);
         setSelectedEntryId(null);
       });
-  }, [selectedEntryId, ledger, reloadTable]);
+  }, [selectedEntryId, ledger, reloadTable, fetchCounts]);
 
   const handleDeletePerson = useCallback(() => {
     if (!selectedEntryId || !ledger || !currentPersonId) {
@@ -579,6 +591,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
             return next;
           });
           reloadTable();
+          fetchCounts();
           toast.success(response.data?.message || 'تم حذف القيد والفرد بنجاح');
         } else {
           toast.error(response.data?.message || 'فشل حذف القيد والفرد');
@@ -591,7 +604,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
         setDeleteDialogOpen(false);
         setSelectedEntryId(null);
       });
-  }, [selectedEntryId, ledger, currentPersonId, reloadTable]);
+  }, [selectedEntryId, ledger, currentPersonId, reloadTable, fetchCounts]);
 
 
 
@@ -610,10 +623,11 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
           });
           toast.success('تم أرشفة القيد بنجاح');
           reloadTable();
+          fetchCounts();
         }
       })
       .catch((error) => toast.error(error.response?.data?.message || 'فشل أرشفة القيد'));
-  }, [ledger, reloadTable]);
+  }, [ledger, reloadTable, fetchCounts]);
 
   const handleUnarchive = useCallback((entryId: string) => {
     if (!ledger) return;
@@ -630,10 +644,11 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
           });
           toast.success('تم استعادة القيد بنجاح');
           reloadTable();
+          fetchCounts();
         }
       })
       .catch((error) => toast.error(error.response?.data?.message || 'فشل استعادة القيد'));
-  }, [ledger, reloadTable]);
+  }, [ledger, reloadTable, fetchCounts]);
 
   const handleSelectAllMatchingEntries = useCallback(async () => {
     if (!ledger) return;
@@ -700,6 +715,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
         toast.success(response.data?.message || 'تم تنفيذ العملية بنجاح');
         setSelectedEntryIds(new Set());
         reloadTable();
+        fetchCounts();
       } else {
         toast.error(response.data?.message || 'فشل تنفيذ العملية');
       }
@@ -710,7 +726,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
       setBulkActionDialogOpen(false);
       setPendingBulkAction(null);
     }
-  }, [ledger, pendingBulkAction, reloadTable]);
+  }, [ledger, pendingBulkAction, reloadTable, fetchCounts]);
 
   useEffect(() => {
     const handleSelectionChange = (event: Event) => {
@@ -762,6 +778,16 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
 
     const handleActionClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement;
+
+      const personLink = target.closest('[data-action="view-person"]');
+      if (personLink) {
+        event.preventDefault();
+        const personId = personLink.getAttribute('data-person-id');
+        if (personId) {
+          router.visit(route('personnel.view', { id: personId }));
+        }
+        return;
+      }
 
       const archiveButton = target.closest<HTMLButtonElement>('.ledger-entry-archive');
       if (archiveButton) {

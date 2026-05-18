@@ -339,7 +339,7 @@ class HomeController extends Controller
         ];
     }
 
-    private function countActiveLeaveEntries(string $ledgerId, array $fromKeys, array $toKeys, string $today, $departmentId = null): int
+    private function countActiveLeaveEntries(string $ledgerId, array $fromKeys, array $toKeys, string $today, $departmentId = null, array $typeFilter = null): int
     {
         $fromDateFieldIds = LedgerField::where('ledger_id', $ledgerId)
             ->whereIn('key', $fromKeys)
@@ -353,7 +353,7 @@ class HomeController extends Controller
             return 0;
         }
 
-        return LedgerEntry::where('ledger_id', $ledgerId)
+        $query = LedgerEntry::where('ledger_id', $ledgerId)
             ->where('is_archived', false)
             ->whereHas('person', function ($q) use ($departmentId) {
                 if ($departmentId) {
@@ -377,8 +377,20 @@ class HomeController extends Controller
                     ->orWhereDoesntHave('values', function ($q) use ($toDateFieldIds) {
                         $q->whereIn('field_id', $toDateFieldIds);
                     });
-            })
-            ->count();
+            });
+
+        // Apply type filter if provided (e.g. only count 'omrah' entries in hajj-umrah-ledger)
+        if ($typeFilter !== null && !empty($typeFilter)) {
+            $typeFieldId = LedgerField::where('ledger_id', $ledgerId)->where('key', 'type')->value('id');
+            if ($typeFieldId) {
+                $query->whereHas('values', function ($q) use ($typeFieldId, $typeFilter) {
+                    $q->where('field_id', $typeFieldId)
+                        ->whereIn('value_string', $typeFilter);
+                });
+            }
+        }
+
+        return $query->count();
     }
 
     public function updateDailyStatistic(Request $request)
@@ -423,7 +435,7 @@ class HomeController extends Controller
         foreach ($leaveLedgers as $ledgerId => $ledgerConfig) {
             $statKey = $ledgerConfig['statistics_key'] ?? null;
             $count = ($statKey && isset($statistics[$statKey])) ? $statistics[$statKey] : 0;
-
+                
             $todayLeaves[] = [
                 'ledger_id' => $ledgerId,
                 'name' => $ledgerConfig['name'],
@@ -1480,7 +1492,7 @@ class HomeController extends Controller
     private function calculateStatistics($today, $departmentId = null)
     {
         $f = function ($l, $k) {
-            return \DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0;
+            return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0;
         };
 
         $fields = [
@@ -1508,6 +1520,7 @@ class HomeController extends Controller
             'spcT' => $f('special-leave-ledger', 'durationTo'),
             'hajjF' => $f('hajj-umrah-ledger', 'departureDate'),
             'hajjT' => $f('hajj-umrah-ledger', 'returnDate'),
+            'hajjType' => $f('hajj-umrah-ledger', 'type'),
         ];
 
         $stats = [
@@ -1608,7 +1621,7 @@ class HomeController extends Controller
         $emergencyLeaveExistsSql = $leaveSql('emergency-leave-ledger', 'emgF', 'emgT');
         $sickLeaveExistsSql = $leaveSql('sick-leave-ledger', 'sckF', 'sckT');
         $specialLeaveExistsSql = $leaveSql('special-leave-ledger', 'spcF', 'spcT');
-        $hajjLeaveExistsSql = $leaveSql('hajj-umrah-ledger', 'hajjF', 'hajjT');
+        $hajjLeaveExistsSql = "EXISTS (SELECT 1 FROM ledger_entries le JOIN ledger_entry_values v1 ON le.id = v1.entry_id JOIN ledger_entry_values v2 ON le.id = v2.entry_id JOIN ledger_entry_values v_type ON le.id = v_type.entry_id WHERE le.person_id = personnel.id AND le.is_archived = false AND le.ledger_id = 'hajj-umrah-ledger' AND v1.field_id = {$fields['hajjF']} AND v2.field_id = {$fields['hajjT']} AND v_type.field_id = {$fields['hajjType']} AND v_type.value_string = 'omrah' AND DATE(v1.value_date) <= '{$today}' AND (v2.value_date IS NULL OR DATE(v2.value_date) >= '{$today}'))";
 
         $absenceExistsSql = "EXISTS (SELECT 1 FROM absences WHERE absences.personnel_id = personnel.id AND DATE(absences.date) = '{$today}')";
         $restExistsSql = "EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND DATE(rests.from_date) <= '{$today}' AND (rests.to_date IS NULL OR DATE(rests.to_date) >= '{$today}'))";

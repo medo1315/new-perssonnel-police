@@ -84,6 +84,13 @@ class VacationController extends Controller
                 'to' => 'durationTo',
                 'label' => 'أجازات خاصة'
             ],
+            'omrah' => [
+                'id' => 'hajj-umrah-ledger',
+                'from' => 'departureDate',
+                'to' => 'returnDate',
+                'label' => 'أجازات عمرة',
+                'typeFilter' => 'omrah',
+            ],
         ];
 
         $counts = [];
@@ -166,6 +173,17 @@ class VacationController extends Controller
                 }
             }
 
+            // Apply type filter for omrah entries
+            if (!empty($config['typeFilter'])) {
+                $typeFieldId = DB::table('ledger_fields')->where('ledger_id', $ledgerId)->where('key', 'type')->value('id');
+                if ($typeFieldId) {
+                    $query->whereHas('values', function($q) use ($typeFieldId, $config) {
+                        $q->where('field_id', $typeFieldId)
+                          ->where('value_string', $config['typeFilter']);
+                    });
+                }
+            }
+
             $entries = $query->with(['person.rank', 'person.subDepartment', 'values.field', 'reminder' => function($q) {
                 $q->where('user_id', auth()->id());
             }])->get();
@@ -223,6 +241,7 @@ class VacationController extends Controller
                 'sick' => $vacationConfigs['sick']['label'],
                 'emergency' => $vacationConfigs['emergency']['label'],
                 'special' => $vacationConfigs['special']['label'],
+                'omrah' => $vacationConfigs['omrah']['label'],
             ]
         ];
     }
@@ -231,7 +250,7 @@ class VacationController extends Controller
     {
         $request->validate([
             'personId' => 'required|exists:personnel,id',
-            'type' => 'required|in:annual,sick,emergency,special',
+            'type' => 'required|in:annual,sick,emergency,special,omrah',
             'fromDate' => 'nullable|date',
             'toDate' => 'nullable|date',
             'notes' => 'nullable|string',
@@ -243,6 +262,7 @@ class VacationController extends Controller
             'sick' => ['id' => 'sick-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
             'emergency' => ['id' => 'emergency-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
             'special' => ['id' => 'special-leave-ledger', 'from' => 'durationFrom', 'to' => 'durationTo'],
+            'omrah' => ['id' => 'hajj-umrah-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],
         ];
 
         $config = $configs[$type];
@@ -285,6 +305,7 @@ class VacationController extends Controller
                         'sick' => 'مرضية',
                         'emergency' => 'طارئة',
                         'special' => 'خاصة',
+                        'omrah' => 'عمرة',
                         'hajj' => 'حج وعمرة',
                         default => 'أخرى'
                     };
@@ -357,6 +378,7 @@ class VacationController extends Controller
                 'sick' => 'مرضية',
                 'emergency' => 'طارئة',
                 'special' => 'خاصة',
+                'omrah' => 'عمرة',
             ];
 
             // Create reminder if requested
@@ -376,7 +398,7 @@ class VacationController extends Controller
     {
         $request->validate([
             'personId' => 'required|exists:personnel,id',
-            'type' => 'required|in:annual,sick,emergency,special',
+            'type' => 'required|in:annual,sick,emergency,special,omrah',
             'fromDate' => 'nullable|date',
             'toDate' => 'nullable|date',
             'notes' => 'nullable|string',
@@ -396,6 +418,7 @@ class VacationController extends Controller
                 'sick' => ['id' => 'sick-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
                 'emergency' => ['id' => 'emergency-leave-ledger', 'from' => 'fromDate', 'to' => 'toDate'],
                 'special' => ['id' => 'special-leave-ledger', 'from' => 'durationFrom', 'to' => 'durationTo'],
+                'omrah' => ['id' => 'hajj-umrah-ledger', 'from' => 'departureDate', 'to' => 'returnDate'],
             ];
 
             $targetConfig = $configs[$type];
@@ -427,6 +450,7 @@ class VacationController extends Controller
                             'sick' => 'مرضية',
                             'emergency' => 'طارئة',
                             'special' => 'خاصة',
+                            'omrah' => 'عمرة',
                             'hajj' => 'حج وعمرة',
                             default => 'أخرى'
                         };
@@ -498,6 +522,7 @@ class VacationController extends Controller
                 'sick' => 'مرضية',
                 'emergency' => 'طارئة',
                 'special' => 'خاصة',
+                'omrah' => 'عمرة',
             ];
             $this->createReminderFromRequest($request, $entry, $person->id, "عرض عودة من أجازة: {$person->name}", "تذكير بخصوص العودة من أجازة {$typeLabels[$type]} للفرد {$person->name}");
 
@@ -539,6 +564,7 @@ class VacationController extends Controller
             'sick-leave-ledger',
             'emergency-leave-ledger',
             'special-leave-ledger',
+            'hajj-umrah-ledger',
         ];
 
         $entries = LedgerEntry::whereIn('ledger_id', $vacationLedgerIds)

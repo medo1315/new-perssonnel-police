@@ -146,6 +146,7 @@ export function VacationsManagement({
         'emergency': Clock,
         'sick': AlertCircle,
         'special': FileText,
+        'omrah': BookOpen,
     };
 
     if (loading) {

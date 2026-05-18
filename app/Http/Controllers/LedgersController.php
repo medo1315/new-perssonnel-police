@@ -46,7 +46,7 @@ class LedgersController extends Controller
                                 $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
                                     ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                             });
-                        })->orWhereNull('person_id');
+                        });
                     });
                 }
 
@@ -100,7 +100,7 @@ class LedgersController extends Controller
                                         $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
                                             ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                                     });
-                                })->orWhereNull('person_id');
+                                });
                             });
                         }
 
@@ -182,7 +182,7 @@ class LedgersController extends Controller
                                     $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
                                         ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                                 });
-                            })->orWhereNull('person_id');
+                            });
                         });
                     }
 
@@ -227,7 +227,7 @@ class LedgersController extends Controller
                                 $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
                                     ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                             });
-                        })->orWhereNull('person_id');
+                        });
                     });
                 }
             }
@@ -281,12 +281,68 @@ class LedgersController extends Controller
                             ->whereNotNull('person_id')
                             ->groupBy('person_id');
                     });
-                    
-                if ($defaultDeptId) {
-                    $countQuery->whereHas('person', function ($q) use ($defaultDeptId) {
-                        $q->where('department_id', $defaultDeptId);
-                    });
+
+                if ($request->has('person_id') && !empty($request->input('person_id'))) {
+                    $countQuery->where('person_id', $request->input('person_id'));
                 }
+                    
+                $rankCategoryId = $request->input('rank_category_id');
+
+            if ($defaultDeptId && !$request->has('department_id') && !$request->has('sub_department_id')) {
+                $countQuery->where(function ($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function ($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
+                });
+            }
+
+            if ($request->has('department_id') && !empty($request->input('department_id'))) {
+                $deptId = (int) $request->input('department_id');
+                $countQuery->whereHas('person', function($q) use ($deptId) {
+                    $q->where('department_id', $deptId);
+                });
+            } else if ($request->has('sub_department_id') && !empty($request->input('sub_department_id'))) {
+                $subDeptId = (int) $request->input('sub_department_id');
+                $subDeptIds = SubDepartment::getRecursiveIds($subDeptId);
+                $countQuery->whereHas('person', function($q) use ($subDeptIds) {
+                    $q->whereIn('sub_department_id', $subDeptIds);
+                });
+            }
+
+            if ($request->has('rank_id') && !empty($request->input('rank_id'))) {
+                $rankId = (int) $request->input('rank_id');
+                $countQuery->whereHas('person', function($q) use ($rankId) {
+                    $q->where('rank_id', $rankId);
+                });
+            }
+
+            if ($request->has('governorate_id') && !empty($request->input('governorate_id'))) {
+                $govId = (int) $request->input('governorate_id');
+                $countQuery->whereHas('person', function($q) use ($govId) {
+                    $q->where('governorate_id', $govId);
+                });
+            }
+
+            if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+                $countQuery->where(function ($q) {
+                    $q->whereNull('person_id')
+                        ->orWhereNotExists(function ($sub) {
+                            $sub->selectRaw('1')
+                                ->from('ledger_entries as ext_trans')
+                                ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
+                                ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                ->where('ext_trans.is_archived', false);
+                        });
+                });
+            }
+
+            if (!empty($rankCategoryId)) {
+                $countQuery->whereHas('person', function($q) use ($rankCategoryId) {
+                    $q->whereHas('rank', function($rq) use ($rankCategoryId) {
+                        $rq->where('rank_category_id', $rankCategoryId);
+                    });
+                });
+            }
 
                 if ($liftDateField) {
                     $countQuery->where(function ($q) use ($liftDateField, $today) {
@@ -319,23 +375,97 @@ class LedgersController extends Controller
                 ]);
             }
 
-            // Apply default department filtering
-            if ($defaultDeptId) {
-                $activeQuery->where(function ($q) use ($defaultDeptId, $id, $request) {
-                    $q->whereHas('person', function ($pq) use ($defaultDeptId, $id, $request) {
+            $rankCategoryId = $request->input('rank_category_id');
+
+            // Apply default department filter only if no specific department/sub-department is requested
+            if ($defaultDeptId && !$request->has('department_id') && !$request->has('sub_department_id')) {
+                $activeQuery->where(function ($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function ($pq) use ($defaultDeptId) {
                         $pq->where('department_id', $defaultDeptId);
-                        if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
-                            $pq->doesntHaveExternalTransfers();
-                        }
                     })->orWhereNull('person_id');
                 });
-                $archiveQuery->where(function ($q) use ($defaultDeptId, $id, $request) {
-                    $q->whereHas('person', function ($pq) use ($defaultDeptId, $id, $request) {
+                $archiveQuery->where(function ($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function ($pq) use ($defaultDeptId) {
                         $pq->where('department_id', $defaultDeptId);
-                        if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
-                            $pq->doesntHaveExternalTransfers();
-                        }
                     })->orWhereNull('person_id');
+                });
+            }
+
+            // Apply personnel-related filters using whereHas for perfect consistency with stats
+            if ($request->has('department_id') && !empty($request->input('department_id'))) {
+                $deptId = (int) $request->input('department_id');
+                $activeQuery->whereHas('person', function($q) use ($deptId) {
+                    $q->where('department_id', $deptId);
+                });
+                $archiveQuery->whereHas('person', function($q) use ($deptId) {
+                    $q->where('department_id', $deptId);
+                });
+            } else if ($request->has('sub_department_id') && !empty($request->input('sub_department_id'))) {
+                $subDeptId = (int) $request->input('sub_department_id');
+                $subDeptIds = SubDepartment::getRecursiveIds($subDeptId);
+                $activeQuery->whereHas('person', function($q) use ($subDeptIds) {
+                    $q->whereIn('sub_department_id', $subDeptIds);
+                });
+                $archiveQuery->whereHas('person', function($q) use ($subDeptIds) {
+                    $q->whereIn('sub_department_id', $subDeptIds);
+                });
+            }
+
+            if ($request->has('rank_id') && !empty($request->input('rank_id'))) {
+                $rankId = (int) $request->input('rank_id');
+                $activeQuery->whereHas('person', function($q) use ($rankId) {
+                    $q->where('rank_id', $rankId);
+                });
+                $archiveQuery->whereHas('person', function($q) use ($rankId) {
+                    $q->where('rank_id', $rankId);
+                });
+            }
+
+            if ($request->has('governorate_id') && !empty($request->input('governorate_id'))) {
+                $govId = (int) $request->input('governorate_id');
+                $activeQuery->whereHas('person', function($q) use ($govId) {
+                    $q->where('governorate_id', $govId);
+                });
+                $archiveQuery->whereHas('person', function($q) use ($govId) {
+                    $q->where('governorate_id', $govId);
+                });
+            }
+
+            // Apply external transfer filter unless specifically viewing one person
+            // OR if we are currently viewing the external transfers ledger itself
+            if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+                $activeQuery->where(function ($q) {
+                    $q->whereNull('person_id')
+                        ->orWhereNotExists(function ($sub) {
+                            $sub->selectRaw('1')
+                                ->from('ledger_entries as ext_trans')
+                                ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
+                                ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                ->where('ext_trans.is_archived', false);
+                        });
+                });
+                $archiveQuery->where(function ($q) {
+                    $q->whereNull('person_id')
+                        ->orWhereNotExists(function ($sub) {
+                            $sub->selectRaw('1')
+                                ->from('ledger_entries as ext_trans')
+                                ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
+                                ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                ->where('ext_trans.is_archived', false);
+                        });
+                });
+            }
+
+            if (!empty($rankCategoryId)) {
+                $activeQuery->whereHas('person', function($q) use ($rankCategoryId) {
+                    $q->whereHas('rank', function($rq) use ($rankCategoryId) {
+                        $rq->where('rank_category_id', $rankCategoryId);
+                    });
+                });
+                $archiveQuery->whereHas('person', function($q) use ($rankCategoryId) {
+                    $q->whereHas('rank', function($rq) use ($rankCategoryId) {
+                        $rq->where('rank_category_id', $rankCategoryId);
+                    });
                 });
             }
 
@@ -407,6 +537,23 @@ class LedgersController extends Controller
                 });
             }
 
+            if ($request->has('person_id') && !empty($request->input('person_id'))) {
+                $pid = $request->input('person_id');
+                if ($id === 'cultural-parade-ledger') {
+                    $participantsFieldId = DB::table('ledger_fields')->where('ledger_id', 'cultural-parade-ledger')->where('key', 'participants')->value('id');
+                    if ($participantsFieldId) {
+                        $query->where(function ($q) use ($pid, $participantsFieldId) {
+                            $q->where('person_id', $pid)
+                                ->orWhereRaw("EXISTS (SELECT 1 FROM ledger_entry_values v WHERE v.entry_id = ledger_entries.id AND v.field_id = {$participantsFieldId} AND (JSON_CONTAINS(v.value_json, '{\"value\": " . (int) $pid . "}') OR JSON_CONTAINS(v.value_json, '{\"value\": \"" . $pid . "\"}'))");
+                        });
+                    } else {
+                        $query->where('person_id', $pid);
+                    }
+                } else {
+                    $query->where('person_id', $pid);
+                }
+            }
+
             $status = $request->input('status');
             if ($this->usesDateDrivenArchiveLedger($ledger)) {
                 $today = date('Y-m-d');
@@ -438,8 +585,18 @@ class LedgersController extends Controller
 
             $defaultDept = Department::where('default', true)->first();
             $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+            $rankCategoryId = $request->input('rank_category_id');
 
-            // Apply department filters
+            // Apply default department filter only if no specific department/sub-department is requested
+            if ($defaultDeptId && !$request->has('department_id') && !$request->has('sub_department_id')) {
+                $query->where(function ($q) use ($defaultDeptId) {
+                    $q->whereHas('person', function ($pq) use ($defaultDeptId) {
+                        $pq->where('department_id', $defaultDeptId);
+                    })->orWhereNull('person_id');
+                });
+            }
+
+            // Apply personnel-related filters using whereHas for perfect consistency with stats
             if ($request->has('department_id') && !empty($request->input('department_id'))) {
                 $deptId = (int) $request->input('department_id');
                 $query->whereHas('person', function($q) use ($deptId) {
@@ -450,17 +607,6 @@ class LedgersController extends Controller
                 $subDeptIds = SubDepartment::getRecursiveIds($subDeptId);
                 $query->whereHas('person', function($q) use ($subDeptIds) {
                     $q->whereIn('sub_department_id', $subDeptIds);
-                });
-            } else if ($defaultDeptId) {
-                $query->where(function ($q) use ($defaultDeptId, $request, $id) {
-                    $q->whereHas('person', function ($pq) use ($defaultDeptId, $request, $id) {
-                        $pq->where('department_id', $defaultDeptId);
-
-                        // Apply external transfer filter unless specifically viewing one person
-                        if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
-                            $pq->doesntHaveExternalTransfers();
-                        }
-                    })->orWhereNull('person_id');
                 });
             }
 
@@ -478,8 +624,22 @@ class LedgersController extends Controller
                 });
             }
 
-            if ($request->has('rank_category_id') && !empty($request->input('rank_category_id'))) {
-                $rankCategoryId = (int) $request->input('rank_category_id');
+            // Apply external transfer filter unless specifically viewing one person
+            // OR if we are currently viewing the external transfers ledger itself
+            if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+                $query->where(function ($q) {
+                    $q->whereNull('person_id')
+                        ->orWhereNotExists(function ($sub) {
+                            $sub->selectRaw('1')
+                                ->from('ledger_entries as ext_trans')
+                                ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
+                                ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                ->where('ext_trans.is_archived', false);
+                        });
+                });
+            }
+
+            if (!empty($rankCategoryId)) {
                 $query->whereHas('person', function($q) use ($rankCategoryId) {
                     $q->whereHas('rank', function($rq) use ($rankCategoryId) {
                         $rq->where('rank_category_id', $rankCategoryId);
@@ -598,7 +758,104 @@ class LedgersController extends Controller
                 }
             }
 
-            $count = $query->count();
+            // Special handling for Weapons Ban ledgers — only for ACTIVE tab
+            if ($status !== 'archive' && $status !== 'all' && in_array($id, ['weapons-ban-medical-ledger', 'weapons-ban-criminal-ledger', 'weapons-ban-political-ledger'])) {
+                $liftDateField = $ledger->fields->where('key', 'liftDate')->first();
+                $countQuery = LedgerEntry::where('ledger_id', $id)
+                    ->whereIn('id', function ($q) use ($id) {
+                        $q->select(DB::raw('MAX(id)'))
+                            ->from('ledger_entries')
+                            ->where('ledger_id', $id)
+                            ->whereNotNull('person_id')
+                            ->groupBy('person_id');
+                    });
+
+                if ($request->has('person_id') && !empty($request->input('person_id'))) {
+                    $countQuery->where('person_id', $request->input('person_id'));
+                }
+
+                $rankCategoryId = $request->input('rank_category_id');
+
+                if ($defaultDeptId && !$request->has('department_id') && !$request->has('sub_department_id')) {
+                    $countQuery->where(function ($q) use ($defaultDeptId) {
+                        $q->whereHas('person', function ($pq) use ($defaultDeptId) {
+                            $pq->where('department_id', $defaultDeptId);
+                        })->orWhereNull('person_id');
+                    });
+                }
+
+                if ($request->has('department_id') && !empty($request->input('department_id'))) {
+                    $deptId = (int) $request->input('department_id');
+                    $countQuery->whereHas('person', function($q) use ($deptId) {
+                        $q->where('department_id', $deptId);
+                    });
+                } else if ($request->has('sub_department_id') && !empty($request->input('sub_department_id'))) {
+                    $subDeptId = (int) $request->input('sub_department_id');
+                    $subDeptIds = SubDepartment::getRecursiveIds($subDeptId);
+                    $countQuery->whereHas('person', function($q) use ($subDeptIds) {
+                        $q->whereIn('sub_department_id', $subDeptIds);
+                    });
+                }
+
+                if ($request->has('rank_id') && !empty($request->input('rank_id'))) {
+                    $rankId = (int) $request->input('rank_id');
+                    $countQuery->whereHas('person', function($q) use ($rankId) {
+                        $q->where('rank_id', $rankId);
+                    });
+                }
+
+                if ($request->has('governorate_id') && !empty($request->input('governorate_id'))) {
+                    $govId = (int) $request->input('governorate_id');
+                    $countQuery->whereHas('person', function($q) use ($govId) {
+                        $q->where('governorate_id', $govId);
+                    });
+                }
+
+                if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+                    $countQuery->where(function ($q) {
+                        $q->whereNull('person_id')
+                            ->orWhereNotExists(function ($sub) {
+                                $sub->selectRaw('1')
+                                    ->from('ledger_entries as ext_trans')
+                                    ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
+                                    ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                    ->where('ext_trans.is_archived', false);
+                            });
+                    });
+                }
+
+                if (!empty($rankCategoryId)) {
+                    $countQuery->whereHas('person', function($q) use ($rankCategoryId) {
+                        $q->whereHas('rank', function($rq) use ($rankCategoryId) {
+                            $rq->where('rank_category_id', $rankCategoryId);
+                        });
+                    });
+                }
+
+                if ($liftDateField) {
+                    $countQuery->where(function ($q) use ($liftDateField, $today) {
+                        $q->whereDoesntHave('values', function ($sub) use ($liftDateField) {
+                            $sub->where('field_id', $liftDateField->id);
+                        })->orWhereHas('values', function ($sub) use ($liftDateField, $today) {
+                            $sub->where('field_id', $liftDateField->id)
+                                ->where(function ($val) use ($today) {
+                                    $val->where(function ($qNull) {
+                                        $qNull->whereNull('value_date')
+                                            ->where(function ($qStr) {
+                                                $qStr->whereNull('value_string')
+                                                    ->orWhere('value_string', '');
+                                            });
+                                    })
+                                    ->orWhere('value_date', '>', $today);
+                                });
+                        });
+                    });
+                }
+
+                $count = $countQuery->count();
+            } else {
+                $count = $query->count();
+            }
 
             $maxSerialQuery = LedgerEntry::where('ledger_id', $id);
             if ($defaultDeptId) {
@@ -710,7 +967,7 @@ class LedgersController extends Controller
                             if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                                 $pq->doesntHaveExternalTransfers();
                             }
-                        })->orWhereNull('person_id');
+                        });
                     });
                 }
 
@@ -1446,7 +1703,7 @@ class LedgersController extends Controller
                         if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
                         }
-                    })->orWhereNull('person_id');
+                    });
                 });
             }
         }
@@ -1985,6 +2242,152 @@ class LedgersController extends Controller
         }
     }
 
+    /**
+     * When a hajj-umrah-ledger entry is created/updated, automatically sync
+     * it to the correct target ledger:
+     *   - hajj  → external-mission-ledger
+     *   - omrah → annual-leave-ledger
+     */
+    private function syncHajjUmrahToTargetLedger(LedgerEntry $entry, array $data): void
+    {
+        if ($entry->ledger_id !== 'hajj-umrah-ledger' || empty($entry->person_id)) {
+            return;
+        }
+
+        // 1. Read the "type" field value from the entry
+        $typeField = LedgerField::where('ledger_id', 'hajj-umrah-ledger')->where('key', 'type')->first();
+        if (!$typeField) {
+            return;
+        }
+
+        $typeValue = LedgerEntryValue::where('entry_id', $entry->id)
+            ->where('field_id', $typeField->id)
+            ->value('value_string');
+
+        // Fallback: if value_string is empty, check value_json (for legacy entries)
+        if (!$typeValue) {
+            $typeJson = LedgerEntryValue::where('entry_id', $entry->id)
+                ->where('field_id', $typeField->id)
+                ->value('value_json');
+            if (is_array($typeJson) && isset($typeJson['value'])) {
+                $typeValue = $typeJson['value'];
+            } elseif (is_string($typeJson)) {
+                $typeValue = $typeJson;
+            }
+        }
+
+        if (!$typeValue) {
+            return;
+        }
+
+        $isHajj = $typeValue === 'hajj';
+        $targetLedgerId = $isHajj ? 'external-mission-ledger' : 'annual-leave-ledger';
+
+        // 2. Load target ledger fields
+        $targetLedger = LedgerDefinition::with('fields')->find($targetLedgerId);
+        if (!$targetLedger) {
+            return;
+        }
+
+        $targetFieldMap = $targetLedger->fields->keyBy('key');
+
+        // 3. Prepare mapped data for target ledger
+        $sourceFieldMap = collect($entry->values)->keyBy(fn($v) => $v->field->key ?? null);
+
+        $mappedData = [];
+
+        // Map common fields
+        $commonMappings = [
+            'rank' => 'rank',
+            'fullName' => 'fullName',
+            'workUnit' => 'workUnit',
+            'policeNumber' => 'policeNumber',
+        ];
+        foreach ($commonMappings as $sourceKey => $targetKey) {
+            if ($targetFieldMap->has($targetKey)) {
+                $val = $sourceFieldMap->get($sourceKey);
+                $mappedData[$targetKey] = $val?->value_string ?? $val?->value_number ?? $val?->value_date ?? null;
+            }
+        }
+
+        // Map date fields
+        $dateMappings = $isHajj
+            ? ['departureDate' => 'travelDate', 'returnDate' => 'returnDate']
+            : ['departureDate' => 'fromDate', 'returnDate' => 'toDate'];
+
+        foreach ($dateMappings as $sourceKey => $targetKey) {
+            if ($targetFieldMap->has($targetKey)) {
+                $val = $sourceFieldMap->get($sourceKey);
+                $mappedData[$targetKey] = $val?->value_date?->format('Y-m-d')
+                    ?? $val?->value_string
+                    ?? ($data[$sourceKey] ?? null);
+            }
+        }
+
+        // personId
+        $mappedData['personId'] = $entry->person_id;
+
+        // 4. Find existing linked entry by person + matching date
+        $dateKey = $isHajj ? 'travelDate' : 'fromDate';
+        $dateValue = $mappedData[$dateKey] ?? null;
+
+        $existingEntry = null;
+        if ($dateValue && $targetFieldMap->has($dateKey)) {
+            $dateFieldId = $targetFieldMap[$dateKey]->id;
+            $existingEntry = LedgerEntry::where('ledger_id', $targetLedgerId)
+                ->where('person_id', $entry->person_id)
+                ->whereHas('values', function ($q) use ($dateFieldId, $dateValue) {
+                    $q->where('field_id', $dateFieldId)
+                        ->where('value_string', $dateValue);
+                })
+                ->first();
+        }
+
+        // 5. Create or update
+        if ($existingEntry) {
+            // Update existing entry values
+            foreach ($mappedData as $key => $value) {
+                if ($key === 'personId' || !isset($targetFieldMap[$key])) {
+                    continue;
+                }
+                $field = $targetFieldMap[$key];
+                LedgerEntryValue::updateOrCreate(
+                    ['entry_id' => $existingEntry->id, 'field_id' => $field->id],
+                    ['value_string' => $value, 'value_date' => $field->type === 'date' ? $value : null]
+                );
+            }
+            $this->syncDateDrivenArchiveState($targetLedger, $existingEntry, $mappedData);
+        } else {
+            // Create new entry
+            $lastSerial = LedgerEntry::where('ledger_id', $targetLedgerId)->max('serial_number');
+            $newEntry = LedgerEntry::create([
+                'ledger_id' => $targetLedgerId,
+                'person_id' => $entry->person_id,
+                'serial_number' => ($lastSerial ?? 0) + 1,
+            ]);
+
+            foreach ($mappedData as $key => $value) {
+                if ($key === 'personId' || !isset($targetFieldMap[$key])) {
+                    continue;
+                }
+                $field = $targetFieldMap[$key];
+                $entryValue = [
+                    'entry_id' => $newEntry->id,
+                    'field_id' => $field->id,
+                ];
+                if ($field->type === 'date') {
+                    $entryValue['value_date'] = $value;
+                    $entryValue['value_string'] = $value;
+                } else {
+                    $entryValue['value_string'] = $value ?? '';
+                }
+                LedgerEntryValue::create($entryValue);
+            }
+
+            $this->syncDateDrivenArchiveState($targetLedger, $newEntry, $mappedData);
+        }
+    }
+
     private function abortUnlessUserHasAnyPermission(array $permissions): void
     {
         abort_unless(DashboardTestPermissions::userHasAnyPermission(auth()->user(), $permissions), 403);
@@ -2194,6 +2597,15 @@ class LedgersController extends Controller
                                     $entryValue['value_string'] = $value ?? '';
                                 }
                                 break;
+                            case 'select':
+                                if (is_array($value) && isset($value['value'])) {
+                                    $entryValue['value_string'] = $value['value'];
+                                } elseif (is_array($value)) {
+                                    $entryValue['value_json'] = $value;
+                                } else {
+                                    $entryValue['value_string'] = $value ?? '';
+                                }
+                                break;
                             case 'attachment':
                                 if ($value instanceof UploadedFile) {
                                     $entryValue['value_json'] = $this->storeLedgerAttachment($value, $id, $entry->id, $key);
@@ -2240,6 +2652,14 @@ class LedgersController extends Controller
             }
 
             DB::commit();
+
+            // Sync hajj-umrah entries to target ledgers (external-mission or annual-leave)
+            if ($id === 'hajj-umrah-ledger') {
+                foreach ($createdEntries as $createdEntry) {
+                    $createdEntry->load('values.field');
+                    $this->syncHajjUmrahToTargetLedger($createdEntry, []);
+                }
+            }
 
             return response()->json([
                 'success' => true,
@@ -2496,6 +2916,15 @@ class LedgersController extends Controller
                                 $entryValue['value_string'] = $value ?? '';
                             }
                             break;
+                        case 'select':
+                            if (is_array($value) && isset($value['value'])) {
+                                $entryValue['value_string'] = $value['value'];
+                            } elseif (is_array($value)) {
+                                $entryValue['value_json'] = $value;
+                            } else {
+                                $entryValue['value_string'] = $value ?? '';
+                            }
+                            break;
                         case 'attachment':
                             if ($value instanceof UploadedFile) {
                                 $entryValue['value_json'] = $this->storeLedgerAttachment($value, $id, $entry->id, $key);
@@ -2523,6 +2952,11 @@ class LedgersController extends Controller
 
             $this->syncDateDrivenArchiveState($ledger, $entry, $data);
             $entry->load(['person', 'values.field']);
+
+            // Sync hajj-umrah entry to target ledger on update
+            if ($id === 'hajj-umrah-ledger') {
+                $this->syncHajjUmrahToTargetLedger($entry, $data);
+            }
 
             // Manual Activity Log for Update
             $newAttributes = $entry->attributesToArray();
@@ -2568,9 +3002,47 @@ class LedgersController extends Controller
                     'message' => 'القيد غير موجود في هذا الدفتر',
                 ], 404);
             }
-            $entry->load('person');
+            $entry->load('person', 'values.field');
 
             $personId = $entry->person_id;
+
+            // If deleting a hajj-umrah entry, also delete the linked target ledger entry
+            if ($id === 'hajj-umrah-ledger' && $personId) {
+                $typeField = $entry->values->first(fn($v) => $v->field->key === 'type');
+                $typeValue = $typeField?->value_string;
+                if (!$typeValue && $typeField?->value_json) {
+                    $typeJson = $typeField->value_json;
+                    if (is_array($typeJson) && isset($typeJson['value'])) {
+                        $typeValue = $typeJson['value'];
+                    } elseif (is_string($typeJson)) {
+                        $typeValue = $typeJson;
+                    }
+                }
+
+                $isHajj = $typeValue === 'hajj';
+                $targetLedgerId = $isHajj ? 'external-mission-ledger' : 'annual-leave-ledger';
+                $dateKey = $isHajj ? 'travelDate' : 'fromDate';
+                $sourceDateKey = $isHajj ? 'departureDate' : 'departureDate';
+
+                $dateField = $entry->values->first(fn($v) => $v->field->key === $sourceDateKey);
+                $dateValue = $dateField?->value_date?->format('Y-m-d') ?? $dateField?->value_string;
+
+                if ($dateValue) {
+                    $targetDateField = LedgerField::where('ledger_id', $targetLedgerId)->where('key', $dateKey)->first();
+                    if ($targetDateField) {
+                        $linkedEntry = LedgerEntry::where('ledger_id', $targetLedgerId)
+                            ->where('person_id', $personId)
+                            ->whereHas('values', function ($q) use ($targetDateField, $dateValue) {
+                                $q->where('field_id', $targetDateField->id)
+                                    ->where('value_string', $dateValue);
+                            })
+                            ->first();
+                        if ($linkedEntry) {
+                            $linkedEntry->delete();
+                        }
+                    }
+                }
+            }
 
             // Delete entry and its values (cascade delete handled by migration)
             $entry->delete();

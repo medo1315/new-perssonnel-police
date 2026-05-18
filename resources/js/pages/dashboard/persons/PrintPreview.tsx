@@ -180,31 +180,59 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
         }));
     };
 
-    const handlePrint = () => {
-        const rowsPerPage = orientation === 'landscape' ? 10 : 16; // Drastically reduced for ultimate footer clearance
-        const totalPages = Math.max(1, Math.ceil(previewData.length / rowsPerPage));
-        const pagesArray = Array.from({ length: totalPages }, (_, i) => 
-            previewData.slice(i * rowsPerPage, (i + 1) * rowsPerPage)
-        );
+    // Build pages with variable capacity:
+    // - First/Last pages have 40mm header/footer space → fewer rows
+    // - Middle pages have full page available → more rows
+    const buildPages = (data: any[]) => {
+        const firstLastCap = orientation === 'landscape' ? 18 : 25;
+        const middleCap = orientation === 'landscape' ? 23 : 30;
 
-        const allPagesHtml = pagesArray.map((chunk, pageIdx) => {
-            const tableRowsHtml = chunk.map((p, idx) => {
-                const overallIndex = pageIdx * rowsPerPage + idx;
+        if (data.length === 0) return [{ rows: [], startIdx: 0 }];
+        if (data.length <= firstLastCap) return [{ rows: data, startIdx: 0 }];
+
+        const pages: { rows: any[]; startIdx: number }[] = [];
+        let i = 0;
+        // First page
+        pages.push({ rows: data.slice(0, firstLastCap), startIdx: 0 });
+        i = firstLastCap;
+        // Middle pages — keep adding until what remains fits in last page
+        while (data.length - i > firstLastCap) {
+            pages.push({ rows: data.slice(i, i + middleCap), startIdx: i });
+            i += middleCap;
+        }
+        // Last page
+        if (i < data.length) {
+            pages.push({ rows: data.slice(i), startIdx: i });
+        }
+        return pages;
+    };
+
+    const handlePrint = () => {
+        const pagesArray = buildPages(previewData);
+        const totalPages = pagesArray.length;
+
+        const allPagesHtml = pagesArray.map((page, pageIdx) => {
+            const tableRowsHtml = page.rows.map((p, idx) => {
+                const overallIndex = page.startIdx + idx;
                 return `
                     <tr>
-                        <td style="border: 1.1px solid #000; border-right: 2.5px solid #000; padding: 10px 5px; text-align: center; font-weight: bold; font-size: 14px;">${toArabicNumerals(overallIndex + (parseInt(filters.limit_from) || 1))}</td>
-                        <td style="border: 1.1px solid #000; padding: 10px 5px; text-align: center; font-weight: bold; font-size: 14px;">${toArabicNumerals(p.police_number || '-')}</td>
-                        <td style="border: 1.1px solid #000; padding: 10px 5px; text-align: center; font-weight: bold; font-size: 13px;">${p.rank || '-'}</td>
-                        <td style="border: 1.1px solid #000; padding: 10px 10px; text-align: right; font-weight: bold; font-size: 15px;">${p.name}</td>
-                        <td style="border: 1.1px solid #000; padding: 10px 5px; text-align: center; font-weight: bold; font-size: 13px;">${p.sub_department || '-'}</td>
-                        <td style="border: 1.1px solid #000; padding: 10px 5px; text-align: center; font-weight: bold; font-size: 14px;">${toArabicNumerals(p.age || '-')}</td>
-                        <td style="border: 1.1px solid #000; padding: 10px 5px; text-align: center; font-weight: bold; font-size: 13px;">${p.hire_date ? formatDateArabic(p.hire_date) : '-'}</td>
-                        <td style="border: 1.1px solid #000; border-left: 2.5px solid #000; padding: 10px 5px; text-align: center; font-weight: bold; font-size: 13px;">${p.status?.label || '-'}</td>
+                        <td style="border: 1.1px solid #000; border-right: 2.5px solid #000; padding: 6px 5px; text-align: center; font-weight: bold; font-size: 14px;">${toArabicNumerals(overallIndex + (parseInt(filters.limit_from) || 1))}</td>
+                        <td style="border: 1.1px solid #000; padding: 6px 5px; text-align: center; font-weight: bold; font-size: 14px;">${toArabicNumerals(p.police_number || '-')}</td>
+                        <td style="border: 1.1px solid #000; padding: 6px 5px; text-align: center; font-weight: bold; font-size: 13px;">${p.rank || '-'}</td>
+                        <td style="border: 1.1px solid #000; padding: 6px 10px; text-align: right; font-weight: bold; font-size: 15px;">${p.name}</td>
+                        <td style="border: 1.1px solid #000; padding: 6px 5px; text-align: center; font-weight: bold; font-size: 13px;">${p.sub_department || '-'}</td>
+                        <td style="border: 1.1px solid #000; padding: 6px 5px; text-align: center; font-weight: bold; font-size: 14px;">${toArabicNumerals(p.age || '-')}</td>
+                        <td style="border: 1.1px solid #000; padding: 6px 5px; text-align: center; font-weight: bold; font-size: 13px;">${p.hire_date ? formatDateArabic(p.hire_date) : '-'}</td>
+                        <td style="border: 1.1px solid #000; border-left: 2.5px solid #000; padding: 6px 5px; text-align: center; font-weight: bold; font-size: 13px;">${p.status?.label || '-'}</td>
                     </tr>
                 `;
             }).join('');
 
-            const overlayHtml = placedElements.map(el => {
+            const overlayHtml = placedElements.filter(el => {
+                if (el.location === 'top') return pageIdx === 0;
+                if (el.location === 'bottom') return pageIdx === totalPages - 1;
+                return true;
+            }).map(el => {
                 if (el.type === 'image') {
                     return `<img src="${el.content}" class="fixed-element" style="left: ${el.x}%; top: ${el.y}%; width: ${el.w}%; height: ${el.h}%; object-fit: contain;">`;
                 } else {
@@ -212,10 +240,14 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                 }
             }).join('');
 
+            const isFirst = pageIdx === 0;
+            const isLast = pageIdx === totalPages - 1;
+            const topPad = isFirst ? 40 : 2;
+            const bottomPad = isLast ? 40 : 2;
             return `
                 <div class="print-page">
                     ${overlayHtml}
-                    <div style="padding-top: 40mm; padding-bottom: 40mm; padding-left: 10mm; padding-right: 10mm; height: 100%; box-sizing: border-box;">
+                    <div style="padding-top: ${topPad}mm; padding-bottom: ${bottomPad}mm; padding-left: 5mm; padding-right: 5mm; height: 100%; box-sizing: border-box;">
                         <table dir="rtl" style="width: 100%; border-collapse: collapse; border: none; table-layout: fixed;">
                             <thead>
                                 <tr>
@@ -233,6 +265,7 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                                 ${tableRowsHtml}
                             </tbody>
                         </table>
+                        </div>
                     </div>
                 </div>
             `;
@@ -351,21 +384,21 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                                 <input type="file" hidden accept="image/*" onChange={handleAddImage} />
                             </label>
                             <button
-                                        onClick={() => setOrientation(orientation === 'landscape' ? 'portrait' : 'landscape')}
-                                        className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-all duration-200 font-bold border border-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 dark:border-slate-600"
-                                    >
-                                        {orientation === 'landscape' ? <Layout className="w-4 h-4" /> : <Square className="w-4 h-4 rotate-90" />}
-                                        {orientation === 'landscape' ? 'وضع طولي' : 'وضع عرضي'}
-                                    </button>
+                                onClick={() => setOrientation(orientation === 'landscape' ? 'portrait' : 'landscape')}
+                                className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-all duration-200 font-bold border border-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 dark:text-slate-200 dark:border-slate-600"
+                            >
+                                {orientation === 'landscape' ? <Layout className="w-4 h-4" /> : <Square className="w-4 h-4 rotate-90" />}
+                                {orientation === 'landscape' ? 'وضع طولي' : 'وضع عرضي'}
+                            </button>
 
-                                    <button
-                                        onClick={handlePrint}
-                                        disabled={isFetching || previewData.length === 0}
-                                        className="flex items-center gap-2 bg-slate-800 dark:bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-slate-900 dark:hover:bg-blue-700 transition-colors font-bold shadow-lg shadow-slate-200 dark:shadow-none ml-4 disabled:opacity-50 disabled:cursor-not-allowed group"
-                                    >
-                                        <Printer className="w-5 h-5 group-hover:scale-110 transition-transform" />
-                                        طباعة الكشف
-                                    </button>
+                            <button
+                                onClick={handlePrint}
+                                disabled={isFetching || previewData.length === 0}
+                                className="flex items-center gap-2 bg-slate-800 dark:bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-slate-900 dark:hover:bg-blue-700 transition-colors font-bold shadow-lg shadow-slate-200 dark:shadow-none ml-4 disabled:opacity-50 disabled:cursor-not-allowed group"
+                            >
+                                <Printer className="w-5 h-5 group-hover:scale-110 transition-transform" />
+                                طباعة الكشف
+                            </button>
                         </div>
                     </div>
 
@@ -471,7 +504,7 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                                     <p className="text-slate-500 font-bold">جاري تجهيز بيانات المعاينة...</p>
                                 </div>
                             ) : (() => {
-                                const rowsPerPage = orientation === 'landscape' ? 10 : 16; 
+                                const rowsPerPage = orientation === 'landscape' ? 18 : 25;
                                 const totalPages = Math.max(1, Math.ceil(previewData.length / rowsPerPage));
                                 const pagesArray = Array.from({ length: totalPages }, (_, i) =>
                                     previewData.slice(i * rowsPerPage, (i + 1) * rowsPerPage)
@@ -500,16 +533,12 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                                                 pointerEvents: 'none',
                                                 zIndex: 20,
                                             }}>
-                                                {/* Visual Zone Guides (Only show on first page or on hover) */}
-                                                <div className="absolute top-0 left-0 w-full h-[40mm] bg-blue-50/10 border-b border-blue-200/50 flex flex-col items-center justify-center opacity-0 group-hover/page:opacity-100 transition-opacity pointer-events-none z-0">
-                                                    <span className="text-blue-500 font-bold text-[9px] tracking-widest uppercase">منطقة الترويسة المكررة (40mm)</span>
-                                                </div>
-                                                <div className="absolute bottom-0 left-0 w-full h-[40mm] bg-amber-50/10 border-t border-amber-200/50 flex flex-col items-center justify-center opacity-0 group-hover/page:opacity-100 transition-opacity pointer-events-none z-0">
-                                                    <span className="text-amber-500 font-bold text-[9px] tracking-widest uppercase">منطقة التذييل المكررة (40mm)</span>
-                                                </div>
-
-                                                {/* Render Placed Elements (Repeat on all pages) */}
-                                                {placedElements.map(el => (
+                                                {/* Render Placed Elements: top=first page only, bottom=last page only, middle=all pages */}
+                                                {placedElements.filter(el => {
+                                                    if (el.location === 'top') return pageIdx === 0;
+                                                    if (el.location === 'bottom') return pageIdx === totalPages - 1;
+                                                    return true;
+                                                }).map(el => (
                                                     el.type === 'image' ? (
                                                         <img
                                                             key={`${pageIdx}-${el.id}`}
@@ -546,7 +575,11 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                                                 ))}
 
                                                 {/* Interactive Handles (Shared State) */}
-                                                {placedElements.map(el => {
+                                                {placedElements.filter(el => {
+                                                    if (el.location === 'top') return pageIdx === 0;
+                                                    if (el.location === 'bottom') return pageIdx === totalPages - 1;
+                                                    return true;
+                                                }).map(el => {
                                                     const isSelected = selectedId === el.id;
                                                     const isEditing = editingId === el.id;
                                                     const hStyle: React.CSSProperties = { position: 'absolute', width: 8, height: 8, backgroundColor: '#2563eb', border: '1px solid white', borderRadius: 2, zIndex: 20 };
@@ -631,10 +664,10 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
 
                                             {/* Data Table Content */}
                                             <div style={{
-                                                paddingTop: '40mm',
-                                                paddingBottom: '40mm',
-                                                paddingLeft: '10mm',
-                                                paddingRight: '10mm',
+                                                paddingTop: pageIdx === 0 ? '40mm' : '2mm',
+                                                paddingBottom: pageIdx === totalPages - 1 ? '40mm' : '2mm',
+                                                paddingLeft: '5mm',
+                                                paddingRight: '5mm',
                                                 height: '100%',
                                                 boxSizing: 'border-box'
                                             }}>
