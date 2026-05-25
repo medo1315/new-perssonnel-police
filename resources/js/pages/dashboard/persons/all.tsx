@@ -245,7 +245,6 @@ export default function PersonnelManagement() {
             if (filtersRef.current.governorate) params.append('governorate_id', filtersRef.current.governorate);
             if (teamTypeParam) params.append('team_type', teamTypeParam);
             if (hasLicenseParam) params.append('has_license', hasLicenseParam);
-            if (filtersRef.current.status) params.append('status', filtersRef.current.status);
             if (filtersRef.current.name) params.append('name', filtersRef.current.name);
             if (filtersRef.current.police_number) params.append('police_number', filtersRef.current.police_number);
             if (filtersRef.current.search) params.append('search[value]', filtersRef.current.search);

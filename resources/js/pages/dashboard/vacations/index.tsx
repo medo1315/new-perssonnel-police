@@ -55,6 +55,13 @@ interface Props {
         special: string;
         omrah: string;
     };
+    ledgerNotes?: {
+        annual?: string;
+        sick?: string;
+        emergency?: string;
+        special?: string;
+        omrah?: string;
+    };
 }
 
 type VacationStatCard = {
@@ -64,9 +71,10 @@ type VacationStatCard = {
     shadow: string;
     count: number;
     typeKey: string;
+    note?: string;
 };
 
-export default function VacationsIndex({ counts, activeEntries, fromDate, toDate, ledgerNames }: Props) {
+export default function VacationsIndex({ counts, activeEntries, fromDate, toDate, ledgerNames, ledgerNotes }: Props) {
     const { can } = usePermissions();
 
     if (!can('view-vacations')) {
@@ -176,11 +184,11 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
     };
 
     const statCards: VacationStatCard[] = [
-        { title: ledgerNames.annual, count: counts.annual, icon: Calendar, color: 'from-blue-500 to-blue-600', shadow: 'shadow-blue-500/20', typeKey: 'annual' },
-        { title: ledgerNames.emergency, count: counts.emergency, icon: Clock, color: 'from-orange-500 to-orange-600', shadow: 'shadow-orange-500/20', typeKey: 'emergency' },
-        { title: ledgerNames.sick, count: counts.sick, icon: AlertCircle, color: 'from-red-500 to-red-600', shadow: 'shadow-red-500/20', typeKey: 'sick' },
-        { title: ledgerNames.special, count: counts.special, icon: FileText, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20', typeKey: 'special' },
-        { title: ledgerNames.omrah, count: counts.omrah, icon: BookOpen, color: 'from-emerald-500 to-emerald-600', shadow: 'shadow-emerald-500/20', typeKey: 'omrah' },
+        { title: ledgerNames.annual, count: counts.annual, icon: Calendar, color: 'from-blue-500 to-blue-600', shadow: 'shadow-blue-500/20', typeKey: 'annual', note: ledgerNotes?.annual },
+        { title: ledgerNames.emergency, count: counts.emergency, icon: Clock, color: 'from-orange-500 to-orange-600', shadow: 'shadow-orange-500/20', typeKey: 'emergency', note: ledgerNotes?.emergency },
+        { title: ledgerNames.sick, count: counts.sick, icon: AlertCircle, color: 'from-red-500 to-red-600', shadow: 'shadow-red-500/20', typeKey: 'sick', note: ledgerNotes?.sick },
+        { title: ledgerNames.special, count: counts.special, icon: FileText, color: 'from-purple-500 to-purple-600', shadow: 'shadow-purple-500/20', typeKey: 'special', note: ledgerNotes?.special },
+        { title: ledgerNames.omrah, count: counts.omrah, icon: BookOpen, color: 'from-emerald-500 to-emerald-600', shadow: 'shadow-emerald-500/20', typeKey: 'omrah', note: ledgerNotes?.omrah },
     ];
 
     const [search, setSearch] = useState(() => {
@@ -332,7 +340,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
 
 
                 {/* Stat Cards Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-5 lg:grid-cols-5 gap-6">
                     {statCards.map((stat, index) => {
                         const isActive = activeType === stat.title;
                         return (
@@ -351,12 +359,17 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
                                             <stat.icon size={24} />
                                         </div>
                                         <div className="flex flex-col items-end">
-                                            <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{stat.title}</span>
+                                            <span className="text-md font-medium text-slate-500 dark:text-slate-400">{stat.title}</span>
                                             <span className="text-3xl font-black text-slate-900 dark:text-slate-100">
                                                 {toArabicNumerals(stat.count)}
                                             </span>
                                         </div>
                                     </div>
+                                    {stat.note && (
+                                        <div className="mt-3 px-3 py-1.5 text-[10px] font-bold text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-950/20 border border-amber-200/50 dark:border-amber-800/30 rounded-lg text-center leading-tight">
+                                            💡 {stat.note}
+                                        </div>
+                                    )}
                                     <div className="mt-4 flex justify-between items-center">
                                         <Button
                                             variant="ghost"
@@ -370,11 +383,7 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
                                             <BookOpen size={14} />
                                             فتح السجل
                                         </Button>
-                                        {isActive && (
-                                            <div className="text-[10px] font-bold text-blue-600 animate-pulse">
-                                                (جارٍ الفلترة)
-                                            </div>
-                                        )}
+
                                     </div>
                                 </CardContent>
                             </Card>

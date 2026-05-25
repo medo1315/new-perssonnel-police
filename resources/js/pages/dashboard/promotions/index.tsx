@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { FileDown, Users, Search, PlusCircle, ShieldAlert, TrendingUp, ArrowRight } from 'lucide-react';
+import { FileDown, Users, Search, PlusCircle, ShieldAlert, TrendingUp, ArrowRight, Printer } from 'lucide-react';
 import axios from 'axios';
 import type { LedgerDefinition, LedgerEntry } from '@/types';
 import { LedgerRegisterDialog } from '../ledgers/components/LedgerRegisterDialog';
@@ -602,6 +602,19 @@ export default function PromotionsPage() {
                             </Button>
                         )}
                         <Button
+                            className="bg-slate-700 hover:bg-slate-800 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base px-6 rounded-md font-bold whitespace-nowrap"
+                            onClick={() => {
+                                const ref = activeTab === 'eligible' ? eligibleTableRef : tableRef;
+                                const api = ref.current?.getApi?.() || ref.current?.dt?.() || ref.current?.api?.();
+                                if (api) {
+                                    api.button('.buttons-print').trigger();
+                                }
+                            }}
+                        >
+                            <span>طباعة الكشف</span>
+                            <Printer className="w-4 h-4" />
+                        </Button>
+                        <Button
                             className="bg-green-600 hover:bg-green-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base px-6 rounded-md font-bold whitespace-nowrap"
                             onClick={handleExportCsv}
                         >
@@ -667,9 +680,155 @@ export default function PromotionsPage() {
                                             buttons: [
                                                 'copy',
                                                 'csv',
-                                                'excel',
+                                                {
+                                                    extend: 'excel',
+                                                    className: 'hidden buttons-excel',
+                                                },
                                                 'pdf',
-                                                'print',
+                                                {
+                                                    extend: 'print',
+                                                    text: 'طباعة',
+                                                    className: 'hidden buttons-print',
+                                                    title: '',
+                                                    exportOptions: {
+                                                         stripHtml: false,
+                                                        columns: ':not(:last-child)' // Exclude "الإجراء" action column
+                                                    },
+                                                    customize: function (win: any) {
+                                                        win.document.body.style.direction = 'rtl';
+                                                        win.document.body.style.textAlign = 'right';
+                                                        
+                                                        // Hide default h1
+                                                        const h1s = win.document.querySelectorAll('h1');
+                                                        h1s.forEach((h1: any) => h1.style.display = 'none');
+
+                                                        // Clean Text Header exactly like Secondments
+                                                        const header = win.document.createElement('div');
+                                                        header.style.textAlign = 'center';
+                                                        header.style.marginBottom = '20px';
+                                                        header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">كشف بأسماء الأفراد المستحقين للترقية حالياً</h1>`;
+                                                        win.document.body.insertBefore(header, win.document.body.firstChild);
+
+                                                        // Apply compact table styling exactly like Secondments
+                                                        const table = win.document.body.querySelector('table');
+                                                        if (table) {
+                                                            table.classList.add('compact');
+                                                            table.style.fontSize = '8pt';
+                                                            table.style.width = '100%';
+                                                            table.style.tableLayout = 'fixed';
+                                                        }
+                                                        
+                                                        // Custom CSS
+                                                        const css = `
+                                                            @page { size: landscape !important; margin: 1cm !important; }
+                                                            body { font-family: 'Cairo', Arial, sans-serif !important; direction: rtl !important; background: white !important; }
+                                                            
+                                                            body table.dataTable { 
+                                                                border-collapse: collapse !important; 
+                                                                table-layout: fixed !important;
+                                                                width: 100% !important; 
+                                                                margin-top: 20px !important;
+                                                                border: 2pt solid black !important;
+                                                            }
+                                                            
+                                                            body table.dataTable th, 
+                                                            body table.dataTable td { 
+                                                                border: 1pt solid black !important; 
+                                                                padding: 6px 4px !important; 
+                                                                text-align: center !important; 
+                                                                vertical-align: middle !important;
+                                                                font-size: 8.2pt !important;
+                                                                white-space: normal !important;
+                                                                word-wrap: break-word !important;
+                                                                overflow-wrap: break-word !important;
+                                                                line-height: 1.3 !important;
+                                                                height: auto !important;
+                                                                overflow: visible !important;
+                                                            }
+                                                            
+                                                            body table.dataTable tr { height: auto !important; }
+                                                            
+                                                            body table.dataTable th { 
+                                                                background-color: #eee !important; 
+                                                                font-weight: bold !important;
+                                                                border-bottom: 2pt solid black !important;
+                                                            }
+                                                            
+                                                            body table.dataTable td div, 
+                                                            body table.dataTable td span, 
+                                                            body table.dataTable td a { 
+                                                                display: block !important; 
+                                                                white-space: normal !important; 
+                                                                word-wrap: break-word !important;
+                                                                overflow-wrap: break-word !important;
+                                                            }
+                                                            
+                                                            /* Force Name to stay on a single line (Name is Column 3) */
+                                                            body table.dataTable td:nth-child(3) > div { 
+                                                                white-space: normal !important; 
+                                                                display: block !important;
+                                                            }
+                                                            
+                                                            body table.dataTable td:nth-child(3) a { 
+                                                                display: inline-block !important;
+                                                                white-space: nowrap !important; 
+                                                                word-break: normal !important;
+                                                                word-wrap: normal !important;
+                                                                overflow-wrap: normal !important;
+                                                                 color: black !important;
+                                                                 text-decoration: none !important;
+                                                            }
+                                                            
+                                                            /* Force Police Number to stay on a single line below the name */
+                                                            body table.dataTable td:nth-child(3) div div { 
+                                                                display: block !important;
+                                                                white-space: nowrap !important; 
+                                                                word-break: normal !important;
+                                                                word-wrap: normal !important;
+                                                                overflow-wrap: normal !important;
+                                                                font-size: 7.2pt !important;
+                                                                color: #555 !important;
+                                                                margin-top: 3px !important;
+                                                             }
+                                                             
+                                                             /* Clean up badges and link shapes in print */
+                                                             body table.dataTable td:nth-child(2) span {
+                                                                 background: transparent !important;
+                                                                 color: black !important;
+                                                                 border: none !important;
+                                                                 padding: 0 !important;
+                                                                 font-weight: normal !important;
+                                                             }
+                                                             
+                                                             body table.dataTable td:nth-child(8) span {
+                                                                 background: transparent !important;
+                                                                 color: black !important;
+                                                                 border: none !important;
+                                                                 padding: 0 !important;
+                                                                 font-weight: bold !important;
+                                                                 box-shadow: none !important;
+                                                            }
+                                                            /* Precise Column Widths (8 columns total) */
+                                                            body table.dataTable th:nth-child(1), body table.dataTable td:nth-child(1) { width: 30px !important; } /* م */
+                                                            body table.dataTable th:nth-child(2), body table.dataTable td:nth-child(2) { width: 85px !important; } /* الدرجة الحالية */
+                                                            body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 200px !important; text-align: right !important; padding-right: 10px !important; } /* الاسم */
+                                                            body table.dataTable th:nth-child(4), body table.dataTable td:nth-child(4) { width: 135px !important; } /* المدة الفعلية */
+                                                            body table.dataTable th:nth-child(5), body table.dataTable td:nth-child(5) { width: 135px !important; } /* مدة الخدمة */
+                                                            body table.dataTable th:nth-child(6), body table.dataTable td:nth-child(6) { width: 85px !important; } /* تاريخ الاستحقاق */
+                                                            body table.dataTable th:nth-child(7), body table.dataTable td:nth-child(7) { width: 85px !important; } /* تاريخ التعيين */
+                                                            body table.dataTable th:nth-child(8), body table.dataTable td:nth-child(8) { width: 85px !important; } /* الدرجة القادمة */
+                                                            
+                                                            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                                                        `;
+                                                        
+                                                        const head = win.document.head || win.document.getElementsByTagName('head')[0];
+                                                        const style = win.document.createElement('style');
+                                                        style.type = 'text/css';
+                                                        style.media = 'all';
+                                                        style.appendChild(win.document.createTextNode(css));
+                                                        head.appendChild(style);
+                                                    }
+                                                },
                                                 'colvis',
                                             ],
                                             language: {
@@ -744,7 +903,7 @@ export default function PromotionsPage() {
                                 <CardTitle className="flex items-center gap-3 text-slate-800 dark:text-slate-100">
                                     <div className="flex items-center gap-2 flex-row-reverse">
                                         <TrendingUp className="w-5 h-5 text-blue-600" />
-                                        <span className="text-right font-bold">كشف ببيانات الترقيات الحالية</span>
+                                        <span className="text-right font-bold">سجل الترقيات (رصد يدوي)</span>
                                     </div>
                                 </CardTitle>
                             </CardHeader>
@@ -766,9 +925,115 @@ export default function PromotionsPage() {
                                             buttons: [
                                                 'copy',
                                                 'csv',
-                                                'excel',
+                                                {
+                                                    extend: 'excel',
+                                                    className: 'hidden buttons-excel',
+                                                },
                                                 'pdf',
-                                                'print',
+                                                {
+                                                    extend: 'print',
+                                                    text: 'طباعة',
+                                                    className: 'hidden buttons-print',
+                                                    title: '',
+                                                    exportOptions: {
+                                                         stripHtml: false,
+                                                        columns: ':not(:last-child)' // Exclude "الإجراءات" actions column
+                                                    },
+                                                    customize: function (win: any) {
+                                                        win.document.body.style.direction = 'rtl';
+                                                        win.document.body.style.textAlign = 'right';
+                                                        
+                                                        // Hide default h1
+                                                        const h1s = win.document.querySelectorAll('h1');
+                                                        h1s.forEach((h1: any) => h1.style.display = 'none');
+
+                                                        // Clean Text Header exactly like Secondments
+                                                        const header = win.document.createElement('div');
+                                                        header.style.textAlign = 'center';
+                                                        header.style.marginBottom = '20px';
+                                                        header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">سجل الترقيات (رصد يدوي)</h1>`;
+                                                        win.document.body.insertBefore(header, win.document.body.firstChild);
+
+                                                        // Apply compact table styling exactly like Secondments
+                                                        const table = win.document.body.querySelector('table');
+                                                        if (table) {
+                                                            table.classList.add('compact');
+                                                            table.style.fontSize = '8pt';
+                                                            table.style.width = '100%';
+                                                            table.style.tableLayout = 'fixed';
+                                                        }
+                                                        
+                                                        // Custom CSS
+                                                        const css = `
+                                                            @page { size: landscape !important; margin: 1cm !important; }
+                                                            body { font-family: 'Cairo', Arial, sans-serif !important; direction: rtl !important; background: white !important; }
+                                                            
+                                                            body table.dataTable { 
+                                                                border-collapse: collapse !important; 
+                                                                table-layout: auto !important;
+                                                                width: 100% !important; 
+                                                                margin-top: 20px !important;
+                                                                border: 2pt solid black !important;
+                                                            }
+                                                            
+                                                            body table.dataTable th, 
+                                                            body table.dataTable td { 
+                                                                border: 1pt solid black !important; 
+                                                                padding: 6px 4px !important; 
+                                                                text-align: center !important; 
+                                                                vertical-align: middle !important;
+                                                                font-size: 8.2pt !important;
+                                                                white-space: normal !important;
+                                                                word-wrap: break-word !important;
+                                                                overflow-wrap: break-word !important;
+                                                                line-height: 1.3 !important;
+                                                                height: auto !important;
+                                                                overflow: visible !important;
+                                                            }
+                                                            
+                                                            body table.dataTable tr { height: auto !important; }
+                                                            
+                                                            body table.dataTable th { 
+                                                                background-color: #eee !important; 
+                                                                font-weight: bold !important;
+                                                                border-bottom: 2pt solid black !important;
+                                                            }
+                                                            
+                                                            body table.dataTable td div, 
+                                                            body table.dataTable td span, 
+                                                            body table.dataTable td a { 
+                                                                display: block !important; 
+                                                                white-space: normal !important; 
+                                                                word-wrap: break-word !important;
+                                                                overflow-wrap: break-word !important;
+                                                            }
+                                                            
+                                                            /* Force Name to stay on a single line (Name is Column 2 in ledger) */
+                                                            body table.dataTable th:nth-child(2), 
+                                                            body table.dataTable td:nth-child(2),
+                                                            body table.dataTable td:nth-child(2) div,
+                                                            body table.dataTable td:nth-child(2) span,
+                                                            body table.dataTable td:nth-child(2) a { 
+                                                                white-space: nowrap !important; 
+                                                                word-break: normal !important;
+                                                                word-wrap: normal !important;
+                                                                overflow-wrap: normal !important;
+                                                            }
+                                                            
+                                                            body table.dataTable th:nth-child(1), body table.dataTable td:nth-child(1) { width: 35px !important; } /* م */
+                                                            body table.dataTable th:nth-child(2), body table.dataTable td:nth-child(2) { width: 270px !important; text-align: right !important; padding-right: 10px !important; } /* الاسم */
+                                                            
+                                                            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                                                        `;
+                                                        
+                                                        const head = win.document.head || win.document.getElementsByTagName('head')[0];
+                                                        const style = win.document.createElement('style');
+                                                        style.type = 'text/css';
+                                                        style.media = 'all';
+                                                        style.appendChild(win.document.createTextNode(css));
+                                                        head.appendChild(style);
+                                                    }
+                                                },
                                                 'colvis',
                                             ],
                                             language: {

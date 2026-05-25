@@ -17,6 +17,11 @@ class RunAllFixSeedersSeeder extends Seeder
             AddOutgoingMailLedgerAttachmentSeeder::class,
             RemoveWorkUnitFromCulturalParadeLedgerSeeder::class,
             RemoveDuplicateWorkUnitFromWeaponsBanLedgersSeeder::class,
+            AddHajjUmrahTypeFieldSeeder::class,
+            FixHajjUmrahTypeFieldStorageSeeder::class,
+            ConsolidateTrainingLedgersSeeder::class,
+            RemoveActionsTakenFromDailyMissionLedgerSeeder::class,
+            AddDecisionFieldToMedicalLedgerSeeder::class,
         ]);
 
         $this->command->info('All Fix seeders ran successfully!');

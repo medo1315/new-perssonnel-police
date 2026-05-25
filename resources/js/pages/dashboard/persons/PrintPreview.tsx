@@ -184,26 +184,45 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
     // - First/Last pages have 40mm header/footer space → fewer rows
     // - Middle pages have full page available → more rows
     const buildPages = (data: any[]) => {
-        const firstLastCap = orientation === 'landscape' ? 18 : 25;
-        const middleCap = orientation === 'landscape' ? 23 : 30;
+        const onlyPageCap = orientation === 'landscape' ? 12 : 22;
+        const firstPageCap = orientation === 'landscape' ? 17 : 27;
+        const lastPageCap = orientation === 'landscape' ? 17 : 27;
+        const middlePageCap = orientation === 'landscape' ? 22 : 32;
 
         if (data.length === 0) return [{ rows: [], startIdx: 0 }];
-        if (data.length <= firstLastCap) return [{ rows: data, startIdx: 0 }];
+        if (data.length <= onlyPageCap) return [{ rows: data, startIdx: 0 }];
+
+        // If the data length is slightly above onlyPageCap, but fits on 2 pages (first + last page)
+        // We can just split it in half!
+        if (data.length <= onlyPageCap * 2) {
+            const half = Math.ceil(data.length / 2);
+            return [
+                { rows: data.slice(0, half), startIdx: 0 },
+                { rows: data.slice(half), startIdx: half }
+            ];
+        }
 
         const pages: { rows: any[]; startIdx: number }[] = [];
         let i = 0;
-        // First page
-        pages.push({ rows: data.slice(0, firstLastCap), startIdx: 0 });
-        i = firstLastCap;
-        // Middle pages — keep adding until what remains fits in last page
-        while (data.length - i > firstLastCap) {
-            pages.push({ rows: data.slice(i, i + middleCap), startIdx: i });
-            i += middleCap;
+
+        // Place First Page
+        const firstSlice = Math.min(firstPageCap, data.length - i - 1);
+        pages.push({ rows: data.slice(i, i + firstSlice), startIdx: i });
+        i += firstSlice;
+
+        // Place Middle Pages
+        while (data.length - i > lastPageCap) {
+            const rem = data.length - i;
+            const middleSlice = Math.min(middlePageCap, rem - 1);
+            pages.push({ rows: data.slice(i, i + middleSlice), startIdx: i });
+            i += middleSlice;
         }
-        // Last page
+
+        // Place Last Page
         if (i < data.length) {
             pages.push({ rows: data.slice(i), startIdx: i });
         }
+
         return pages;
     };
 
@@ -504,11 +523,8 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                                     <p className="text-slate-500 font-bold">جاري تجهيز بيانات المعاينة...</p>
                                 </div>
                             ) : (() => {
-                                const rowsPerPage = orientation === 'landscape' ? 18 : 25;
-                                const totalPages = Math.max(1, Math.ceil(previewData.length / rowsPerPage));
-                                const pagesArray = Array.from({ length: totalPages }, (_, i) =>
-                                    previewData.slice(i * rowsPerPage, (i + 1) * rowsPerPage)
-                                );
+                                const pagesArray = buildPages(previewData);
+                                const totalPages = pagesArray.length;
 
                                 return pagesArray.map((chunk, pageIdx) => (
                                     <div key={pageIdx} className="relative group/page" style={{ filter: 'drop-shadow(0 20px 30px rgba(0,0,0,0.1))' }}>
@@ -685,8 +701,8 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                                                         </tr>
                                                     </thead>
                                                     <tbody>
-                                                        {chunk.map((p, idx) => {
-                                                            const overallIndex = pageIdx * rowsPerPage + idx;
+                                                        {chunk.rows.map((p, idx) => {
+                                                            const overallIndex = chunk.startIdx + idx;
                                                             return (
                                                                 <tr key={overallIndex}>
                                                                     <td style={{ border: '1.1px solid #000', borderRight: '2.5px solid #000', padding: '6px 5px', textAlign: 'center', fontWeight: 'bold', fontSize: '14px', color: '#000' }}>{toArabicNumerals(overallIndex + (parseInt(filters.limit_from) || 1))}</td>

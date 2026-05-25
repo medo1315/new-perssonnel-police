@@ -34,7 +34,8 @@ class VacationController extends Controller
             'activeEntries' => $data['activeEntries'],
             'fromDate' => $data['fromDate'],
             'toDate' => $data['toDate'],
-            'ledgerNames' => $data['ledgerNames']
+            'ledgerNames' => $data['ledgerNames'],
+            'ledgerNotes' => $data['ledgerNotes']
         ]);
     }
 
@@ -89,6 +90,7 @@ class VacationController extends Controller
                 'from' => 'departureDate',
                 'to' => 'returnDate',
                 'label' => 'أجازات عمرة',
+                'note' => 'تم اضافة العدد للاجازات الدورية',
                 'typeFilter' => 'omrah',
             ],
         ];
@@ -242,6 +244,13 @@ class VacationController extends Controller
                 'emergency' => $vacationConfigs['emergency']['label'],
                 'special' => $vacationConfigs['special']['label'],
                 'omrah' => $vacationConfigs['omrah']['label'],
+            ],
+            'ledgerNotes' => [
+                'annual' => $vacationConfigs['annual']['note'] ?? null,
+                'sick' => $vacationConfigs['sick']['note'] ?? null,
+                'emergency' => $vacationConfigs['emergency']['note'] ?? null,
+                'special' => $vacationConfigs['special']['note'] ?? null,
+                'omrah' => $vacationConfigs['omrah']['note'] ?? null,
             ]
         ];
     }
@@ -271,51 +280,9 @@ class VacationController extends Controller
         $newTo = $request->input('toDate');
         $personId = $request->input('personId');
 
-        // Validate personnel work status (must be "في العمل" on the requested start date)
-        $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId, $newFrom, $ledgerId);
+        // Validate conflicts with other date-bound statuses (vacation, mission, rest, hospital, team, etc.)
+        $statusError = \App\Helpers\PersonnelHelper::validateVacationConflict($personId, $newFrom, $newTo);
         if ($statusError) return $statusError;
-
-        // Check for overlapping vacations in ALL vacation ledgers - ONLY if both dates are provided
-        if ($newFrom && $newTo) {
-            foreach ($configs as $vKey => $vConfig) {
-                $vLedgerId = $vConfig['id'];
-                $fromKey = $vConfig['from'];
-                $toKey = $vConfig['to'];
-
-                // Get field IDs for this ledger
-                $fIdFrom = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $fromKey)->value('id');
-                $fIdTo = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $toKey)->value('id');
-
-                if (!$fIdFrom || !$fIdTo) continue;
-
-                // Find entries for this person in this ledger where dates overlap
-                $overlap = LedgerEntry::where('ledger_id', $vLedgerId)
-                    ->where('person_id', $personId)
-                    ->whereHas('values', function ($q) use ($fIdFrom, $newTo) {
-                        $q->where('field_id', $fIdFrom)->whereDate('value_date', '<=', $newTo);
-                    })
-                    ->whereHas('values', function ($q) use ($fIdTo, $newFrom) {
-                        $q->where('field_id', $fIdTo)->whereDate('value_date', '>=', $newFrom);
-                    })
-                    ->exists();
-
-                if ($overlap) {
-                    $vLabel = match ($vKey) {
-                        'annual' => 'دورية',
-                        'sick' => 'مرضية',
-                        'emergency' => 'طارئة',
-                        'special' => 'خاصة',
-                        'omrah' => 'عمرة',
-                        'hajj' => 'حج وعمرة',
-                        default => 'أخرى'
-                    };
-                    return response()->json([
-                        'success' => false,
-                        'message' => "عفواً، الفرد لديه أجازة ($vLabel) سارية بالفعل خلال هذه الفترة !"
-                    ], 422);
-                }
-            }
-        }
 
         try {
             DB::beginTransaction();
@@ -424,43 +391,9 @@ class VacationController extends Controller
             $targetConfig = $configs[$type];
             $targetLedgerId = $targetConfig['id'];
 
-            // Check for overlaps (excluding current entry) - ONLY if both dates are provided
-            if ($newFrom && $newTo) {
-                foreach ($configs as $vKey => $vConfig) {
-                    $vLedgerId = $vConfig['id'];
-                    $fIdFrom = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $vConfig['from'])->value('id');
-                    $fIdTo = DB::table('ledger_fields')->where('ledger_id', $vLedgerId)->where('key', $vConfig['to'])->value('id');
-
-                    if (!$fIdFrom || !$fIdTo) continue;
-
-                    $overlap = LedgerEntry::where('ledger_id', $vLedgerId)
-                        ->where('person_id', $personId)
-                        ->where('id', '!=', $id)
-                        ->whereHas('values', function ($q) use ($fIdFrom, $newTo) {
-                            $q->where('field_id', $fIdFrom)->whereDate('value_date', '<=', $newTo);
-                        })
-                        ->whereHas('values', function ($q) use ($fIdTo, $newFrom) {
-                            $q->where('field_id', $fIdTo)->whereDate('value_date', '>=', $newFrom);
-                        })
-                        ->exists();
-
-                    if ($overlap) {
-                        $vLabel = match ($vKey) {
-                            'annual' => 'دورية',
-                            'sick' => 'مرضية',
-                            'emergency' => 'طارئة',
-                            'special' => 'خاصة',
-                            'omrah' => 'عمرة',
-                            'hajj' => 'حج وعمرة',
-                            default => 'أخرى'
-                        };
-                        return response()->json([
-                            'success' => false,
-                            'message' => "عفواً، الفرد لديه أجازة ($vLabel) سارية بالفعل خلال هذه الفترة !"
-                        ], 422);
-                    }
-                }
-            }
+            // Check for conflicts with other date-bound statuses (excluding current entry)
+            $statusError = \App\Helpers\PersonnelHelper::validateVacationConflict($personId, $newFrom, $newTo, $id);
+            if ($statusError) return $statusError;
 
             // Update LedgerEntry if type changed
             if ($entry->ledger_id !== $targetLedgerId) {

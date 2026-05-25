@@ -330,12 +330,12 @@ class HomeController extends Controller
                 'to' => ['durationTo'],
                 'statistics_key' => 'special_leave',
             ],
-            'hajj-umrah-ledger' => [
-                'name' => 'دفتر الحج والعمرة',
-                'from' => ['departureDate'],
-                'to' => ['returnDate'],
-                'statistics_key' => 'hajj_leave',
-            ],
+            // 'hajj-umrah-ledger' => [
+            //     'name' => 'دفتر الحج والعمرة',
+            //     'from' => ['departureDate'],
+            //     'to' => ['returnDate'],
+            //     'statistics_key' => 'hajj_leave',
+            // ],
         ];
     }
 

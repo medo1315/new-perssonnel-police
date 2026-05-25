@@ -51,12 +51,12 @@ interface SecondmentsManagementProps {
     showTabs?: boolean;
 }
 
-export function SecondmentsManagement({ 
-    departmentId, 
-    subDepartmentId, 
-    rankId, 
-    governorateId, 
-    search: initialSearch, 
+export function SecondmentsManagement({
+    departmentId,
+    subDepartmentId,
+    rankId,
+    governorateId,
+    search: initialSearch,
     initialFilter,
     showTabs = true
 }: SecondmentsManagementProps) {
@@ -124,7 +124,7 @@ export function SecondmentsManagement({
             })
             .catch(err => console.error('Failed to fetch ledger definition', err))
             .finally(() => setLoading(false));
-        
+
         fetchTabCounts();
     }, [activeTab, departmentId, subDepartmentId, rankId, governorateId]);
 
@@ -178,21 +178,21 @@ export function SecondmentsManagement({
                             )}
                         </div>
                         <div className="flex items-center gap-2">
-                            <Button 
+                            <Button
                                 onClick={() => setLedgerRegisterOpen(true)}
                                 className="gap-2 h-12 px-4 rounded-xl whitespace-nowrap transition-all duration-200 shadow-sm bg-blue-600 hover:bg-blue-700 text-white font-bold"
                             >
                                 <Building2 className="w-4 h-4" />
                                 تسجيل جديد
                             </Button>
-                            <Button 
+                            <Button
                                 onClick={() => window.location.href = `/ledgers/${activeTab}`}
                                 className="gap-2 h-12 px-4 rounded-xl whitespace-nowrap transition-all duration-200 shadow-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 font-bold"
                             >
                                 <Shuffle className="w-4 h-4" />
                                 عرض الدفتر
                             </Button>
-                            <Button 
+                            <Button
                                 onClick={() => {
                                     const api = tableRef.current?.getApi();
                                     if (api) {
@@ -240,7 +240,7 @@ export function SecondmentsManagement({
                                         const reordered: any[] = [];
                                         requestedOrder.forEach(req => {
                                             let found = cols.find(c => c.data === req.key || (req.key === 'actions' && c.title === 'إجراءات'));
-                                            
+
                                             // Fallback for date fields that might have different keys in different secondment ledgers
                                             if (!found && req.altKeys) {
                                                 for (const altKey of req.altKeys) {
@@ -278,7 +278,7 @@ export function SecondmentsManagement({
                                         if (tbody) {
                                             tbody.addEventListener('click', (e: MouseEvent) => {
                                                 const target = e.target as HTMLElement;
-                                                
+
                                                 const editBtn = target.closest('.ledger-edit-btn');
                                                 if (editBtn) {
                                                     const idx = editBtn.getAttribute('data-index');
@@ -328,9 +328,9 @@ export function SecondmentsManagement({
                                                 customize: function (win: any) {
                                                     win.document.body.style.direction = 'rtl';
                                                     win.document.body.style.textAlign = 'right';
-                                                    
+
                                                     const activeLedgerLabel = LEDGERS.find(l => l.id === activeTab)?.label || '';
-                                                    
+
                                                     const header = win.document.createElement('div');
                                                     header.style.textAlign = 'center';
                                                     header.style.marginBottom = '20px';
@@ -344,53 +344,85 @@ export function SecondmentsManagement({
                                                         table.style.width = '100%';
                                                         table.style.tableLayout = 'fixed';
                                                     }
-                                                    
+
                                                     const css = `
                                                         @page { size: landscape; margin: 1cm; }
                                                         body { font-family: 'Cairo', Arial, sans-serif !important; direction: rtl !important; background: white !important; }
                                                         
-                                                        table { 
+                                                        body table.dataTable { 
                                                             border-collapse: collapse !important; 
+                                                            table-layout: fixed !important;
                                                             width: 100% !important; 
                                                             margin-top: 20px !important;
                                                             border: 2pt solid black !important;
                                                         }
                                                         
-                                                        th, td { 
+                                                        body table.dataTable th, 
+                                                        body table.dataTable td, 
+                                                        body table.dataTable th.whitespace-nowrap, 
+                                                        body table.dataTable td.whitespace-nowrap { 
                                                             border: 1pt solid black !important; 
-                                                            padding: 8px 4px !important; 
+                                                            padding: 6px 4px !important; 
                                                             text-align: center !important; 
                                                             vertical-align: middle !important;
+                                                            font-size: 10pt !important;
                                                             white-space: normal !important;
                                                             word-wrap: break-word !important;
-                                                            overflow: hidden !important;
+                                                            overflow-wrap: break-word !important;
+                                                            line-height: 1.3 !important;
+                                                            height: auto !important;
+                                                            overflow: visible !important;
                                                         }
                                                         
-                                                        th { 
+                                                        body table.dataTable tr { height: auto !important; }
+                                                        
+                                                        body table.dataTable th { 
                                                             background-color: #eee !important; 
                                                             font-weight: bold !important;
                                                             border-bottom: 2pt solid black !important;
                                                         }
                                                         
-                                                        td div, td span { display: block !important; white-space: normal !important; }
+                                                        body table.dataTable td div, 
+                                                        body table.dataTable td span, 
+                                                        body table.dataTable td a, 
+                                                        body table.dataTable td.whitespace-nowrap div, 
+                                                        body table.dataTable td.whitespace-nowrap span { 
+                                                            display: block !important; 
+                                                            white-space: normal !important; 
+                                                            word-wrap: break-word !important;
+                                                            overflow-wrap: break-word !important;
+                                                        }
 
                                                         /* Precise Column Widths for Reordered Layout (Total 9 columns for print) */
-                                                        th:nth-child(1), td:nth-child(1) { width: 35px !important; } /* م */
-                                                        th:nth-child(2), td:nth-child(2) { width: 220px !important; text-align: right !important; padding-right: 10px !important; } /* الاسم */
-                                                        th:nth-child(3), td:nth-child(3) { width: 100px !important; } /* الدرجة */
-                                                        th:nth-child(4), td:nth-child(4) { width: 130px !important; } /* من (جهة العمل) */
-                                                        th:nth-child(5), td:nth-child(5) { width: 130px !important; } /* إلى (جهة الانتداب) */
-                                                        th:nth-child(6), td:nth-child(6) { width: 80px !important; } /* رقم القرار */
-                                                        th:nth-child(7), td:nth-child(7) { width: 90px !important; } /* تاريخ القرار */
-                                                        th:nth-child(8), td:nth-child(8) { width: 95px !important; } /* تاريخ انتهاء القرار */
-                                                        th:nth-child(9), td:nth-child(9) { width: auto !important; } /* ملاحظات */
+                                                        body table.dataTable th:nth-child(1), body table.dataTable td:nth-child(1) { width: 30px !important; } /* م */
+                                                        body table.dataTable th:nth-child(2), body table.dataTable td:nth-child(2) { width: 270px !important; text-align: right !important; padding-right: 10px !important; } /* الاسم */
+                                                        
+                                                        /* Force Name to stay on a single line */
+                                                        body table.dataTable th:nth-child(2), 
+                                                        body table.dataTable td:nth-child(2),
+                                                        body table.dataTable td:nth-child(2) div,
+                                                        body table.dataTable td:nth-child(2) span,
+                                                        body table.dataTable td:nth-child(2) a { 
+                                                            white-space: nowrap !important; 
+                                                            word-break: normal !important;
+                                                            word-wrap: normal !important;
+                                                            overflow-wrap: normal !important;
+                                                        }
+                                                        
+                                                        body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 90px !important; } /* الدرجة */
+                                                        body table.dataTable th:nth-child(4), body table.dataTable td:nth-child(4) { width: 110px !important; } /* من (جهة العمل) */
+                                                        body table.dataTable th:nth-child(5), body table.dataTable td:nth-child(5) { width: 180px !important; } /* إلى (جهة الانتداب) */
+                                                        body table.dataTable th:nth-child(6), body table.dataTable td:nth-child(6) { width: 90px !important; } /* رقم القرار */
+                                                        body table.dataTable th:nth-child(7), body table.dataTable td:nth-child(7) { width: 85px !important; } /* تاريخ القرار */
+                                                        body table.dataTable th:nth-child(8), body table.dataTable td:nth-child(8) { width: 85px !important; } /* تاريخ انتهاء القرار */
+                                                        body table.dataTable th:nth-child(9), body table.dataTable td:nth-child(9) { width: auto !important; } /* ملاحظات */
                                                         
                                                         * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
                                                     `;
                                                     const head = win.document.head || win.document.getElementsByTagName('head')[0];
                                                     const style = win.document.createElement('style');
                                                     style.type = 'text/css';
-                                                    style.media = 'print';
+                                                    style.media = 'all';
                                                     style.appendChild(win.document.createTextNode(css));
                                                     head.appendChild(style);
                                                 }

@@ -425,7 +425,7 @@ export function MissionsManagement({
                                                 @page { size: landscape; margin: 1cm; }
                                                 body { font-family: 'Cairo', Arial, sans-serif !important; direction: rtl !important; background: white !important; }
                                                 
-                                                table { 
+                                                body table.dataTable { 
                                                     border-collapse: collapse !important; 
                                                     table-layout: fixed !important;
                                                     width: 100% !important; 
@@ -433,7 +433,8 @@ export function MissionsManagement({
                                                     border: 2pt solid black !important;
                                                 }
                                                 
-                                                th, td { 
+                                                body table.dataTable th, 
+                                                body table.dataTable td { 
                                                     border: 1pt solid black !important; 
                                                     padding: 8px 4px !important; 
                                                     text-align: center !important; 
@@ -441,28 +442,47 @@ export function MissionsManagement({
                                                     font-size: 10pt !important;
                                                     white-space: normal !important;
                                                     word-wrap: break-word !important;
-                                                    overflow: hidden !important;
+                                                    overflow-wrap: break-word !important;
+                                                    overflow: visible !important;
                                                 }
                                                 
-                                                th { 
+                                                body table.dataTable th { 
                                                     background-color: #eee !important; 
                                                     font-weight: bold !important;
                                                     border-bottom: 2pt solid black !important;
                                                 }
                                                 
                                                 /* Fix overlapping by resetting flex layouts in print */
-                                                td div, td span { display: block !important; white-space: normal !important; }
+                                                body table.dataTable td div, 
+                                                body table.dataTable td span { 
+                                                    display: block !important; 
+                                                    white-space: normal !important; 
+                                                    word-wrap: break-word !important;
+                                                    overflow-wrap: break-word !important;
+                                                }
 
                                                 /* Precise Column Widths (Total ~100%) */
-                                                th:nth-child(1), td:nth-child(1) { width: 30px !important; } /* م */
-                                                th:nth-child(2), td:nth-child(2) { width: 100px !important; } /* الدرجة */
-                                                th:nth-child(3), td:nth-child(3) { width: 220px !important; text-align: right !important; padding-right: 8px !important; } /* الاسم */
-                                                th:nth-child(4), td:nth-child(4) { width: 90px !important; } /* رقم الشرطة */
-                                                th:nth-child(5), td:nth-child(5) { width: 120px !important; } /* جهة العمل */
-                                                th:nth-child(6), td:nth-child(6) { width: 120px !important; } /* المكان */
-                                                th:nth-child(7), td:nth-child(7) { width: 90px !important; } /* تاريخ القيام */
-                                                th:nth-child(8), td:nth-child(8) { width: 90px !important; } /* تاريخ العودة */
-                                                th:nth-child(9), td:nth-child(9) { width: auto !important; } /* ملاحظات */
+                                                body table.dataTable th:nth-child(1), body table.dataTable td:nth-child(1) { width: 30px !important; } /* م */
+                                                body table.dataTable th:nth-child(2), body table.dataTable td:nth-child(2) { width: 100px !important; } /* الدرجة */
+                                                body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 280px !important; text-align: right !important; padding-right: 8px !important; } /* الاسم */
+                                                
+                                                /* Force Name to stay on a single line */
+                                                body table.dataTable th:nth-child(3), 
+                                                body table.dataTable td:nth-child(3),
+                                                body table.dataTable td:nth-child(3) div,
+                                                body table.dataTable td:nth-child(3) span { 
+                                                    white-space: nowrap !important; 
+                                                    word-break: normal !important;
+                                                    word-wrap: normal !important;
+                                                    overflow-wrap: normal !important;
+                                                }
+                                                
+                                                body table.dataTable th:nth-child(4), body table.dataTable td:nth-child(4) { width: 90px !important; } /* رقم الشرطة */
+                                                body table.dataTable th:nth-child(5), body table.dataTable td:nth-child(5) { width: 120px !important; } /* جهة العمل */
+                                                body table.dataTable th:nth-child(6), body table.dataTable td:nth-child(6) { width: 120px !important; } /* المكان */
+                                                body table.dataTable th:nth-child(7), body table.dataTable td:nth-child(7) { width: 90px !important; } /* تاريخ القيام */
+                                                body table.dataTable th:nth-child(8), body table.dataTable td:nth-child(8) { width: 90px !important; } /* تاريخ العودة */
+                                                body table.dataTable th:nth-child(9), body table.dataTable td:nth-child(9) { width: auto !important; } /* ملاحظات */
 
                                                 /* Secondary Status Badges - Hide or simplify */
                                                 .rounded-full, a { text-decoration: none !important; color: black !important; display: block !important; font-size: 8pt !important; margin-top: 2px !important; }
@@ -472,7 +492,7 @@ export function MissionsManagement({
                                             const head = win.document.head || win.document.getElementsByTagName('head')[0];
                                             const style = win.document.createElement('style');
                                             style.type = 'text/css';
-                                            style.media = 'print';
+                                            style.media = 'all';
                                             style.appendChild(win.document.createTextNode(css));
                                             head.appendChild(style);
                                         }

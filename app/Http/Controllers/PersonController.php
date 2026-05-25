@@ -1836,7 +1836,7 @@ class PersonController extends Controller
             // Pagination
             $start = $request->input('start', 0);
             $length = $request->input('length', 10);
-            $pagedData = $ledgers->slice($start, $length);
+            $pagedData = $ledgers->slice($start, $length)->values();
 
             // Total entries count across all ledgers
             $totalEntriesCount = $ledgers->sum('entries_count');

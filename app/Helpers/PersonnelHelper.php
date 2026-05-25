@@ -43,6 +43,50 @@ class PersonnelHelper
 
         $status = self::getCurrentStatus($personnelId, $targetDate, $ignoreRestId);
         $label = $status['label'];
+
+        // If we are registering anything in other ledgers (not vacation ledgers),
+        // and the person is on vacation, mission, rest, delegation, team, or hospital,
+        // we explicitly allow it as per the user's request.
+        // Exception: if person is on vacation, they cannot take another vacation, delegation, or mission.
+        $isVacation = self::isVacationLedger($ledgerId);
+        $isDelegation = in_array($ledgerId, [
+            'internal-delegation-ledger',
+            'external-delegation-ledger',
+            'foreign-ministry-secondment-ledger',
+        ]);
+        $isMission = in_array($ledgerId, [
+            'internal-mission-ledger',
+            'external-mission-ledger',
+            'peacekeeping-mission-ledger',
+            'daily-mission-ledger',
+        ]);
+
+        $isPersonOnVacation = false;
+        foreach (['أجازة', 'دورية', 'طارئة', 'مرضية', 'خاصة', 'حج وعمرة', 'عمرة'] as $vacLabel) {
+            if (str_contains($label, $vacLabel)) {
+                $isPersonOnVacation = true;
+                break;
+            }
+        }
+
+        if ($isPersonOnVacation && ($isVacation || $isDelegation || $isMission)) {
+            $person = \App\Models\Personnel::find($personnelId);
+            $personName = $person ? $person->name : 'غير معروف';
+            $targetType = $isDelegation ? 'انتداب' : ($isMission ? 'مأمورية' : 'أجازة');
+            return response()->json([
+                'success' => false,
+                'message' => "لا يمكن تسجيل {$targetType} لهذا الفرد ({$personName}) لأنه بالفعل في ({$label})",
+            ], 422);
+        }
+
+        if (!$isVacation && !$isDelegation && !$isMission) {
+            $allowedAwayStatuses = ['أجازة', 'راحة', 'مأمورية', 'ندب', 'فرقة', 'مستشفى'];
+            foreach ($allowedAwayStatuses as $awayStatus) {
+                if (str_contains($label, $awayStatus)) {
+                    return null; // Allowed!
+                }
+            }
+        }
         
         $isCompatible = false;
         foreach (self::WORK_COMPATIBLE_STATUSES as $compatible) {
@@ -159,6 +203,145 @@ class PersonnelHelper
                 'conflicting' => $invalidMembers,
             ], 422);
         }
+        return null;
+    }
+
+    /**
+     * Validate that the target date is not already covered by any active record
+     * (rest, absence, hospital, team, or any non-archived ledger entry).
+     * Returns null if valid, or a JSON response (422) if the date is already booked.
+     */
+    public static function validateDateConflict($personnelId, $targetDate, $ledgerId = null, $ignoreEntryId = null)
+    {
+        if (!$personnelId || !$targetDate) {
+            return null;
+        }
+
+        $date = Carbon::parse($targetDate)->format('Y-m-d');
+        $dateLabel = \App\Helpers\ArabicHelper::arabicDigits(Carbon::parse($targetDate)->format('Y/m/d'));
+
+        // 1. Check Rests (راحة)
+        $rest = DB::table('rests')
+            ->where('personnel_id', $personnelId)
+            ->whereDate('from_date', '<=', $date)
+            ->where(function ($q) use ($date) {
+                $q->whereNull('to_date')->orWhereDate('to_date', '>=', $date);
+            })
+            ->first();
+
+        if ($rest) {
+            return response()->json([
+                'success' => false,
+                'message' => "عفواً، لا يمكن التسجيل في تاريخ {$dateLabel} لأن الفرد لديه (راحة) مسجلة بالفعل !"
+            ], 422);
+        }
+
+        // 2. Check Absences (غياب)
+        $absence = DB::table('absences')
+            ->where('personnel_id', $personnelId)
+            ->whereDate('date', $date)
+            ->first();
+
+        if ($absence) {
+            return response()->json([
+                'success' => false,
+                'message' => "عفواً، لا يمكن التسجيل في تاريخ {$dateLabel} لوجود (غياب) مسجل للفرد بالفعل !"
+            ], 422);
+        }
+
+        // 3. Check Hospitals (مستشفى)
+        $hospital = DB::table('hospitals')
+            ->where('personnel_id', $personnelId)
+            ->whereDate('start_date', '<=', $date)
+            ->where(function ($q) use ($date) {
+                $q->whereNull('end_date')->orWhereDate('end_date', '>=', $date);
+            })
+            ->first();
+
+        if ($hospital) {
+            return response()->json([
+                'success' => false,
+                'message' => "عفواً، لا يمكن التسجيل في تاريخ {$dateLabel} لتواجد الفرد في (مستشفى) بالفعل !"
+            ], 422);
+        }
+
+        // 4. Check active Teams (فرقة)
+        $team = DB::table('team_personnel as tp')
+            ->join('teams as t', 'tp.team_id', '=', 't.id')
+            ->where('tp.personnel_id', $personnelId)
+            ->where('t.status', 'active')
+            ->where(function ($q) use ($date) {
+                $q->where(function ($sq) use ($date) {
+                    $sq->whereDate('tp.start_date', '<=', $date)
+                        ->where(function ($sqq) use ($date) {
+                            $sqq->whereNull('tp.end_date')->orWhereDate('tp.end_date', '>=', $date);
+                        });
+                })->orWhere(function ($sq) use ($date) {
+                    $sq->whereDate('t.start_date', '<=', $date)
+                        ->where(function ($sqq) use ($date) {
+                            $sqq->whereNull('t.end_date')->orWhereDate('t.end_date', '>=', $date);
+                        });
+                });
+            })
+            ->first();
+
+        if ($team) {
+            return response()->json([
+                'success' => false,
+                'message' => "عفواً، لا يمكن التسجيل في تاريخ {$dateLabel} لالتحاق الفرد بـ (فرقة نشطة) بالفعل !"
+            ], 422);
+        }
+
+        // 5. Check ALL non-archived ledger entries (including delegations/secondments)
+        $entries = \App\Models\LedgerEntry::where('person_id', $personnelId)
+            ->where('is_archived', false)
+            ->when($ignoreEntryId, function ($q) use ($ignoreEntryId) {
+                $q->where('id', '!=', $ignoreEntryId);
+            })
+            ->with(['values.field'])
+            ->get();
+
+        foreach ($entries as $entry) {
+            // Skip finished missions
+            if (str_contains($entry->ledger_id, 'mission')) {
+                $hasResult = $entry->values->contains(function ($val) {
+                    return $val->field && $val->field->key === 'result' && !empty($val->value_string);
+                });
+                if ($hasResult) {
+                    continue;
+                }
+            }
+
+            list($tStart, $tEnd) = self::getLedgerEntryDates($entry);
+            if (!$tStart || !$tEnd) {
+                continue;
+            }
+
+            if ($date >= $tStart && $date <= $tEnd) {
+                $label = match ($entry->ledger_id) {
+                    'annual-leave-ledger' => 'أجازة دورية',
+                    'sick-leave-ledger' => 'أجازة مرضية',
+                    'emergency-leave-ledger' => 'أجازة طارئة',
+                    'special-leave-ledger' => 'أجازة خاصة',
+                    'hajj-umrah-ledger' => 'أجازة حج وعمرة',
+                    'internal-mission-ledger' => 'مأمورية داخلية',
+                    'external-mission-ledger' => 'مأمورية خارجية',
+                    'peacekeeping-mission-ledger' => 'مأمورية حفظ السلام',
+                    'daily-mission-ledger' => 'مأمورية يومية',
+                    'internal-delegation-ledger' => 'ندب داخلي',
+                    'external-delegation-ledger' => 'ندب خارجي',
+                    'foreign-ministry-secondment-ledger' => 'ندب وزارة الخارجية',
+                    'absent-personnel-ledger' => 'حالة انقطاع',
+                    'suspended-personnel-ledger' => 'حالة إيقاف عن العمل',
+                    default => 'حالة نشطة أخرى'
+                };
+                return response()->json([
+                    'success' => false,
+                    'message' => "عفواً، لا يمكن التسجيل في تاريخ {$dateLabel} لوجود ($label) سارية بالفعل !"
+                ], 422);
+            }
+        }
+
         return null;
     }
 
@@ -671,6 +854,238 @@ class PersonnelHelper
             'special-leave-ledger',
             'hajj-umrah-ledger'
         ]);
+    }
+
+    /**
+     * Check if a date range overlaps with another date range.
+     */
+    public static function checkOverlap($startA, $endA, $startB, $endB)
+    {
+        return ($startA <= $endB) && ($endA >= $startB);
+    }
+
+    /**
+     * Get start and end dates from a ledger entry.
+     */
+    private static function getLedgerEntryDates($entry)
+    {
+        $keys = [];
+        switch ($entry->ledger_id) {
+            case 'annual-leave-ledger':
+            case 'sick-leave-ledger':
+            case 'emergency-leave-ledger':
+                $keys = ['from' => 'fromDate', 'to' => 'toDate'];
+                break;
+            case 'special-leave-ledger':
+                $keys = ['from' => 'durationFrom', 'to' => 'durationTo'];
+                break;
+            case 'hajj-umrah-ledger':
+                $keys = ['from' => 'departureDate', 'to' => 'returnDate'];
+                break;
+            case 'internal-mission-ledger':
+            case 'external-mission-ledger':
+            case 'peacekeeping-mission-ledger':
+                $keys = ['from' => ['travelDate', 'departureDate'], 'to' => 'returnDate'];
+                break;
+            case 'daily-mission-ledger':
+                $keys = ['from' => 'travelDate', 'to' => null];
+                break;
+            case 'internal-delegation-ledger':
+            case 'external-delegation-ledger':
+                $keys = ['from' => ['delegationFrom', 'departureDate'], 'to' => ['returnDate', 'delegationTo']];
+                break;
+            case 'foreign-ministry-secondment-ledger':
+                $keys = ['from' => 'secondmentStartDate', 'to' => 'secondmentEndDate'];
+                break;
+            case 'absent-personnel-ledger':
+                $keys = ['from' => 'absenceDate', 'to' => 'returnDate'];
+                break;
+            case 'suspended-personnel-ledger':
+                $keys = ['from' => 'hireDate', 'to' => 'returnToWorkDate'];
+                break;
+        }
+
+        if (empty($keys)) {
+            return [null, null];
+        }
+
+        $startDate = null;
+        $endDate = null;
+
+        $fromKeys = (array) $keys['from'];
+        $toKeys = isset($keys['to']) ? (array) $keys['to'] : [];
+
+        foreach ($entry->values as $val) {
+            if ($val->field) {
+                if (in_array($val->field->key, $fromKeys, true)) {
+                    $startDate = $val->value_date ? $val->value_date->format('Y-m-d') : $val->value_string;
+                }
+                if (!empty($toKeys) && in_array($val->field->key, $toKeys, true)) {
+                    $endDate = $val->value_date ? $val->value_date->format('Y-m-d') : $val->value_string;
+                }
+            }
+        }
+
+        // Clean dates
+        if ($startDate) {
+            $startDate = substr($startDate, 0, 10);
+        }
+        if ($endDate) {
+            $endDate = substr($endDate, 0, 10);
+        } else {
+            $endDate = $startDate; // Treat as single day if no end date
+        }
+
+        return [$startDate, $endDate];
+    }
+
+    /**
+     * Validate vacation conflict with all date-bound records (except delegations/secondments).
+     */
+    public static function validateVacationConflict($personnelId, $fromDate, $toDate, $ignoreEntryId = null)
+    {
+        if (!$fromDate || !$toDate) {
+            return null; // Can't validate without dates
+        }
+
+        $newStart = Carbon::parse($fromDate)->format('Y-m-d');
+        $newEnd = Carbon::parse($toDate)->format('Y-m-d');
+
+        // 1. Check against other Vacations & Missions & Suspensions & Absent Ledgers (excluding delegations/secondments)
+        $targetLedgers = [
+            'annual-leave-ledger',
+            'sick-leave-ledger',
+            'emergency-leave-ledger',
+            'special-leave-ledger',
+            'hajj-umrah-ledger',
+            'internal-mission-ledger',
+            'external-mission-ledger',
+            'peacekeeping-mission-ledger',
+            'daily-mission-ledger',
+            'absent-personnel-ledger',
+            'suspended-personnel-ledger',
+        ];
+
+        $entries = \App\Models\LedgerEntry::whereIn('ledger_id', $targetLedgers)
+            ->where('person_id', $personnelId)
+            ->where('is_archived', false)
+            ->when($ignoreEntryId, function ($q) use ($ignoreEntryId) {
+                $q->where('id', '!=', $ignoreEntryId);
+            })
+            ->with(['values.field'])
+            ->get();
+
+        foreach ($entries as $entry) {
+            // Check if mission has a result (which means it is finished)
+            if (str_contains($entry->ledger_id, 'mission')) {
+                $hasResult = $entry->values->contains(function ($val) {
+                    return $val->field && $val->field->key === 'result' && !empty($val->value_string);
+                });
+                if ($hasResult) {
+                    continue;
+                }
+            }
+
+            list($tStart, $tEnd) = self::getLedgerEntryDates($entry);
+            if ($tStart && $tEnd) {
+                if (self::checkOverlap($newStart, $newEnd, $tStart, $tEnd)) {
+                    $label = match ($entry->ledger_id) {
+                        'annual-leave-ledger' => 'أجازة دورية',
+                        'sick-leave-ledger' => 'أجازة مرضية',
+                        'emergency-leave-ledger' => 'أجازة طارئة',
+                        'special-leave-ledger' => 'أجازة خاصة',
+                        'hajj-umrah-ledger' => 'أجازة حج وعمرة',
+                        'internal-mission-ledger' => 'مأمورية داخلية',
+                        'external-mission-ledger' => 'مأمورية خارجية',
+                        'peacekeeping-mission-ledger' => 'مأمورية حفظ السلام',
+                        'daily-mission-ledger' => 'مأمورية يومية',
+                        'absent-personnel-ledger' => 'حالة انقطاع',
+                        'suspended-personnel-ledger' => 'حالة إيقاف عن العمل',
+                        default => 'حالة نشطة أخرى'
+                    };
+                    return response()->json([
+                        'success' => false,
+                        'message' => "عفواً، لا يمكن تسجيل الأجازة لوجود ($label) سارية بالفعل خلال هذه الفترة !"
+                    ], 422);
+                }
+            }
+        }
+
+        // 2. Check against Rests (راحة)
+        $rests = DB::table('rests')
+            ->where('personnel_id', $personnelId)
+            ->get();
+
+        foreach ($rests as $r) {
+            $rStart = Carbon::parse($r->from_date)->format('Y-m-d');
+            $rEnd = $r->to_date ? Carbon::parse($r->to_date)->format('Y-m-d') : $rStart;
+
+            if (self::checkOverlap($newStart, $newEnd, $rStart, $rEnd)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "عفواً، لا يمكن تسجيل الأجازة لأن الفرد لديه (راحة) سارية بالفعل خلال هذه الفترة !"
+                ], 422);
+            }
+        }
+
+        // 3. Check against Absences (غياب)
+        $absences = DB::table('absences')
+            ->where('personnel_id', $personnelId)
+            ->get();
+
+        foreach ($absences as $abs) {
+            $absDate = Carbon::parse($abs->date)->format('Y-m-d');
+            if (self::checkOverlap($newStart, $newEnd, $absDate, $absDate)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "عفواً، لا يمكن تسجيل الأجازة لوجود (غياب) مسجل للفرد خلال هذه الفترة !"
+                ], 422);
+            }
+        }
+
+        // 4. Check against Hospitals (مستشفى)
+        $hospitals = DB::table('hospitals')
+            ->where('personnel_id', $personnelId)
+            ->get();
+
+        foreach ($hospitals as $hosp) {
+            $hStart = Carbon::parse($hosp->start_date)->format('Y-m-d');
+            $hEnd = $hosp->end_date ? Carbon::parse($hosp->end_date)->format('Y-m-d') : '9999-12-31';
+
+            if (self::checkOverlap($newStart, $newEnd, $hStart, $hEnd)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "عفواً، لا يمكن تسجيل الأجازة لتواجد الفرد في (مستشفى) خلال هذه الفترة !"
+                ], 422);
+            }
+        }
+
+        // 5. Check against active Teams (فرقة)
+        $teams = DB::table('team_personnel as tp')
+            ->join('teams as t', 'tp.team_id', '=', 't.id')
+            ->where('tp.personnel_id', $personnelId)
+            ->where('t.status', 'active')
+            ->select('tp.start_date as tp_start', 'tp.end_date as tp_end', 't.start_date as t_start', 't.end_date as t_end')
+            ->get();
+
+        foreach ($teams as $team) {
+            $tStart = $team->tp_start ?: $team->t_start;
+            $tEnd = $team->tp_end ?: $team->t_end;
+
+            if ($tStart) {
+                $tStartStr = Carbon::parse($tStart)->format('Y-m-d');
+                $tEndStr = $tEnd ? Carbon::parse($tEnd)->format('Y-m-d') : '9999-12-31';
+
+                if (self::checkOverlap($newStart, $newEnd, $tStartStr, $tEndStr)) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => "عفواً، لا يمكن تسجيل الأجازة لالتحاق الفرد بـ (فرقة نشطة) خلال هذه الفترة !"
+                    ], 422);
+                }
+            }
+        }
+
+        return null;
     }
 }
 

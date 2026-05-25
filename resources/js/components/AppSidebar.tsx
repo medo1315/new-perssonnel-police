@@ -55,7 +55,18 @@ export function AppSidebar() {
     const { auth } = page.props;
     const user = auth.user;
     const { canAny } = usePermissions();
-    const [openGroups, setOpenGroups] = useState(defaultOpenGroups);
+    const [openGroups, setOpenGroups] = useState(() => {
+        const initial: Record<DashboardNavigationGroupKey, boolean> = { ...defaultOpenGroups };
+        if (typeof window !== 'undefined') {
+            (Object.keys(defaultOpenGroups) as DashboardNavigationGroupKey[]).forEach((key) => {
+                const stored = localStorage.getItem(`sidebar-group-${key}`);
+                if (stored !== null) {
+                    initial[key] = stored === 'true';
+                }
+            });
+        }
+        return initial;
+    });
 
     const currentPage = page.url.split('?')[0];
     const logout = () => {
@@ -96,10 +107,16 @@ export function AppSidebar() {
     }, [currentPage]);
 
     const setGroupOpen = (groupKey: DashboardNavigationGroupKey, isOpen: boolean) => {
-        setOpenGroups((current) => ({
-            ...current,
-            [groupKey]: isOpen,
-        }));
+        setOpenGroups((current) => {
+            const next = {
+                ...current,
+                [groupKey]: isOpen,
+            };
+            if (typeof window !== 'undefined') {
+                localStorage.setItem(`sidebar-group-${groupKey}`, String(isOpen));
+            }
+            return next;
+        });
     };
 
     const renderMenuItem = (item: DashboardNavigationItem) => {

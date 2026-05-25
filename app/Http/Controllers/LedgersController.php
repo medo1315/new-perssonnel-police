@@ -2485,12 +2485,54 @@ class LedgersController extends Controller
                     }
                 }
 
-                // Validate personnel work status before creating entry
-                if (!empty($pId) && !$this->skipsWorkStatusValidationForLedger($id)) {
+                // Validate personnel work status or vacation conflicts before creating entry
+                $isVacationLedger = \App\Helpers\PersonnelHelper::isVacationLedger($id);
+                if ($isVacationLedger && !empty($pId)) {
+                    // Check if person is currently on vacation (block new vacation while on leave)
                     $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($pId, $targetDate, $id);
                     if ($statusError) {
                         DB::rollBack();
                         return $statusError;
+                    }
+
+                    $fromDate = null;
+                    $toDate = null;
+                    switch ($id) {
+                        case 'annual-leave-ledger':
+                        case 'sick-leave-ledger':
+                        case 'emergency-leave-ledger':
+                            $fromDate = $individualData['fromDate'] ?? null;
+                            $toDate = $individualData['toDate'] ?? null;
+                            break;
+                        case 'special-leave-ledger':
+                            $fromDate = $individualData['durationFrom'] ?? null;
+                            $toDate = $individualData['durationTo'] ?? null;
+                            break;
+                        case 'hajj-umrah-ledger':
+                            $fromDate = $individualData['departureDate'] ?? null;
+                            $toDate = $individualData['returnDate'] ?? null;
+                            break;
+                    }
+
+                    $statusError = \App\Helpers\PersonnelHelper::validateVacationConflict($pId, $fromDate, $toDate);
+                    if ($statusError) {
+                        DB::rollBack();
+                        return $statusError;
+                    }
+                } else if (!empty($pId) && !$this->skipsWorkStatusValidationForLedger($id)) {
+                    $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($pId, $targetDate, $id);
+                    if ($statusError) {
+                        DB::rollBack();
+                        return $statusError;
+                    }
+                }
+
+                // Validate no existing active record covers the target date
+                if (!empty($pId) && !empty($targetDate)) {
+                    $dateConflictError = \App\Helpers\PersonnelHelper::validateDateConflict($pId, $targetDate, $id);
+                    if ($dateConflictError) {
+                        DB::rollBack();
+                        return $dateConflictError;
                     }
                 }
 
@@ -2714,6 +2756,8 @@ class LedgersController extends Controller
                 $personId = $data['personId'] ?? $entry->person_id;
             }
 
+            $isPersonChanging = array_key_exists('personId', $data) && (string) ($data['personId'] ?? '') !== (string) ($entry->person_id ?? '');
+
             // Guess the target date from common "from" fields in data
             $targetDate = null;
             $possibleDateKeys = [
@@ -2750,15 +2794,56 @@ class LedgersController extends Controller
                 }
             }
 
-            // Validate personnel work status before updating entry
-            // Only validate if we are CHANGING the person linked to this entry.
-            // If the same person is kept, their status may be "on mission" due to this very entry,
-            // so we must skip the validation to allow editing other fields freely.
-            $isPersonChanging = array_key_exists('personId', $data) && (string) $data['personId'] !== (string) $entry->person_id;
-            if (!empty($personId) && $isPersonChanging && !$this->skipsWorkStatusValidationForLedger($id)) {
+            // Validate personnel work status or vacation conflicts before updating entry
+            $isVacationLedger = \App\Helpers\PersonnelHelper::isVacationLedger($id);
+            if ($isVacationLedger && !empty($personId)) {
+                // Check if person is currently on vacation (block new vacation while on leave)
+                $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId, $targetDate, $id);
+                if ($statusError) {
+                    return $statusError;
+                }
+
+                $fromDate = null;
+                $toDate = null;
+
+                $getExistingValue = function ($key) use ($entry) {
+                    $valObj = $entry->values->first(fn($v) => $v->field && $v->field->key === $key);
+                    return $valObj ? ($valObj->value_date ? $valObj->value_date->format('Y-m-d') : $valObj->value_string) : null;
+                };
+
+                switch ($id) {
+                    case 'annual-leave-ledger':
+                    case 'sick-leave-ledger':
+                    case 'emergency-leave-ledger':
+                        $fromDate = array_key_exists('fromDate', $data) ? $data['fromDate'] : $getExistingValue('fromDate');
+                        $toDate = array_key_exists('toDate', $data) ? $data['toDate'] : $getExistingValue('toDate');
+                        break;
+                    case 'special-leave-ledger':
+                        $fromDate = array_key_exists('durationFrom', $data) ? $data['durationFrom'] : $getExistingValue('durationFrom');
+                        $toDate = array_key_exists('durationTo', $data) ? $data['durationTo'] : $getExistingValue('durationTo');
+                        break;
+                    case 'hajj-umrah-ledger':
+                        $fromDate = array_key_exists('departureDate', $data) ? $data['departureDate'] : $getExistingValue('departureDate');
+                        $toDate = array_key_exists('returnDate', $data) ? $data['returnDate'] : $getExistingValue('returnDate');
+                        break;
+                }
+
+                $statusError = \App\Helpers\PersonnelHelper::validateVacationConflict($personId, $fromDate, $toDate, $entry->id);
+                if ($statusError) {
+                    return $statusError;
+                }
+            } else if (!empty($personId) && $isPersonChanging && !$this->skipsWorkStatusValidationForLedger($id)) {
                 $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($personId, $targetDate, $id);
                 if ($statusError)
                     return $statusError;
+            }
+
+            // Validate no existing active record covers the target date
+            if (!empty($personId) && !empty($targetDate)) {
+                $dateConflictError = \App\Helpers\PersonnelHelper::validateDateConflict($personId, $targetDate, $id, $entry->id);
+                if ($dateConflictError) {
+                    return $dateConflictError;
+                }
             }
 
             if ($id === 'secret-reports-ledger' && !empty($personId)) {
@@ -4260,6 +4345,11 @@ class LedgersController extends Controller
                 return response()->json(['personnel' => [], 'days_in_month' => 30]);
             }
 
+            $startDate = \Carbon\Carbon::parse($month . '-01');
+            $daysInMonth = $startDate->daysInMonth;
+            $monthStart = $startDate->format('Y-m-d');
+            $monthEnd = $startDate->copy()->endOfMonth()->format('Y-m-d');
+
             // --- Pre-fetch all relevant ledger field IDs once for performance ---
             $f = function ($l, $k) {
                 return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
@@ -4296,11 +4386,13 @@ class LedgersController extends Controller
                 'extTrF' => $f('external-departments-transfers-ledger', 'transferDate'),
             ];
 
-            $monthStart = $month . '-01';
-
             // Get personnel
             $query = Personnel::with(['rank', 'subDepartment'])
                 ->where('department_id', $defaultDept->id)
+                ->where(function ($q) use ($monthEnd) {
+                    $q->whereNull('hire_date')
+                      ->orWhere('hire_date', '<=', $monthEnd);
+                })
                 ->whereNotExists(function ($q) use ($fieldIds, $monthStart) {
                     $q->select(DB::raw(1))
                         ->from('ledger_entries as le_tr')
@@ -4321,14 +4413,8 @@ class LedgersController extends Controller
                 ->select('personnel.*')
                 ->get();
 
-            // Calculate days in the month
-            $startDate = \Carbon\Carbon::parse($month . '-01');
-            $daysInMonth = $startDate->daysInMonth;
-
             // Pre-fetch all relevant ledger entries for these personnel for the month
             $personnelIds = $personnel->pluck('id')->toArray();
-            $monthStart = $startDate->format('Y-m-d');
-            $monthEnd = $startDate->copy()->endOfMonth()->format('Y-m-d');
 
             // We need to check ALL entries that could overlap with this month
             // i.e. entries where: from_date <= monthEnd AND (to_date >= monthStart OR to_date IS NULL)
@@ -4447,6 +4533,14 @@ class LedgersController extends Controller
                 $days = [];
                 for ($d = 1; $d <= $daysInMonth; $d++) {
                     $date = $startDate->copy()->day($d)->format('Y-m-d');
+                    
+                    // Check if person was hired yet on this date
+                    $pHire = $person->hire_date ? (is_string($person->hire_date) ? substr($person->hire_date, 0, 10) : $person->hire_date->format('Y-m-d')) : null;
+                    if ($pHire && $date < $pHire) {
+                        $days[(string) $d] = '';
+                        continue;
+                    }
+
                     $status = ($date <= $today) ? 'حاضر' : ''; // Default to present for today and past days
 
                     // Check if person is in an active team on this specific date
@@ -4472,7 +4566,7 @@ class LedgersController extends Controller
                         || $checkDateRange($personEntries, 'special-leave-ledger', $fieldIds['spcF'], $fieldIds['spcT'], $date)
                         || $checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date)
                     ) {
-                        $status = ($checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date)) ? 'اجازه مرضي' : 'ج';
+                        $status = ($checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date) || $checkDateRange($personEntries, 'sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], $date)) ? 'اجازه مرضي' : 'ج';
                     } elseif (
                         $checkDateRange($personEntries, 'internal-mission-ledger', $fieldIds['intMisF'], $fieldIds['intMisT'], $date)
                         || $checkDateRange($personEntries, 'external-mission-ledger', $fieldIds['extMisF'], $fieldIds['extMisT'], $date)
@@ -4653,6 +4747,10 @@ class LedgersController extends Controller
 
             // 2. Fetch all personnel with basic data
             $personnel = Personnel::where('department_id', $defaultDept->id)
+                ->where(function ($q) use ($date) {
+                    $q->whereNull('hire_date')
+                      ->orWhere('hire_date', '<=', $date);
+                })
                 ->whereNotExists(function ($q) use ($fieldIds, $date) {
                     $q->select(DB::raw(1))
                         ->from('ledger_entries as le_tr')
@@ -4662,7 +4760,7 @@ class LedgersController extends Controller
                         ->where('lev_tr.field_id', $fieldIds['extTrF'])
                         ->where('lev_tr.value_date', '<', $date);
                 })
-                ->get(['id', 'name', 'sub_department_id']);
+                ->get(['id', 'name', 'sub_department_id', 'hire_date']);
             $personnelIds = $personnel->pluck('id')->toArray();
 
             // 3. Pre-fetch all necessary data for the date (Ledgers, Rests, Absences, Teams)
