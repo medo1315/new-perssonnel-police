@@ -71,9 +71,9 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
             if (e.key === 'Backspace') {
                 // Don't go back if user is typing in an input or textarea
                 const activeElement = document.activeElement;
-                const isInput = activeElement instanceof HTMLInputElement || 
-                               activeElement instanceof HTMLTextAreaElement ||
-                               (activeElement as HTMLElement)?.isContentEditable;
+                const isInput = activeElement instanceof HTMLInputElement ||
+                    activeElement instanceof HTMLTextAreaElement ||
+                    (activeElement as HTMLElement)?.isContentEditable;
 
                 if (!isInput) {
                     e.preventDefault();
@@ -264,24 +264,24 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
                 <style>
                     @page { 
-                        size: A4 portrait; 
-                        margin-top: 12mm; 
-                        margin-bottom: 15mm; 
+                        size: A4 landscape; 
+                        margin-top: 10mm; 
+                        margin-bottom: 10mm; 
                         margin-left: 0; 
                         margin-right: 0; 
                     }
                     @page:first { 
                         margin-top: 0; 
                     }
-                    body { font-family: 'Cairo', 'Arial', sans-serif; margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; width: 210mm; }
-                    .report-content { width: 210mm; min-height: 297mm; position: relative; padding: 40mm 15mm 15mm; box-sizing: border-box; }
-                    table { width: 100%; border-collapse: collapse; border: 2.5px solid #000; table-layout: fixed; }
-                    th { border: 1.2px solid #000; background: #edf2f7 !important; padding: 14px 8px; font-weight: bold; font-size: 16px; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                    td { border: 1.2px solid #000; padding: 12px 8px; text-align: center; font-weight: bold; font-size: 14px; word-wrap: break-word; color: #000; }
+                    body { font-family: 'Cairo', 'Arial', sans-serif; margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; width: 297mm; }
+                    .report-content { width: 297mm; min-height: 210mm; position: relative; padding: 35mm 15mm 15mm; box-sizing: border-box; }
+                    table { width: 100%; border-collapse: collapse; border: 2.5px solid #000; table-layout: fixed; word-wrap: break-word; }
+                    th { border: 1.2px solid #000; background: #edf2f7 !important; padding: 10px 4px; font-weight: bold; font-size: 14px; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                    td { border: 1.2px solid #000; padding: 10px 4px; text-align: center; font-weight: bold; font-size: 13px; color: #000; word-wrap: break-word; }
                     img { max-width: none !important; }
                     .header-box { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 15px; }
                     .info-box { border: 2px solid #000; padding: 15px; margin-bottom: 30px; background: #f8fafc; border-radius: 8px; }
-                    .info-grid { display: grid; grid-template-cols: 1fr 1fr; gap: 15px; }
+                    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
                     .info-item { display: flex; gap: 10px; font-size: 18px; font-weight: bold; }
                     .ledger-section { margin-bottom: 20px; }
                     .ledger-title { background: #f1f5f9; border-bottom: 2px solid #000; padding: 6px; text-align: center; font-size: 18px; font-weight: 900; margin-bottom: 10px; }
@@ -297,8 +297,8 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                     <div class="info-box">
                         <div class="info-grid">
                             <div class="info-item"><span>الاســــــم:</span> <span>${person.name}</span></div>
-                            <div class="info-item"><span>رقم الشرطة:</span> <span>${toArabicNumerals(person.police_number)}</span></div>
                             <div class="info-item"><span>الدرجـــــة:</span> <span>${person.rank || '-'}</span></div>
+                            <div class="info-item"><span>رقم الشرطة:</span> <span>${toArabicNumerals(person.police_number)}</span></div>
                             <div class="info-item"><span>جهة العمل:</span> <span>${person.sub_department || '-'}</span></div>
                         </div>
                     </div>
@@ -309,8 +309,14 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                 const label = field.label.trim();
                 const normalizedLabel = normalizeArabic(label);
                 if (normalizedLabel === 'م' || label === 'م' || label === 'م.') return false;
-                const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات"];
-                return !forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)));
+                const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات", "تاريخ التعيين"];
+                if (forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)))) return false;
+                // Hide column if ALL entries have empty value
+                const hasAnyValue = ledger.entries.some(entry => {
+                    const v = entry.values[field.key];
+                    return v !== null && v !== undefined && v !== '' && v !== '-';
+                });
+                return hasAnyValue;
             });
 
             return `
@@ -328,8 +334,14 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                                                     ${filteredFields.map(field => {
                 let val = entry.values[field.key];
                 const isDateString = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(val);
-                if ((field.type === 'date' || isDateString) && val) val = formatDateArabic(val);
-                return `<td>${toArabicNumerals(val) || '-'}</td>`;
+                const isDate = field.type === 'date' || isDateString;
+                if (isDate && val) val = formatDateArabic(val);
+                const isDuration = field.key === 'duration' || (typeof field.label === 'string' && (field.label.includes('المدة') || field.label.includes('مدة') || field.label.includes('مده')));
+                if (isDuration && val !== null && val !== undefined && val !== '-' && val !== '') {
+                    const parsed = parseInt(String(val), 10);
+                    if (!isNaN(parsed)) val = parsed;
+                }
+                return `<td style="${isDate ? 'white-space: nowrap;' : ''}">${toArabicNumerals(val) || '-'}</td>`;
             }).join('')}
                                                 </tr>
                                             `).join('')}
@@ -425,7 +437,7 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                 <div className="flex-1 overflow-visible flex flex-col items-center" onClick={() => setSelectedId(null)}>
                     <div style={{ position: 'relative' }}>
                         <div ref={previewRef} className="printable-wrapper active-report shadow-2xl bg-white"
-                            style={{ width: '210mm', minHeight: '297mm', position: 'relative', padding: '40mm 15mm 15mm', boxSizing: 'border-box' }}>
+                            style={{ width: '297mm', minHeight: '210mm', position: 'relative', padding: '35mm 15mm 15mm', boxSizing: 'border-box' }}>
 
                             {/* Header */}
                             <div className="report-header text-center-im mb-10 pb-4">
@@ -437,10 +449,10 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                                 <div className="flex justify-between">
                                     <div className="flex flex-col gap-3">
                                         <div className="flex gap-2"><span className="font-black text-lg">الاســــــــم:</span><Link href={route('personnel.view', person.id)} className="text-lg font-bold hover:text-blue-600 hover:underline print:text-black print:no-underline">{person.name}</Link></div>
-                                        <div className="flex gap-2"><span className="font-black text-lg">الدرجــــــة :</span><span className="text-lg font-bold">{person.rank || '-'}</span></div>
+                                        <div className="flex gap-2"><span className="font-black text-lg">رقم الشرطة :</span><span className="text-lg font-bold">{toArabicNumerals(person.police_number)}</span></div>
                                     </div>
                                     <div className="flex flex-col gap-3">
-                                        <div className="flex gap-2"><span className="font-black text-lg">رقم الشرطة :</span><span className="text-lg font-bold">{toArabicNumerals(person.police_number)}</span></div>
+                                        <div className="flex gap-2"><span className="font-black text-lg">الدرجــــــة :</span><span className="text-lg font-bold">{person.rank || '-'}</span></div>
                                         <div className="flex gap-2"><span className="font-black text-lg">جهة العمل :</span><span className="text-lg font-bold">{person.sub_department || '-'}</span></div>
                                     </div>
                                 </div>
@@ -454,8 +466,14 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                                             const label = field.label.trim();
                                             const normalizedLabel = normalizeArabic(label);
                                             if (normalizedLabel === 'م' || label === 'م' || label === 'م.') return false;
-                                            const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات"];
-                                            return !forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)));
+                                            const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات", "تاريخ التعيين"];
+                                            if (forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)))) return false;
+                                            // Hide column if ALL entries have empty value
+                                            const hasAnyValue = ledger.entries.some(entry => {
+                                                const v = entry.values[field.key];
+                                                return v !== null && v !== undefined && v !== '' && v !== '-';
+                                            });
+                                            return hasAnyValue;
                                         });
 
                                         return (
@@ -477,8 +495,14 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                                                                 {filteredFields.map((field) => {
                                                                     let val = entry.values[field.key];
                                                                     const isDateString = typeof val === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(val);
-                                                                    if ((field.type === 'date' || isDateString) && val) val = formatDateArabic(val);
-                                                                    return <td key={field.key}>{toArabicNumerals(val) || '-'}</td>;
+                                                                    const isDate = field.type === 'date' || isDateString;
+                                                                    if (isDate && val) val = formatDateArabic(val);
+                                                                    const isDuration = field.key === 'duration' || (typeof field.label === 'string' && (field.label.includes('المدة') || field.label.includes('مدة') || field.label.includes('مده')));
+                                                                    if (isDuration && val !== null && val !== undefined && val !== '-' && val !== '') {
+                                                                        const parsed = parseInt(String(val), 10);
+                                                                        if (!isNaN(parsed)) val = parsed;
+                                                                    }
+                                                                    return <td key={field.key} style={{ whiteSpace: isDate ? 'nowrap' : 'normal' }}>{toArabicNumerals(val) || '-'}</td>;
                                                                 })}
                                                             </tr>
                                                         ))}
@@ -535,9 +559,9 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                 /* Global CSS Variables Fix for Print */
                 @media print {
                     @page {
-                        size: A4 portrait;
-                        margin-top: 12mm;
-                        margin-bottom: 15mm;
+                        size: A4 landscape;
+                        margin-top: 10mm;
+                        margin-bottom: 10mm;
                         margin-left: 0;
                         margin-right: 0;
                     }
@@ -560,9 +584,9 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                         margin: 0 !important;
                         padding: 0 !important;
                         box-shadow: none !important;
-                        width: 210mm !important;
+                        width: 297mm !important;
                         height: auto !important;
-                        min-height: 297mm !important;
+                        min-height: 210mm !important;
                         overflow: visible !important;
                     }
                     .no-print {
@@ -603,19 +627,20 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                     border-collapse: collapse;
                     border: 2px solid #000;
                     background-color: #fff;
-                    table-layout: auto;
+                    table-layout: fixed;
+                    word-wrap: break-word;
                 }
 
                 .master-print-table th, .master-print-table td {
                     border: 1.2px solid #000;
-                    padding: 12px 8px;
-                    font-size: 14px;
+                    padding: 10px 4px;
+                    font-size: 13px;
                     text-align: center !important;
                     vertical-align: middle;
-                    word-break: break-word;
                     line-height: 1.4;
                     color: #000 !important;
                     font-weight: bold;
+                    word-wrap: break-word;
                 }
 
                 .master-print-table th {
