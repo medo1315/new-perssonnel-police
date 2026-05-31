@@ -304,7 +304,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         type: 'GET',
         data: (d: any) => {
             const currentRanks = filtersRef.current.rank_ids;
-            d.rank_ids = Array.isArray(currentRanks) ? currentRanks.map((o: any) => o.value).join(',') : (currentRanks as any)?.value || '';
+            d.rank_ids = Array.isArray(currentRanks) ? currentRanks.map((o: any) => typeof o === 'object' ? o.value : o).filter(Boolean).join(',') : (typeof currentRanks === 'object' && currentRanks !== null ? currentRanks.value : currentRanks) || '';
             d.rank_category_id = (filtersRef.current.rank_category_id as any)?.value || filtersRef.current.rank_category_id || '';
             d.age = filtersRef.current.age;
             d.target_date = filtersRef.current.target_date;
