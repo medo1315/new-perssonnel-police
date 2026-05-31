@@ -150,6 +150,8 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
     const tableElementRef = useReactRef<any>(null);
     const dataTableApiRef = useReactRef<Api | null>(null);
     const isInitialMount = useReactRef(true);
+    const searchRef = useReactRef(search);
+    searchRef.current = search;
 
     useImperativeHandle(ref, () => ({
       getApi: () => dataTableApiRef.current,
@@ -371,34 +373,34 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
           }
         });
 
-        // Arabic-aware search term highlighting
-        const searchTerm = search?.trim();
+        // Arabic-aware search term highlighting (deferred to next frame for performance)
+        const searchTerm = searchRef.current?.trim();
         if (searchTerm) {
-          const tbody = wrapper.querySelector('tbody');
-          if (tbody) {
+          requestAnimationFrame(() => {
+            const tbody = wrapper.querySelector('tbody');
+            if (!tbody) return;
             const pattern = getArabicHighlightPattern(searchTerm);
-            if (pattern) {
-              const regex = new RegExp(`(${pattern})`, 'gi');
-              tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
-                const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
-                const textNodes: Text[] = [];
-                while (walker.nextNode()) {
-                  textNodes.push(walker.currentNode as Text);
-                }
-                textNodes.forEach((node) => {
-                  const text = node.textContent || '';
-                  if (!regex.test(text)) return;
-                  regex.lastIndex = 0;
-                  const span = document.createElement('span');
-                  span.innerHTML = text.replace(
-                    regex,
-                    '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
-                  );
-                  node.parentNode?.replaceChild(span, node);
-                });
+            if (!pattern) return;
+            const regex = new RegExp(`(${pattern})`, 'gi');
+            tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
+              const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
+              const textNodes: Text[] = [];
+              while (walker.nextNode()) {
+                textNodes.push(walker.currentNode as Text);
+              }
+              textNodes.forEach((node) => {
+                const text = node.textContent || '';
+                if (!regex.test(text)) return;
+                regex.lastIndex = 0;
+                const span = document.createElement('span');
+                span.innerHTML = text.replace(
+                  regex,
+                  '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
+                );
+                node.parentNode?.replaceChild(span, node);
               });
-            }
-          }
+            });
+          });
         }
       }
       if (onDraw) onDraw(e);
