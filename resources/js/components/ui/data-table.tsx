@@ -12,7 +12,7 @@ import 'datatables.net-dt/css/dataTables.dataTables.css';
 import 'datatables.net-dt/css/dataTables.dataTables.min.css';
 import 'datatables.net-buttons-dt/css/buttons.dataTables.css';
 import './data-table.css';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, getArabicHighlightPattern } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 
 // تهيئة DataTables مع التصميم الافتراضي وامتداد الأزرار
@@ -361,7 +361,7 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
     // إضافة معالجات الأحداث بشكل مشروط إذا تم توفيرها
     const handleDraw = (e: any) => {
       // Convert pagination page numbers to Arabic
-      const wrapper = e?.target?.closest?.('.custom-datatable-wrapper') 
+      const wrapper = e?.target?.closest?.('.custom-datatable-wrapper')
         || (tableElementRef.current as any)?.closest?.('.custom-datatable-wrapper');
       if (wrapper) {
         // Pagination buttons
@@ -370,6 +370,36 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
             btn.textContent = (btn.textContent || '').replace(/[0-9]/g, (d: string) => '٠١٢٣٤٥٦٧٨٩'[parseInt(d)]);
           }
         });
+
+        // Arabic-aware search term highlighting
+        const searchTerm = search?.trim();
+        if (searchTerm) {
+          const tbody = wrapper.querySelector('tbody');
+          if (tbody) {
+            const pattern = getArabicHighlightPattern(searchTerm);
+            if (pattern) {
+              const regex = new RegExp(`(${pattern})`, 'gi');
+              tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
+                const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
+                const textNodes: Text[] = [];
+                while (walker.nextNode()) {
+                  textNodes.push(walker.currentNode as Text);
+                }
+                textNodes.forEach((node) => {
+                  const text = node.textContent || '';
+                  if (!regex.test(text)) return;
+                  regex.lastIndex = 0;
+                  const span = document.createElement('span');
+                  span.innerHTML = text.replace(
+                    regex,
+                    '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
+                  );
+                  node.parentNode?.replaceChild(span, node);
+                });
+              });
+            }
+          }
+        }
       }
       if (onDraw) onDraw(e);
     };

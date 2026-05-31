@@ -2,12 +2,9 @@
 
 namespace App\Listeners;
 
-use App\Events\LedgerEntryCreated;
-use App\Events\LedgerEntryUpdated;
 use App\Models\LedgerDefinition;
 use App\Models\LedgerEntry;
 use App\Models\LedgerEntryValue;
-use App\Models\LedgerField;
 use Illuminate\Support\Facades\Log;
 
 class SickLeaveSyncListener
@@ -95,6 +92,10 @@ class SickLeaveSyncListener
 
     private function getFieldValue(LedgerEntry $entry, LedgerDefinition $ledger, string $key)
     {
+        if (!$ledger->relationLoaded('fields')) {
+            $ledger->load('fields');
+        }
+
         $field = $ledger->fields->where('key', $key)->first();
         if (!$field) {
             return null;

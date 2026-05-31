@@ -141,7 +141,7 @@ class HomeController extends Controller
         }
 
         // Match only personnel with 20+ years of service by 30-6
-        $targetDate = \Illuminate\Support\Carbon::now()->setMonth(6)->setDay(30)->startOfDay();
+        $targetDate = \Illuminate\Support\Carbon::createFromDate(now()->year, 6, 30)->startOfDay();
         $twentyYearsAgo = $targetDate->copy()->subYears(20);
         $evaluationLedgerId = 'secret-reports-ledger';
 
@@ -454,7 +454,7 @@ class HomeController extends Controller
     public function evaluation(Request $request)
     {
         // Get evaluation due personnel (same logic as home method)
-        $targetDate = \Illuminate\Support\Carbon::now()->setMonth(6)->setDay(30)->startOfDay();
+        $targetDate = \Illuminate\Support\Carbon::createFromDate(now()->year, 6, 30)->startOfDay();
         $twentyYearsAgo = $targetDate->copy()->subYears(20);
         $evaluationLedgerId = 'secret-reports-ledger';
 
@@ -1103,7 +1103,7 @@ class HomeController extends Controller
     public function evaluationData(Request $request)
     {
         // Get evaluation due personnel IDs
-        $targetDate = \Illuminate\Support\Carbon::now()->setMonth(6)->setDay(30)->startOfDay();
+        $targetDate = \Illuminate\Support\Carbon::createFromDate(now()->year, 6, 30)->startOfDay();
         $twentyYearsAgo = $targetDate->copy()->subYears(20);
         $evaluationLedgerId = 'secret-reports-ledger';
 
@@ -1292,7 +1292,7 @@ class HomeController extends Controller
     public function evaluationReport(Request $request)
     {
         // Get evaluation due personnel (same logic as evaluationData)
-        $targetDate = \Illuminate\Support\Carbon::now()->setMonth(6)->setDay(30)->startOfDay();
+        $targetDate = \Illuminate\Support\Carbon::createFromDate(now()->year, 6, 30)->startOfDay();
         $twentyYearsAgo = $targetDate->copy()->subYears(20);
         $evaluationLedgerId = 'secret-reports-ledger';
 

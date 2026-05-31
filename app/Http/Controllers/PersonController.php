@@ -882,15 +882,15 @@ class PersonController extends Controller
         // Basic Search
         if ($request->filled('search.value')) {
             $searchTerm = $request->input('search.value');
-            $pattern = \App\Helpers\ArabicHelper::getRegexPattern($searchTerm);
 
-            $query->where(function ($q) use ($searchTerm, $pattern) {
-                $q->whereRaw("personnel.name REGEXP ?", [$pattern])
-                    ->orWhere('personnel.police_number', 'like', '%' . $searchTerm . '%')
-                    ->orWhere('personnel.excel_m', 'like', '%' . $searchTerm . '%')
-                    ->orWhereRaw("ranks.title REGEXP ?", [$pattern])
-                    ->orWhereRaw("departments.name REGEXP ?", [$pattern])
-                    ->orWhereRaw("governates.governate_name REGEXP ?", [$pattern]);
+            $query->where(function ($q) use ($searchTerm) {
+                \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'personnel.name', $searchTerm);
+                $q->orWhere('personnel.police_number', 'like', '%' . $searchTerm . '%')
+                    ->orWhere('personnel.excel_m', 'like', '%' . $searchTerm . '%');
+                \App\Helpers\ArabicHelper::orWrapSearchQuery($q, 'ranks.title', $searchTerm);
+                \App\Helpers\ArabicHelper::orWrapSearchQuery($q, 'sub_departments.name', $searchTerm);
+                \App\Helpers\ArabicHelper::orWrapSearchQuery($q, 'departments.name', $searchTerm);
+                \App\Helpers\ArabicHelper::orWrapSearchQuery($q, 'governates.governate_name', $searchTerm);
             });
         }
 

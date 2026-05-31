@@ -411,7 +411,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                     searchable: false,
                     render: (data: any) => {
                       if (!data) return '<span class="text-slate-700 dark:text-white">-</span>';
-                      return `<span class="text-slate-700 dark:text-white font-mono font-bold">${formatDateArabic(data)}</span>`;
+                      return `<span class="text-slate-700 dark:text-white font-bold text-[15px]">${formatDateArabic(data)}</span>`;
                     },
                     orderable: true,
                   },
@@ -440,7 +440,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                     searchable: false,
                     render: (data: any) => {
                       if (!data) return '<span class="text-slate-700 dark:text-white">-</span>';
-                      return `<span class="text-slate-700 dark:text-white font-mono font-bold">${formatDateArabic(data)}</span>`;
+                      return `<span class="text-slate-700 dark:text-white font-bold text-[15px]">${formatDateArabic(data)}</span>`;
                     },
                     orderable: true,
                   },

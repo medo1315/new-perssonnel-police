@@ -363,13 +363,14 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                     ${row.is_transferred ? `<span class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-100 rounded-sm px-1 mt-0.5 w-fit">منقول خارجياً</span>` : ''}
                 </div>
             `,
-            searchable: true,
+            searchable: false,
         },
         {
             title: 'رقم الشرطة',
             data: 'police_number',
             render: (d: any) => toArabicNumerals(d),
-            className: 'text-center'
+            className: 'text-center',
+            searchable: false,
         },
         {
             title: 'الجهة',
@@ -989,6 +990,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                                 ref={tableRef}
                                 columns={columns}
                                 ajax={ajaxConfig}
+                                search={search}
                                 options={{
                                     processing: true,
                                     serverSide: true,
@@ -1015,52 +1017,6 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                                                 if (id) cb.checked = selectedRowsRef.current.has(id);
                                             });
                                         }, 0);
-
-                                        // --- Highlight search terms ---
-                                        const termsToHighlight = [
-                                            filtersRef.current.search,
-                                        ].filter(t => t && t.trim().length > 0) as string[];
-
-                                        const wrapper = (this as any).api?.().table?.().container?.();
-                                        const tbody = wrapper
-                                            ? (wrapper as HTMLElement).querySelector('tbody')
-                                            : document.querySelector('.dataTables_wrapper tbody');
-
-                                        if (!tbody || termsToHighlight.length === 0) return;
-
-                                        const expandedTerms = new Set<string>();
-                                        termsToHighlight.forEach(term => {
-                                            const t = term.trim();
-                                            expandedTerms.add(t);
-                                            const arabicTerm = toArabicNumerals(t);
-                                            if (arabicTerm !== t) {
-                                                expandedTerms.add(arabicTerm);
-                                            }
-                                        });
-
-                                        const escapedTerms = Array.from(expandedTerms).map(term => term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-                                        const regex = new RegExp(`(${escapedTerms.join('|')})`, 'gi');
-
-                                        tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
-                                            const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
-                                            const textNodes: Text[] = [];
-                                            while (walker.nextNode()) {
-                                                textNodes.push(walker.currentNode as Text);
-                                            }
-
-                                            textNodes.forEach((node) => {
-                                                const text = node.textContent || '';
-                                                if (!regex.test(text)) return;
-                                                regex.lastIndex = 0;
-
-                                                const span = document.createElement('span');
-                                                span.innerHTML = text.replace(
-                                                    regex,
-                                                    '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
-                                                );
-                                                node.parentNode?.replaceChild(span, node);
-                                            });
-                                        });
                                     },
                                 }}
                             />

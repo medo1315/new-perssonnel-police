@@ -351,7 +351,7 @@ class VacationController extends Controller
             // Create reminder if requested
             $this->createReminderFromRequest($request, $entry, $person->id, "عرض عودة من أجازة: {$person->name}", "تذكير بخصوص العودة من أجازة {$typeLabels[$type]} للفرد {$person->name}");
 
-            $ledger = LedgerDefinition::find($ledgerId);
+            $ledger = LedgerDefinition::with('fields')->find($ledgerId);
             event(new LedgerEntryCreated($entry, $ledger, auth()->user()));
 
             return response()->json(['success' => true, 'message' => 'تم إضافة الأجازة بنجاح']);
@@ -459,7 +459,7 @@ class VacationController extends Controller
             ];
             $this->createReminderFromRequest($request, $entry, $person->id, "عرض عودة من أجازة: {$person->name}", "تذكير بخصوص العودة من أجازة {$typeLabels[$type]} للفرد {$person->name}");
 
-            $ledger = LedgerDefinition::find($targetLedgerId);
+            $ledger = LedgerDefinition::with('fields')->find($targetLedgerId);
             event(new LedgerEntryUpdated($entry, $ledger, auth()->user()));
 
             return response()->json(['success' => true, 'message' => 'تم تعديل الأجازة بنجاح']);

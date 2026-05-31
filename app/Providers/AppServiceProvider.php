@@ -16,6 +16,7 @@ use App\Listeners\UpdateRankListener;
 use App\Listeners\WeaponsBanSyncListener;
 use App\Listeners\MedicalDecisionWeaponsBanSyncListener;
 use App\Listeners\SickLeaveSyncListener;
+use App\Listeners\DiseaseReportingSyncListener;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -88,6 +89,14 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(
             LedgerEntryUpdated::class,
             [SickLeaveSyncListener::class, 'handle']
+        );
+        Event::listen(
+            LedgerEntryCreated::class,
+            [DiseaseReportingSyncListener::class, 'handle']
+        );
+        Event::listen(
+            LedgerEntryUpdated::class,
+            [DiseaseReportingSyncListener::class, 'handle']
         );
         Event::listen(
             LedgerEntryDeleted::class,

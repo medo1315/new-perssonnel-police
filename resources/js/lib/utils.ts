@@ -26,6 +26,44 @@ export function normalizeArabic(text: string | undefined | null): string {
         .replace(/[\u064B-\u065F]/g, ''); // Remove Harakat/Diacritics
 }
 
+/**
+ * Build a regex pattern that matches Arabic character variants.
+ * Mirrors the backend ArabicHelper::getRegexPattern logic.
+ * Searching "احمد" will match "أحمد", "إحمد", "أَحْمَد", etc.
+ */
+export function getArabicHighlightPattern(text: string | undefined | null): string {
+    if (!text || !text.trim()) return '';
+
+    // Remove diacritics (U+064B-U+065F) and kashida (U+0640) from the search term
+    const cleaned = text.replace(/[ـً-ٟ]/g, '');
+
+    const chars = Array.from(cleaned);
+    let pattern = '';
+
+    for (const char of chars) {
+        let charChunk: string;
+
+        if (/[اأإآٱ]/.test(char)) {
+            // Alif variants
+            charChunk = '[اأإآٱ]';
+        } else if (/[ىي]/.test(char)) {
+            // Alef Maksura / Yeh
+            charChunk = '[ىي]';
+        } else if (/[ةه]/.test(char)) {
+            // Teh Marbuta / Heh
+            charChunk = '[ةه]';
+        } else {
+            // Escape special regex characters
+            charChunk = char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        // Append the char (or its variant group) + optional diacritics/kashida
+        pattern += charChunk + '[ـً-ٟ]*';
+    }
+
+    return pattern;
+}
+
 export function toArabicNumerals(num: string | number | undefined | null): string {
     if (num === null || num === undefined) return '';
     const arabicNumerals = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -91,8 +129,8 @@ export function formatDateArabic(dateStr: string | Date | undefined | null): str
         }
     }
 
-    // Let the RTL direction handle the display (Day-Month-Year)
-    return toArabicNumerals(`${day}-${month}-${year}`);
+    // In RTL context, output year/month/day so it visually displays as day/month/year
+    return toArabicNumerals(`${year}/${month}/${day}`);
 }
 
 export function formatDateTimeArabic(dateTimeStr: string | undefined | null): string {
@@ -112,7 +150,7 @@ export function formatDateTimeArabic(dateTimeStr: string | undefined | null): st
         const period = hour24 >= 12 ? 'م' : 'ص';
         const hour12 = hour24 === 0 ? 12 : hour24 > 12 ? hour24 - 12 : hour24;
         const hourStr = String(hour12).padStart(2, '0');
-        const datePart = toArabicNumerals(`${day}-${month}-${year}`);
+        const datePart = toArabicNumerals(`${year}/${month}/${day}`);
         const timePart = toArabicNumerals(`${hourStr}:${minute}`) + ' ' + period;
         return `${datePart}<br><span class="text-xs text-slate-500">${timePart}</span>`;
     }
