@@ -351,10 +351,10 @@ export default function DepartmentOverview() {
   const handleSetDefault = (departmentId: number) => {
     router.post(route('departments.set-default', { id: departmentId }), {}, {
       onSuccess: () => {
-        toast.success('تم تعيين الجهة الافتراضية بنجاح');
+        toast.success('تم تعيين الجهة الأساسية بنجاح');
       },
       onError: () => {
-        toast.error('حدث خطأ أثناء تعيين الجهة الافتراضية');
+        toast.error('حدث خطأ أثناء تعيين الجهة الأساسية');
       },
     });
   };
@@ -397,7 +397,7 @@ export default function DepartmentOverview() {
                           <DialogHeader className="text-right">
                             <DialogTitle className="mr-4 text-right text-xl">إضافة جهة رئيسية</DialogTitle>
                             <DialogDescription className="mr-4 text-right">
-                              قم بإدخال اسم الجهة وحدد إن كانت الجهة الافتراضية.
+                              قم بإدخال اسم الجهة وحدد إن كانت الجهة الأساسية.
                             </DialogDescription>
                           </DialogHeader>
 
@@ -428,12 +428,12 @@ export default function DepartmentOverview() {
                                 // disabled={departments.some(d => d.default)}
                                 />
                                 <Label htmlFor="default" className="text-right block">
-                                  تعيين كافتراضي
+                                  تعيين كأساسي
                                 </Label>
                               </div>
                               {departments.some(d => d.default) && (
                                 <p className="text-xs text-amber-600 text-right mt-1">
-                                  ملاحظة: يوجد بالفعل جهة افتراضية. لن يتم قبول تعيين جهة افتراضية أخرى هنا.
+                                  ملاحظة: يوجد بالفعل جهة أساسية. لن يتم قبول تعيين جهة أساسية أخرى هنا.
                                 </p>
                               )}
                               {errors.default && <p className="text-sm text-red-600 text-right">{errors.default}</p>}
@@ -612,7 +612,7 @@ export default function DepartmentOverview() {
                               {!!department.default && (
                                 <div className="flex items-center gap-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-2 py-1 rounded-full text-xs font-semibold">
                                   <CheckCircle2 className="w-3 h-3" />
-                                  <span>افتراضي</span>
+                                  <span>أساسي</span>
                                 </div>
                               )}
                             </div>
@@ -632,7 +632,7 @@ export default function DepartmentOverview() {
                                 className="h-9 px-4 bg-gradient-to-l from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white shadow-md shadow-amber-500/20 hover:shadow-lg hover:shadow-amber-500/30 rounded-lg gap-2 transition-all duration-200 hover:scale-[1.02]"
                               >
                                 <Star className="w-4 h-4" />
-                                <span className="text-sm font-semibold">تعيين كافتراضي</span>
+                                <span className="text-sm font-semibold">تعيين كأساسي</span>
                               </Button>
                             )}
                             <Button
@@ -993,12 +993,12 @@ export default function DepartmentOverview() {
                       onCheckedChange={(checked: boolean) => setEditData('default', !!checked)}
                     />
                     <Label htmlFor="edit-default" className="text-right block">
-                      تعيين كافتراضي
+                      تعيين كأساسي
                     </Label>
                   </div>
                   {departments.some(d => d.default && d.id !== selectedDepartment?.id) && (
                     <p className="text-xs text-amber-600 text-right mt-1">
-                      ملاحظة: يوجد بالفعل جهة افتراضية أخرى. لن يتم قبول تعيين جهة افتراضية أخرى هنا.
+                      ملاحظة: يوجد بالفعل جهة أساسية أخرى. لن يتم قبول تعيين جهة أساسية أخرى هنا.
                     </p>
                   )}
                   {editErrors.default && <p className="text-sm text-red-600 text-right">{editErrors.default}</p>}
