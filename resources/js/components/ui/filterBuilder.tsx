@@ -24,13 +24,17 @@ export default function FilterBuilder({ filters }: FilterBuilderProps) {
     // Check if any filter has a value
     const hasActiveFilters = filters.some(filter => {
         if (filter.type === 'select') {
+            if (Array.isArray(filter.value)) return filter.value.length > 0;
             return filter.value && filter.value !== '';
         }
         return filter.value && String(filter.value).trim() !== '';
     });
 
     const activeCount = filters.filter(filter => {
-        if (filter.type === 'select') return filter.value && filter.value !== '';
+        if (filter.type === 'select') {
+            if (Array.isArray(filter.value)) return filter.value.length > 0;
+            return filter.value && filter.value !== '';
+        }
         return filter.value && String(filter.value).trim() !== '';
     }).length;
 
