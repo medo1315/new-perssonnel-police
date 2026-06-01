@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Building2, Shuffle, ArrowLeft, Loader2, Search, X, Printer, Edit, Trash2, Plus } from 'lucide-react';
 import { usePermissions } from '@/hooks/usePermissions';
 import axios from 'axios';
-import { toArabicNumerals } from '@/lib/utils';
+import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { generateTableColumns } from '@/utils/ledgerFieldRenderers';
 import { LedgerRegisterDialog } from '../../ledgers/components/LedgerRegisterDialog';
@@ -128,6 +128,124 @@ export function SecondmentsManagement({
         fetchTabCounts();
     }, [activeTab, departmentId, subDepartmentId, rankId, governorateId]);
 
+    const handleSecondmentPrint = async () => {
+        const activeLedgerLabel = LEDGERS.find(l => l.id === activeTab)?.label || 'الانتداب';
+        const typeTitle = `كشف ${activeLedgerLabel}`;
+
+        try {
+            const api = tableRef.current?.getApi();
+            if (!api) {
+                toast.error('لم يتم تحميل البيانات بعد.');
+                return;
+            }
+
+            const dtParams = api.ajax.params() || {};
+            const printParams = { ...dtParams, length: -1, start: 0 };
+
+            const buildQueryString = (params: any, prefix = ''): string => {
+                const query: string[] = [];
+                for (const key in params) {
+                    if (Object.prototype.hasOwnProperty.call(params, key)) {
+                        const k = prefix ? `${prefix}[${key}]` : key;
+                        const v = params[key];
+                        if (v !== null && typeof v === 'object') {
+                            query.push(buildQueryString(v, k));
+                        } else {
+                            query.push(`${encodeURIComponent(k)}=${encodeURIComponent(v === undefined ? '' : v)}`);
+                        }
+                    }
+                }
+                return query.join('&');
+            };
+
+            const queryString = buildQueryString(printParams);
+            const response = await fetch(`/api/ledgers/${activeTab}/entries?${queryString}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const json = await response.json();
+            const data: any[] = json.data || [];
+
+            if (data.length === 0) {
+                toast.error('لا توجد بيانات للطباعة.');
+                return;
+            }
+
+            const headers = ['م', 'الاسم', 'الدرجة', 'من (جهة العمل)', 'إلى (جهة الانتداب)', 'رقم القرار', 'تاريخ القرار', 'تاريخ انتهاء القرار', 'ملاحظات'];
+
+            const td = (content: string, extra = '') =>
+                `<td style="border:1px solid #000;padding:5px 6px;text-align:center;font-weight:bold;font-size:12px;vertical-align:middle;${extra}">${content || '-'}</td>`;
+
+            const tableRows = data.map((p: any, index: number) => {
+                const name = p.fullName || p.person_name || p.name || '-';
+                const rank = p.rank || p.person_rank_title || '-';
+                const workUnit = p.workUnit || p.work_unit || '-';
+                const delegatedUnit = p.delegatedUnit || p.delegated_unit || p.secondmentUnit || '-';
+                const decisionNumber = p.decisionNumber || p.decision_number || '-';
+                const decisionDate = formatDateArabic(p.decisionDate || p.decision_date);
+                const returnDate = formatDateArabic(p.returnDate || p.secondmentEndDate || p.delegationTo || p.return_date);
+                const notes = p.notes || '-';
+
+                const cells = [
+                    td(toArabicNumerals(index + 1)),
+                    td(name, 'text-align:right;padding-right:8px;white-space:nowrap;'),
+                    td(rank),
+                    td(workUnit),
+                    td(delegatedUnit),
+                    td(decisionNumber ? toArabicNumerals(decisionNumber) : '-'),
+                    td(decisionDate),
+                    td(returnDate),
+                    td(notes, 'white-space:pre-wrap;text-align:right;max-width:180px;'),
+                ].join('');
+
+                return `<tr style="background:${index % 2 === 0 ? '#fff' : '#f9fafb'}">${cells}</tr>`;
+            }).join('');
+
+            const headerRow = headers.map(h =>
+                `<th style="border:1px solid #000;background:#e5e7eb;padding:8px 6px;font-weight:bold;font-size:13px;text-align:center;">${h}</th>`
+            ).join('');
+
+            const printWindow = window.open('', '_blank');
+            if (!printWindow) return;
+
+            printWindow.document.write(`
+                <!DOCTYPE html>
+                <html dir="rtl">
+                <head>
+                    <meta charset="UTF-8" />
+                    <title>${typeTitle}</title>
+                    <style>
+                        @page { size: landscape; margin: 10mm; }
+                        @media print { .no-print { display: none !important; } }
+                        body { font-family: 'Arial', sans-serif; padding: 10px; background: white; direction: rtl; }
+                        table { width: 100%; border-collapse: collapse; border: 2px solid #000; }
+                        h2 { text-align: center; margin-bottom: 16px; font-size: 20px; font-weight: 900; }
+                        .no-print-btn {
+                            position: fixed; top: 20px; left: 20px;
+                            padding: 10px 20px; background: #ef4444; color: white;
+                            border: none; border-radius: 8px; cursor: pointer; font-weight: bold; z-index: 9999;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
+                    <h2>${typeTitle}</h2>
+                    <table>
+                        <thead><tr>${headerRow}</tr></thead>
+                        <tbody>${tableRows}</tbody>
+                    </table>
+                </body>
+                </html>
+            `);
+            printWindow.document.close();
+            printWindow.focus();
+            setTimeout(() => { printWindow.print(); }, 500);
+
+        } catch (error) {
+            console.error('Print Error:', error);
+            toast.error('حدث خطأ أثناء تحضير الطباعة');
+        }
+    };
+
     return (
         <div className="space-y-4">
             <Tabs value={activeTab} onValueChange={setActiveTab} dir="rtl" className="w-full">
@@ -193,15 +311,7 @@ export function SecondmentsManagement({
                                 عرض الدفتر
                             </Button>
                             <Button
-                                onClick={() => {
-                                    const api = tableRef.current?.getApi();
-                                    if (api) {
-                                        const url = new URL(window.location.href);
-                                        url.pathname = `/ledgers/${activeTab}/report`; // Assuming there's a report route
-                                        // Or use DataTables print button
-                                        api.button('.buttons-print').trigger();
-                                    }
-                                }}
+                                onClick={() => handleSecondmentPrint()}
                                 className="gap-2 h-12 px-4 rounded-xl whitespace-nowrap transition-all duration-200 shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
                             >
                                 <Printer className="w-4 h-4" />
@@ -317,116 +427,6 @@ export function SecondmentsManagement({
                                             topStart: null,
                                         },
                                         buttons: [
-                                            {
-                                                extend: 'print',
-                                                text: 'طباعة',
-                                                className: 'hidden buttons-print',
-                                                title: '',
-                                                exportOptions: {
-                                                    columns: ':not(:last-child)'
-                                                },
-                                                customize: function (win: any) {
-                                                    win.document.body.style.direction = 'rtl';
-                                                    win.document.body.style.textAlign = 'right';
-
-                                                    const activeLedgerLabel = LEDGERS.find(l => l.id === activeTab)?.label || '';
-
-                                                    const header = win.document.createElement('div');
-                                                    header.style.textAlign = 'center';
-                                                    header.style.marginBottom = '20px';
-                                                    header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">كشف ${activeLedgerLabel}</h1>`;
-                                                    win.document.body.insertBefore(header, win.document.body.firstChild);
-
-                                                    const table = win.document.body.querySelector('table');
-                                                    if (table) {
-                                                        table.classList.add('compact');
-                                                        table.style.fontSize = '10pt';
-                                                        table.style.width = '100%';
-                                                        table.style.tableLayout = 'fixed';
-                                                    }
-
-                                                    const css = `
-                                                        @page { size: landscape; margin: 1cm; }
-                                                        body { font-family: 'Cairo', Arial, sans-serif !important; direction: rtl !important; background: white !important; }
-                                                        
-                                                        body table.dataTable { 
-                                                            border-collapse: collapse !important; 
-                                                            table-layout: fixed !important;
-                                                            width: 100% !important; 
-                                                            margin-top: 20px !important;
-                                                            border: 2pt solid black !important;
-                                                        }
-                                                        
-                                                        body table.dataTable th, 
-                                                        body table.dataTable td, 
-                                                        body table.dataTable th.whitespace-nowrap, 
-                                                        body table.dataTable td.whitespace-nowrap { 
-                                                            border: 1pt solid black !important; 
-                                                            padding: 6px 4px !important; 
-                                                            text-align: center !important; 
-                                                            vertical-align: middle !important;
-                                                            font-size: 10pt !important;
-                                                            white-space: normal !important;
-                                                            word-wrap: break-word !important;
-                                                            overflow-wrap: break-word !important;
-                                                            line-height: 1.3 !important;
-                                                            height: auto !important;
-                                                            overflow: visible !important;
-                                                        }
-                                                        
-                                                        body table.dataTable tr { height: auto !important; }
-                                                        
-                                                        body table.dataTable th { 
-                                                            background-color: #eee !important; 
-                                                            font-weight: bold !important;
-                                                            border-bottom: 2pt solid black !important;
-                                                        }
-                                                        
-                                                        body table.dataTable td div, 
-                                                        body table.dataTable td span, 
-                                                        body table.dataTable td a, 
-                                                        body table.dataTable td.whitespace-nowrap div, 
-                                                        body table.dataTable td.whitespace-nowrap span { 
-                                                            display: block !important; 
-                                                            white-space: normal !important; 
-                                                            word-wrap: break-word !important;
-                                                            overflow-wrap: break-word !important;
-                                                        }
-
-                                                        /* Precise Column Widths for Reordered Layout (Total 9 columns for print) */
-                                                        body table.dataTable th:nth-child(1), body table.dataTable td:nth-child(1) { width: 30px !important; } /* م */
-                                                        body table.dataTable th:nth-child(2), body table.dataTable td:nth-child(2) { width: 270px !important; text-align: right !important; padding-right: 10px !important; } /* الاسم */
-                                                        
-                                                        /* Force Name to stay on a single line */
-                                                        body table.dataTable th:nth-child(2), 
-                                                        body table.dataTable td:nth-child(2),
-                                                        body table.dataTable td:nth-child(2) div,
-                                                        body table.dataTable td:nth-child(2) span,
-                                                        body table.dataTable td:nth-child(2) a { 
-                                                            white-space: nowrap !important; 
-                                                            word-break: normal !important;
-                                                            word-wrap: normal !important;
-                                                            overflow-wrap: normal !important;
-                                                        }
-                                                        
-                                                        body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 90px !important; } /* الدرجة */
-                                                        body table.dataTable th:nth-child(4), body table.dataTable td:nth-child(4) { width: 110px !important; } /* من (جهة العمل) */
-                                                        body table.dataTable th:nth-child(5), body table.dataTable td:nth-child(5) { width: 180px !important; } /* إلى (جهة الانتداب) */
-                                                        body table.dataTable th:nth-child(6), body table.dataTable td:nth-child(6) { width: 90px !important; } /* رقم القرار */
-                                                        body table.dataTable th:nth-child(7), body table.dataTable td:nth-child(7) { width: 85px !important; } /* تاريخ القرار */
-                                                        body table.dataTable th:nth-child(8), body table.dataTable td:nth-child(8) { width: 85px !important; } /* تاريخ انتهاء القرار */
-                                                        body table.dataTable th:nth-child(9), body table.dataTable td:nth-child(9) { width: auto !important; } /* ملاحظات */
-                                                        
-                                                        * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-                                                    `;
-                                                    const head = win.document.head || win.document.getElementsByTagName('head')[0];
-                                                    const style = win.document.createElement('style');
-                                                    style.type = 'text/css';
-                                                    style.media = 'all';
-                                                    style.appendChild(win.document.createTextNode(css));
-                                                    head.appendChild(style);
-                                                }
-                                            },
                                             'copy', 'excel', 'pdf', 'colvis'
                                         ]
                                     }}
