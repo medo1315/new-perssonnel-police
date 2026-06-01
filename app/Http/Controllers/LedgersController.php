@@ -43,7 +43,7 @@ class LedgersController extends Controller
 
                             // Exclude transferred personnel unless counting for the transfer ledger itself
                             $pq->where(function ($eq) {
-                                $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                $eq->whereIn('ledger_entries.ledger_id', Personnel::BANNED_LEDGER_IDS)
                                     ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                             });
                         });
@@ -97,7 +97,7 @@ class LedgersController extends Controller
 
                                     // Exclude transferred personnel unless counting for the transfer ledger itself
                                     $pq->where(function ($eq) {
-                                        $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                        $eq->whereIn('ledger_entries.ledger_id', Personnel::BANNED_LEDGER_IDS)
                                             ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                                     });
                                 });
@@ -179,7 +179,7 @@ class LedgersController extends Controller
 
                                 // Exclude transferred personnel unless counting for the transfer ledger itself
                                 $pq->where(function ($eq) {
-                                    $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                    $eq->whereIn('ledger_entries.ledger_id', Personnel::BANNED_LEDGER_IDS)
                                         ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                                 });
                             });
@@ -224,7 +224,7 @@ class LedgersController extends Controller
 
                             // Exclude transferred personnel unless counting for the transfer ledger itself
                             $pq->where(function ($eq) {
-                                $eq->where('ledger_entries.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                $eq->whereIn('ledger_entries.ledger_id', Personnel::BANNED_LEDGER_IDS)
                                     ->orWhere(fn($sq2) => $sq2->doesntHaveExternalTransfers());
                             });
                         });
@@ -323,14 +323,14 @@ class LedgersController extends Controller
                 });
             }
 
-            if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+            if (!in_array($id, Personnel::BANNED_LEDGER_IDS) && (!$request->has('person_id') || empty($request->input('person_id')))) {
                 $countQuery->where(function ($q) {
                     $q->whereNull('person_id')
                         ->orWhereNotExists(function ($sub) {
                             $sub->selectRaw('1')
                                 ->from('ledger_entries as ext_trans')
                                 ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
-                                ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                ->whereIn('ext_trans.ledger_id', Personnel::BANNED_LEDGER_IDS)
                                 ->where('ext_trans.is_archived', false);
                         });
                 });
@@ -433,14 +433,14 @@ class LedgersController extends Controller
 
             // Apply external transfer filter unless specifically viewing one person
             // OR if we are currently viewing the external transfers ledger itself
-            if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+            if (!in_array($id, Personnel::BANNED_LEDGER_IDS) && (!$request->has('person_id') || empty($request->input('person_id')))) {
                 $activeQuery->where(function ($q) {
                     $q->whereNull('person_id')
                         ->orWhereNotExists(function ($sub) {
                             $sub->selectRaw('1')
                                 ->from('ledger_entries as ext_trans')
                                 ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
-                                ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                ->whereIn('ext_trans.ledger_id', Personnel::BANNED_LEDGER_IDS)
                                 ->where('ext_trans.is_archived', false);
                         });
                 });
@@ -450,7 +450,7 @@ class LedgersController extends Controller
                             $sub->selectRaw('1')
                                 ->from('ledger_entries as ext_trans')
                                 ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
-                                ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                ->whereIn('ext_trans.ledger_id', Personnel::BANNED_LEDGER_IDS)
                                 ->where('ext_trans.is_archived', false);
                         });
                 });
@@ -626,14 +626,14 @@ class LedgersController extends Controller
 
             // Apply external transfer filter unless specifically viewing one person
             // OR if we are currently viewing the external transfers ledger itself
-            if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+            if (!in_array($id, Personnel::BANNED_LEDGER_IDS) && (!$request->has('person_id') || empty($request->input('person_id')))) {
                 $query->where(function ($q) {
                     $q->whereNull('person_id')
                         ->orWhereNotExists(function ($sub) {
                             $sub->selectRaw('1')
                                 ->from('ledger_entries as ext_trans')
                                 ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
-                                ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                ->whereIn('ext_trans.ledger_id', Personnel::BANNED_LEDGER_IDS)
                                 ->where('ext_trans.is_archived', false);
                         });
                 });
@@ -811,14 +811,14 @@ class LedgersController extends Controller
                     });
                 }
 
-                if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+                if (!in_array($id, Personnel::BANNED_LEDGER_IDS) && (!$request->has('person_id') || empty($request->input('person_id')))) {
                     $countQuery->where(function ($q) {
                         $q->whereNull('person_id')
                             ->orWhereNotExists(function ($sub) {
                                 $sub->selectRaw('1')
                                     ->from('ledger_entries as ext_trans')
                                     ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
-                                    ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                    ->whereIn('ext_trans.ledger_id', Personnel::BANNED_LEDGER_IDS)
                                     ->where('ext_trans.is_archived', false);
                             });
                     });
@@ -964,7 +964,7 @@ class LedgersController extends Controller
                     $query->where(function ($q) use ($defaultDeptId, $request, $id) {
                         $q->whereHas('person', function ($pq) use ($defaultDeptId, $request, $id) {
                             $pq->where('department_id', $defaultDeptId);
-                            if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+                            if (!in_array($id, Personnel::BANNED_LEDGER_IDS) && (!$request->has('person_id') || empty($request->input('person_id')))) {
                                 $pq->doesntHaveExternalTransfers();
                             }
                         });
@@ -1152,14 +1152,14 @@ class LedgersController extends Controller
 
             // Apply external transfer filter unless specifically viewing one person
             // OR if we are currently viewing the external transfers ledger itself
-            if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+            if (!in_array($id, Personnel::BANNED_LEDGER_IDS) && (!$request->has('person_id') || empty($request->input('person_id')))) {
                 $query->where(function ($q) {
                     $q->whereNull('ledger_entries.person_id')
                         ->orWhereNotExists(function ($sub) {
                             $sub->selectRaw('1')
                                 ->from('ledger_entries as ext_trans')
                                 ->whereColumn('ext_trans.person_id', 'ledger_entries.person_id')
-                                ->where('ext_trans.ledger_id', Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
+                                ->whereIn('ext_trans.ledger_id', Personnel::BANNED_LEDGER_IDS)
                                 ->where('ext_trans.is_archived', false);
                         });
                 });
@@ -1700,7 +1700,7 @@ class LedgersController extends Controller
                 $q->where(function ($sq) use ($defaultDeptId, $request, $id) {
                     $sq->whereHas('person', function ($pq) use ($defaultDeptId, $request, $id) {
                         $pq->where('department_id', $defaultDeptId);
-                        if ($id !== Personnel::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID && (!$request->has('person_id') || empty($request->input('person_id')))) {
+                        if (!in_array($id, Personnel::BANNED_LEDGER_IDS) && (!$request->has('person_id') || empty($request->input('person_id')))) {
                             $pq->doesntHaveExternalTransfers();
                         }
                     });
@@ -4398,7 +4398,7 @@ class LedgersController extends Controller
                         ->from('ledger_entries as le_tr')
                         ->join('ledger_entry_values as lev_tr', 'le_tr.id', '=', 'lev_tr.entry_id')
                         ->whereColumn('le_tr.person_id', 'personnel.id')
-                        ->where('le_tr.ledger_id', 'external-departments-transfers-ledger')
+                        ->whereIn('le_tr.ledger_id', Personnel::BANNED_LEDGER_IDS)
                         ->where('lev_tr.field_id', $fieldIds['extTrF'])
                         ->where('lev_tr.value_date', '<', $monthStart);
                 });
@@ -4756,7 +4756,7 @@ class LedgersController extends Controller
                         ->from('ledger_entries as le_tr')
                         ->join('ledger_entry_values as lev_tr', 'le_tr.id', '=', 'lev_tr.entry_id')
                         ->whereColumn('le_tr.person_id', 'personnel.id')
-                        ->where('le_tr.ledger_id', 'external-departments-transfers-ledger')
+                        ->whereIn('le_tr.ledger_id', Personnel::BANNED_LEDGER_IDS)
                         ->where('lev_tr.field_id', $fieldIds['extTrF'])
                         ->where('lev_tr.value_date', '<', $date);
                 })

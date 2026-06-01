@@ -259,19 +259,20 @@ class HomeController extends Controller
         $ledgerCountsQuery->whereIn('person_id', $activePersonIds);
         $ledgersCounts = $ledgerCountsQuery->groupBy('ledger_id')->pluck('total', 'ledger_id')->toArray();
 
-        // Fix for external transfers ledger count: Include people who HAVE external transfers
-        $externalTransferLedgerId = 'external-departments-transfers-ledger';
-        $externalTransfersCount = LedgerEntry::where('ledger_id', $externalTransferLedgerId)
-            ->where('is_archived', 0)
-            ->whereHas('person', function ($q) use ($defaultDeptId) {
-                if ($defaultDeptId) {
-                    $q->where('department_id', $defaultDeptId);
-                }
-                // We DON'T call doesntHaveExternalTransfers() here
-            })
-            ->count();
+        // Fix for banned ledger counts: these personnel are excluded from activePersonnelIds,
+        // so we count them separately without the doesntHaveExternalTransfers() filter
+        foreach (Personnel::BANNED_LEDGER_IDS as $bannedLedgerId) {
+            $bannedCount = LedgerEntry::where('ledger_id', $bannedLedgerId)
+                ->where('is_archived', 0)
+                ->whereHas('person', function ($q) use ($defaultDeptId) {
+                    if ($defaultDeptId) {
+                        $q->where('department_id', $defaultDeptId);
+                    }
+                })
+                ->count();
 
-        $ledgersCounts[$externalTransferLedgerId] = $externalTransfersCount;
+            $ledgersCounts[$bannedLedgerId] = $bannedCount;
+        }
 
         return [
             'personnel_total' => $personnel_total,

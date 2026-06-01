@@ -16,6 +16,11 @@ return [
         ['id' => 'serviceTerminationDate', 'label' => 'تاريخ إنهاء الخدمة', 'type' => 'date'],
         ['id' => 'decisionNumber', 'label' => 'رقم القرار', 'type' => 'text'],
         ['id' => 'decisionDate', 'label' => 'تاريخ القرار', 'type' => 'date'],
+        ['id' => 'type', 'label' => 'النوع', 'type' => 'select', 'options' => [
+            ['value' => 'death', 'label' => 'وفاة'],
+            ['value' => 'injury', 'label' => 'اصابة'],
+            ['value' => 'martyrdom', 'label' => 'استشهاد'],
+        ], 'required' => true],
         ['id' => 'terminationReason', 'label' => 'سبب الإنهـــــاء', 'type' => 'textarea'],
     ],
 ];

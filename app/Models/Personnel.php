@@ -12,7 +12,7 @@ class Personnel extends Model
     use LogsActivity;
 
     public const EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID = 'external-departments-transfers-ledger';
-
+    public const BANNED_LEDGER_IDS = ['service-termination-ledger', 'service-termination-retirement-ledger','service-termination-death-ledger','service-termination-resignation-ledger','service-termination-evaluation-ledger','external-departments-transfers-ledger','pensions-register-ledger'];
     protected $table = 'personnel';
 
     protected $fillable = [
@@ -139,10 +139,10 @@ class Personnel extends Model
 
         return $query->whereNotExists(function ($q) use ($personnelKey) {
             $q->selectRaw('1')
-                ->from('ledger_entries as external_transfer_entries')
-                ->whereColumn('external_transfer_entries.person_id', $personnelKey)
-                ->where('external_transfer_entries.ledger_id', self::EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID)
-                ->where('external_transfer_entries.is_archived', false);
+                ->from('ledger_entries as entries')
+                ->whereColumn('entries.person_id', $personnelKey)
+                ->whereIn('entries.ledger_id', self::BANNED_LEDGER_IDS)
+                ->where('entries.is_archived', false);
         });
     }
 
