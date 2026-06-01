@@ -27,15 +27,15 @@ class UpdateSecretReportsLedgerSeeder extends Seeder
 
         // 2. Define/Update fields
         $fields = [
-            ['key' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true, 'sort_order' => 0],
-            ['key' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text', 'sort_order' => 1],
-            ['key' => 'rank', 'label' => 'الدرجة', 'type' => 'text', 'sort_order' => 2],
-            ['key' => 'fullName', 'label' => 'اســــــــــــــــــــــــم', 'type' => 'text', 'sort_order' => 3],
-            ['key' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text', 'sort_order' => 4],
-            ['key' => 'year', 'label' => 'عام', 'type' => 'text', 'sort_order' => 5],
-            ['key' => 'score', 'label' => 'الدرجة', 'type' => 'number', 'sort_order' => 6],
-            ['key' => 'evaluation', 'label' => 'التقدير', 'type' => 'text', 'sort_order' => 7],
-            ['key' => 'notes', 'label' => 'ملاحظات', 'type' => 'textarea', 'sort_order' => 8],
+            ['key' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true, 'sort_order' => 0, 'meta' => null],
+            ['key' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text', 'sort_order' => 1, 'meta' => null],
+            ['key' => 'rank', 'label' => 'الدرجة', 'type' => 'text', 'sort_order' => 2, 'meta' => null],
+            ['key' => 'fullName', 'label' => 'اســــــــــــــــــــــــم', 'type' => 'text', 'sort_order' => 3, 'meta' => null],
+            ['key' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text', 'sort_order' => 4, 'meta' => null],
+            ['key' => 'year', 'label' => 'عام', 'type' => 'text', 'sort_order' => 5, 'meta' => null],
+            ['key' => 'score', 'label' => 'الدرجة', 'type' => 'number', 'sort_order' => 6, 'meta' => null],
+            ['key' => 'evaluation', 'label' => 'التقدير', 'type' => 'text', 'sort_order' => 7, 'meta' => ['disabled' => true]],
+            ['key' => 'notes', 'label' => 'ملاحظات', 'type' => 'textarea', 'sort_order' => 8, 'meta' => null],
         ];
 
         foreach ($fields as $fieldData) {
@@ -46,6 +46,7 @@ class UpdateSecretReportsLedgerSeeder extends Seeder
                     'type' => $fieldData['type'],
                     'required' => $fieldData['required'] ?? false,
                     'sort_order' => $fieldData['sort_order'],
+                    'meta' => $fieldData['meta'],
                 ]
             );
         }

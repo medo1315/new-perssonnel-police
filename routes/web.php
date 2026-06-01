@@ -191,6 +191,7 @@ Route::middleware(['auth'])->group(function () {
                 ),
             );
             Route::post('api/promotions/promote', 'promote')->name('api.promotions.promote')->middleware('permission:edit-ledger-entries');
+            Route::post('api/promotions/postpone', 'postpone')->name('api.promotions.postpone')->middleware('permission:edit-ledger-entries');
         });
     });
 

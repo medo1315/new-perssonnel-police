@@ -14,7 +14,7 @@ return [
         ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'year', 'label' => 'عام', 'type' => 'text'],
         ['id' => 'score', 'label' => 'الدرجة', 'type' => 'number'],
-        ['id' => 'evaluation', 'label' => 'التقدير', 'type' => 'text'],
+        ['id' => 'evaluation', 'label' => 'التقدير', 'type' => 'text', 'meta' => ['disabled' => true]],
         ['id' => 'notes', 'label' => 'ملاحظات', 'type' => 'textarea'],
     ],
 ];

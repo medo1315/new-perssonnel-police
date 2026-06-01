@@ -51,6 +51,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
     const [excludeForeignMinistry, setExcludeForeignMinistry] = useRemember<boolean>(false, 'inquiry-exclude-foreign-ministry');
     const [excludeJudicialAndReserve, setExcludeJudicialAndReserve] = useRemember<boolean>(false, 'inquiry-exclude-judicial-reserve');
     const [excludeSecretObservation, setExcludeSecretObservation] = useRemember<boolean>(false, 'inquiry-exclude-secret-obs');
+    const [excludeMonthlyInstallments, setExcludeMonthlyInstallments] = useRemember<boolean>(false, 'inquiry-exclude-monthly-installments');
 
     // Print range
     // Selection for print (Range string like "1-5, 8")
@@ -164,6 +165,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         exclude_foreign_ministry: excludeForeignMinistry,
         exclude_judicial_and_reserve: excludeJudicialAndReserve,
         exclude_secret_observation: excludeSecretObservation,
+        exclude_monthly_installments: excludeMonthlyInstallments,
         print_range: printRange,
     });
 
@@ -186,9 +188,10 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             exclude_foreign_ministry: excludeForeignMinistry,
             exclude_judicial_and_reserve: excludeJudicialAndReserve,
             exclude_secret_observation: excludeSecretObservation,
+            exclude_monthly_installments: excludeMonthlyInstallments,
             print_range: printRange,
         };
-    }, [search, rankIds, rankCategoryId, age, serviceRange, governorateId, religion, targetDate, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, printRange]);
+    }, [search, rankIds, rankCategoryId, age, serviceRange, governorateId, religion, targetDate, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, excludeMonthlyInstallments, printRange]);
 
     const rankCategoryOptions: SelectOption[] = useMemo(() => rankCategories.map(c => ({ value: String(c.id), label: c.title })), [rankCategories]);
 
@@ -301,6 +304,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         setExcludeForeignMinistry(false);
         setExcludeJudicialAndReserve(false);
         setExcludeSecretObservation(false);
+        setExcludeMonthlyInstallments(false);
         setPrintRange('');
     };
 
@@ -322,7 +326,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             }
         }, 300);
         return () => clearTimeout(timeOutId);
-    }, [search, rankIds, rankCategoryId, age, targetDate, serviceRange, governorateId, religion, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation]);
+    }, [search, rankIds, rankCategoryId, age, targetDate, serviceRange, governorateId, religion, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, excludeMonthlyInstallments]);
 
     const ajaxConfig = useMemo(() => ({
         url: '/api/personnel/inquiry-data',
@@ -345,6 +349,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             d.exclude_foreign_ministry = filtersRef.current.exclude_foreign_ministry;
             d.exclude_judicial_and_reserve = filtersRef.current.exclude_judicial_and_reserve;
             d.exclude_secret_observation = filtersRef.current.exclude_secret_observation;
+            d.exclude_monthly_installments = filtersRef.current.exclude_monthly_installments;
             d.search = { value: filtersRef.current.search, regex: false };
             return d;
         }
@@ -1054,6 +1059,16 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                                         </Label>
                                     </div>
 
+                                    <div className="flex items-center gap-3 group">
+                                        <Switch
+                                            id="excludeMonthlyInstallments"
+                                            checked={excludeMonthlyInstallments}
+                                            onCheckedChange={setExcludeMonthlyInstallments}
+                                        />
+                                        <Label htmlFor="excludeMonthlyInstallments" className="text-sm font-bold text-slate-600 dark:text-slate-300 cursor-pointer group-hover:text-blue-600 transition-colors">
+                                            القروض والأقساط
+                                        </Label>
+                                    </div>
 
                                 </div>
                             </div>

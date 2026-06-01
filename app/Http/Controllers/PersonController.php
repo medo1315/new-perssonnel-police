@@ -1041,6 +1041,16 @@ class PersonController extends Controller
             });
         }
 
+        if ($request->boolean('exclude_monthly_installments')) {
+            $query->whereNotExists(function ($q) {
+                $q->select(\DB::raw(1))
+                    ->from('ledger_entries')
+                    ->whereColumn('ledger_entries.person_id', 'personnel.id')
+                    ->where('ledger_entries.ledger_id', 'monthly-installments-ledger')
+                    ->where('ledger_entries.is_archived', false);
+            });
+        }
+
         return DataTables::of($query)
             ->filter(function ($query) {
                 // We handle our own filtering above

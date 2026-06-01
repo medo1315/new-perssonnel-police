@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
-import { FileDown, Users, Search, PlusCircle, ShieldAlert, TrendingUp, ArrowRight, Printer } from 'lucide-react';
+import { FileDown, Users, Search, PlusCircle, ShieldAlert, TrendingUp, ArrowRight, Printer, Clock, PauseCircle } from 'lucide-react';
 import axios from 'axios';
 import type { LedgerDefinition, LedgerEntry } from '@/types';
 import { LedgerRegisterDialog } from '../ledgers/components/LedgerRegisterDialog';
@@ -49,24 +49,34 @@ export default function PromotionsPage() {
     const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const tableRef = useRef<any>(null);
-    const eligibleTableRef = useRef<any>(null);
+    const eligibleTable6Ref = useRef<any>(null);
+    const eligibleTable12Ref = useRef<any>(null);
     const searchRef = useRef('');
 
     const [eligibleLoading, setEligibleLoading] = useState(false);
-    const [eligiblePersonnel, setEligiblePersonnel] = useState<any[]>([]);
+    const [eligiblePersonnel6, setEligiblePersonnel6] = useState<any[]>([]);
+    const [eligiblePersonnel12, setEligiblePersonnel12] = useState<any[]>([]);
     const [promotionConfirmOpen, setPromotionConfirmOpen] = useState(false);
     const [selectedForPromotion, setSelectedForPromotion] = useState<any>(null);
     const [selectedPromotionDate, setSelectedPromotionDate] = useState<string>('');
     const [decisionNumber, setDecisionNumber] = useState<string>('');
     const [activeTab, setActiveTab] = useState(() => {
         const urlParams = new URLSearchParams(window.location.search);
-        return urlParams.get('tab') || 'eligible';
+        return urlParams.get('tab') || 'eligible-6';
     });
 
     const [enableReminder, setEnableReminder] = useState(false);
     const [remindAt, setRemindAt] = useState('');
     const [remindTime, setRemindTime] = useState('');
     const [frequency, setFrequency] = useState('once');
+
+    // Postpone dialog state
+    const [postponeDialogOpen, setPostponeDialogOpen] = useState(false);
+    const [selectedForPostpone, setSelectedForPostpone] = useState<any>(null);
+    const [postponeReason, setPostponeReason] = useState('');
+    const [postponeUntil, setPostponeUntil] = useState('');
+    const [postponeNotes, setPostponeNotes] = useState('');
+    const [postponeLoading, setPostponeLoading] = useState(false);
     // Calculate nearest cutoff month (June 2 or December 2) — same logic as backend
     const promotionMonth = useMemo(() => {
         const now = new Date();
@@ -84,9 +94,15 @@ export default function PromotionsPage() {
 
     const fetchEligible = useCallback(() => {
         setEligibleLoading(true);
-        axios.get(route('api.promotions.eligible'))
-            .then(res => {
-                setEligiblePersonnel(res.data);
+        Promise.all([
+            axios.get(route('api.promotions.eligible', { month: 6 })),
+            axios.get(route('api.promotions.eligible', { month: 12 }))
+        ])
+            .then(([res6, res12]) => {
+                const arr6 = Array.isArray(res6.data) ? res6.data : (res6.data.data || []);
+                const arr12 = Array.isArray(res12.data) ? res12.data : (res12.data.data || []);
+                setEligiblePersonnel6(arr6);
+                setEligiblePersonnel12(arr12);
                 setEligibleLoading(false);
             })
             .catch(() => {
@@ -136,9 +152,13 @@ export default function PromotionsPage() {
             if (api) {
                 api.ajax.reload(null, false);
             }
-            const eApi = eligibleTableRef.current?.getApi?.() || eligibleTableRef.current?.dt?.() || eligibleTableRef.current?.api?.();
-            if (eApi) {
-                eApi.ajax.reload(null, false);
+            const eApi6 = eligibleTable6Ref.current?.getApi?.() || eligibleTable6Ref.current?.dt?.() || eligibleTable6Ref.current?.api?.();
+            if (eApi6) {
+                eApi6.ajax.reload(null, false);
+            }
+            const eApi12 = eligibleTable12Ref.current?.getApi?.() || eligibleTable12Ref.current?.dt?.() || eligibleTable12Ref.current?.api?.();
+            if (eApi12) {
+                eApi12.ajax.reload(null, false);
             }
         }, 400);
 
@@ -208,21 +228,23 @@ export default function PromotionsPage() {
         ];
     }, [ledger, canEdit, canDelete]);
 
-    const eligibleColumns = useMemo(() => [
+    const getEligibleColumns = useCallback((targetMonth: number) => [
         {
             title: 'م',
             data: 'DT_RowIndex',
             orderable: false,
             searchable: false,
             className: 'text-center font-bold',
-            render: (data: string) => toArabicNumerals(data)
+            render: (data: string) => toArabicNumerals(data),
+            width: '35px',
         },
         {
             title: 'الدرجة الحالية',
             data: 'current_rank.title',
-            className: 'text-center',
+            className: 'text-center w-[1%] whitespace-nowrap',
             searchable: false,
             orderable: true,
+            width: '90px',
             render: (data: string, type: any, row: any) => {
                 const rankTitle = data || (row.current_rank && row.current_rank.title) || (row.rank && row.rank.title) || '-';
                 return `
@@ -235,8 +257,10 @@ export default function PromotionsPage() {
         {
             title: 'الاسم',
             data: 'name',
+            className: 'text-right min-w-[150px]',
             searchable: false,
             orderable: true,
+            width: '180px',
             render: (data: string, type: any, row: any) => {
                 const name = data || row.name || '-';
                 const policeNumber = row.police_number || (row.personnel && row.personnel.police_number) || '-';
@@ -254,9 +278,10 @@ export default function PromotionsPage() {
         {
             title: 'المدة الفعلية (منذ آخر ترقية)',
             data: 'actual_years',
-            className: 'text-right min-w-[180px]',
+            className: 'text-right w-[1%] whitespace-nowrap',
             searchable: false,
             orderable: true,
+            width: '130px',
             render: (data: string, type: any, row: any) => {
                 const parts = [];
                 if (row.actual_years > 0) parts.push(`${toArabicNumerals(row.actual_years)} سنة`);
@@ -269,11 +294,12 @@ export default function PromotionsPage() {
             }
         },
         {
-            title: `مدة الخدمة حتى شهر ${toArabicNumerals(String(promotionMonth))}`,
+            title: `مدة الخدمة حتى شهر ${toArabicNumerals(String(targetMonth))}`,
             data: 'years_service',
-            className: 'text-right min-w-[180px]',
+            className: 'text-right w-[1%] whitespace-nowrap',
             searchable: false,
             orderable: true,
+            width: '130px',
             render: (data: string, type: any, row: any) => {
                 const parts = [];
                 if (row.years_service > 0) parts.push(`${toArabicNumerals(row.years_service)} سنة`);
@@ -294,9 +320,10 @@ export default function PromotionsPage() {
         {
             title: 'تاريخ الاستحقاق',
             data: 'due_date',
-            className: 'text-center font-bold',
+            className: 'text-center font-bold w-[1%] whitespace-nowrap',
             searchable: false,
             orderable: true,
+            width: '95px',
             render: (data: string) => {
                 if (!data || data === '-') return '/';
                 const parts = data.split(/[-/]/);
@@ -312,9 +339,10 @@ export default function PromotionsPage() {
         {
             title: 'تاريخ التعيين',
             data: 'hire_date_formatted',
-            className: 'text-center',
+            className: 'text-center w-[1%] whitespace-nowrap',
             searchable: false,
             orderable: true,
+            width: '95px',
             render: (data: string) => {
                 if (!data || data === '-') return '<span class="text-slate-400">/</span>';
                 const parts = data.split(/[-/]/);
@@ -330,9 +358,10 @@ export default function PromotionsPage() {
         {
             title: 'الدرجة القادمة',
             data: 'next_rank.title',
-            className: 'text-center',
+            className: 'text-center w-[1%] whitespace-nowrap',
             searchable: false,
             orderable: true,
+            width: '90px',
             render: (data: string, type: any, row: any) => {
                 const nextTitle = data || (row.next_rank && row.next_rank.title) || '-';
                 return `
@@ -347,7 +376,8 @@ export default function PromotionsPage() {
             data: null,
             orderable: false,
             searchable: false,
-            className: 'text-center',
+            className: 'text-center w-[1%] whitespace-nowrap',
+            width: '175px',
             render: (data: any, type: any, row: any) => {
                 const nextRankId = row.next_rank?.id || '';
                 const nextRankTitle = row.next_rank?.title || '';
@@ -355,24 +385,49 @@ export default function PromotionsPage() {
                 const personnelName = row.name || '';
 
                 return `
-                <button
-                    class="promote-now-btn inline-flex items-center justify-center h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold transition-all shadow-md shadow-blue-500/10 text-xs"
-                    data-personnel-id="${row.id}"
-                    data-next-rank-id="${nextRankId}"
-                    data-personnel-name="${personnelName}"
-                    data-current-rank-title="${currentRankTitle}"
-                    data-next-rank-title="${nextRankTitle}"
-                    data-due-date="${row.due_date || ''}"
-                >
-                    ترقية الآن
-                </button>
+                <div class="flex items-center justify-center gap-1.5">
+                    <button
+                        class="promote-now-btn inline-flex items-center justify-center h-8 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold transition-all shadow-md shadow-blue-500/10 text-[11px]"
+                        data-personnel-id="${row.id}"
+                        data-next-rank-id="${nextRankId}"
+                        data-personnel-name="${personnelName}"
+                        data-current-rank-title="${currentRankTitle}"
+                        data-next-rank-title="${nextRankTitle}"
+                        data-due-date="${row.due_date || ''}"
+                    >
+                        ترقية الآن
+                    </button>
+                    <button
+                        class="postpone-promotion-btn inline-flex items-center justify-center h-8 px-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold transition-all shadow-md shadow-amber-500/10 text-[11px]"
+                        data-personnel-id="${row.id}"
+                        data-next-rank-id="${nextRankId}"
+                        data-personnel-name="${personnelName}"
+                        data-current-rank-title="${currentRankTitle}"
+                        data-next-rank-title="${nextRankTitle}"
+                        data-due-date="${row.due_date || ''}"
+                    >
+                        تأجيل الترقية
+                    </button>
+                </div>
             `;
             }
         }
-    ], [promotionMonth]);
+    ], []);
 
-    const eligibleAjaxOptions = useMemo(() => ({
-        url: route('api.promotions.eligible'),
+    const eligible6Columns = useMemo(() => getEligibleColumns(6), [getEligibleColumns]);
+    const eligible12Columns = useMemo(() => getEligibleColumns(12), [getEligibleColumns]);
+
+    const eligible6AjaxOptions = useMemo(() => ({
+        url: route('api.promotions.eligible', { month: 6 }),
+        type: 'GET',
+        data: (d: any) => {
+            d.q = searchRef.current;
+            return d;
+        }
+    }), []);
+
+    const eligible12AjaxOptions = useMemo(() => ({
+        url: route('api.promotions.eligible', { month: 12 }),
         type: 'GET',
         data: (d: any) => {
             d.q = searchRef.current;
@@ -382,12 +437,16 @@ export default function PromotionsPage() {
 
     const reloadEligibleTable = useCallback(() => {
         try {
-            const api = eligibleTableRef.current?.getApi?.() || eligibleTableRef.current?.dt?.() || eligibleTableRef.current?.api?.();
-            if (api && api.ajax?.reload) {
-                api.ajax.reload(null, false);
+            const api6 = eligibleTable6Ref.current?.getApi?.() || eligibleTable6Ref.current?.dt?.() || eligibleTable6Ref.current?.api?.();
+            if (api6 && api6.ajax?.reload) {
+                api6.ajax.reload(null, false);
+            }
+            const api12 = eligibleTable12Ref.current?.getApi?.() || eligibleTable12Ref.current?.dt?.() || eligibleTable12Ref.current?.api?.();
+            if (api12 && api12.ajax?.reload) {
+                api12.ajax.reload(null, false);
             }
         } catch (error) {
-            console.error('Error reloading eligible table:', error);
+            console.error('Error reloading eligible tables:', error);
         }
     }, []);
 
@@ -398,7 +457,11 @@ export default function PromotionsPage() {
     }, []);
 
     const handleExportCsv = useCallback(() => {
-        const ref = activeTab === 'eligible' ? eligibleTableRef : tableRef;
+        const ref = activeTab === 'eligible-6' 
+            ? eligibleTable6Ref 
+            : activeTab === 'eligible-12' 
+            ? eligibleTable12Ref 
+            : tableRef;
         const api = ref.current?.getApi?.();
         if (api) {
             api.button('.buttons-excel').trigger();
@@ -444,6 +507,34 @@ export default function PromotionsPage() {
             });
     }, [selectedForPromotion, fetchEligible, reloadTable, reloadEligibleTable]);
 
+    const handlePostpone = useCallback(() => {
+        if (!selectedForPostpone || !postponeReason.trim() || !postponeUntil) return;
+        setPostponeLoading(true);
+        axios.post(route('api.promotions.postpone'), {
+            personnel_id: selectedForPostpone.personnel_id,
+            next_rank_id: selectedForPostpone.next_rank_id,
+            postpone_reason: postponeReason,
+            postpone_until: postponeUntil,
+            notes: postponeNotes || null,
+        })
+            .then(res => {
+                if (res.data.success) {
+                    toast.success(res.data.message);
+                    fetchEligible();
+                    reloadEligibleTable();
+                    setPostponeDialogOpen(false);
+                    setSelectedForPostpone(null);
+                    setPostponeReason('');
+                    setPostponeUntil('');
+                    setPostponeNotes('');
+                }
+            })
+            .catch(err => {
+                toast.error(err.response?.data?.message || 'فشل تسجيل التأجيل');
+            })
+            .finally(() => setPostponeLoading(false));
+    }, [selectedForPostpone, postponeReason, postponeUntil, postponeNotes, fetchEligible, reloadEligibleTable]);
+
     const handleDelete = useCallback(() => {
         if (!selectedEntryId || !ledger) return;
 
@@ -468,6 +559,66 @@ export default function PromotionsPage() {
     useEffect(() => {
         const handleActionClick = (event: MouseEvent) => {
             const target = event.target as HTMLElement;
+
+            // Postpone Promotion button
+            const postponeBtn = target.closest<HTMLButtonElement>('.postpone-promotion-btn');
+            if (postponeBtn) {
+                const pid   = postponeBtn.getAttribute('data-personnel-id');
+                const nextId = postponeBtn.getAttribute('data-next-rank-id');
+                const pName  = postponeBtn.getAttribute('data-personnel-name');
+                const cRank  = postponeBtn.getAttribute('data-current-rank-title');
+                const nRank  = postponeBtn.getAttribute('data-next-rank-title');
+                if (pid && nextId) {
+                    setSelectedForPostpone({
+                        personnel_id: pid,
+                        next_rank_id: nextId,
+                        name: pName,
+                        current_rank: cRank,
+                        next_rank: nRank,
+                    });
+                    // Dynamic postpone_until: if activeTab is eligible-6 (June), postpone to Dec 1.
+                    // If activeTab is eligible-12 (December), postpone to June 1.
+                    let target_date = new Date();
+                    let parsedYear = target_date.getFullYear();
+                    let parsedMonth = target_date.getMonth() + 1; // 1-12
+
+                    const dueDate = postponeBtn.getAttribute('data-due-date');
+                    if (dueDate) {
+                        const parts = dueDate.split(/[-/]/);
+                        if (parts.length === 3) {
+                            let d, m, y;
+                            if (parts[0].length === 4) {
+                                y = parseInt(parts[0]);
+                                m = parseInt(parts[1]);
+                                d = parseInt(parts[2]);
+                            } else {
+                                d = parseInt(parts[0]);
+                                m = parseInt(parts[1]);
+                                y = parseInt(parts[2]);
+                            }
+                            if (!isNaN(y) && !isNaN(m)) {
+                                parsedYear = y;
+                                parsedMonth = m;
+                            }
+                        }
+                    }
+
+                    if (parsedMonth >= 6 && parsedMonth < 12) {
+                        target_date = new Date(parsedYear, 11, 1); // 11 is December
+                    } else {
+                        const targetYear = parsedMonth === 12 ? parsedYear + 1 : parsedYear;
+                        target_date = new Date(targetYear, 5, 1); // 5 is June
+                    }
+                    const y = target_date.getFullYear();
+                    const m = String(target_date.getMonth() + 1).padStart(2, '0');
+                    const d = String(target_date.getDate()).padStart(2, '0');
+                    setPostponeUntil(`${y}-${m}-${d}`);
+                    setPostponeReason('');
+                    setPostponeNotes('');
+                    setPostponeDialogOpen(true);
+                }
+                return;
+            }
 
             // Promote Now button
             const promoteBtn = target.closest<HTMLButtonElement>('.promote-now-btn');
@@ -539,7 +690,7 @@ export default function PromotionsPage() {
         };
         document.addEventListener('click', handleActionClick);
         return () => document.removeEventListener('click', handleActionClick);
-    }, [ledger]);
+    }, [ledger, activeTab]);
 
     if (!can('view-ledgers')) {
         return (
@@ -604,7 +755,11 @@ export default function PromotionsPage() {
                         <Button
                             className="bg-slate-700 hover:bg-slate-800 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base px-6 rounded-md font-bold whitespace-nowrap"
                             onClick={() => {
-                                const ref = activeTab === 'eligible' ? eligibleTableRef : tableRef;
+                                const ref = activeTab === 'eligible-6' 
+                                    ? eligibleTable6Ref 
+                                    : activeTab === 'eligible-12' 
+                                    ? eligibleTable12Ref 
+                                    : tableRef;
                                 const api = ref.current?.getApi?.() || ref.current?.dt?.() || ref.current?.api?.();
                                 if (api) {
                                     api.button('.buttons-print').trigger();
@@ -627,11 +782,19 @@ export default function PromotionsPage() {
 
                 <Tabs value={activeTab} className="w-full" onValueChange={handleTabChange}>
                     <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl mb-6">
-                        <TabsTrigger value="eligible" className="rounded-xl px-8 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-600 shadow-sm">
-                            المستحقون للترقية
-                            {eligiblePersonnel.length > 0 && (
+                        <TabsTrigger value="eligible-6" className="rounded-xl px-8 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-600 shadow-sm">
+                            مستحقي ترقية شهر 6
+                            {eligiblePersonnel6.length > 0 && (
                                 <Badge className="mr-2 bg-red-500 text-white border-0">
-                                    {toArabicNumerals(eligiblePersonnel.length)}
+                                    {toArabicNumerals(eligiblePersonnel6.length)}
+                                </Badge>
+                            )}
+                        </TabsTrigger>
+                        <TabsTrigger value="eligible-12" className="rounded-xl px-8 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-600 shadow-sm">
+                            مستحقي ترقية شهر 12
+                            {eligiblePersonnel12.length > 0 && (
+                                <Badge className="mr-2 bg-red-500 text-white border-0">
+                                    {toArabicNumerals(eligiblePersonnel12.length)}
                                 </Badge>
                             )}
                         </TabsTrigger>
@@ -640,13 +803,13 @@ export default function PromotionsPage() {
                         </TabsTrigger>
                     </TabsList>
 
-                    <TabsContent value="eligible">
+                    <TabsContent value="eligible-6">
                         <Card className="border-0 shadow-lg bg-white dark:bg-slate-800 rounded-3xl overflow-hidden">
                             <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-blue-50/50 to-white dark:from-slate-800 dark:to-slate-800">
                                 <CardTitle className="flex items-center justify-between">
                                     <div className="flex items-center gap-3">
                                         <Users className="w-5 h-5 text-blue-600" />
-                                        <span className="font-bold">كشف بأسماء الأفراد المستحقين للترقية حالياً</span>
+                                        <span className="font-bold">كشف بأسماء الأفراد المستحقين للترقية لشهر 6</span>
                                     </div>
                                     <Button
                                         variant="outline"
@@ -665,13 +828,14 @@ export default function PromotionsPage() {
                             <CardContent className="p-4 md:p-6">
                                 <div className="w-full rounded-2xl overflow-hidden border border-slate-50 dark:border-slate-900 bg-white">
                                     <CustomDataTable
-                                        ref={eligibleTableRef}
-                                        columns={eligibleColumns}
-                                        ajax={eligibleAjaxOptions}
+                                        ref={eligibleTable6Ref}
+                                        columns={eligible6Columns}
+                                        ajax={eligible6AjaxOptions}
                                         options={{
                                             processing: true,
                                             serverSide: true,
                                             scrollX: true,
+                                            autoWidth: false,
                                             searching: false,
                                             ordering: true,
                                             layout: {
@@ -695,144 +859,144 @@ export default function PromotionsPage() {
                                                         columns: ':not(:last-child)' // Exclude "الإجراء" action column
                                                     },
                                                     customize: function (win: any) {
-                                                        win.document.body.style.direction = 'rtl';
-                                                        win.document.body.style.textAlign = 'right';
-                                                        
-                                                        // Hide default h1
-                                                        const h1s = win.document.querySelectorAll('h1');
-                                                        h1s.forEach((h1: any) => h1.style.display = 'none');
+                                                         win.document.body.style.direction = 'rtl';
+                                                         win.document.body.style.textAlign = 'right';
+                                                         
+                                                         // Hide default h1
+                                                         const h1s = win.document.querySelectorAll('h1');
+                                                         h1s.forEach((h1: any) => h1.style.display = 'none');
 
-                                                        // Clean Text Header exactly like Secondments
-                                                        const header = win.document.createElement('div');
-                                                        header.style.textAlign = 'center';
-                                                        header.style.marginBottom = '20px';
-                                                        header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">كشف بأسماء الأفراد المستحقين للترقية حالياً</h1>`;
-                                                        win.document.body.insertBefore(header, win.document.body.firstChild);
+                                                         // Clean Text Header exactly like Secondments
+                                                         const header = win.document.createElement('div');
+                                                         header.style.textAlign = 'center';
+                                                         header.style.marginBottom = '20px';
+                                                         header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">كشف بأسماء الأفراد المستحقين للترقية لشهر ٦</h1>`;
+                                                         win.document.body.insertBefore(header, win.document.body.firstChild);
 
-                                                        // Apply compact table styling exactly like Secondments
-                                                        const table = win.document.body.querySelector('table');
-                                                        if (table) {
-                                                            table.classList.add('compact');
-                                                            table.style.fontSize = '8pt';
-                                                            table.style.width = '100%';
-                                                            table.style.tableLayout = 'fixed';
-                                                        }
-                                                        
-                                                        // Custom CSS
-                                                        const css = `
-                                                            @page { size: landscape !important; margin: 1cm !important; }
-                                                            body { font-family: 'Cairo', Arial, sans-serif !important; direction: rtl !important; background: white !important; }
-                                                            
-                                                            body table.dataTable { 
-                                                                border-collapse: collapse !important; 
-                                                                table-layout: fixed !important;
-                                                                width: 100% !important; 
-                                                                margin-top: 20px !important;
-                                                                border: 2pt solid black !important;
-                                                            }
-                                                            
-                                                            body table.dataTable th, 
-                                                            body table.dataTable td { 
-                                                                border: 1pt solid black !important; 
-                                                                padding: 6px 4px !important; 
-                                                                text-align: center !important; 
-                                                                vertical-align: middle !important;
-                                                                font-size: 8.2pt !important;
-                                                                white-space: normal !important;
-                                                                word-wrap: break-word !important;
-                                                                overflow-wrap: break-word !important;
-                                                                line-height: 1.3 !important;
-                                                                height: auto !important;
-                                                                overflow: visible !important;
-                                                            }
-                                                            
-                                                            body table.dataTable tr { height: auto !important; }
-                                                            
-                                                            body table.dataTable th { 
-                                                                background-color: #eee !important; 
-                                                                font-weight: bold !important;
-                                                                border-bottom: 2pt solid black !important;
-                                                            }
-                                                            
-                                                            body table.dataTable td div, 
-                                                            body table.dataTable td span, 
-                                                            body table.dataTable td a { 
-                                                                display: block !important; 
-                                                                white-space: normal !important; 
-                                                                word-wrap: break-word !important;
-                                                                overflow-wrap: break-word !important;
-                                                            }
-                                                            
-                                                            /* Force Name to stay on a single line (Name is Column 3) */
-                                                            body table.dataTable td:nth-child(3) > div { 
-                                                                white-space: normal !important; 
-                                                                display: block !important;
-                                                            }
-                                                            
-                                                            body table.dataTable td:nth-child(3) a { 
-                                                                display: inline-block !important;
-                                                                white-space: nowrap !important; 
-                                                                word-break: normal !important;
-                                                                word-wrap: normal !important;
-                                                                overflow-wrap: normal !important;
-                                                                 color: black !important;
-                                                                 text-decoration: none !important;
-                                                            }
-                                                            
-                                                            /* Force Police Number to stay on a single line below the name */
-                                                            body table.dataTable td:nth-child(3) div div { 
-                                                                display: block !important;
-                                                                white-space: nowrap !important; 
-                                                                word-break: normal !important;
-                                                                word-wrap: normal !important;
-                                                                overflow-wrap: normal !important;
-                                                                font-size: 7.2pt !important;
-                                                                color: #555 !important;
-                                                                margin-top: 3px !important;
+                                                         // Apply compact table styling exactly like Secondments
+                                                         const table = win.document.body.querySelector('table');
+                                                         if (table) {
+                                                             table.classList.add('compact');
+                                                             table.style.fontSize = '8pt';
+                                                             table.style.width = '100%';
+                                                             table.style.tableLayout = 'fixed';
+                                                         }
+                                                         
+                                                         // Custom CSS
+                                                         const css = `
+                                                             @page { size: landscape !important; margin: 1cm !important; }
+                                                             body { font-family: 'Cairo', Arial, sans-serif !important; direction: rtl !important; background: white !important; }
+                                                             
+                                                             body table.dataTable { 
+                                                                 border-collapse: collapse !important; 
+                                                                 table-layout: fixed !important;
+                                                                 width: 100% !important; 
+                                                                 margin-top: 20px !important;
+                                                                 border: 2pt solid black !important;
                                                              }
                                                              
-                                                             /* Clean up badges and link shapes in print */
-                                                             body table.dataTable td:nth-child(2) span {
-                                                                 background: transparent !important;
-                                                                 color: black !important;
-                                                                 border: none !important;
-                                                                 padding: 0 !important;
-                                                                 font-weight: normal !important;
+                                                             body table.dataTable th, 
+                                                             body table.dataTable td { 
+                                                                 border: 1pt solid black !important; 
+                                                                 padding: 6px 4px !important; 
+                                                                 text-align: center !important; 
+                                                                 vertical-align: middle !important;
+                                                                 font-size: 8.2pt !important;
+                                                                 white-space: normal !important;
+                                                                 word-wrap: break-word !important;
+                                                                 overflow-wrap: break-word !important;
+                                                                 line-height: 1.3 !important;
+                                                                 height: auto !important;
+                                                                 overflow: visible !important;
                                                              }
                                                              
-                                                             body table.dataTable td:nth-child(8) span {
-                                                                 background: transparent !important;
-                                                                 color: black !important;
-                                                                 border: none !important;
-                                                                 padding: 0 !important;
+                                                             body table.dataTable tr { height: auto !important; }
+                                                             
+                                                             body table.dataTable th { 
+                                                                 background-color: #eee !important; 
                                                                  font-weight: bold !important;
-                                                                 box-shadow: none !important;
-                                                            }
-                                                            /* Precise Column Widths (8 columns total) */
-                                                            body table.dataTable th:nth-child(1), body table.dataTable td:nth-child(1) { width: 30px !important; } /* م */
-                                                            body table.dataTable th:nth-child(2), body table.dataTable td:nth-child(2) { width: 85px !important; } /* الدرجة الحالية */
-                                                            body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 200px !important; text-align: right !important; padding-right: 10px !important; } /* الاسم */
-                                                            body table.dataTable th:nth-child(4), body table.dataTable td:nth-child(4) { width: 135px !important; } /* المدة الفعلية */
-                                                            body table.dataTable th:nth-child(5), body table.dataTable td:nth-child(5) { width: 135px !important; } /* مدة الخدمة */
-                                                            body table.dataTable th:nth-child(6), body table.dataTable td:nth-child(6) { width: 85px !important; } /* تاريخ الاستحقاق */
-                                                            body table.dataTable th:nth-child(7), body table.dataTable td:nth-child(7) { width: 85px !important; } /* تاريخ التعيين */
-                                                            body table.dataTable th:nth-child(8), body table.dataTable td:nth-child(8) { width: 85px !important; } /* الدرجة القادمة */
-                                                            
-                                                            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-                                                        `;
-                                                        
-                                                        const head = win.document.head || win.document.getElementsByTagName('head')[0];
-                                                        const style = win.document.createElement('style');
-                                                        style.type = 'text/css';
-                                                        style.media = 'all';
-                                                        style.appendChild(win.document.createTextNode(css));
-                                                        head.appendChild(style);
+                                                                 border-bottom: 2pt solid black !important;
+                                                             }
+                                                             
+                                                             body table.dataTable td div, 
+                                                             body table.dataTable td span, 
+                                                             body table.dataTable td a { 
+                                                                 display: block !important; 
+                                                                 white-space: normal !important; 
+                                                                 word-wrap: break-word !important;
+                                                                 overflow-wrap: break-word !important;
+                                                             }
+                                                             
+                                                             /* Force Name to stay on a single line (Name is Column 3) */
+                                                             body table.dataTable td:nth-child(3) > div { 
+                                                                 white-space: normal !important; 
+                                                                 display: block !important;
+                                                             }
+                                                             
+                                                             body table.dataTable td:nth-child(3) a { 
+                                                                 display: inline-block !important;
+                                                                 white-space: nowrap !important; 
+                                                                 word-break: normal !important;
+                                                                 word-wrap: normal !important;
+                                                                 overflow-wrap: normal !important;
+                                                                  color: black !important;
+                                                                  text-decoration: none !important;
+                                                             }
+                                                             
+                                                             /* Force Police Number to stay on a single line below the name */
+                                                             body table.dataTable td:nth-child(3) div div { 
+                                                                 display: block !important;
+                                                                 white-space: nowrap !important; 
+                                                                 word-break: normal !important;
+                                                                 word-wrap: normal !important;
+                                                                 overflow-wrap: normal !important;
+                                                                 font-size: 7.2pt !important;
+                                                                 color: #555 !important;
+                                                                 margin-top: 3px !important;
+                                                              }
+                                                              
+                                                              /* Clean up badges and link shapes in print */
+                                                              body table.dataTable td:nth-child(2) span {
+                                                                  background: transparent !important;
+                                                                  color: black !important;
+                                                                  border: none !important;
+                                                                  padding: 0 !important;
+                                                                  font-weight: normal !important;
+                                                              }
+                                                              
+                                                              body table.dataTable td:nth-child(8) span {
+                                                                  background: transparent !important;
+                                                                  color: black !important;
+                                                                  border: none !important;
+                                                                  padding: 0 !important;
+                                                                  font-weight: bold !important;
+                                                                  box-shadow: none !important;
+                                                             }
+                                                             /* Precise Column Widths (8 columns total) */
+                                                             body table.dataTable th:nth-child(1), body table.dataTable td:nth-child(1) { width: 30px !important; } /* م */
+                                                             body table.dataTable th:nth-child(2), body table.dataTable td:nth-child(2) { width: 85px !important; } /* الدرجة الحالية */
+                                                             body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 200px !important; text-align: right !important; padding-right: 10px !important; } /* الاسم */
+                                                             body table.dataTable th:nth-child(4), body table.dataTable td:nth-child(4) { width: 135px !important; } /* المدة الفعلية */
+                                                             body table.dataTable th:nth-child(5), body table.dataTable td:nth-child(5) { width: 135px !important; } /* مدة الخدمة */
+                                                             body table.dataTable th:nth-child(6), body table.dataTable td:nth-child(6) { width: 85px !important; } /* تاريخ الاستحقاق */
+                                                             body table.dataTable th:nth-child(7), body table.dataTable td:nth-child(7) { width: 85px !important; } /* تاريخ التعيين */
+                                                             body table.dataTable th:nth-child(8), body table.dataTable td:nth-child(8) { width: 85px !important; } /* الدرجة القادمة */
+                                                             
+                                                             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                                                         `;
+                                                         
+                                                         const head = win.document.head || win.document.getElementsByTagName('head')[0];
+                                                         const style = win.document.createElement('style');
+                                                         style.type = 'text/css';
+                                                         style.media = 'all';
+                                                         style.appendChild(win.document.createTextNode(css));
+                                                         head.appendChild(style);
                                                     }
                                                 },
                                                 'colvis',
                                             ],
                                             language: {
-                                                emptyTable: `<div class="text-center py-10 text-slate-500 font-bold">لا يوجد أفراد مستحقين للترقية حالياً</div>`,
+                                                emptyTable: `<div class="text-center py-10 text-slate-500 font-bold">لا يوجد أفراد مستحقين للترقية في شهر 6</div>`,
                                                 zeroRecords: "لم يتم العثور على نتائج تطابق هذا البحث",
                                                 info: "عرض _START_ إلى _END_ من أصل _TOTAL_ فرد",
                                                 infoEmpty: "عرض 0 إلى 0 من أصل 0 فرد",
@@ -857,7 +1021,265 @@ export default function PromotionsPage() {
                                                     tbody = (this as any).api().table().body() as HTMLElement;
                                                 } catch (e) {
                                                     try {
-                                                        tbody = eligibleTableRef.current?.getApi?.()?.table?.()?.body?.() as HTMLElement;
+                                                        tbody = eligibleTable6Ref.current?.getApi?.()?.table?.()?.body?.() as HTMLElement;
+                                                    } catch (e2) { }
+                                                }
+                                                if (!tbody) return;
+
+                                                const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                                                const regex = new RegExp(`(${escaped})`, 'gi');
+
+                                                tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
+                                                    if (td.querySelector('.promote-now-btn')) return;
+
+                                                    const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
+                                                    const textNodes: Text[] = [];
+                                                    while (walker.nextNode()) {
+                                                        textNodes.push(walker.currentNode as Text);
+                                                    }
+
+                                                    textNodes.forEach((node) => {
+                                                        const text = node.textContent || '';
+                                                        if (!regex.test(text)) return;
+                                                        regex.lastIndex = 0;
+
+                                                        const span = document.createElement('span');
+                                                        span.innerHTML = text.replace(
+                                                            regex,
+                                                            '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
+                                                        );
+                                                        node.parentNode?.replaceChild(span, node);
+                                                    });
+                                                });
+                                            },
+                                        } as any}
+                                        className="ledger-table eligible-table"
+                                        search={searchQuery}
+                                    />
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </TabsContent>
+
+                    <TabsContent value="eligible-12">
+                        <Card className="border-0 shadow-lg bg-white dark:bg-slate-800 rounded-3xl overflow-hidden">
+                            <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-blue-50/50 to-white dark:from-slate-800 dark:to-slate-800">
+                                <CardTitle className="flex items-center justify-between">
+                                    <div className="flex items-center gap-3">
+                                        <Users className="w-5 h-5 text-blue-600" />
+                                        <span className="font-bold">كشف بأسماء الأفراد المستحقين للترقية لشهر 12</span>
+                                    </div>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                            fetchEligible();
+                                            reloadEligibleTable();
+                                        }}
+                                        disabled={eligibleLoading}
+                                        className="rounded-xl"
+                                    >
+                                        تحديث البيانات
+                                    </Button>
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="p-4 md:p-6">
+                                <div className="w-full rounded-2xl overflow-hidden border border-slate-50 dark:border-slate-900 bg-white">
+                                    <CustomDataTable
+                                        ref={eligibleTable12Ref}
+                                        columns={eligible12Columns}
+                                        ajax={eligible12AjaxOptions}
+                                        options={{
+                                            processing: true,
+                                            serverSide: true,
+                                            scrollX: true,
+                                            autoWidth: false,
+                                            searching: false,
+                                            ordering: true,
+                                            layout: {
+                                                topStart: 'buttons',
+                                            },
+                                            buttons: [
+                                                'copy',
+                                                'csv',
+                                                {
+                                                    extend: 'excel',
+                                                    className: 'hidden buttons-excel',
+                                                },
+                                                'pdf',
+                                                {
+                                                    extend: 'print',
+                                                    text: 'طباعة',
+                                                    className: 'hidden buttons-print',
+                                                    title: '',
+                                                    exportOptions: {
+                                                         stripHtml: false,
+                                                        columns: ':not(:last-child)' // Exclude "الإجراء" action column
+                                                    },
+                                                    customize: function (win: any) {
+                                                         win.document.body.style.direction = 'rtl';
+                                                         win.document.body.style.textAlign = 'right';
+                                                         
+                                                         // Hide default h1
+                                                         const h1s = win.document.querySelectorAll('h1');
+                                                         h1s.forEach((h1: any) => h1.style.display = 'none');
+
+                                                         // Clean Text Header exactly like Secondments
+                                                         const header = win.document.createElement('div');
+                                                         header.style.textAlign = 'center';
+                                                         header.style.marginBottom = '20px';
+                                                         header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">كشف بأسماء الأفراد المستحقين للترقية لشهر ١٢</h1>`;
+                                                         win.document.body.insertBefore(header, win.document.body.firstChild);
+
+                                                         // Apply compact table styling exactly like Secondments
+                                                         const table = win.document.body.querySelector('table');
+                                                         if (table) {
+                                                             table.classList.add('compact');
+                                                             table.style.fontSize = '8pt';
+                                                             table.style.width = '100%';
+                                                             table.style.tableLayout = 'fixed';
+                                                         }
+                                                         
+                                                         // Custom CSS
+                                                         const css = `
+                                                             @page { size: landscape !important; margin: 1cm !important; }
+                                                             body { font-family: 'Cairo', Arial, sans-serif !important; direction: rtl !important; background: white !important; }
+                                                             
+                                                             body table.dataTable { 
+                                                                 border-collapse: collapse !important; 
+                                                                 table-layout: fixed !important;
+                                                                 width: 100% !important; 
+                                                                 margin-top: 20px !important;
+                                                                 border: 2pt solid black !important;
+                                                             }
+                                                             
+                                                             body table.dataTable th, 
+                                                             body table.dataTable td { 
+                                                                 border: 1pt solid black !important; 
+                                                                 padding: 6px 4px !important; 
+                                                                 text-align: center !important; 
+                                                                 vertical-align: middle !important;
+                                                                 font-size: 8.2pt !important;
+                                                                 white-space: normal !important;
+                                                                 word-wrap: break-word !important;
+                                                                 overflow-wrap: break-word !important;
+                                                                 line-height: 1.3 !important;
+                                                                 height: auto !important;
+                                                                 overflow: visible !important;
+                                                             }
+                                                             
+                                                             body table.dataTable tr { height: auto !important; }
+                                                             
+                                                             body table.dataTable th { 
+                                                                 background-color: #eee !important; 
+                                                                 font-weight: bold !important;
+                                                                 border-bottom: 2pt solid black !important;
+                                                             }
+                                                             
+                                                             body table.dataTable td div, 
+                                                             body table.dataTable td span, 
+                                                             body table.dataTable td a { 
+                                                                 display: block !important; 
+                                                                 white-space: normal !important; 
+                                                                 word-wrap: break-word !important;
+                                                                 overflow-wrap: break-word !important;
+                                                             }
+                                                             
+                                                             /* Force Name to stay on a single line (Name is Column 3) */
+                                                             body table.dataTable td:nth-child(3) > div { 
+                                                                 white-space: normal !important; 
+                                                                 display: block !important;
+                                                             }
+                                                             
+                                                             body table.dataTable td:nth-child(3) a { 
+                                                                 display: inline-block !important;
+                                                                 white-space: nowrap !important; 
+                                                                 word-break: normal !important;
+                                                                 word-wrap: normal !important;
+                                                                 overflow-wrap: normal !important;
+                                                                  color: black !important;
+                                                                  text-decoration: none !important;
+                                                             }
+                                                             
+                                                             /* Force Police Number to stay on a single line below the name */
+                                                             body table.dataTable td:nth-child(3) div div { 
+                                                                 display: block !important;
+                                                                 white-space: nowrap !important; 
+                                                                 word-break: normal !important;
+                                                                 word-wrap: normal !important;
+                                                                 overflow-wrap: normal !important;
+                                                                 font-size: 7.2pt !important;
+                                                                 color: #555 !important;
+                                                                 margin-top: 3px !important;
+                                                              }
+                                                              
+                                                              /* Clean up badges and link shapes in print */
+                                                              body table.dataTable td:nth-child(2) span {
+                                                                  background: transparent !important;
+                                                                  color: black !important;
+                                                                  border: none !important;
+                                                                  padding: 0 !important;
+                                                                  font-weight: normal !important;
+                                                              }
+                                                              
+                                                              body table.dataTable td:nth-child(8) span {
+                                                                  background: transparent !important;
+                                                                  color: black !important;
+                                                                  border: none !important;
+                                                                  padding: 0 !important;
+                                                                  font-weight: bold !important;
+                                                                  box-shadow: none !important;
+                                                             }
+                                                             /* Precise Column Widths (8 columns total) */
+                                                             body table.dataTable th:nth-child(1), body table.dataTable td:nth-child(1) { width: 30px !important; } /* م */
+                                                             body table.dataTable th:nth-child(2), body table.dataTable td:nth-child(2) { width: 85px !important; } /* الدرجة الحالية */
+                                                             body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 200px !important; text-align: right !important; padding-right: 10px !important; } /* الاسم */
+                                                             body table.dataTable th:nth-child(4), body table.dataTable td:nth-child(4) { width: 135px !important; } /* المدة الفعلية */
+                                                             body table.dataTable th:nth-child(5), body table.dataTable td:nth-child(5) { width: 135px !important; } /* مدة الخدمة */
+                                                             body table.dataTable th:nth-child(6), body table.dataTable td:nth-child(6) { width: 85px !important; } /* تاريخ الاستحقاق */
+                                                             body table.dataTable th:nth-child(7), body table.dataTable td:nth-child(7) { width: 85px !important; } /* تاريخ التعيين */
+                                                             body table.dataTable th:nth-child(8), body table.dataTable td:nth-child(8) { width: 85px !important; } /* الدرجة القادمة */
+                                                             
+                                                             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+                                                         `;
+                                                         
+                                                         const head = win.document.head || win.document.getElementsByTagName('head')[0];
+                                                         const style = win.document.createElement('style');
+                                                         style.type = 'text/css';
+                                                         style.media = 'all';
+                                                         style.appendChild(win.document.createTextNode(css));
+                                                         head.appendChild(style);
+                                                    }
+                                                },
+                                                'colvis',
+                                            ],
+                                            language: {
+                                                emptyTable: `<div class="text-center py-10 text-slate-500 font-bold">لا يوجد أفراد مستحقين للترقية في شهر 12</div>`,
+                                                zeroRecords: "لم يتم العثور على نتائج تطابق هذا البحث",
+                                                info: "عرض _START_ إلى _END_ من أصل _TOTAL_ فرد",
+                                                infoEmpty: "عرض 0 إلى 0 من أصل 0 فرد",
+                                                infoFiltered: "(تمت التصفية من إجمالي _MAX_ فرد)",
+                                                lengthMenu: "عرض _MENU_",
+                                                search: "بحث:",
+                                                loadingRecords: "جاري التحميل...",
+                                                processing: "جاري المعالجة...",
+                                                paginate: {
+                                                    first: "الأول",
+                                                    last: "الأخير",
+                                                    next: "التالي",
+                                                    previous: "السابق"
+                                                }
+                                            },
+                                            drawCallback: function () {
+                                                const searchTerm = searchRef.current;
+                                                if (!searchTerm || searchTerm.trim().length === 0) return;
+
+                                                let tbody: HTMLElement | null = null;
+                                                try {
+                                                    tbody = (this as any).api().table().body() as HTMLElement;
+                                                } catch (e) {
+                                                    try {
+                                                        tbody = eligibleTable12Ref.current?.getApi?.()?.table?.()?.body?.() as HTMLElement;
                                                     } catch (e2) { }
                                                 }
                                                 if (!tbody) return;
@@ -1198,6 +1620,115 @@ export default function PromotionsPage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            {/* ===== Postpone Promotion Dialog ===== */}
+            <Dialog open={postponeDialogOpen} onOpenChange={setPostponeDialogOpen}>
+                <DialogContent
+                    aria-describedby={undefined}
+                    className="max-w-lg bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl"
+                    dir="rtl"
+                >
+                    <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                        <DialogTitle className="text-right text-xl font-black flex items-center gap-2 text-amber-600 dark:text-amber-400">
+                            <PauseCircle className="w-6 h-6" />
+                            تأجيل ترقية الفرد
+                        </DialogTitle>
+                    </DialogHeader>
+
+                    {selectedForPostpone && (
+                        <div className="mt-4 space-y-4">
+                            {/* Personnel Info */}
+                            <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-2xl border border-amber-100 dark:border-amber-800 space-y-2">
+                                <div className="flex justify-between items-center">
+                                    <span className="text-sm text-slate-600 dark:text-slate-400">الاسم:</span>
+                                    <span className="font-black text-slate-800 dark:text-slate-100">{selectedForPostpone.name}</span>
+                                </div>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-sm text-slate-600 dark:text-slate-400">الدرجة الحالية:</span>
+                                    <Badge variant="outline" className="font-bold">{selectedForPostpone.current_rank}</Badge>
+                                </div>
+                                <div className="flex justify-between items-center">
+                                    <span className="text-sm text-slate-600 dark:text-slate-400">الدرجة المرقى إليها:</span>
+                                    <Badge className="bg-green-600 font-bold">{selectedForPostpone.next_rank}</Badge>
+                                </div>
+                            </div>
+
+                            {/* Reason */}
+                            <div className="space-y-1.5">
+                                <Label className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                    سبب التأجيل <span className="text-red-500">*</span>
+                                </Label>
+                                <Input
+                                    value={postponeReason}
+                                    onChange={(e) => setPostponeReason(e.target.value)}
+                                    placeholder="أدخل سبب تأجيل الترقية..."
+                                    className="h-11 rounded-xl text-right font-bold border-slate-200 focus:border-amber-500 focus:ring-amber-500/20"
+                                />
+                            </div>
+
+                            {/* Postpone Until */}
+                            <div className="space-y-1.5">
+                                <Label className="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 flex-row-reverse">
+                                    تاريخ الترقية المقبلة <span className="text-red-500">*</span>
+                                    <Clock className="w-3.5 h-3.5 text-amber-500" />
+                                </Label>
+                                <MyDatePicker
+                                    value={postponeUntil}
+                                    onChange={(date) => setPostponeUntil(date || '')}
+                                    placeholder="اختر تاريخ الترقية التالية"
+                                />
+                                <p className="text-[10px] text-slate-400 text-right">
+                                    * لن يظهر الفرد في قائمة المستحقين حتى هذا التاريخ.
+                                </p>
+                            </div>
+
+
+
+                            {/* Notes */}
+                            <div className="space-y-1.5">
+                                <Label className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                    ملاحظات (اختياري)
+                                </Label>
+                                <textarea
+                                    value={postponeNotes}
+                                    onChange={(e) => setPostponeNotes(e.target.value)}
+                                    placeholder="أي ملاحظات إضافية..."
+                                    rows={3}
+                                    className="w-full rounded-xl text-right font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20 p-3 text-sm resize-none outline-none"
+                                />
+                            </div>
+
+                            {/* Action Buttons */}
+                            <div className="flex gap-3 pt-2">
+                                <Button
+                                    onClick={handlePostpone}
+                                    disabled={postponeLoading || !postponeReason.trim() || !postponeUntil}
+                                    className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-black h-12 rounded-2xl shadow-lg shadow-amber-500/20 transition-all active:scale-95"
+                                >
+                                    {postponeLoading ? (
+                                        <span className="flex items-center gap-2">
+                                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                            جاري الحفظ...
+                                        </span>
+                                    ) : (
+                                        <span className="flex items-center gap-2">
+                                            <PauseCircle className="w-5 h-5" />
+                                            تأجيل الترقية
+                                        </span>
+                                    )}
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => setPostponeDialogOpen(false)}
+                                    className="flex-1 font-bold h-12 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all"
+                                >
+                                    إلغاء
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
 
             <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">

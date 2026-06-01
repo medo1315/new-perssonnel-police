@@ -647,6 +647,24 @@ export function LedgerRegisterDialog({
       }
     }
   }, [ledger?.id, formValues.banDate, formValues.duration]); // Removed formValues.liftDate from deps to prevent loops/overwrites
+
+  // Auto-calculate evaluation (التقدير) from score (الدرجة) for secret-reports-ledger
+  useEffect(() => {
+    if (ledger?.id === 'secret-reports-ledger') {
+      const score = parseFloat(String(formValues.score ?? '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))));
+      let evaluation = '';
+      if (!isNaN(score)) {
+        if (score >= 90 && score <= 100) evaluation = 'ممتاز';
+        else if (score >= 70 && score <= 89) evaluation = 'جيد';
+        else if (score >= 50 && score <= 69) evaluation = 'متوسط';
+        else if (score >= 40 && score <= 49) evaluation = 'دون المتوسط';
+        else if (score >= 0 && score <= 39) evaluation = 'ضعيف';
+      }
+      if (formValues.evaluation !== evaluation) {
+        setFormValues(prev => ({ ...prev, evaluation }));
+      }
+    }
+  }, [ledger?.id, formValues.score]);
   // Auto-calculate renewalDate for medical-decisions-ledger
   useEffect(() => {
     if (ledger?.id === 'medical-decisions-ledger' && formValues.lastDecisionDate) {
@@ -746,6 +764,7 @@ export function LedgerRegisterDialog({
     const requiredMark = field.required ? <span className="text-red-500 mr-1">*</span> : null;
     const wrapperClass = field.type === 'textarea' ? 'md:col-span-3' : (FIELD_LAYOUT_OVERRIDES[field.key] ?? 'xl:col-span-1');
     const isReadOnly = isViewMode || field.key === 'serialNumber' || !!field.meta?.readonly;
+    const isFieldDisabled = !!field.meta?.disabled;
     const isPersonnelAutofillField =
       ledgerHasPersonnelLink && PERSONNEL_AUTOFILL_FIELDS.has(field.key);
     const isSerialNumberField = field.key === 'serialNumber';
@@ -766,7 +785,7 @@ export function LedgerRegisterDialog({
       return null;
     }
 
-    const inputDisabled = isReadOnly || isPersonnelAutofillField;
+    const inputDisabled = isReadOnly || isPersonnelAutofillField || isFieldDisabled;
 
     // Conditional rendering for partial disability percentage
     if (field.key === 'partialDisabilityPercentage') {
@@ -1394,9 +1413,9 @@ export function LedgerRegisterDialog({
               }}
               placeholder={field.placeholder}
               required={field.required}
-              disabled={field.key === 'serialNumber' || field.key === 'unit' || isPersonnelAutofillField}
-              readOnly={field.key === 'serialNumber' || field.key === 'unit' || isPersonnelAutofillField || !!field.meta?.readonly}
-              className={`text-right w-full h-9 ${field.key === 'serialNumber' || field.key === 'unit' || isPersonnelAutofillField || !!field.meta?.readonly
+              disabled={field.key === 'serialNumber' || field.key === 'unit' || isPersonnelAutofillField || !!field.meta?.disabled}
+              readOnly={field.key === 'serialNumber' || field.key === 'unit' || isPersonnelAutofillField || !!field.meta?.readonly || !!field.meta?.disabled}
+              className={`text-right w-full h-9 ${field.key === 'serialNumber' || field.key === 'unit' || isPersonnelAutofillField || !!field.meta?.readonly || !!field.meta?.disabled
                 ? 'bg-slate-100 text-slate-600 dark:bg-slate-800/60 dark:text-slate-300 cursor-not-allowed'
                 : ''
                 } ${isSerialNumberField ? ' text-center' : ''}`}
