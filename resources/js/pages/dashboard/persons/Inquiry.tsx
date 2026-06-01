@@ -67,6 +67,31 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
     const [printTitle, setPrintTitle] = useState('');
     const printTitleInputRef = useRef<HTMLInputElement>(null);
 
+    // Column selection for print
+    const ALL_PRINT_COLUMNS = [
+        { key: 'name',              label: 'الاسم',           defaultOn: true },
+        { key: 'rank_title',        label: 'الدرجة',          defaultOn: true },
+        { key: 'police_number',     label: 'رقم الشرطة',      defaultOn: true },
+        { key: 'sub_department_name', label: 'الجهة',         defaultOn: true },
+        { key: 'governate_name',    label: 'المحافظة',        defaultOn: true },
+        { key: 'phone1',            label: 'رقم التليفون',    defaultOn: false },
+        { key: 'assigned_work',     label: 'العمل المسند',    defaultOn: false },
+        { key: 'birth_date',        label: 'تاريخ الميلاد',   defaultOn: false },
+        { key: 'age',               label: 'العمر',           defaultOn: false },
+        { key: 'hire_date',         label: 'تاريخ التعيين',   defaultOn: false },
+        { key: 'service_duration',  label: 'مدة الخدمة',      defaultOn: false },
+    ] as const;
+    const [selectedPrintCols, setSelectedPrintCols] = useState<Set<string>>(
+        () => new Set(ALL_PRINT_COLUMNS.filter(c => c.defaultOn).map(c => c.key))
+    );
+    const togglePrintCol = (key: string) => {
+        setSelectedPrintCols(prev => {
+            const next = new Set(prev);
+            next.has(key) ? next.delete(key) : next.add(key);
+            return next;
+        });
+    };
+
     // Keep refs in sync
     useEffect(() => { selectionModeRef.current = selectionMode; }, [selectionMode]);
     useEffect(() => { selectedRowsRef.current = selectedRows; }, [selectedRows]);
@@ -479,6 +504,8 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         return () => clearTimeout(timeout);
     }, [selectedRows, selectionMode]);
     const handlePrint = async (title: string) => {
+        // Build ordered list of columns to render
+        const activeCols = ALL_PRINT_COLUMNS.filter(c => selectedPrintCols.has(c.key));
         try {
             // ── MODE 1: Selection mode ON → use stored row data directly (no API needed) ──
             if (selectionMode && selectedRows.size > 0) {
@@ -503,25 +530,27 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                 const printWindow = window.open('', '_blank');
                 if (!printWindow) return;
 
+                const buildCell = (p: any, key: string) => {
+                    switch (key) {
+                        case 'name':              return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px;padding-right:8px;white-space:nowrap">${p.name || '-'}${p.is_transferred ? '<div style="font-size:10px;color:#dc2626;margin-top:2px">(منقول خارجياً)</div>' : ''}</td>`;
+                        case 'rank_title':        return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.rank_title || '-'}</td>`;
+                        case 'police_number':     return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.police_number || '-')}</td>`;
+                        case 'sub_department_name': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px;font-family:'Arial'">${p.sub_department_name || '-'}</td>`;
+                        case 'governate_name':    return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.governate_name || '-'}</td>`;
+                        case 'phone1':            return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.phone1 || '-')}</td>`;
+                        case 'assigned_work':     return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.assigned_work || '-'}</td>`;
+                        case 'birth_date':        return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.birth_date)}</td>`;
+                        case 'age':               return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.age)} سنة</td>`;
+                        case 'hire_date':         return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.hire_date)}</td>`;
+                        case 'service_duration':  return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>`;
+                        default: return '';
+                    }
+                };
+
                 const selRows = storedData.map((p: any, index: number) => {
                     const seqIndex = index + 1;
-                    return `
-                        <tr>
-                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(seqIndex)}</td>
-                            <td style="border:1px solid #000;padding:4px;text-align:right;font-weight:bold;font-size:15px;padding-right:8px;white-space:nowrap">
-                                ${p.name}
-                                ${p.is_transferred ? `<div style="font-size:10px;color:#dc2626;margin-top:2px">(منقول خارجياً)</div>` : ''}
-                            </td>
-                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.rank_title || '-'}</td>
-                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.police_number || '-')}</td>
-                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px;font-family:'Arial'">${p.sub_department_name || '-'}</td>
-                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.governate_name || '-'}</td>
-                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.birth_date)}</td>
-                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.age)} سنة</td>
-                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.hire_date)}</td>
-                            <td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>
-                        </tr>
-                    `;
+                    const cells = activeCols.map(c => buildCell(p, c.key)).join('');
+                    return `<tr><td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(seqIndex)}</td>${cells}</tr>`;
                 }).join('');
 
                 printWindow.document.write(`
@@ -540,11 +569,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                     <h2>${title || 'كشف بيانات الاستعلام'}</h2>
 
                     <table><thead><tr>
-                        <th style="width:30px">م</th><th>الاسم</th>
-                        <th style="width:100px">الدرجة</th><th style="width:80px">رقم الشرطة</th>
-                        <th>الجهة</th><th style="width:90px">المحافظة</th>
-                        <th style="width:100px">تاريخ الميلاد</th><th style="width:60px">العمر</th>
-                        <th style="width:100px">تاريخ التعيين</th><th style="width:60px">مدة الخدمة</th>
+                        <th style="width:30px">م</th>${activeCols.map(c => `<th>${c.label}</th>`).join('')}
                     </tr></thead><tbody>${selRows}</tbody></table>
                     </body></html>
                 `);
@@ -615,27 +640,27 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             const printWindow = window.open('', '_blank');
             if (!printWindow) return;
 
-            const tableRows = data.map((p: any, index: number) => {
-                // Number rows sequentially from 1 to N, regardless of what their original index was, per the user's request.
-                const seqIndex = index + 1;
+            const buildCell2 = (p: any, key: string) => {
+                switch (key) {
+                    case 'name':              return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px;padding-right:8px;white-space:nowrap">${p.name || '-'}${p.is_transferred ? '<div style="font-size:10px;color:#dc2626;margin-top:2px">(منقول خارجياً)</div>' : ''}</td>`;
+                    case 'rank_title':        return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.rank_title || '-'}</td>`;
+                    case 'police_number':     return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.police_number || '-')}</td>`;
+                    case 'sub_department_name': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px;font-family:'Arial'">${p.sub_department_name || '-'}</td>`;
+                    case 'governate_name':    return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.governate_name || '-'}</td>`;
+                    case 'phone1':            return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.phone1 || '-')}</td>`;
+                    case 'assigned_work':     return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.assigned_work || '-'}</td>`;
+                    case 'birth_date':        return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.birth_date)}</td>`;
+                    case 'age':               return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.age)} سنة</td>`;
+                    case 'hire_date':         return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.hire_date)}</td>`;
+                    case 'service_duration':  return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>`;
+                    default: return '';
+                }
+            };
 
-                return `
-                    <tr>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${toArabicNumerals(seqIndex)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:right; font-weight:bold; font-size:15px; padding-right:8px; white-space:nowrap">
-                            ${p.name}
-                            ${p.is_transferred ? `<div style="font-size:10px; color:#dc2626; margin-top:2px">(منقول خارجياً)</div>` : ''}
-                        </td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${p.rank_title || '-'}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${toArabicNumerals(p.police_number || '-')}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px; font-family:'Arial'">${p.sub_department_name || '-'}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${p.governate_name || '-'}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${formatDateArabic(p.birth_date)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${toArabicNumerals(p.age)} سنة</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${formatDateArabic(p.hire_date)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>
-                    </tr>
-                `;
+            const tableRows = data.map((p: any, index: number) => {
+                const seqIndex = index + 1;
+                const cells = activeCols.map(c => buildCell2(p, c.key)).join('');
+                return `<tr><td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(seqIndex)}</td>${cells}</tr>`;
             }).join('');
 
             printWindow.document.write(`
@@ -675,15 +700,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                         <thead>
                             <tr>
                                 <th style="width:30px">م</th>
-                                <th>الاسم</th>
-                                <th style="width:100px">الدرجة</th>
-                                <th style="width:80px">رقم الشرطة</th>
-                                <th>الجهة</th>
-                                <th style="width:90px">المحافظة</th>
-                                <th style="width:100px">تاريخ الميلاد</th>
-                                <th style="width:60px">العمر</th>
-                                <th style="width:100px">تاريخ التعيين</th>
-                                <th style="width:60px">مدة الخدمة</th>
+                                ${activeCols.map(c => `<th>${c.label}</th>`).join('')}
                             </tr>
                         </thead>
                         <tbody>
@@ -711,19 +728,22 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
 
     return (
         <DashboardLayout>
-            {/* ── Print Title Dialog ── */}
+            {/* ── Print Dialog (Title + Column Selection) ── */}
             <Dialog open={showPrintDialog} onOpenChange={setShowPrintDialog}>
-                <DialogContent className="max-w-md" dir="rtl">
+                <DialogContent className="max-w-lg" dir="rtl">
                     <DialogHeader>
                         <DialogTitle className="text-right flex items-center gap-2 text-lg font-bold">
                             <Printer className="w-5 h-5 text-blue-600" />
-                            عنوان الكشف
+                            إعدادات الطباعة
                         </DialogTitle>
                         <DialogDescription className="text-right text-sm text-slate-500">
-                            أدخل عنواناً يظهر في أعلى صفحة الطباعة
+                            اختر عنوان الكشف والأعمدة التي تريد طباعتها
                         </DialogDescription>
                     </DialogHeader>
-                    <div className="py-2">
+
+                    {/* Title input */}
+                    <div className="space-y-1">
+                        <Label className="text-sm font-bold text-slate-700 dark:text-slate-300">عنوان الكشف</Label>
                         <Input
                             ref={printTitleInputRef}
                             dir="rtl"
@@ -740,6 +760,58 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                             }}
                         />
                     </div>
+
+                    {/* Column selection */}
+                    <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                            <Label className="text-sm font-bold text-slate-700 dark:text-slate-300">الأعمدة المطلوب طباعتها</Label>
+                            <div className="flex gap-2 text-xs">
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedPrintCols(new Set(ALL_PRINT_COLUMNS.map(c => c.key)))}
+                                    className="text-blue-600 hover:underline font-bold"
+                                >
+                                    تحديد الكل
+                                </button>
+                                <span className="text-slate-300">|</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelectedPrintCols(new Set())}
+                                    className="text-red-500 hover:underline font-bold"
+                                >
+                                    إلغاء الكل
+                                </button>
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-slate-900/30 rounded-xl p-4 border border-slate-200 dark:border-slate-700">
+                            {ALL_PRINT_COLUMNS.map(col => (
+                                <label
+                                    key={col.key}
+                                    className={`flex items-center gap-2.5 p-2.5 rounded-lg cursor-pointer transition-colors select-none ${
+                                        selectedPrintCols.has(col.key)
+                                            ? 'bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800'
+                                            : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-200'
+                                    }`}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        checked={selectedPrintCols.has(col.key)}
+                                        onChange={() => togglePrintCol(col.key)}
+                                        className="w-4 h-4 rounded accent-blue-600 cursor-pointer"
+                                    />
+                                    <span className={`text-sm font-bold ${
+                                        selectedPrintCols.has(col.key) ? 'text-blue-700 dark:text-blue-400' : 'text-slate-600 dark:text-slate-400'
+                                    }`}>
+                                        {col.label}
+                                    </span>
+                                </label>
+                            ))}
+                        </div>
+                        {selectedPrintCols.size === 0 && (
+                            <p className="text-xs text-red-500 font-bold text-center">⚠️ يجب اختيار عمود واحد على الأقل</p>
+                        )}
+                    </div>
+
                     <DialogFooter className="flex gap-2 flex-row-reverse sm:flex-row-reverse">
                         <Button
                             variant="outline"
@@ -749,11 +821,12 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                             إلغاء
                         </Button>
                         <Button
+                            disabled={selectedPrintCols.size === 0}
                             onClick={() => {
                                 setShowPrintDialog(false);
                                 handlePrint(printTitle);
                             }}
-                            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white gap-2"
+                            className="flex-1 bg-blue-600 hover:bg-blue-700 text-white gap-2 disabled:opacity-50"
                         >
                             <Printer className="w-4 h-4" />
                             طباعة
