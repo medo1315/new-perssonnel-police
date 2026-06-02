@@ -114,8 +114,8 @@ export default function VacationsIndex({ counts, activeEntries, fromDate, toDate
         {
             title: 'جهة العمل',
             data: 'sub_department',
-            className: 'min-w-[120px]',
-            render: (data: any) => `<span class="text-slate-700 dark:text-slate-200 font-bold">${data || '-'}</span>`,
+            className: 'text-center min-w-[120px]',
+            render: (data: any) => `<span class="text-slate-800 dark:text-white font-bold text-sm">${data || '-'}</span>`,
         },
         {
             title: 'نوع الأجازة',

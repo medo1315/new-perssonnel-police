@@ -230,41 +230,45 @@ export function UserManagement({ searchQuery = '', setSearchQuery }: UserManagem
               {
                 title: 'الدور',
                 data: 'role_display_name',
+                className: 'text-center',
                 render: (data: any) => {
                   if (!data || data === 'بدون دور') {
-                    return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">بدون دور</span>`;
+                    return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-bold bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200">بدون دور</span>`;
                   }
                   const colorClass = data === 'ضابط'
-                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300'
-                    : 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300';
-                  return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${colorClass}">${data}</span>`;
+                    ? 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300 font-bold'
+                    : 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300 font-bold';
+                  return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-sm ${colorClass}">${data}</span>`;
                 },
                 orderable: true,
               },
               {
                 title: 'الحالة',
                 data: 'status',
+                className: 'text-center',
                 render: (data: any) => {
                   const isActive = data === 'active';
                   const colorClass = isActive
-                    ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
-                    : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300';
+                    ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
+                    : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300';
                   const text = isActive ? 'نشط' : 'معطل';
-                  return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${colorClass}">${text}</span>`;
+                  return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-bold ${colorClass}">${text}</span>`;
                 },
                 orderable: true,
               },
               {
                 title: 'تاريخ الإنشاء',
                 data: 'created_at',
+                className: 'text-center',
                 render: (data: any) => {
-                  return `<span class="text-sm text-slate-600 dark:text-slate-300">${formatDateArabic(data)}</span>`;
+                  return `<span class="text-sm font-bold text-slate-800 dark:text-slate-200">${formatDateArabic(data)}</span>`;
                 },
                 orderable: true,
               },
               {
                 title: 'الإجراءات',
                 data: 'id' as any,
+                className: 'text-center',
                 render: (_data: any, _type: any, row: any) => {
                   const canEdit = can('edit-users');
                   const canDelete = can('delete-users');
@@ -296,7 +300,7 @@ export function UserManagement({ searchQuery = '', setSearchQuery }: UserManagem
                   }
 
                   return `
-                    <div class="flex items-center justify-start gap-1" 
+                    <div class="flex items-center justify-center gap-1" 
                          data-user-id="${row.id}">
                       ${editBtn}
                       ${toggleBtn}

@@ -517,7 +517,7 @@ export default function ActivityLogPage() {
     {
       title: 'الحدث',
       data: 'description',
-      className: 'min-w-[150px]',
+      className: 'text-center min-w-[150px]',
       render: (data: any) => {
         let badgeClass = 'bg-gray-100 text-gray-800';
         if (data?.includes('created') || data?.includes('إنشاء')) {
@@ -527,45 +527,45 @@ export default function ActivityLogPage() {
         } else if (data?.includes('deleted') || data?.includes('حذف')) {
           badgeClass = 'bg-red-100 text-red-800';
         }
-        return `<span class="inline-flex px-2 py-1 rounded-full text-xs font-medium ${badgeClass}">${data || '-'}</span>`;
+        return `<span class="inline-flex px-2 py-1 rounded-full text-sm font-bold ${badgeClass}">${data || '-'}</span>`;
       },
       orderable: true,
     },
     {
       title: 'نوع السجل',
       data: 'log_name',
-      className: 'min-w-[120px]',
+      className: 'text-center min-w-[120px]',
       render: (data: any) => {
         const translated = translateLogName(data);
-        return `<span class="inline-flex px-2 py-1 rounded border text-xs font-medium">${translated || '-'}</span>`;
+        return `<span class="inline-flex px-2 py-1 rounded border text-sm font-bold">${translated || '-'}</span>`;
       },
       orderable: true,
     },
     {
       title: 'المستخدم',
       data: 'causer_name',
-      className: 'min-w-[120px]',
+      className: 'text-center min-w-[120px]',
       render: (data: any) => {
-        return `<span class="text-gray-700 font-medium">${data || 'System'}</span>`;
+        return `<span class="text-gray-800 dark:text-slate-100 font-bold text-sm">${data || 'System'}</span>`;
       },
       orderable: true,
     },
     {
       title: 'الهدف',
       data: 'subject_info',
-      className: 'min-w-[150px]',
+      className: 'text-center min-w-[150px]',
       render: (data: any) => {
         const translated = translateLogName(data);
-        return `<span class="text-gray-600 text-sm">${translated || '-'}</span>`;
+        return `<span class="text-gray-800 dark:text-slate-200 font-bold text-sm">${translated || '-'}</span>`;
       },
       orderable: true,
     },
     {
       title: 'التاريخ',
       data: 'formatted_date',
-      className: 'min-w-[160px]',
+      className: 'text-center min-w-[160px]',
       render: (data: any) => {
-        return `<span class="text-gray-500 text-sm">${data || '-'}</span>`;
+        return `<span class="text-gray-700 dark:text-slate-200 font-bold text-sm">${data || '-'}</span>`;
       },
       orderable: true,
     },

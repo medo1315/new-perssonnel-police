@@ -289,7 +289,7 @@ export default function PromotionsPage() {
                 if (row.actual_days > 0) parts.push(`${toArabicNumerals(row.actual_days)} يوم`);
 
                 return parts.length > 0
-                    ? `<span class="font-semibold text-slate-700 dark:text-slate-200">${parts.join(' و ')}</span>`
+                    ? `<span class="font-bold text-sm text-slate-800 dark:text-slate-100">${parts.join(' و ')}</span>`
                     : '<span class="text-slate-400">-</span>';
             }
         },

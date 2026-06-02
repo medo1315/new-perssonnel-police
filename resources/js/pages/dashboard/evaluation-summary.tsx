@@ -381,10 +381,10 @@ export default function EvaluationSummary() {
                                     {
                                         title: 'الاسم',
                                         data: 'name',
-                                        className: 'min-w-[220px]',
+                                        className: 'text-center min-w-[220px]',
                                         render: (_data: any, _type: any, row: any) => {
                                             return `
-                                                <span class="cursor-pointer font-bold text-blue-700 transition-colors hover:text-blue-900" data-person-id="${row.id}" data-action="view-profile">
+                                                <span class="cursor-pointer font-bold text-sm text-blue-700 transition-colors hover:text-blue-900" data-person-id="${row.id}" data-action="view-profile">
                                                     ${row.name}
                                                 </span>
                                             `;
@@ -394,40 +394,40 @@ export default function EvaluationSummary() {
                                     {
                                         title: 'رقم الشرطة',
                                         data: 'police_number',
-                                        className: 'min-w-[120px] font-semibold',
+                                        className: 'text-center min-w-[120px] font-semibold',
                                         searchable: false,
                                         render: (data: any) => {
-                                            return `<span class="font-bold text-slate-700 dark:text-white">${toArabicNumerals(data || '-')}</span>`;
+                                            return `<span class="font-bold text-sm text-slate-800 dark:text-white">${toArabicNumerals(data || '-')}</span>`;
                                         },
                                         orderable: true,
                                     },
                                     {
                                         title: 'الدرجة',
                                         data: 'rank',
-                                        className: 'min-w-[150px]',
+                                        className: 'text-center min-w-[150px]',
                                         searchable: false,
                                         render: (data: any) => {
-                                            return `<span class="font-bold text-blue-800 dark:text-blue-300">${data}</span>`;
+                                            return `<span class="font-bold text-sm text-blue-900 dark:text-blue-300">${data}</span>`;
                                         },
                                         orderable: true,
                                     },
                                     {
                                         title: 'الجهة',
                                         data: 'department',
-                                        className: 'min-w-[180px]',
+                                        className: 'text-center min-w-[180px]',
                                         searchable: false,
                                         render: (data: any) => {
-                                            return `<span class="font-bold text-slate-700 dark:text-white">${data || '-'}</span>`;
+                                            return `<span class="font-bold text-sm text-slate-800 dark:text-white">${data || '-'}</span>`;
                                         },
                                         orderable: true,
                                     },
                                     {
                                         title: 'الجهة الفرعية',
                                         data: 'sub_department',
-                                        className: 'min-w-[200px]',
+                                        className: 'text-center min-w-[200px]',
                                         searchable: false,
                                         render: (data: any) => {
-                                            return `<span class="font-bold text-slate-700 dark:text-white">${data || '-'}</span>`;
+                                            return `<span class="font-bold text-sm text-slate-800 dark:text-white">${data || '-'}</span>`;
                                         },
                                         orderable: true,
                                     },

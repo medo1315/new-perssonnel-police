@@ -511,11 +511,11 @@ export default function PersonnelManagement() {
         {
             title: 'الاسم',
             data: 'name',
-            className: 'min-w-[140px]',
+            className: 'text-center min-w-[140px]',
             render: (_data: any, _type: any, row: any) => {
                 const highlightedName = search ? highlightText(row.name, search) : row.name;
                 return `
-          <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">
+          <span class="font-bold text-sm text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">
             ${highlightedName}
           </span>
         `;
@@ -526,20 +526,20 @@ export default function PersonnelManagement() {
         {
             title: 'الدرجة',
             data: 'rank',
-            className: 'min-w-[90px]',
+            className: 'text-center min-w-[90px]',
             searchable: false,
             render: (data: any) => {
-                return `<span class="text-blue-800 dark:text-blue-300 font-bold">${data}</span>`;
+                return `<span class="text-blue-900 dark:text-blue-300 font-bold text-sm">${data}</span>`;
             },
             orderable: true,
         },
         {
             title: 'رقم الشرطة',
             data: 'police_number',
-            className: 'min-w-[80px] font-semibold',
+            className: 'text-center min-w-[80px] font-semibold',
             searchable: false,
             render: (data: any) => {
-                return `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(data)}</span>`;
+                return `<span class="text-slate-800 dark:text-white font-bold text-sm">${toArabicNumerals(data)}</span>`;
             },
             orderable: true,
         },
@@ -548,10 +548,10 @@ export default function PersonnelManagement() {
             data: 'sub_department',
             searchable: false,
             render: (data: any) => {
-                return `<span class="text-slate-700 dark:text-white font-bold">${data || '-'}</span>`;
+                return `<span class="text-slate-800 dark:text-white font-bold text-sm">${data || '-'}</span>`;
             },
             orderable: true,
-            className: 'min-w-[120px]',
+            className: 'text-center min-w-[120px]',
         },
         {
             title: 'العمر',
