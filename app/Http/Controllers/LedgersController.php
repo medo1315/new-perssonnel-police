@@ -157,7 +157,8 @@ class LedgersController extends Controller
             }
         ])->findOrFail($id);
         return Inertia::render('dashboard/ledgers/view', [
-            'ledger' => $ledger
+            'ledger' => $ledger,
+            'bannedLedgerIds' => \App\Models\Personnel::BANNED_LEDGER_IDS,
         ]);
     }
 

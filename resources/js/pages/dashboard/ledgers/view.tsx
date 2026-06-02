@@ -42,6 +42,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
 
   const { props, url: pageUrl } = usePage();
   const ledger = (props as any).ledger as LedgerDefinition;
+  const bannedLedgerIds: string[] = (props as any).bannedLedgerIds || [];
   const locationSearch = typeof window !== 'undefined' ? window.location.search : '';
   const currentUrlParams = useMemo(() => new URLSearchParams(locationSearch), [locationSearch]);
   const activeTodayView = currentUrlParams.get('view') === 'active_today';
@@ -1372,13 +1373,13 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                   هل أنت متأكد من الحذف؟
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">
-                  {ledger?.id === 'external-departments-transfers-ledger'
+                  {bannedLedgerIds.includes(ledger?.id || '')
                     ? 'اختر نوع الحذف الذي تريده:'
                     : 'سيتم حذف القيد نهائياً من الدفتر. هذا الإجراء لا يمكن التراجع عنه.'}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter className="flex-row-reverse gap-3">
-                {ledger?.id === 'external-departments-transfers-ledger' ? (
+                {bannedLedgerIds.includes(ledger?.id || '') ? (
                   <>
                     <AlertDialogAction
                       onClick={handleDelete}
