@@ -136,7 +136,7 @@ export function Header() {
                 >
                   <Bell className="h-4 w-4 sm:h-5 sm:w-5 text-slate-600 dark:text-slate-300" />
                   {unreadCount > 0 && (
-                    <Badge className="absolute -top-1 -right-1 h-4 w-4 sm:h-5 sm:w-5 flex items-center justify-center p-0 bg-red-500 hover:bg-red-600 text-[10px] sm:text-xs">
+                    <Badge className="absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] flex items-center justify-center px-1 bg-red-500 hover:bg-red-600 text-[9px] font-bold rounded-full leading-none">
                       {toArabicNumerals(unreadCount)}
                     </Badge>
                   )}
