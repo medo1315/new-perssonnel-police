@@ -52,6 +52,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
     const [excludeJudicialAndReserve, setExcludeJudicialAndReserve] = useRemember<boolean>(false, 'inquiry-exclude-judicial-reserve');
     const [excludeSecretObservation, setExcludeSecretObservation] = useRemember<boolean>(false, 'inquiry-exclude-secret-obs');
     const [excludeMonthlyInstallments, setExcludeMonthlyInstallments] = useRemember<boolean>(false, 'inquiry-exclude-monthly-installments');
+    const [secretReportEvals, setSecretReportEvals] = useRemember<any[]>([], 'inquiry-secret-report-evals');
 
     // Print range
     // Selection for print (Range string like "1-5, 8")
@@ -69,18 +70,24 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
     const printTitleInputRef = useRef<HTMLInputElement>(null);
 
     // Column selection for print
+    const currentYear = new Date().getFullYear();
+    const year1 = currentYear - 1; // e.g. 2025
+    const year2 = currentYear - 2; // e.g. 2024
+
     const ALL_PRINT_COLUMNS = [
-        { key: 'name',              label: 'الاسم',           defaultOn: true },
-        { key: 'rank_title',        label: 'الدرجة',          defaultOn: true },
-        { key: 'police_number',     label: 'رقم الشرطة',      defaultOn: true },
-        { key: 'sub_department_name', label: 'الجهة',         defaultOn: true },
-        { key: 'governate_name',    label: 'المحافظة',        defaultOn: true },
-        { key: 'phone1',            label: 'رقم التليفون',    defaultOn: false },
-        { key: 'assigned_work',     label: 'العمل المسند',    defaultOn: false },
-        { key: 'birth_date',        label: 'تاريخ الميلاد',   defaultOn: false },
-        { key: 'age',               label: 'العمر',           defaultOn: false },
-        { key: 'hire_date',         label: 'تاريخ التعيين',   defaultOn: false },
-        { key: 'service_duration',  label: 'مدة الخدمة',      defaultOn: false },
+        { key: 'name', label: 'الاسم', defaultOn: true },
+        { key: 'rank_title', label: 'الدرجة', defaultOn: true },
+        { key: 'police_number', label: 'رقم الشرطة', defaultOn: true },
+        { key: 'sub_department_name', label: 'الجهة', defaultOn: true },
+        { key: 'governate_name', label: 'المحافظة', defaultOn: true },
+        { key: 'phone1', label: 'رقم التليفون', defaultOn: false },
+        { key: 'assigned_work', label: 'العمل المسند', defaultOn: false },
+        { key: 'birth_date', label: 'تاريخ الميلاد', defaultOn: false },
+        { key: 'age', label: 'العمر', defaultOn: false },
+        { key: 'hire_date', label: 'تاريخ التعيين', defaultOn: false },
+        { key: 'service_duration', label: 'مدة الخدمة', defaultOn: false },
+        { key: 'secret_report_y1', label: ` ${toArabicNumerals(year1)}`, defaultOn: false },
+        { key: 'secret_report_y2', label: ` ${toArabicNumerals(year2)}`, defaultOn: false },
     ] as const;
     const [selectedPrintCols, setSelectedPrintCols] = useState<Set<string>>(
         () => new Set(ALL_PRINT_COLUMNS.filter(c => c.defaultOn).map(c => c.key))
@@ -166,6 +173,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         exclude_judicial_and_reserve: excludeJudicialAndReserve,
         exclude_secret_observation: excludeSecretObservation,
         exclude_monthly_installments: excludeMonthlyInstallments,
+        secret_report_evals: secretReportEvals,
         print_range: printRange,
     });
 
@@ -189,9 +197,10 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             exclude_judicial_and_reserve: excludeJudicialAndReserve,
             exclude_secret_observation: excludeSecretObservation,
             exclude_monthly_installments: excludeMonthlyInstallments,
+            secret_report_evals: secretReportEvals,
             print_range: printRange,
         };
-    }, [search, rankIds, rankCategoryId, age, serviceRange, governorateId, religion, targetDate, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, excludeMonthlyInstallments, printRange]);
+    }, [search, rankIds, rankCategoryId, age, serviceRange, governorateId, religion, targetDate, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, excludeMonthlyInstallments, secretReportEvals, printRange]);
 
     const rankCategoryOptions: SelectOption[] = useMemo(() => rankCategories.map(c => ({ value: String(c.id), label: c.title })), [rankCategories]);
 
@@ -283,6 +292,22 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             value: religion,
             onChange: setReligion,
         },
+        {
+            label: `تقدير التقرير السري ${toArabicNumerals(year1)}`,
+            name: 'secret_report_evals',
+            type: 'select',
+            placeholder: 'اختر التقديرات...',
+            isMulti: true,
+            options: [
+                { value: 'ممتاز', label: 'ممتاز' },
+                { value: 'جيد', label: 'جيد' },
+                { value: 'متوسط', label: 'متوسط' },
+                { value: 'دون المتوسط', label: 'دون المتوسط' },
+                { value: 'ضعيف', label: 'ضعيف' },
+            ],
+            value: secretReportEvals,
+            onChange: (val: any) => setSecretReportEvals(val),
+        },
     ];
 
     const resetFilters = () => {
@@ -305,6 +330,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         setExcludeJudicialAndReserve(false);
         setExcludeSecretObservation(false);
         setExcludeMonthlyInstallments(false);
+        setSecretReportEvals([]);
         setPrintRange('');
     };
 
@@ -326,7 +352,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             }
         }, 300);
         return () => clearTimeout(timeOutId);
-    }, [search, rankIds, rankCategoryId, age, targetDate, serviceRange, governorateId, religion, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, excludeMonthlyInstallments]);
+    }, [search, rankIds, rankCategoryId, age, targetDate, serviceRange, governorateId, religion, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, excludeMonthlyInstallments, secretReportEvals]);
 
     const ajaxConfig = useMemo(() => ({
         url: '/api/personnel/inquiry-data',
@@ -350,6 +376,11 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             d.exclude_judicial_and_reserve = filtersRef.current.exclude_judicial_and_reserve;
             d.exclude_secret_observation = filtersRef.current.exclude_secret_observation;
             d.exclude_monthly_installments = filtersRef.current.exclude_monthly_installments;
+            // Secret report evals filter (multi-select on year1)
+            const srEvals = filtersRef.current.secret_report_evals;
+            d.secret_report_evals = Array.isArray(srEvals)
+                ? srEvals.map((o: any) => typeof o === 'object' ? o.value : o).filter(Boolean).join(',')
+                : '';
             d.search = { value: filtersRef.current.search, regex: false };
             return d;
         }
@@ -436,6 +467,28 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             render: (_: any, __: any, row: any) => calculateDetailedAgeArabic(row.hire_date, filtersRef.current.target_date),
             className: 'text-center whitespace-nowrap',
             searchable: false,
+        },
+        {
+            title: `${toArabicNumerals(year1)}`,
+            data: 'secret_report_year1_eval',
+            name: 'secret_report_year1_eval',
+            render: (d: any) => d
+                ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300">${d}</span>`
+                : `<span class="text-slate-300 text-xs">-</span>`,
+            className: 'text-center',
+            searchable: false,
+            orderable: true,
+        },
+        {
+            title: `${toArabicNumerals(year2)}`,
+            data: 'secret_report_year2_eval',
+            name: 'secret_report_year2_eval',
+            render: (d: any) => d
+                ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">${d}</span>`
+                : `<span class="text-slate-300 text-xs">-</span>`,
+            className: 'text-center',
+            searchable: false,
+            orderable: true,
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
     ], []);
@@ -537,17 +590,19 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
 
                 const buildCell = (p: any, key: string) => {
                     switch (key) {
-                        case 'name':              return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px;padding-right:8px;white-space:nowrap">${p.name || '-'}${p.is_transferred ? '<div style="font-size:10px;color:#dc2626;margin-top:2px">(منقول خارجياً)</div>' : ''}</td>`;
-                        case 'rank_title':        return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.rank_title || '-'}</td>`;
-                        case 'police_number':     return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.police_number || '-')}</td>`;
+                        case 'name': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px;white-space:nowrap">${p.name || '-'}${p.is_transferred ? '<div style="font-size:10px;color:#dc2626;margin-top:2px">(منقول خارجياً)</div>' : ''}</td>`;
+                        case 'rank_title': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.rank_title || '-'}</td>`;
+                        case 'police_number': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.police_number || '-')}</td>`;
                         case 'sub_department_name': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px;font-family:'Arial'">${p.sub_department_name || '-'}</td>`;
-                        case 'governate_name':    return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.governate_name || '-'}</td>`;
-                        case 'phone1':            return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.phone1 || '-')}</td>`;
-                        case 'assigned_work':     return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.assigned_work || '-'}</td>`;
-                        case 'birth_date':        return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.birth_date)}</td>`;
-                        case 'age':               return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.age)} سنة</td>`;
-                        case 'hire_date':         return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.hire_date)}</td>`;
-                        case 'service_duration':  return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>`;
+                        case 'governate_name': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.governate_name || '-'}</td>`;
+                        case 'phone1': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.phone1 || '-')}</td>`;
+                        case 'assigned_work': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.assigned_work || '-'}</td>`;
+                        case 'birth_date': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.birth_date)}</td>`;
+                        case 'age': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.age)} سنة</td>`;
+                        case 'hire_date': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.hire_date)}</td>`;
+                        case 'service_duration': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>`;
+                        case 'secret_report_y1': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.secret_report_year1_eval || '-'}</td>`;
+                        case 'secret_report_y2': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.secret_report_year2_eval || '-'}</td>`;
                         default: return '';
                     }
                 };
@@ -647,17 +702,19 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
 
             const buildCell2 = (p: any, key: string) => {
                 switch (key) {
-                    case 'name':              return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px;padding-right:8px;white-space:nowrap">${p.name || '-'}${p.is_transferred ? '<div style="font-size:10px;color:#dc2626;margin-top:2px">(منقول خارجياً)</div>' : ''}</td>`;
-                    case 'rank_title':        return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.rank_title || '-'}</td>`;
-                    case 'police_number':     return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.police_number || '-')}</td>`;
+                    case 'name': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:15px;white-space:nowrap">${p.name || '-'}${p.is_transferred ? '<div style="font-size:10px;color:#dc2626;margin-top:2px">(منقول خارجياً)</div>' : ''}</td>`;
+                    case 'rank_title': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.rank_title || '-'}</td>`;
+                    case 'police_number': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.police_number || '-')}</td>`;
                     case 'sub_department_name': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px;font-family:'Arial'">${p.sub_department_name || '-'}</td>`;
-                    case 'governate_name':    return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.governate_name || '-'}</td>`;
-                    case 'phone1':            return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.phone1 || '-')}</td>`;
-                    case 'assigned_work':     return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.assigned_work || '-'}</td>`;
-                    case 'birth_date':        return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.birth_date)}</td>`;
-                    case 'age':               return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.age)} سنة</td>`;
-                    case 'hire_date':         return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.hire_date)}</td>`;
-                    case 'service_duration':  return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>`;
+                    case 'governate_name': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.governate_name || '-'}</td>`;
+                    case 'phone1': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.phone1 || '-')}</td>`;
+                    case 'assigned_work': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.assigned_work || '-'}</td>`;
+                    case 'birth_date': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.birth_date)}</td>`;
+                    case 'age': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.age)} سنة</td>`;
+                    case 'hire_date': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${formatDateArabic(p.hire_date)}</td>`;
+                    case 'service_duration': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>`;
+                    case 'secret_report_y1': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.secret_report_year1_eval || '-'}</td>`;
+                    case 'secret_report_y2': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.secret_report_year2_eval || '-'}</td>`;
                     default: return '';
                 }
             };
@@ -792,11 +849,10 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                             {ALL_PRINT_COLUMNS.map(col => (
                                 <label
                                     key={col.key}
-                                    className={`flex items-center gap-2.5 p-2.5 rounded-lg cursor-pointer transition-colors select-none ${
-                                        selectedPrintCols.has(col.key)
-                                            ? 'bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800'
-                                            : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-200'
-                                    }`}
+                                    className={`flex items-center gap-2.5 p-2.5 rounded-lg cursor-pointer transition-colors select-none ${selectedPrintCols.has(col.key)
+                                        ? 'bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800'
+                                        : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-blue-200'
+                                        }`}
                                 >
                                     <input
                                         type="checkbox"
@@ -804,9 +860,8 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                                         onChange={() => togglePrintCol(col.key)}
                                         className="w-4 h-4 rounded accent-blue-600 cursor-pointer"
                                     />
-                                    <span className={`text-sm font-bold ${
-                                        selectedPrintCols.has(col.key) ? 'text-blue-700 dark:text-blue-400' : 'text-slate-600 dark:text-slate-400'
-                                    }`}>
+                                    <span className={`text-sm font-bold ${selectedPrintCols.has(col.key) ? 'text-blue-700 dark:text-blue-400' : 'text-slate-600 dark:text-slate-400'
+                                        }`}>
                                         {col.label}
                                     </span>
                                 </label>

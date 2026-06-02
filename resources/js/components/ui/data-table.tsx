@@ -8,10 +8,7 @@ import 'datatables.net-buttons/js/buttons.print';
 import 'datatables.net-buttons/js/buttons.colVis';
 import jszip from 'jszip';
 import { usePage } from '@inertiajs/react';
-import 'datatables.net-dt/css/dataTables.dataTables.css';
-import 'datatables.net-dt/css/dataTables.dataTables.min.css';
-import 'datatables.net-buttons-dt/css/buttons.dataTables.css';
-import './data-table.css';
+
 import { toArabicNumerals, getArabicHighlightPattern } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';
 
@@ -152,6 +149,8 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
     const isInitialMount = useReactRef(true);
     const searchRef = useReactRef(search);
     searchRef.current = search;
+    const resizeObserverRef = useReactRef<ResizeObserver | null>(null);
+    const wrapperRef = useReactRef<HTMLDivElement | null>(null);
 
     useImperativeHandle(ref, () => ({
       getApi: () => dataTableApiRef.current,
@@ -163,9 +162,11 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
       dom: options?.dom ?? 'lrtip',
       pageLength,
       lengthMenu: [[10, 25, 50, 100, 500, 1000, -1], [toArabicNumerals(10), toArabicNumerals(25), toArabicNumerals(50), toArabicNumerals(100), toArabicNumerals(500), toArabicNumerals(1000), "الكل"]],
-      // تفعيل السكرول الرأسي الافتراضي لكل الجداول (مثل الإكسيل)
+      // تفعيل السكرول الرأسي والأفقي - scrollX ضروري لمزامنة الـ Header مع الـ Body أفقياً
       scrollY: (options as any).disableScrollY ? undefined : 'calc(100vh - 425px)',
+      scrollX: true,
       scrollCollapse: true,
+      autoWidth: false,
       ...options,
     };
 
@@ -283,24 +284,61 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
     // معالجة التهيئة لالتقاط DataTable API
     const handleInit = (e: any) => {
       const tableElement = tableElementRef.current;
+      let api: Api | null = null;
       if (tableElement) {
         try {
           if (tableElement.dt && typeof tableElement.dt === 'function') {
-            const api = tableElement.dt();
-            if (api) {
-              dataTableApiRef.current = api;
-            }
+            api = tableElement.dt();
           } else if (tableElement.api && typeof tableElement.api === 'function') {
-            const api = tableElement.api();
-            if (api) {
-              dataTableApiRef.current = api;
-            }
+            api = tableElement.api();
           } else if (typeof tableElement.ajax?.reload === 'function') {
-            dataTableApiRef.current = tableElement;
+            api = tableElement;
+          }
+          if (api) {
+            dataTableApiRef.current = api;
+
+            // Helper: adjust columns then sync scroll positions for RTL
+            const adjustAndSync = () => {
+              try {
+                const a = api as any;
+                if (!a || typeof a.columns?.adjust !== 'function') return;
+                a.columns.adjust();
+
+                // After adjust, sync the scroll-head scrollLeft to match scroll-body
+                // (critical for RTL where initial position may differ)
+                const container = (tableElement as any)?.closest?.('.custom-datatable-wrapper')
+                  || wrapperRef.current;
+                if (!container) return;
+                const scrollBody = container.querySelector('.dt-scroll-body, .dataTables_scrollBody') as HTMLElement | null;
+                const scrollHead = container.querySelector('.dt-scroll-head, .dataTables_scrollHead') as HTMLElement | null;
+                if (scrollBody && scrollHead) {
+                  scrollHead.scrollLeft = scrollBody.scrollLeft;
+                }
+              } catch (_) {}
+            };
+
+            // Phase 1: immediate frame adjust
+            requestAnimationFrame(adjustAndSync);
+            // Phase 2: delayed adjust to catch async Ajax first-draw completion
+            setTimeout(adjustAndSync, 250);
           }
         } catch (error) {
           console.warn('فشل في التقاط DataTable API:', error);
         }
+      }
+
+      // ResizeObserver: recalculate column widths when wrapper resizes
+      // (fixes misalignment when sidebar toggles or tab becomes visible)
+      if (wrapperRef.current && !resizeObserverRef.current) {
+        resizeObserverRef.current = new ResizeObserver(() => {
+          try {
+            const currentApi = dataTableApiRef.current as any;
+            if (currentApi && typeof currentApi.columns?.adjust === 'function') {
+              currentApi.columns.adjust();
+            }
+          } catch (_) {}
+        });
+        resizeObserverRef.current.observe(wrapperRef.current);
       }
 
       if (onInit) {
@@ -362,6 +400,27 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
 
     // إضافة معالجات الأحداث بشكل مشروط إذا تم توفيرها
     const handleDraw = (e: any) => {
+      // Fix scrollY/scrollX column misalignment after every draw
+      requestAnimationFrame(() => {
+        try {
+          const api = dataTableApiRef.current as any;
+          if (api && typeof api.columns?.adjust === 'function') {
+            api.columns.adjust();
+
+            // Sync header scrollLeft with body scrollLeft (RTL fix)
+            const container = (tableElementRef.current as any)?.closest?.('.custom-datatable-wrapper')
+              || wrapperRef.current;
+            if (container) {
+              const scrollBody = container.querySelector('.dt-scroll-body, .dataTables_scrollBody') as HTMLElement | null;
+              const scrollHead = container.querySelector('.dt-scroll-head, .dataTables_scrollHead') as HTMLElement | null;
+              if (scrollBody && scrollHead) {
+                scrollHead.scrollLeft = scrollBody.scrollLeft;
+              }
+            }
+          }
+        } catch (_) {}
+      });
+
       // Convert pagination page numbers to Arabic
       const wrapper = e?.target?.closest?.('.custom-datatable-wrapper')
         || (tableElementRef.current as any)?.closest?.('.custom-datatable-wrapper');
@@ -423,34 +482,19 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
     if (onSelect) dataTableProps.onSelect = onSelect;
     if (onDeselect) dataTableProps.onDeselect = onDeselect;
 
-    return (
-      <div className="custom-datatable-wrapper">
-        <DataTable {...dataTableProps}>
-          <thead>
-            <tr>
-              {columns?.map((column: any, index: number) => {
-                const isRTL = locale === 'ar';
-                // توليد مفتاح فريد - استخدم الفهرس إذا كان العنوان ReactNode
-                const cellKey = typeof column.title === 'string'
-                  ? column.title
-                  : `column-${index}`;
+    // Cleanup ResizeObserver on unmount
+    useEffect(() => {
+      return () => {
+        if (resizeObserverRef.current) {
+          resizeObserverRef.current.disconnect();
+          resizeObserverRef.current = null;
+        }
+      };
+    }, []);
 
-                return (
-                  <th
-                    dir={isRTL ? 'rtl' : 'ltr'}
-                    key={cellKey}
-                    className={column.className || ''}
-                    style={{ width: column.width }}
-                  >
-                    {column.title}
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          {/* ترك tbody فارغ؛ سيقوم DataTables بعرض الصفوف (وضع العميل أو الخادم) */}
-          <tbody></tbody>
-        </DataTable>
+    return (
+      <div className="custom-datatable-wrapper" ref={wrapperRef}>
+        <DataTable {...dataTableProps} />
       </div>
     );
   },

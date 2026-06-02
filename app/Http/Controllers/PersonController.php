@@ -1051,6 +1051,54 @@ class PersonController extends Controller
             });
         }
 
+        // ── Secret Reports: fetch evaluations for last 2 years dynamically ──
+        $currentYear = (int) date('Y');
+        $year1 = $currentYear - 1;  // e.g. 2025
+        $year2 = $currentYear - 2;  // e.g. 2024
+
+        // ── Filter by secret report evaluation of year1 (multi-select) ──
+        $secretReportEvalsRaw = $request->input('secret_report_evals', '');
+        $secretReportEvals = array_filter(array_map('trim', explode(',', $secretReportEvalsRaw)));
+        // Will apply this filter AFTER the LEFT JOIN is set up (see below)
+
+        // Fetch field IDs for 'year' and 'evaluation' from secret-reports-ledger
+        $srYearFieldId      = \DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'year')->value('id');
+        $srEvalFieldId      = \DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'evaluation')->value('id');
+
+        if ($srYearFieldId && $srEvalFieldId) {
+            // LEFT JOIN for year1 (e.g. 2025)
+            $query->leftJoin(\DB::raw("
+                (SELECT le.person_id, MAX(lev_eval.value_string) AS secret_eval_y1
+                 FROM ledger_entries le
+                 JOIN ledger_entry_values lev_year  ON lev_year.entry_id  = le.id AND lev_year.field_id  = {$srYearFieldId}
+                 JOIN ledger_entry_values lev_eval  ON lev_eval.entry_id  = le.id AND lev_eval.field_id  = {$srEvalFieldId}
+                 WHERE le.ledger_id = 'secret-reports-ledger'
+                 AND (lev_year.value_string = '{$year1}' OR lev_year.value_number = {$year1})
+                 GROUP BY le.person_id) as sr_y1
+            "), 'sr_y1.person_id', '=', 'personnel.id');
+
+            // LEFT JOIN for year2 (e.g. 2024)
+            $query->leftJoin(\DB::raw("
+                (SELECT le.person_id, MAX(lev_eval.value_string) AS secret_eval_y2
+                 FROM ledger_entries le
+                 JOIN ledger_entry_values lev_year  ON lev_year.entry_id  = le.id AND lev_year.field_id  = {$srYearFieldId}
+                 JOIN ledger_entry_values lev_eval  ON lev_eval.entry_id  = le.id AND lev_eval.field_id  = {$srEvalFieldId}
+                 WHERE le.ledger_id = 'secret-reports-ledger'
+                 AND (lev_year.value_string = '{$year2}' OR lev_year.value_number = {$year2})
+                 GROUP BY le.person_id) as sr_y2
+            "), 'sr_y2.person_id', '=', 'personnel.id');
+
+            $query->addSelect(\DB::raw("sr_y1.secret_eval_y1, sr_y2.secret_eval_y2"));
+
+            // Apply evaluation filter AFTER the JOIN is in place
+            if (!empty($secretReportEvals)) {
+                $query->whereIn(\DB::raw("sr_y1.secret_eval_y1"), array_values($secretReportEvals));
+            }
+        } elseif (!empty($secretReportEvals)) {
+            // If ledger fields not found but filter is set, return nothing
+            $query->whereRaw('1 = 0');
+        }
+
         return DataTables::of($query)
             ->filter(function ($query) {
                 // We handle our own filtering above
@@ -1061,6 +1109,16 @@ class PersonController extends Controller
             })
             ->editColumn('hire_date', function ($row) {
                 return $row->hire_date ? (is_string($row->hire_date) ? str_replace('-', '/', $row->hire_date) : $row->hire_date->format('Y/m/d')) : '-';
+            })
+            ->addColumn('secret_report_year1_label', fn($row) => $currentYear - 1)
+            ->addColumn('secret_report_year2_label', fn($row) => $currentYear - 2)
+            ->addColumn('secret_report_year1_eval', fn($row) => $row->secret_eval_y1 ?? null)
+            ->addColumn('secret_report_year2_eval', fn($row) => $row->secret_eval_y2 ?? null)
+            ->orderColumn('secret_report_year1_eval', function ($query, $order) {
+                $query->orderBy('sr_y1.secret_eval_y1', $order);
+            })
+            ->orderColumn('secret_report_year2_eval', function ($query, $order) {
+                $query->orderBy('sr_y2.secret_eval_y2', $order);
             })
             ->make(true);
     }

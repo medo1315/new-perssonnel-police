@@ -603,11 +603,13 @@ export default function PromotionsPage() {
                         }
                     }
 
-                    if (parsedMonth >= 6 && parsedMonth < 12) {
-                        target_date = new Date(parsedYear, 11, 1); // 11 is December
+                    // القاعدة:
+                    // استحقاق يناير → يونيو  (شهر 1-6)  → تأجيل لـ 1/12 من نفس السنة
+                    // استحقاق يوليو → ديسمبر (شهر 7-12) → تأجيل لـ 1/6  من السنة القادمة
+                    if (parsedMonth >= 1 && parsedMonth <= 6) {
+                        target_date = new Date(parsedYear, 11, 1); // ديسمبر = index 11
                     } else {
-                        const targetYear = parsedMonth === 12 ? parsedYear + 1 : parsedYear;
-                        target_date = new Date(targetYear, 5, 1); // 5 is June
+                        target_date = new Date(parsedYear + 1, 5, 1); // يونيو = index 5 للسنة القادمة
                     }
                     const y = target_date.getFullYear();
                     const m = String(target_date.getMonth() + 1).padStart(2, '0');
@@ -975,7 +977,7 @@ export default function PromotionsPage() {
                                                              /* Precise Column Widths (8 columns total) */
                                                              body table.dataTable th:nth-child(1), body table.dataTable td:nth-child(1) { width: 30px !important; } /* م */
                                                              body table.dataTable th:nth-child(2), body table.dataTable td:nth-child(2) { width: 85px !important; } /* الدرجة الحالية */
-                                                             body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 200px !important; text-align: right !important; padding-right: 10px !important; } /* الاسم */
+                                                             body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 200px !important; text-align: center !important; } /* الاسم */
                                                              body table.dataTable th:nth-child(4), body table.dataTable td:nth-child(4) { width: 135px !important; } /* المدة الفعلية */
                                                              body table.dataTable th:nth-child(5), body table.dataTable td:nth-child(5) { width: 135px !important; } /* مدة الخدمة */
                                                              body table.dataTable th:nth-child(6), body table.dataTable td:nth-child(6) { width: 85px !important; } /* تاريخ الاستحقاق */
@@ -1233,7 +1235,7 @@ export default function PromotionsPage() {
                                                              /* Precise Column Widths (8 columns total) */
                                                              body table.dataTable th:nth-child(1), body table.dataTable td:nth-child(1) { width: 30px !important; } /* م */
                                                              body table.dataTable th:nth-child(2), body table.dataTable td:nth-child(2) { width: 85px !important; } /* الدرجة الحالية */
-                                                             body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 200px !important; text-align: right !important; padding-right: 10px !important; } /* الاسم */
+                                                             body table.dataTable th:nth-child(3), body table.dataTable td:nth-child(3) { width: 200px !important; text-align: center !important; } /* الاسم */
                                                              body table.dataTable th:nth-child(4), body table.dataTable td:nth-child(4) { width: 135px !important; } /* المدة الفعلية */
                                                              body table.dataTable th:nth-child(5), body table.dataTable td:nth-child(5) { width: 135px !important; } /* مدة الخدمة */
                                                              body table.dataTable th:nth-child(6), body table.dataTable td:nth-child(6) { width: 85px !important; } /* تاريخ الاستحقاق */

@@ -1,4 +1,11 @@
+/* DataTables CSS - must come BEFORE Tailwind so Tailwind overrides them */
+@import 'datatables.net-dt/css/dataTables.dataTables.min.css';
+@import 'datatables.net-buttons-dt/css/buttons.dataTables.css';
+
 @import 'tailwindcss';
+
+/* Custom overrides must come AFTER Tailwind so they aren't overridden by Tailwind base styles */
+@import '../js/components/ui/data-table.css';
 
 @import "tw-animate-css";
 

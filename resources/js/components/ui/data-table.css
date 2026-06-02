@@ -31,6 +31,12 @@
   position: relative;
 }
 
+/* Prevent scroll body from completely collapsing during ajax loads which breaks width calculation */
+.custom-datatable-wrapper .dt-scroll-body,
+.custom-datatable-wrapper .dataTables_scrollBody {
+  min-height: 150px !important;
+}
+
 /* Custom Scrollbar for the table wrapper */
 .custom-datatable-wrapper::-webkit-scrollbar {
   height: 8px;
@@ -89,8 +95,8 @@
 
 /* Table base styles */
 table.dataTable {
-  width: 100% !important;
-  border-collapse: collapse !important;
+  border-collapse: separate !important;
+  border-spacing: 0;
   font-family: var(--dt-font-family) !important;
 }
 
@@ -105,18 +111,14 @@ table.dataTable thead th {
   text-transform: none !important;
   letter-spacing: normal !important;
   white-space: nowrap !important;
-  /* Sticky Header */
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 40 !important;
+  /* Do NOT use position:sticky here — DataTables scrollY handles header pinning
+     via a separate dt-scroll-head div. Adding sticky breaks horizontal scroll sync. */
   box-shadow: 0 2px 2px -1px rgba(0, 0, 0, 0.05) !important;
 }
 
-/* Base sticky support for DataTables Internal structures */
+/* DataTables scrollHead — already pinned by DT's own layout; no extra sticky needed */
 .dataTables_scrollHead {
-  position: sticky !important;
-  top: 0 !important;
-  z-index: 40 !important;
+  z-index: 40;
   background: white !important;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08) !important;
 }
@@ -205,28 +207,7 @@ table.dataTable thead th::before {
   content: none !important;
 }
 
-/* CRITICAL: Fix the redundant header row visibility without breaking responsiveness */
-.dt-scroll-body thead,
-.dataTables_scrollBody thead {
-  visibility: hidden !important;
-  height: 0 !important;
-  overflow: hidden !important;
-  pointer-events: none !important;
-}
-
-.dt-scroll-body thead tr,
-.dataTables_scrollBody thead tr,
-.dt-scroll-body thead th,
-.dataTables_scrollBody thead th {
-  height: 0 !important;
-  padding: 0 !important;
-  margin: 0 !important;
-  line-height: 0 !important;
-  font-size: 0 !important;
-  border: none !important;
-}
-
-/* Ensure sorting arrows DO NOT show up in the hidden calculation header */
+/* Ensure sorting arrows DO NOT show up in the hidden calculation header (handled by DataTables naturally, but kept for safety) */
 .dt-scroll-body thead th::after,
 .dataTables_scrollBody thead th::after,
 .dt-scroll-body thead th::before,
