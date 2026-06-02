@@ -174,17 +174,12 @@ class PromotionController extends Controller
         $dueDateSql        = "COALESCE({$postponeCol}, {$defaultDueDateSql})";
         $postponeDateSql   = $postponeCol; // kept for orderColumn compat
 
-        // Filter: has effective date AND due date is within the tab's semester window (any year <= current year)
-        // الفلتر بيعتمد على شهر الاستحقاق مش السنة:
-        // تاب يونيو   (6):  شهر الاستحقاق 1-6  من أي سنة ≤ السنة الحالية
-        // تاب ديسمبر (12): شهر الاستحقاق 7-12 من أي سنة ≤ السنة الحالية
+        // Filter: has effective date AND due date <= cutoff date for the selected tab
+        // أي فرد استوفى المدة المطلوبة بحلول تاريخ القطع يظهر في التاب
+        // تاب يونيو (6): تاريخ الاستحقاق <= 30 يونيو من السنة الحالية
+        // تاب ديسمبر (12): تاريخ الاستحقاق <= 31 ديسمبر من السنة الحالية
         $query->whereRaw("{$effectiveDateSql} IS NOT NULL");
-        $query->whereRaw("YEAR({$dueDateSql}) <= ?", [$year]);
-        if ($promotionMonth === 6) {
-            $query->whereRaw("MONTH({$dueDateSql}) BETWEEN 1 AND 6");
-        } else {
-            $query->whereRaw("MONTH({$dueDateSql}) BETWEEN 7 AND 12");
-        }
+        $query->whereRaw("{$dueDateSql} <= ?", [$maxCutoffDate->format('Y-m-d')]);
 
         $query->whereExists(function ($q) {
                 $q->select(DB::raw(1))
