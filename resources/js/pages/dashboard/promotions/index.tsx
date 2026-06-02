@@ -278,7 +278,7 @@ export default function PromotionsPage() {
         {
             title: 'المدة الفعلية (منذ آخر ترقية)',
             data: 'actual_years',
-            className: 'text-right w-[1%] whitespace-nowrap',
+            className: 'text-center w-[1%] whitespace-nowrap',
             searchable: false,
             orderable: true,
             width: '130px',
