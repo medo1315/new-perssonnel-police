@@ -158,7 +158,6 @@ table.dataTable tbody td p {
 }
 
 /* For block elements, center using margin auto */
-table.dataTable tbody td span,
 table.dataTable tbody td div:not(.flex) {
   display: block !important;
   margin-left: auto !important;

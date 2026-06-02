@@ -27,6 +27,7 @@ import { router, usePage, Head } from '@inertiajs/react';
 import { generateTableColumns, generateCsvString, exportCsvFile } from '@/utils/ledgerFieldRenderers';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
+import { route } from 'ziggy-js';
 
 interface LedgerDetailProps {
   ledgerId?: string;
