@@ -787,6 +787,19 @@ export function LedgerRegisterDialog({
 
     const inputDisabled = isReadOnly || isPersonnelAutofillField || isFieldDisabled;
 
+    // Generic conditional field rendering (meta.conditional)
+    if (field.meta?.conditional) {
+      const condition = field.meta.conditional;
+      const dependentValue = formValues[condition.field];
+      // Support ReactSelect objects where value is nested
+      const actualValue = dependentValue && typeof dependentValue === 'object' && 'value' in dependentValue
+        ? dependentValue.value
+        : dependentValue;
+      if (actualValue !== condition.value) {
+        return null;
+      }
+    }
+
     // Conditional rendering for partial disability percentage
     if (field.key === 'partialDisabilityPercentage') {
       const injuryType = formValues['injuryCalculationType'];

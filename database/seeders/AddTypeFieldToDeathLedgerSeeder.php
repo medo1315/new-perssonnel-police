@@ -24,10 +24,31 @@ class AddTypeFieldToDeathLedgerSeeder extends Seeder
                     ['value' => 'death', 'label' => 'وفاة'],
                     ['value' => 'injury', 'label' => 'اصابة'],
                     ['value' => 'martyrdom', 'label' => 'استشهاد'],
+                    ['value' => 'other', 'label' => 'أخرى'],
                 ],
                 'required' => true,
             ]
         );
+
+        // 1b. Make terminationReason conditional (shown only when type = 'أخرى')
+        $field = LedgerField::where('ledger_id', $ledgerId)
+            ->where('key', 'terminationReason')
+            ->first();
+
+        if ($field) {
+            $field->meta = [
+                'conditional' => [
+                    'field' => 'type',
+                    'value' => 'other',
+                ],
+            ];
+            $field->save();
+        }
+
+        // Remove otherTypeText if it exists
+        LedgerField::where('ledger_id', $ledgerId)
+            ->where('key', 'otherTypeText')
+            ->delete();
 
         // 2. Reorder fields to place type after serialNumber
         $fieldOrder = [
@@ -40,8 +61,8 @@ class AddTypeFieldToDeathLedgerSeeder extends Seeder
             'serviceTerminationDate',
             'decisionNumber',
             'decisionDate',
-            'type', // moved after decision fields
-            'terminationReason',
+            'type',
+            'terminationReason', // conditional: shown when type = 'other'
             'notes',
         ];
 
