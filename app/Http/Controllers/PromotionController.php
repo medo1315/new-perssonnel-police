@@ -297,7 +297,7 @@ class PromotionController extends Controller
 
         DB::beginTransaction();
         try {
-            $person = Personnel::findOrFail($request->personnel_id);
+            $person = Personnel::with(['rank', 'subDepartment', 'department'])->findOrFail($request->personnel_id);
             $currentRank = $person->rank; // Get the current rank object
             $oldRankTitle = $currentRank->title; // Store title for message
             $newRank = Rank::findOrFail($request->next_rank_id);
@@ -340,12 +340,13 @@ class PromotionController extends Controller
                     $fields = LedgerField::where('ledger_id', $ledger->id)->get()->keyBy('key');
 
                     $values = [
-                        'fullName' => $person->name,
-                        'current_rank' => $currentRank->title,
-                        'promotion_date' => $promotionDate->format('Y-m-d'),
+                        'fullName'                  => $person->name,
+                        'current_rank'              => $currentRank->title,
+                        'workUnit'                  => $person->subDepartment?->name ?? $person->department?->name ?? '',
+                        'promotion_date'            => $promotionDate->format('Y-m-d'),
                         'ministerialDecisionNumber' => $decisionNumber,
-                        'new_rank' => $newRank->id, // Assuming this field stores the ID of the new rank
-                        'notes' => 'ترقية تلقائية من خلال نظام الترقيات الذكي',
+                        'new_rank'                  => $newRank->id,
+                        'notes'                     => 'ترقية تلقائية من خلال نظام الترقيات الذكي',
                     ];
 
                     foreach ($values as $key => $val) {

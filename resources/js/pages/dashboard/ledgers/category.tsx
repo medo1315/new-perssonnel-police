@@ -106,7 +106,7 @@ export default function LedgerCategoryPage() {
                                     if (ledger.id === 'cultural-parade-ledger') {
                                         router.visit('/cultural-parade');
                                     } else if (ledger.id === 'promotions-ledger') {
-                                        router.visit('/promotions');
+                                        router.visit('/promotions?tab=history');
                                     } else {
                                         router.visit(`/ledgers/${ledger.id}`);
                                     }
@@ -139,7 +139,7 @@ export default function LedgerCategoryPage() {
                                                 if (ledger.id === 'cultural-parade-ledger') {
                                                     router.visit('/cultural-parade');
                                                 } else if (ledger.id === 'promotions-ledger') {
-                                                    router.visit('/promotions');
+                                                    router.visit('/promotions?tab=history');
                                                 } else {
                                                     router.visit(`/ledgers/${ledger.id}`);
                                                 }

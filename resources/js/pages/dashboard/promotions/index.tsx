@@ -505,7 +505,7 @@ export default function PromotionsPage() {
             .catch(err => {
                 toast.error(err.response?.data?.message || 'فشل تنفيذ الترقية');
             });
-    }, [selectedForPromotion, fetchEligible, reloadTable, reloadEligibleTable]);
+    }, [selectedForPromotion, selectedPromotionDate, decisionNumber, enableReminder, remindAt, remindTime, frequency, fetchEligible, reloadTable, reloadEligibleTable]);
 
     const handlePostpone = useCallback(() => {
         if (!selectedForPostpone || !postponeReason.trim() || !postponeUntil) return;

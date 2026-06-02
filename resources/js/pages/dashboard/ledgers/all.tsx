@@ -161,7 +161,7 @@ export default function LedgerListPage() {
           return;
         }
         if (ledgerId === 'promotions-ledger') {
-          router.visit('/promotions');
+          router.visit('/promotions?tab=history');
           return;
         }
 
@@ -179,7 +179,7 @@ export default function LedgerListPage() {
           if (ledgerId === 'cultural-parade-ledger') {
             router.visit('/cultural-parade');
           } else if (ledgerId === 'promotions-ledger') {
-            router.visit('/promotions');
+            router.visit('/promotions?tab=history');
           } else {
             router.visit(`/ledgers/${ledgerId}`);
           }
