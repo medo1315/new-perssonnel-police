@@ -319,8 +319,9 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
 
             // Phase 1: immediate frame adjust
             requestAnimationFrame(adjustAndSync);
-            // Phase 2: delayed adjust to catch async Ajax first-draw completion
-            setTimeout(adjustAndSync, 250);
+            // Phase 2: staggered delayed adjustments to capture final stylesheet loading and font rendering
+            const delays = [100, 250, 500, 1000, 2000, 4000];
+            delays.forEach(delay => setTimeout(adjustAndSync, delay));
           }
         } catch (error) {
           console.warn('فشل في التقاط DataTable API:', error);
@@ -345,6 +346,41 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
         onInit(e);
       }
     };
+
+    // Sync column alignment and scroll position multiple times after mount
+    useEffect(() => {
+      const adjustAndSync = () => {
+        try {
+          const api = dataTableApiRef.current as any;
+          if (api && typeof api.columns?.adjust === 'function') {
+            api.columns.adjust();
+
+            const container = wrapperRef.current;
+            if (container) {
+              const scrollBody = container.querySelector('.dt-scroll-body, .dataTables_scrollBody') as HTMLElement | null;
+              const scrollHead = container.querySelector('.dt-scroll-head, .dataTables_scrollHead') as HTMLElement | null;
+              if (scrollBody && scrollHead) {
+                scrollHead.scrollLeft = scrollBody.scrollLeft;
+              }
+            }
+          }
+        } catch (_) {}
+      };
+
+      // Set up staggered adjustments to account for loaded stylesheets/fonts and transitions
+      const delays = [100, 250, 500, 1000, 2000, 4000];
+      const timers = delays.map(delay => setTimeout(adjustAndSync, delay));
+
+      // Also listen to window load and pageshow events
+      window.addEventListener('load', adjustAndSync);
+      window.addEventListener('pageshow', adjustAndSync);
+
+      return () => {
+        timers.forEach(clearTimeout);
+        window.removeEventListener('load', adjustAndSync);
+        window.removeEventListener('pageshow', adjustAndSync);
+      };
+    }, []);
 
     // إعادة تحميل الجدول عند تغيير قيمة البحث (تخطي التحميل الأولي)
     useEffect(() => {
