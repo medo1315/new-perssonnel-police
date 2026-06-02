@@ -53,6 +53,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
     const [excludeSecretObservation, setExcludeSecretObservation] = useRemember<boolean>(false, 'inquiry-exclude-secret-obs');
     const [excludeMonthlyInstallments, setExcludeMonthlyInstallments] = useRemember<boolean>(false, 'inquiry-exclude-monthly-installments');
     const [secretReportEvals, setSecretReportEvals] = useRemember<any[]>([], 'inquiry-secret-report-evals');
+    const [secretReportYears, setSecretReportYears] = useRemember<any[]>([], 'inquiry-secret-report-years');
 
     // Print range
     // Selection for print (Range string like "1-5, 8")
@@ -174,6 +175,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         exclude_secret_observation: excludeSecretObservation,
         exclude_monthly_installments: excludeMonthlyInstallments,
         secret_report_evals: secretReportEvals,
+        secret_report_years: secretReportYears,
         print_range: printRange,
     });
 
@@ -198,9 +200,10 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             exclude_secret_observation: excludeSecretObservation,
             exclude_monthly_installments: excludeMonthlyInstallments,
             secret_report_evals: secretReportEvals,
+            secret_report_years: secretReportYears,
             print_range: printRange,
         };
-    }, [search, rankIds, rankCategoryId, age, serviceRange, governorateId, religion, targetDate, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, excludeMonthlyInstallments, secretReportEvals, printRange]);
+    }, [search, rankIds, rankCategoryId, age, serviceRange, governorateId, religion, targetDate, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, excludeMonthlyInstallments, secretReportEvals, secretReportYears, printRange]);
 
     const rankCategoryOptions: SelectOption[] = useMemo(() => rankCategories.map(c => ({ value: String(c.id), label: c.title })), [rankCategories]);
 
@@ -293,7 +296,20 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             onChange: setReligion,
         },
         {
-            label: `تقدير التقرير السري ${toArabicNumerals(year1)}`,
+            label: `تقدير التقرير السري`,
+            name: 'secret_report_years',
+            type: 'select',
+            placeholder: 'اختر السنة...',
+            isMulti: true,
+            options: [
+                { value: String(currentYear - 1), label: toArabicNumerals(currentYear - 1) },
+                { value: String(currentYear - 2), label: toArabicNumerals(currentYear - 2) },
+            ],
+            value: secretReportYears,
+            onChange: (val: any) => setSecretReportYears(val),
+        },
+        {
+            label: `التقديرات`,
             name: 'secret_report_evals',
             type: 'select',
             placeholder: 'اختر التقديرات...',
@@ -331,6 +347,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         setExcludeSecretObservation(false);
         setExcludeMonthlyInstallments(false);
         setSecretReportEvals([]);
+        setSecretReportYears([]);
         setPrintRange('');
     };
 
@@ -352,7 +369,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             }
         }, 300);
         return () => clearTimeout(timeOutId);
-    }, [search, rankIds, rankCategoryId, age, targetDate, serviceRange, governorateId, religion, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, excludeMonthlyInstallments, secretReportEvals]);
+    }, [search, rankIds, rankCategoryId, age, targetDate, serviceRange, governorateId, religion, excludeWeaponsBan, excludeMedicalDecisions, excludeSuspended, excludeAbsent, excludePeacekeeping, excludeUniversityEnrollment, excludeForeignMinistry, excludeJudicialAndReserve, excludeSecretObservation, excludeMonthlyInstallments, secretReportEvals, secretReportYears]);
 
     const ajaxConfig = useMemo(() => ({
         url: '/api/personnel/inquiry-data',
@@ -376,10 +393,13 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             d.exclude_judicial_and_reserve = filtersRef.current.exclude_judicial_and_reserve;
             d.exclude_secret_observation = filtersRef.current.exclude_secret_observation;
             d.exclude_monthly_installments = filtersRef.current.exclude_monthly_installments;
-            // Secret report evals filter (multi-select on year1)
+            // Secret report evals filter (multi-select on selected year)
             const srEvals = filtersRef.current.secret_report_evals;
             d.secret_report_evals = Array.isArray(srEvals)
                 ? srEvals.map((o: any) => typeof o === 'object' ? o.value : o).filter(Boolean).join(',')
+                : '';
+            d.secret_report_years = Array.isArray((filtersRef.current as any).secret_report_years)
+                ? (filtersRef.current as any).secret_report_years.map((o: any) => typeof o === 'object' ? o.value : o).filter(Boolean).join(',')
                 : '';
             d.search = { value: filtersRef.current.search, regex: false };
             return d;

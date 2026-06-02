@@ -58,7 +58,7 @@ class PersonController extends Controller
 
         // 1. Prefetch all relevant Field IDs to ensure SQL is hyper-fast and accurate
         $f = function ($l, $k) {
-            return \DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
+            return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
 
         $fields = [
             'absF' => $f('absent-personnel-ledger', 'absenceDate'),
@@ -914,7 +914,7 @@ class PersonController extends Controller
 
         if ($request->filled('age')) {
             $age = (int) $request->input('age');
-            $query->where('personnel.birth_date', '>=', \DB::raw("DATE_SUB('{$targetDate}', INTERVAL {$age} YEAR)"));
+            $query->where('personnel.birth_date', '>=', DB::raw("DATE_SUB('{$targetDate}', INTERVAL {$age} YEAR)"));
         }
 
         if ($request->filled('age_range')) {
@@ -949,7 +949,7 @@ class PersonController extends Controller
 
         if ($request->boolean('exclude_weapons_ban')) {
             $query->whereNotExists(function ($q) {
-                $q->select(\DB::raw(1))
+                $q->select(DB::raw(1))
                     ->from('ledger_entries')
                     ->whereColumn('ledger_entries.person_id', 'personnel.id')
                     ->whereIn('ledger_entries.ledger_id', [
@@ -963,7 +963,7 @@ class PersonController extends Controller
 
         if ($request->boolean('exclude_medical_decisions')) {
             $query->whereNotExists(function ($q) {
-                $q->select(\DB::raw(1))
+                $q->select(DB::raw(1))
                     ->from('ledger_entries')
                     ->whereColumn('ledger_entries.person_id', 'personnel.id')
                     ->where('ledger_entries.ledger_id', 'medical-decisions-ledger')
@@ -973,7 +973,7 @@ class PersonController extends Controller
 
         if ($request->boolean('exclude_suspended')) {
             $query->whereNotExists(function ($q) {
-                $q->select(\DB::raw(1))
+                $q->select(DB::raw(1))
                     ->from('ledger_entries')
                     ->whereColumn('ledger_entries.person_id', 'personnel.id')
                     ->where('ledger_entries.ledger_id', 'suspended-personnel-ledger')
@@ -983,7 +983,7 @@ class PersonController extends Controller
 
         if ($request->boolean('exclude_absent')) {
             $query->whereNotExists(function ($q) {
-                $q->select(\DB::raw(1))
+                $q->select(DB::raw(1))
                     ->from('ledger_entries')
                     ->whereColumn('ledger_entries.person_id', 'personnel.id')
                     ->where('ledger_entries.ledger_id', 'absent-personnel-ledger')
@@ -993,7 +993,7 @@ class PersonController extends Controller
 
         if ($request->boolean('exclude_peacekeeping')) {
             $query->whereNotExists(function ($q) {
-                $q->select(\DB::raw(1))
+                $q->select(DB::raw(1))
                     ->from('ledger_entries')
                     ->whereColumn('ledger_entries.person_id', 'personnel.id')
                     ->where('ledger_entries.ledger_id', 'peacekeeping-mission-ledger')
@@ -1003,7 +1003,7 @@ class PersonController extends Controller
 
         if ($request->boolean('exclude_university_enrollment')) {
             $query->whereNotExists(function ($q) {
-                $q->select(\DB::raw(1))
+                $q->select(DB::raw(1))
                     ->from('ledger_entries')
                     ->whereColumn('ledger_entries.person_id', 'personnel.id')
                     ->where('ledger_entries.ledger_id', 'university-enrollment-ledger')
@@ -1013,7 +1013,7 @@ class PersonController extends Controller
 
         if ($request->boolean('exclude_foreign_ministry')) {
             $query->whereNotExists(function ($q) {
-                $q->select(\DB::raw(1))
+                $q->select(DB::raw(1))
                     ->from('ledger_entries')
                     ->whereColumn('ledger_entries.person_id', 'personnel.id')
                     ->where('ledger_entries.ledger_id', 'foreign-ministry-secondment-ledger')
@@ -1023,7 +1023,7 @@ class PersonController extends Controller
 
         if ($request->boolean('exclude_judicial_and_reserve')) {
             $query->whereNotExists(function ($q) {
-                $q->select(\DB::raw(1))
+                $q->select(DB::raw(1))
                     ->from('ledger_entries')
                     ->whereColumn('ledger_entries.person_id', 'personnel.id')
                     ->whereIn('ledger_id', ['judicial-follow-up-ledger', 'reserve-transfer-ledger'])
@@ -1033,7 +1033,7 @@ class PersonController extends Controller
 
         if ($request->boolean('exclude_secret_observation')) {
             $query->whereNotExists(function ($q) {
-                $q->select(\DB::raw(1))
+                $q->select(DB::raw(1))
                     ->from('ledger_entries')
                     ->whereColumn('ledger_entries.person_id', 'personnel.id')
                     ->where('ledger_id', 'secret-observation-ledger')
@@ -1043,7 +1043,7 @@ class PersonController extends Controller
 
         if ($request->boolean('exclude_monthly_installments')) {
             $query->whereNotExists(function ($q) {
-                $q->select(\DB::raw(1))
+                $q->select(DB::raw(1))
                     ->from('ledger_entries')
                     ->whereColumn('ledger_entries.person_id', 'personnel.id')
                     ->where('ledger_entries.ledger_id', 'monthly-installments-ledger')
@@ -1056,18 +1056,24 @@ class PersonController extends Controller
         $year1 = $currentYear - 1;  // e.g. 2025
         $year2 = $currentYear - 2;  // e.g. 2024
 
-        // ── Filter by secret report evaluation of year1 (multi-select) ──
+        // ── Filter by secret report evaluation (multi-select evals + multi-select years) ──
         $secretReportEvalsRaw = $request->input('secret_report_evals', '');
         $secretReportEvals = array_filter(array_map('trim', explode(',', $secretReportEvalsRaw)));
-        // Will apply this filter AFTER the LEFT JOIN is set up (see below)
+
+        $secretReportYearsRaw = $request->input('secret_report_years', '');
+        $secretReportYears = array_filter(array_map('trim', explode(',', $secretReportYearsRaw)));
+        // If no years selected, default to both
+        if (empty($secretReportYears)) {
+            $secretReportYears = [strval($year1), strval($year2)];
+        }
 
         // Fetch field IDs for 'year' and 'evaluation' from secret-reports-ledger
-        $srYearFieldId      = \DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'year')->value('id');
-        $srEvalFieldId      = \DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'evaluation')->value('id');
+        $srYearFieldId      = DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'year')->value('id');
+        $srEvalFieldId      = DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'evaluation')->value('id');
 
         if ($srYearFieldId && $srEvalFieldId) {
             // LEFT JOIN for year1 (e.g. 2025)
-            $query->leftJoin(\DB::raw("
+            $query->leftJoin(DB::raw("
                 (SELECT le.person_id, MAX(lev_eval.value_string) AS secret_eval_y1
                  FROM ledger_entries le
                  JOIN ledger_entry_values lev_year  ON lev_year.entry_id  = le.id AND lev_year.field_id  = {$srYearFieldId}
@@ -1078,7 +1084,7 @@ class PersonController extends Controller
             "), 'sr_y1.person_id', '=', 'personnel.id');
 
             // LEFT JOIN for year2 (e.g. 2024)
-            $query->leftJoin(\DB::raw("
+            $query->leftJoin(DB::raw("
                 (SELECT le.person_id, MAX(lev_eval.value_string) AS secret_eval_y2
                  FROM ledger_entries le
                  JOIN ledger_entry_values lev_year  ON lev_year.entry_id  = le.id AND lev_year.field_id  = {$srYearFieldId}
@@ -1088,11 +1094,25 @@ class PersonController extends Controller
                  GROUP BY le.person_id) as sr_y2
             "), 'sr_y2.person_id', '=', 'personnel.id');
 
-            $query->addSelect(\DB::raw("sr_y1.secret_eval_y1, sr_y2.secret_eval_y2"));
+            $query->addSelect(DB::raw("sr_y1.secret_eval_y1, sr_y2.secret_eval_y2"));
 
-            // Apply evaluation filter AFTER the JOIN is in place
+            // Apply evaluation filter on selected years
             if (!empty($secretReportEvals)) {
-                $query->whereIn(\DB::raw("sr_y1.secret_eval_y1"), array_values($secretReportEvals));
+                $filterOnY1 = in_array(strval($year1), $secretReportYears);
+                $filterOnY2 = in_array(strval($year2), $secretReportYears);
+
+                if ($filterOnY1 && $filterOnY2) {
+                    // Both years: person must match in either year
+                    $evalsQuoted = implode(',', array_map(fn($e) => "'" . addslashes($e) . "'", $secretReportEvals));
+                    $query->where(function ($q) use ($evalsQuoted) {
+                        $q->whereRaw("sr_y1.secret_eval_y1 IN ({$evalsQuoted})")
+                          ->orWhereRaw("sr_y2.secret_eval_y2 IN ({$evalsQuoted})");
+                    });
+                } elseif ($filterOnY1) {
+                    $query->whereIn(DB::raw("sr_y1.secret_eval_y1"), array_values($secretReportEvals));
+                } elseif ($filterOnY2) {
+                    $query->whereIn(DB::raw("sr_y2.secret_eval_y2"), array_values($secretReportEvals));
+                }
             }
         } elseif (!empty($secretReportEvals)) {
             // If ledger fields not found but filter is set, return nothing
@@ -1129,7 +1149,7 @@ class PersonController extends Controller
 
         // 1. Prefetch all relevant Field IDs to ensure SQL is hyper-fast and accurate
         $f = function ($l, $k) {
-            return \DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0;
+            return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0;
         };
 
         $fields = [
@@ -1842,7 +1862,7 @@ class PersonController extends Controller
             $query = \App\Models\LedgerDefinition::query();
 
             // Total count for participants field in cultural-parade-ledger
-            $participantsFieldId = \DB::table('ledger_fields')
+            $participantsFieldId = DB::table('ledger_fields')
                 ->where('ledger_id', 'cultural-parade-ledger')
                 ->where('key', 'participants')
                 ->value('id');
@@ -1870,7 +1890,7 @@ class PersonController extends Controller
 
                 // Special handling for cultural-parade-ledger (group participation)
                 if ($ledger->id === 'cultural-parade-ledger' && $participantsFieldId) {
-                    $groupCount = \DB::table('ledger_entry_values')
+                    $groupCount = DB::table('ledger_entry_values')
                         ->where('field_id', $participantsFieldId)
                         ->where(function ($q) use ($personId) {
                             $q->whereJsonContains('value_json', [['value' => (int) $personId]])
@@ -2253,7 +2273,7 @@ class PersonController extends Controller
     {
         $today = now()->format('Y-m-d');
         $f = function ($l, $k) {
-            return \DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
+            return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
 
         $fields = [
             'banMed' => $f('weapons-ban-medical-ledger', 'liftDate'),
@@ -2261,13 +2281,13 @@ class PersonController extends Controller
             'banPol' => $f('weapons-ban-political-ledger', 'liftDate'),
         ];
 
-        return \DB::table('ledger_entries as le')
+        return DB::table('ledger_entries as le')
             ->where('le.person_id', $personnelId)
             ->where(function ($q) use ($fields, $today) {
                 $q->where(function ($q2) use ($fields, $today) {
                     $q2->where('le.ledger_id', 'weapons-ban-medical-ledger')
                         ->whereNotExists(function ($q3) use ($fields, $today) {
-                            $q3->select(\DB::raw(1))
+                            $q3->select(DB::raw(1))
                                 ->from('ledger_entry_values as v')
                                 ->whereColumn('v.entry_id', 'le.id')
                                 ->where('v.field_id', $fields['banMed'])
@@ -2277,7 +2297,7 @@ class PersonController extends Controller
                 })->orWhere(function ($q2) use ($fields, $today) {
                     $q2->where('le.ledger_id', 'weapons-ban-criminal-ledger')
                         ->whereNotExists(function ($q3) use ($fields, $today) {
-                            $q3->select(\DB::raw(1))
+                            $q3->select(DB::raw(1))
                                 ->from('ledger_entry_values as v')
                                 ->whereColumn('v.entry_id', 'le.id')
                                 ->where('v.field_id', $fields['banCrim'])
@@ -2287,7 +2307,7 @@ class PersonController extends Controller
                 })->orWhere(function ($q2) use ($fields, $today) {
                     $q2->where('le.ledger_id', 'weapons-ban-political-ledger')
                         ->whereNotExists(function ($q3) use ($fields, $today) {
-                            $q3->select(\DB::raw(1))
+                            $q3->select(DB::raw(1))
                                 ->from('ledger_entry_values as v')
                                 ->whereColumn('v.entry_id', 'le.id')
                                 ->where('v.field_id', $fields['banPol'])
