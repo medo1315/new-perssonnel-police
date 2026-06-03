@@ -77,6 +77,26 @@ export default function PromotionsPage() {
     const [postponeUntil, setPostponeUntil] = useState('');
     const [postponeNotes, setPostponeNotes] = useState('');
     const [postponeLoading, setPostponeLoading] = useState(false);
+    const [selectedPersonnelIds, setSelectedPersonnelIds] = useState<Set<string>>(new Set());
+    const [selectedHistoryEntryIds, setSelectedHistoryEntryIds] = useState<Set<string>>(new Set());
+    const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+    const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
+    const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false);
+    const selectedPersonnelIdsRef = useRef(selectedPersonnelIds);
+    const selectedHistoryEntryIdsRef = useRef(selectedHistoryEntryIds);
+
+    useEffect(() => {
+        selectedPersonnelIdsRef.current = selectedPersonnelIds;
+    }, [selectedPersonnelIds]);
+
+    useEffect(() => {
+        selectedHistoryEntryIdsRef.current = selectedHistoryEntryIds;
+    }, [selectedHistoryEntryIds]);
+
+    useEffect(() => {
+        setSelectedPersonnelIds(new Set());
+        setSelectedHistoryEntryIds(new Set());
+    }, [activeTab]);
     // Calculate nearest cutoff month (June 2 or December 2) — same logic as backend
     const promotionMonth = useMemo(() => {
         const now = new Date();
@@ -122,6 +142,26 @@ export default function PromotionsPage() {
             setActiveTab(tab);
         }
     }, [window.location.search]);
+
+    useEffect(() => {
+        const containerId = activeTab === 'eligible-6' ? '#eligible-table-6-container' : '#eligible-table-12-container';
+        const container = document.querySelector(containerId);
+        if (container) {
+            const checkboxes = container.querySelectorAll<HTMLInputElement>('.eligible-row-checkbox');
+            checkboxes.forEach(cb => {
+                const pid = cb.getAttribute('data-person-id');
+                if (pid) {
+                    cb.checked = selectedPersonnelIds.has(pid);
+                }
+            });
+            const allCheckboxes = container.querySelectorAll('.eligible-row-checkbox');
+            const checkedCheckboxes = container.querySelectorAll('.eligible-row-checkbox:checked');
+            const selectAllCb = container.querySelector('#select-all-eligible-6, #select-all-eligible-12') as HTMLInputElement;
+            if (selectAllCb) {
+                selectAllCb.checked = allCheckboxes.length > 0 && allCheckboxes.length === checkedCheckboxes.length;
+            }
+        }
+    }, [selectedPersonnelIds, activeTab]);
 
     const handleTabChange = (value: string) => {
         if (value === activeTab) return;
@@ -193,11 +233,26 @@ export default function PromotionsPage() {
         if (!ledger || !ledger.fields) return [];
 
         const baseColumns = generateTableColumns(ledger);
+        const finalColumns = [...baseColumns];
 
-        if (!canEdit && !canDelete) return baseColumns;
+        if (canDelete) {
+            finalColumns.unshift({
+                title: '<input type="checkbox" id="select-all-history" class="rounded border-slate-300 cursor-pointer" />',
+                data: null,
+                orderable: false,
+                searchable: false,
+                className: 'text-center w-[40px]',
+                width: '40px',
+                render: (data: any, type: any, row: any) => {
+                    return `<input type="checkbox" class="history-row-checkbox rounded border-slate-300 cursor-pointer" data-entry-id="${row.id}" />`;
+                }
+            });
+        }
+
+        if (!canEdit && !canDelete) return finalColumns;
 
         return [
-            ...baseColumns,
+            ...finalColumns,
             {
                 title: 'الإجراءات',
                 data: null,
@@ -229,6 +284,17 @@ export default function PromotionsPage() {
     }, [ledger, canEdit, canDelete]);
 
     const getEligibleColumns = useCallback((targetMonth: number) => [
+        {
+            title: `<input type="checkbox" id="select-all-eligible-${targetMonth}" class="rounded border-slate-300 cursor-pointer" />`,
+            data: null,
+            orderable: false,
+            searchable: false,
+            className: 'text-center w-[40px]',
+            width: '40px',
+            render: (data: any, type: any, row: any) => {
+                return `<input type="checkbox" class="eligible-row-checkbox rounded border-slate-300 cursor-pointer" data-person-id="${row.id}" />`;
+            }
+        },
         {
             title: 'م',
             data: 'DT_RowIndex',
@@ -508,7 +574,7 @@ export default function PromotionsPage() {
     }, [selectedForPromotion, selectedPromotionDate, decisionNumber, enableReminder, remindAt, remindTime, frequency, fetchEligible, reloadTable, reloadEligibleTable]);
 
     const handlePostpone = useCallback(() => {
-        if (!selectedForPostpone || !postponeReason.trim() || !postponeUntil) return;
+        if (!selectedForPostpone || !postponeUntil) return;
         setPostponeLoading(true);
         axios.post(route('api.promotions.postpone'), {
             personnel_id: selectedForPostpone.personnel_id,
@@ -535,6 +601,36 @@ export default function PromotionsPage() {
             .finally(() => setPostponeLoading(false));
     }, [selectedForPostpone, postponeReason, postponeUntil, postponeNotes, fetchEligible, reloadEligibleTable]);
 
+    const handleOpenBulkPromoteDialog = useCallback(() => {
+        setSelectedPromotionDate(formatDateForInput(new Date()));
+        setDecisionNumber('');
+        setBulkConfirmOpen(true);
+    }, []);
+
+    const handleBulkPromote = useCallback(() => {
+        if (selectedPersonnelIds.size === 0) return;
+
+        axios.post(route('api.promotions.bulk-promote'), {
+            personnel_ids: Array.from(selectedPersonnelIds),
+            promotion_date: selectedPromotionDate,
+            decision_number: decisionNumber,
+        })
+            .then(res => {
+                if (res.data.success) {
+                    toast.success(res.data.message);
+                    fetchEligible();
+                    reloadTable();
+                    reloadEligibleTable();
+                    setBulkConfirmOpen(false);
+                    setSelectedPersonnelIds(new Set());
+                    setDecisionNumber('');
+                }
+            })
+            .catch(err => {
+                toast.error(err.response?.data?.message || 'فشل تنفيذ الترقية الجماعية');
+            });
+    }, [selectedPersonnelIds, selectedPromotionDate, decisionNumber, fetchEligible, reloadTable, reloadEligibleTable]);
+
     const handleDelete = useCallback(() => {
         if (!selectedEntryId || !ledger) return;
 
@@ -542,6 +638,8 @@ export default function PromotionsPage() {
             .then((response) => {
                 if (response.data?.success) {
                     reloadTable();
+                    fetchEligible();
+                    reloadEligibleTable();
                     toast.success(response.data?.message || 'تم حذف السجل بنجاح');
                 } else {
                     toast.error(response.data?.message || 'فشل حذف السجل');
@@ -554,7 +652,39 @@ export default function PromotionsPage() {
                 setDeleteDialogOpen(false);
                 setSelectedEntryId(null);
             });
-    }, [selectedEntryId, ledger, reloadTable]);
+    }, [selectedEntryId, ledger, reloadTable, fetchEligible, reloadEligibleTable]);
+
+    const handleOpenBulkDeleteDialog = useCallback(() => {
+        setBulkDeleteDialogOpen(true);
+    }, []);
+
+    const handleBulkDelete = useCallback(() => {
+        if (selectedHistoryEntryIds.size === 0 || !ledger) return;
+
+        setBulkDeleteLoading(true);
+        axios.post(`/api/ledgers/${ledger.id}/entries/bulk-delete`, {
+            entry_ids: Array.from(selectedHistoryEntryIds).map(id => parseInt(id)),
+        })
+            .then(res => {
+                if (res.data.success) {
+                    toast.success(res.data.message || 'تم حذف السجلات المحددة بنجاح');
+                    setSelectedHistoryEntryIds(new Set());
+                    reloadTable();
+                    fetchEligible();
+                    reloadEligibleTable();
+                } else {
+                    toast.error(res.data.message || 'فشل حذف السجلات المحددة');
+                }
+                setBulkDeleteDialogOpen(false);
+            })
+            .catch(err => {
+                toast.error(err.response?.data?.message || 'حدث خطأ أثناء حذف السجلات المحددة');
+                setBulkDeleteDialogOpen(false);
+            })
+            .finally(() => {
+                setBulkDeleteLoading(false);
+            });
+    }, [selectedHistoryEntryIds, ledger, reloadTable, fetchEligible, reloadEligibleTable]);
 
     useEffect(() => {
         const handleActionClick = (event: MouseEvent) => {
@@ -690,8 +820,87 @@ export default function PromotionsPage() {
                 return;
             }
         };
+
+        const handleCheckboxChange = (event: Event) => {
+            const target = event.target as HTMLInputElement;
+            if (target.classList.contains('eligible-row-checkbox')) {
+                const personId = target.getAttribute('data-person-id');
+                if (personId) {
+                    setSelectedPersonnelIds(prev => {
+                        const newSet = new Set(prev);
+                        if (target.checked) {
+                            newSet.add(personId);
+                        } else {
+                            newSet.delete(personId);
+                        }
+                        return newSet;
+                    });
+                }
+            } else if (target.classList.contains('history-row-checkbox')) {
+                const entryId = target.getAttribute('data-entry-id');
+                if (entryId) {
+                    setSelectedHistoryEntryIds(prev => {
+                        const newSet = new Set(prev);
+                        if (target.checked) {
+                            newSet.add(entryId);
+                        } else {
+                            newSet.delete(entryId);
+                        }
+                        return newSet;
+                    });
+                }
+            } else if (target.id === 'select-all-eligible-6' || target.id === 'select-all-eligible-12') {
+                const isChecked = target.checked;
+                const containerId = activeTab === 'eligible-6' ? '#eligible-table-6-container' : '#eligible-table-12-container';
+                const container = document.querySelector(containerId);
+                if (container) {
+                    const checkboxes = container.querySelectorAll<HTMLInputElement>('.eligible-row-checkbox');
+                    setSelectedPersonnelIds(prev => {
+                        const newSet = new Set(prev);
+                        checkboxes.forEach(cb => {
+                            cb.checked = isChecked;
+                            const pid = cb.getAttribute('data-person-id');
+                            if (pid) {
+                                if (isChecked) {
+                                    newSet.add(pid);
+                                } else {
+                                    newSet.delete(pid);
+                                }
+                            }
+                        });
+                        return newSet;
+                    });
+                }
+            } else if (target.id === 'select-all-history') {
+                const isChecked = target.checked;
+                const container = document.querySelector('#history-table-container');
+                if (container) {
+                    const checkboxes = container.querySelectorAll<HTMLInputElement>('.history-row-checkbox');
+                    setSelectedHistoryEntryIds(prev => {
+                        const newSet = new Set(prev);
+                        checkboxes.forEach(cb => {
+                            cb.checked = isChecked;
+                            const eid = cb.getAttribute('data-entry-id');
+                            if (eid) {
+                                if (isChecked) {
+                                    newSet.add(eid);
+                                } else {
+                                    newSet.delete(eid);
+                                }
+                            }
+                        });
+                        return newSet;
+                    });
+                }
+            }
+        };
+
         document.addEventListener('click', handleActionClick);
-        return () => document.removeEventListener('click', handleActionClick);
+        document.addEventListener('change', handleCheckboxChange);
+        return () => {
+            document.removeEventListener('click', handleActionClick);
+            document.removeEventListener('change', handleCheckboxChange);
+        };
     }, [ledger, activeTab]);
 
     if (!can('view-ledgers')) {
@@ -772,11 +981,11 @@ export default function PromotionsPage() {
                             <Printer className="w-4 h-4" />
                         </Button>
                         <Button
-                            className="bg-green-600 hover:bg-green-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base px-6 rounded-md font-bold whitespace-nowrap"
-                            onClick={handleExportCsv}
+                            className="bg-amber-600 hover:bg-amber-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base px-6 rounded-md font-bold whitespace-nowrap text-white"
+                            onClick={() => router.visit('/ledgers/postponed-promotions-ledger')}
                         >
-                            <span>إستخراج Excel</span>
-                            <FileDown className="w-4 h-4" />
+                            <span>مؤجلات الترقية</span>
+                            <Clock className="w-4 h-4" />
                         </Button>
 
                     </div>
@@ -813,22 +1022,33 @@ export default function PromotionsPage() {
                                         <Users className="w-5 h-5 text-blue-600" />
                                         <span className="font-bold">كشف بأسماء الأفراد المستحقين للترقية لشهر 6</span>
                                     </div>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => {
-                                            fetchEligible();
-                                            reloadEligibleTable();
-                                        }}
-                                        disabled={eligibleLoading}
-                                        className="rounded-xl"
-                                    >
-                                        تحديث البيانات
-                                    </Button>
+                                    <div className="flex items-center gap-2">
+                                        {selectedPersonnelIds.size > 0 && (
+                                            <Button
+                                                onClick={handleOpenBulkPromoteDialog}
+                                                className="bg-green-600 hover:bg-green-700 gap-2 rounded-xl font-bold"
+                                                size="sm"
+                                            >
+                                                ترقية المحددين ({toArabicNumerals(selectedPersonnelIds.size)})
+                                            </Button>
+                                        )}
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => {
+                                                fetchEligible();
+                                                reloadEligibleTable();
+                                            }}
+                                            disabled={eligibleLoading}
+                                            className="rounded-xl"
+                                        >
+                                            تحديث البيانات
+                                        </Button>
+                                    </div>
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="p-4 md:p-6">
-                                <div className="w-full rounded-2xl overflow-hidden border border-slate-50 dark:border-slate-900 bg-white">
+                                <div id="eligible-table-6-container" className="w-full rounded-2xl overflow-hidden border border-slate-50 dark:border-slate-900 bg-white">
                                     <CustomDataTable
                                         ref={eligibleTable6Ref}
                                         columns={eligible6Columns}
@@ -858,7 +1078,7 @@ export default function PromotionsPage() {
                                                     title: '',
                                                     exportOptions: {
                                                          stripHtml: false,
-                                                        columns: ':not(:last-child)' // Exclude "الإجراء" action column
+                                                        columns: [1, 2, 3, 4, 5, 6, 7, 8]
                                                     },
                                                     customize: function (win: any) {
                                                          win.document.body.style.direction = 'rtl';
@@ -1015,6 +1235,19 @@ export default function PromotionsPage() {
                                                 }
                                             },
                                             drawCallback: function () {
+                                                const container = (this as any).api().table().container();
+                                                container.querySelectorAll('.eligible-row-checkbox').forEach((cb: HTMLInputElement) => {
+                                                    const pid = cb.getAttribute('data-person-id');
+                                                    cb.checked = pid ? selectedPersonnelIdsRef.current.has(pid) : false;
+                                                });
+                                                
+                                                const allCheckboxes = container.querySelectorAll('.eligible-row-checkbox');
+                                                const checkedCheckboxes = container.querySelectorAll('.eligible-row-checkbox:checked');
+                                                const selectAllCb = container.querySelector('#select-all-eligible-6, #select-all-eligible-12') as HTMLInputElement;
+                                                if (selectAllCb) {
+                                                    selectAllCb.checked = allCheckboxes.length > 0 && allCheckboxes.length === checkedCheckboxes.length;
+                                                }
+
                                                 const searchTerm = searchRef.current;
                                                 if (!searchTerm || searchTerm.trim().length === 0) return;
 
@@ -1071,22 +1304,33 @@ export default function PromotionsPage() {
                                         <Users className="w-5 h-5 text-blue-600" />
                                         <span className="font-bold">كشف بأسماء الأفراد المستحقين للترقية لشهر 12</span>
                                     </div>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() => {
-                                            fetchEligible();
-                                            reloadEligibleTable();
-                                        }}
-                                        disabled={eligibleLoading}
-                                        className="rounded-xl"
-                                    >
-                                        تحديث البيانات
-                                    </Button>
+                                    <div className="flex items-center gap-2">
+                                        {selectedPersonnelIds.size > 0 && (
+                                            <Button
+                                                onClick={handleOpenBulkPromoteDialog}
+                                                className="bg-green-600 hover:bg-green-700 gap-2 rounded-xl font-bold"
+                                                size="sm"
+                                            >
+                                                ترقية المحددين ({toArabicNumerals(selectedPersonnelIds.size)})
+                                            </Button>
+                                        )}
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => {
+                                                fetchEligible();
+                                                reloadEligibleTable();
+                                            }}
+                                            disabled={eligibleLoading}
+                                            className="rounded-xl"
+                                        >
+                                            تحديث البيانات
+                                        </Button>
+                                    </div>
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="p-4 md:p-6">
-                                <div className="w-full rounded-2xl overflow-hidden border border-slate-50 dark:border-slate-900 bg-white">
+                                <div id="eligible-table-12-container" className="w-full rounded-2xl overflow-hidden border border-slate-50 dark:border-slate-900 bg-white">
                                     <CustomDataTable
                                         ref={eligibleTable12Ref}
                                         columns={eligible12Columns}
@@ -1116,7 +1360,7 @@ export default function PromotionsPage() {
                                                     title: '',
                                                     exportOptions: {
                                                          stripHtml: false,
-                                                        columns: ':not(:last-child)' // Exclude "الإجراء" action column
+                                                        columns: [1, 2, 3, 4, 5, 6, 7, 8]
                                                     },
                                                     customize: function (win: any) {
                                                          win.document.body.style.direction = 'rtl';
@@ -1273,6 +1517,19 @@ export default function PromotionsPage() {
                                                 }
                                             },
                                             drawCallback: function () {
+                                                const container = (this as any).api().table().container();
+                                                container.querySelectorAll('.eligible-row-checkbox').forEach((cb: HTMLInputElement) => {
+                                                    const pid = cb.getAttribute('data-person-id');
+                                                    cb.checked = pid ? selectedPersonnelIdsRef.current.has(pid) : false;
+                                                });
+                                                
+                                                const allCheckboxes = container.querySelectorAll('.eligible-row-checkbox');
+                                                const checkedCheckboxes = container.querySelectorAll('.eligible-row-checkbox:checked');
+                                                const selectAllCb = container.querySelector('#select-all-eligible-6, #select-all-eligible-12') as HTMLInputElement;
+                                                if (selectAllCb) {
+                                                    selectAllCb.checked = allCheckboxes.length > 0 && allCheckboxes.length === checkedCheckboxes.length;
+                                                }
+
                                                 const searchTerm = searchRef.current;
                                                 if (!searchTerm || searchTerm.trim().length === 0) return;
 
@@ -1324,15 +1581,24 @@ export default function PromotionsPage() {
                     <TabsContent value="history">
                         <Card className="border-0 shadow-lg bg-white dark:bg-slate-800 rounded-3xl overflow-hidden">
                             <CardHeader className="border-b border-slate-100 dark:border-slate-700 bg-gradient-to-l from-slate-50 to-white dark:from-slate-800 dark:to-slate-800">
-                                <CardTitle className="flex items-center gap-3 text-slate-800 dark:text-slate-100">
-                                    <div className="flex items-center gap-2 flex-row-reverse">
+                                <CardTitle className="flex items-center justify-between text-slate-800 dark:text-slate-100">
+                                    <div className="flex items-center gap-3">
                                         <TrendingUp className="w-5 h-5 text-blue-600" />
-                                        <span className="text-right font-bold">سجل الترقيات (رصد يدوي)</span>
+                                        <span className="font-bold">سجل الترقيات (رصد يدوي)</span>
                                     </div>
+                                    {selectedHistoryEntryIds.size > 0 && canDelete && (
+                                        <Button
+                                            onClick={handleOpenBulkDeleteDialog}
+                                            className="bg-red-600 hover:bg-red-700 gap-2 rounded-xl font-bold"
+                                            size="sm"
+                                        >
+                                            حذف المحددين ({toArabicNumerals(selectedHistoryEntryIds.size)})
+                                        </Button>
+                                    )}
                                 </CardTitle>
                             </CardHeader>
                             <div className="p-4 md:p-6">
-                                <div className="w-full rounded-2xl overflow-hidden border border-slate-50 dark:border-slate-900 bg-white">
+                                <div id="history-table-container" className="w-full rounded-2xl overflow-hidden border border-slate-50 dark:border-slate-900 bg-white">
                                     <CustomDataTable
                                         ref={tableRef}
                                         columns={tableColumns}
@@ -1361,7 +1627,7 @@ export default function PromotionsPage() {
                                                     title: '',
                                                     exportOptions: {
                                                          stripHtml: false,
-                                                        columns: ':not(:last-child)' // Exclude "الإجراءات" actions column
+                                                        columns: canDelete ? ':not(:first-child):not(:last-child)' : ':not(:last-child)'
                                                     },
                                                     customize: function (win: any) {
                                                         win.document.body.style.direction = 'rtl';
@@ -1478,6 +1744,19 @@ export default function PromotionsPage() {
                                                 }
                                             },
                                             drawCallback: function () {
+                                                const container = (this as any).api().table().container();
+                                                container.querySelectorAll('.history-row-checkbox').forEach((cb: HTMLInputElement) => {
+                                                    const eid = cb.getAttribute('data-entry-id');
+                                                    cb.checked = eid ? selectedHistoryEntryIdsRef.current.has(eid) : false;
+                                                });
+                                                
+                                                const allCheckboxes = container.querySelectorAll('.history-row-checkbox');
+                                                const checkedCheckboxes = container.querySelectorAll('.history-row-checkbox:checked');
+                                                const selectAllCb = container.querySelector('#select-all-history') as HTMLInputElement;
+                                                if (selectAllCb) {
+                                                    selectAllCb.checked = allCheckboxes.length > 0 && allCheckboxes.length === checkedCheckboxes.length;
+                                                }
+
                                                 const searchTerm = searchRef.current;
                                                 if (!searchTerm || searchTerm.trim().length === 0) return;
 
@@ -1658,7 +1937,7 @@ export default function PromotionsPage() {
                             {/* Reason */}
                             <div className="space-y-1.5">
                                 <Label className="text-sm font-bold text-slate-700 dark:text-slate-300">
-                                    سبب التأجيل <span className="text-red-500">*</span>
+                                    سبب التأجيل
                                 </Label>
                                 <Input
                                     value={postponeReason}
@@ -1704,7 +1983,7 @@ export default function PromotionsPage() {
                             <div className="flex gap-3 pt-2">
                                 <Button
                                     onClick={handlePostpone}
-                                    disabled={postponeLoading || !postponeReason.trim() || !postponeUntil}
+                                    disabled={postponeLoading || !postponeUntil}
                                     className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-black h-12 rounded-2xl shadow-lg shadow-amber-500/20 transition-all active:scale-95"
                                 >
                                     {postponeLoading ? (
@@ -1731,6 +2010,88 @@ export default function PromotionsPage() {
                     )}
                 </DialogContent>
             </Dialog>
+
+            <AlertDialog open={bulkConfirmOpen} onOpenChange={setBulkConfirmOpen}>
+                <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">
+                    <AlertDialogHeader className="text-right">
+                        <AlertDialogTitle className="text-2xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-3">
+                            <TrendingUp className="w-8 h-8 text-green-600" />
+                            تأكيد تنفيذ الترقية الجماعية
+                        </AlertDialogTitle>
+                        <AlertDialogDescription asChild>
+                            <div className="text-slate-600 dark:text-slate-400 text-lg leading-relaxed pt-2">
+                                هل أنت متأكد من ترقية عدد <strong className="text-blue-600">{toArabicNumerals(selectedPersonnelIds.size)}</strong> أفراد دفعة واحدة؟
+                                
+                                <div className="max-h-[60vh] overflow-y-auto px-1 mt-4">
+                                    <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-4">
+                                        <div className="space-y-2">
+                                            <Label className="text-xs font-bold text-slate-500 flex items-center gap-1.5 flex-row-reverse">
+                                                تاريخ تنفيذ الترقية للجميع
+                                                <Calendar className="w-3 h-3" />
+                                            </Label>
+                                            <MyDatePicker
+                                                value={selectedPromotionDate}
+                                                onChange={(date) => setSelectedPromotionDate(date || '')}
+                                                placeholder="اختر تاريخ الترقية"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <Label className="text-xs font-bold text-slate-500 flex items-center gap-1.5 flex-row-reverse">
+                                                رقم القرار الوزاري للجميع
+                                                <ShieldAlert className="w-3 h-3 text-blue-500" />
+                                            </Label>
+                                            <Input
+                                                value={decisionNumber}
+                                                onChange={(e) => setDecisionNumber(e.target.value)}
+                                                placeholder="أدخل رقم القرار الصادر بالترقية"
+                                                className="h-11 rounded-xl bg-white border-slate-200 focus:border-blue-500 focus:ring-blue-500/20 text-right font-bold"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-row-reverse gap-4 pt-6">
+                        <AlertDialogAction
+                            onClick={handleBulkPromote}
+                            className="bg-green-600 hover:bg-green-700 text-white font-bold h-12 px-8 rounded-2xl shadow-lg shadow-green-500/20 active:scale-95 transition-all text-base flex-1"
+                        >
+                            تنفيذ الترقية للكل
+                        </AlertDialogAction>
+                        <AlertDialogCancel className="font-bold h-12 px-8 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all text-base flex-1">
+                            تراجع
+                        </AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog open={bulkDeleteDialogOpen} onOpenChange={setBulkDeleteDialogOpen}>
+                <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">
+                    <AlertDialogHeader className="text-right">
+                        <AlertDialogTitle className="text-2xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-3">
+                            <TrendingUp className="w-8 h-8 text-red-600" />
+                            تأكيد حذف الترقية الجماعية
+                        </AlertDialogTitle>
+                        <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-lg leading-relaxed pt-2">
+                            هل أنت متأكد من حذف عدد <strong className="text-red-600">{toArabicNumerals(selectedHistoryEntryIds.size)}</strong> سجلات ترقيات دفعة واحدة؟ سيتم التراجع عن هذه الترقيات نهائياً وإعادة رتب الأفراد وتواريخ ترقياتهم كما كانت.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="flex-row-reverse gap-4 pt-6">
+                        <AlertDialogAction
+                            onClick={handleBulkDelete}
+                            disabled={bulkDeleteLoading}
+                            className="bg-red-600 hover:bg-red-700 text-white font-bold h-12 px-8 rounded-2xl shadow-lg shadow-red-500/20 active:scale-95 transition-all text-base flex-1"
+                        >
+                            {bulkDeleteLoading ? 'جاري الحذف...' : 'نعم، أحذف السجلات المحددة'}
+                        </AlertDialogAction>
+                        <AlertDialogCancel className="font-bold h-12 px-8 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all text-base flex-1">
+                            تراجع
+                        </AlertDialogCancel>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">

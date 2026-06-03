@@ -743,6 +743,9 @@ export function LedgerRegisterDialog({
   }, [personnel]);
 
   const renderField = (field: LedgerField) => {
+    if (field.key === 'old_promotion_date') {
+      return null;
+    }
     const rawValue = formValues[field.key];
     const value = field.type === 'multi-select'
       ? (Array.isArray(rawValue) ? rawValue : [])

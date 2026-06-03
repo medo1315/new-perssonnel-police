@@ -58,6 +58,7 @@ export const generateTableColumns = (ledger: LedgerDefinition | null, searchTerm
 
   const sortedFields = sortFieldsByOrder(ledger.fields).filter(f => {
     if (f.key === 'notes') return false;
+    if (f.key === 'old_promotion_date') return false;
     // Hide non-essential columns for the medical ledger to save horizontal space
     if (ledger.id === 'medical-decisions-ledger') {
       const excludedKeys = ['policeNumber', 'appointmentDate', 'decision259', 'lightWorkDecision', 'mentalPatientsDecision', 'removeFromWeaponsBan', 'announcementDate'];

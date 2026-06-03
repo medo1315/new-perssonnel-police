@@ -3130,6 +3130,12 @@ class LedgersController extends Controller
                 }
             }
 
+            // Calculate reverting promotion data before deleting
+            $revertData = null;
+            if ($id === 'promotions-ledger' && $personId) {
+                $revertData = $this->calculateRevertPromotionData($personId, $entry->id);
+            }
+
             // Delete entry and its values (cascade delete handled by migration)
             $entry->delete();
 
@@ -3141,27 +3147,11 @@ class LedgersController extends Controller
                 }
             }
 
-            // If this is the promotions-ledger, update personnel.last_promotion_date
-            // with the previous promotion date (or null if none)
-            if ($id === 'promotions-ledger' && $personId) {
-                $promotionDateField = LedgerField::where('ledger_id', 'promotions-ledger')
-                    ->where('key', 'promotion_date')
-                    ->first();
-
-                $previousDate = null;
-                if ($promotionDateField) {
-                    $previousDate = LedgerEntryValue::select('value_date')
-                        ->join('ledger_entries', 'ledger_entry_values.entry_id', '=', 'ledger_entries.id')
-                        ->where('ledger_entries.ledger_id', 'promotions-ledger')
-                        ->where('ledger_entries.person_id', $personId)
-                        ->where('ledger_entry_values.field_id', $promotionDateField->id)
-                        ->whereNotNull('value_date')
-                        ->orderBy('value_date', 'desc')
-                        ->value('value_date');
-                }
-
+            // Revert personnel promotion data
+            if ($id === 'promotions-ledger' && $personId && $revertData) {
                 Personnel::where('id', $personId)->update([
-                    'last_promotion_date' => $previousDate,
+                    'rank_id' => $revertData['rank_id'],
+                    'last_promotion_date' => $revertData['last_promotion_date'],
                 ]);
             }
 
@@ -3170,7 +3160,7 @@ class LedgersController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'تم حذف القيد بنجاح',
-                'last_promotion_date' => $previousDate ?? null,
+                'last_promotion_date' => $revertData['last_promotion_date'] ?? null,
             ], 200);
         } catch (\Exception $e) {
             return response()->json([
@@ -3323,44 +3313,33 @@ class LedgersController extends Controller
             }
 
             $deletedCount = 0;
-            $promotionPersonIds = collect();
+            $revertDataForPersonnel = [];
 
-            DB::transaction(function () use ($entries, $ledger, $id, &$deletedCount, $promotionPersonIds) {
+            DB::transaction(function () use ($entries, $ledger, $id, &$deletedCount, &$revertDataForPersonnel) {
+                $excludeEntryIds = $entries->pluck('id')->toArray();
+
+                if ($id === 'promotions-ledger') {
+                    $uniquePersonIds = $entries->pluck('person_id')->filter()->unique();
+                    foreach ($uniquePersonIds as $personId) {
+                        $revertDataForPersonnel[$personId] = $this->calculateRevertPromotionData($personId, $excludeEntryIds);
+                    }
+                }
+
                 foreach ($entries as $entry) {
                     /** @var \App\Models\LedgerEntry $entry */
-                    $entry->load('person');
-
-                    if ($id === 'promotions-ledger' && $entry->person_id) {
-                        $promotionPersonIds->push($entry->person_id);
-                    }
-
                     $entry->delete();
                     event(new LedgerEntryDeleted($entry, $ledger, auth()->user()));
                     $deletedCount++;
                 }
 
-                if ($id === 'promotions-ledger' && $promotionPersonIds->isNotEmpty()) {
-                    $promotionDateField = LedgerField::where('ledger_id', 'promotions-ledger')
-                        ->where('key', 'promotion_date')
-                        ->first();
-
-                    foreach ($promotionPersonIds->unique() as $personId) {
-                        $previousDate = null;
-
-                        if ($promotionDateField) {
-                            $previousDate = LedgerEntryValue::select('value_date')
-                                ->join('ledger_entries', 'ledger_entry_values.entry_id', '=', 'ledger_entries.id')
-                                ->where('ledger_entries.ledger_id', 'promotions-ledger')
-                                ->where('ledger_entries.person_id', $personId)
-                                ->where('ledger_entry_values.field_id', $promotionDateField->id)
-                                ->whereNotNull('value_date')
-                                ->orderBy('value_date', 'desc')
-                                ->value('value_date');
+                if ($id === 'promotions-ledger' && !empty($revertDataForPersonnel)) {
+                    foreach ($revertDataForPersonnel as $personId => $revertData) {
+                        if ($revertData) {
+                            Personnel::where('id', $personId)->update([
+                                'rank_id' => $revertData['rank_id'],
+                                'last_promotion_date' => $revertData['last_promotion_date'],
+                            ]);
                         }
-
-                        Personnel::where('id', $personId)->update([
-                            'last_promotion_date' => $previousDate,
-                        ]);
                     }
                 }
             });
@@ -5020,6 +4999,158 @@ class LedgersController extends Controller
             \Log::error('Ledger43DailySummary error: ' . $e->getMessage());
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }
+    }
+
+    private function calculateRevertPromotionData($personId, $excludeEntryIds)
+    {
+        if (is_numeric($excludeEntryIds)) {
+            $excludeEntryIds = [$excludeEntryIds];
+        }
+
+        $person = \App\Models\Personnel::find($personId);
+
+        // 1. Check if there are other promotions remaining for this person
+        $promotionDateField = LedgerField::where('ledger_id', 'promotions-ledger')
+            ->where('key', 'promotion_date')
+            ->first();
+
+        $newRankField = LedgerField::where('ledger_id', 'promotions-ledger')
+            ->where('key', 'new_rank')
+            ->first();
+
+        $latestRemainingEntry = null;
+        $latestDate = null;
+
+        if ($promotionDateField) {
+            // Find all ledger entries for this person in promotions-ledger, excluding the ones being deleted
+            $remainingEntries = LedgerEntry::where('ledger_id', 'promotions-ledger')
+                ->where('person_id', $personId)
+                ->whereNotIn('id', $excludeEntryIds)
+                ->get();
+
+            foreach ($remainingEntries as $remEntry) {
+                $valObj = LedgerEntryValue::where('entry_id', $remEntry->id)
+                    ->where('field_id', $promotionDateField->id)
+                    ->first();
+                $dateVal = $valObj ? ($valObj->value_date ?? $valObj->value_string) : null;
+                if ($dateVal) {
+                    $parsedDate = \Carbon\Carbon::parse($dateVal);
+                    if ($latestDate === null || $parsedDate->gt($latestDate)) {
+                        $latestDate = $parsedDate;
+                        $latestRemainingEntry = $remEntry;
+                    }
+                }
+            }
+        }
+
+        if ($latestRemainingEntry) {
+            // Get its new_rank field value
+            $newRankVal = null;
+            if ($newRankField) {
+                $valObj = LedgerEntryValue::where('entry_id', $latestRemainingEntry->id)
+                    ->where('field_id', $newRankField->id)
+                    ->first();
+                $newRankVal = $valObj ? ($valObj->value_string ?? $valObj->value_json) : null;
+                if (is_array($newRankVal) && isset($newRankVal['value'])) {
+                    $newRankVal = $newRankVal['value'];
+                }
+            }
+
+            // Fallback rank_id
+            $rankId = $newRankVal;
+            if (!$rankId && $person) {
+                $rankId = $person->rank_id;
+            }
+
+            return [
+                'rank_id' => $rankId,
+                'last_promotion_date' => $latestDate ? $latestDate->format('Y-m-d') : ($person ? ($person->hire_date ? $person->hire_date->format('Y-m-d') : null) : null),
+            ];
+        }
+
+        // 2. If no remaining entries, revert to the oldest entry being deleted (the original state)
+        $oldestDeletedEntry = null;
+        $oldestDate = null;
+
+        $deletedEntries = LedgerEntry::whereIn('id', $excludeEntryIds)->get();
+        if ($promotionDateField) {
+            foreach ($deletedEntries as $delEntry) {
+                $valObj = LedgerEntryValue::where('entry_id', $delEntry->id)
+                    ->where('field_id', $promotionDateField->id)
+                    ->first();
+                $dateVal = $valObj ? ($valObj->value_date ?? $valObj->value_string) : null;
+                if ($dateVal) {
+                    $parsedDate = \Carbon\Carbon::parse($dateVal);
+                    if ($oldestDate === null || $parsedDate->lt($oldestDate)) {
+                        $oldestDate = $parsedDate;
+                        $oldestDeletedEntry = $delEntry;
+                    }
+                }
+            }
+        }
+
+        if (!$oldestDeletedEntry) {
+            $oldestDeletedEntry = $deletedEntries->first();
+        }
+
+        if ($oldestDeletedEntry) {
+            $currentRankField = LedgerField::where('ledger_id', 'promotions-ledger')
+                ->where('key', 'current_rank')
+                ->first();
+            $oldPromotionDateField = LedgerField::where('ledger_id', 'promotions-ledger')
+                ->where('key', 'old_promotion_date')
+                ->first();
+
+            $oldRankTitle = null;
+            if ($currentRankField) {
+                $valObj = LedgerEntryValue::where('entry_id', $oldestDeletedEntry->id)
+                    ->where('field_id', $currentRankField->id)
+                    ->first();
+                $oldRankTitle = $valObj ? $valObj->value_string : null;
+            }
+
+            $oldPromoDateVal = null;
+            if ($oldPromotionDateField) {
+                $valObj = LedgerEntryValue::where('entry_id', $oldestDeletedEntry->id)
+                    ->where('field_id', $oldPromotionDateField->id)
+                    ->first();
+                $oldPromoDateVal = $valObj ? ($valObj->value_date ?? $valObj->value_string) : null;
+            }
+
+            $rankId = null;
+            if ($oldRankTitle) {
+                $rankId = \App\Models\Rank::where('title', $oldRankTitle)->value('id');
+            }
+
+            if (!$rankId && $person) {
+                $currentRank = $person->rank;
+                if ($currentRank) {
+                    $prevRank = \App\Models\Rank::where('rank_category_id', $currentRank->rank_category_id)
+                        ->where('order', '<', $currentRank->order)
+                        ->orderBy('order', 'desc')
+                        ->first();
+                    if ($prevRank) {
+                        $rankId = $prevRank->id;
+                    }
+                }
+            }
+
+            if (!$rankId && $person) {
+                $rankId = $person->rank_id;
+            }
+
+            $fallbackDate = null;
+            if ($person) {
+                $fallbackDate = $person->hire_date ? $person->hire_date->format('Y-m-d') : null;
+            }
+
+            return [
+                'rank_id' => $rankId,
+                'last_promotion_date' => $oldPromoDateVal ? \Carbon\Carbon::parse($oldPromoDateVal)->format('Y-m-d') : $fallbackDate,
+            ];
+        }
+
+        return null;
     }
 }
 

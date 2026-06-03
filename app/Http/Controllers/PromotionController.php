@@ -174,16 +174,14 @@ class PromotionController extends Controller
         $dueDateSql        = "COALESCE({$postponeCol}, {$defaultDueDateSql})";
         $postponeDateSql   = $postponeCol; // kept for orderColumn compat
 
-        // Filter: has effective date AND due date is within the tab's semester window (any year <= current year)
-        // الفلتر بيعتمد على شهر الاستحقاق مش السنة:
-        // تاب يونيو   (6):  شهر الاستحقاق 1-6  من أي سنة ≤ السنة الحالية
-        // تاب ديسمبر (12): شهر الاستحقاق 7-12 من أي سنة ≤ السنة الحالية
+        // Filter: has effective date AND due date is eligible
+        // السنوات السابقة: يظهر الكل (متأخرين بغض النظر عن الشهر)
+        // السنة الحالية: يظهر بس اللي في نفس النص (تاب يونيو = شهر 1-6، تاب ديسمبر = شهر 7-12)
         $query->whereRaw("{$effectiveDateSql} IS NOT NULL");
-        $query->whereRaw("YEAR({$dueDateSql}) <= ?", [$year]);
         if ($promotionMonth === 6) {
-            $query->whereRaw("MONTH({$dueDateSql}) BETWEEN 1 AND 6");
+            $query->whereRaw("YEAR({$dueDateSql}) <= ? AND MONTH({$dueDateSql}) BETWEEN 1 AND 6", [$year]);
         } else {
-            $query->whereRaw("MONTH({$dueDateSql}) BETWEEN 7 AND 12");
+            $query->whereRaw("YEAR({$dueDateSql}) <= ? AND MONTH({$dueDateSql}) BETWEEN 7 AND 12", [$year]);
         }
 
         $query->whereExists(function ($q) {
@@ -322,6 +320,9 @@ class PromotionController extends Controller
             $decisionNumber = $request->decision_number ?? '';
 
             DB::transaction(function () use ($person, $currentRank, $newRank, $promotionDate, $decisionNumber) {
+                $oldPromotionDate = $person->last_promotion_date;
+                $oldPromotionDateStr = $oldPromotionDate ? ($oldPromotionDate instanceof \DateTimeInterface ? $oldPromotionDate->format('Y-m-d') : \Carbon\Carbon::parse((string)$oldPromotionDate)->format('Y-m-d')) : null;
+
                 $person->update([
                     'rank_id' => $newRank->id,
                     'last_promotion_date' => $promotionDate,
@@ -346,6 +347,7 @@ class PromotionController extends Controller
                         'promotion_date'            => $promotionDate->format('Y-m-d'),
                         'ministerialDecisionNumber' => $decisionNumber,
                         'new_rank'                  => $newRank->id,
+                        'old_promotion_date'        => $oldPromotionDateStr,
                         'notes'                     => 'ترقية تلقائية من خلال نظام الترقيات الذكي',
                     ];
 
@@ -389,7 +391,7 @@ class PromotionController extends Controller
         $request->validate([
             'personnel_id'   => 'required|exists:personnel,id',
             'next_rank_id'   => 'required|exists:ranks,id',
-            'postpone_reason'=> 'required|string|max:500',
+            'postpone_reason'=> 'nullable|string|max:500',
             'postpone_until' => 'required|date',
             'decision_number'=> 'nullable|string|max:255',
             'notes'          => 'nullable|string|max:1000',
@@ -466,6 +468,117 @@ class PromotionController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'حدث خطأ أثناء تسجيل التأجيل: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function bulkPromote(Request $request)
+    {
+        $request->validate([
+            'personnel_ids' => 'required|array',
+            'personnel_ids.*' => 'exists:personnel,id',
+            'decision_number' => 'nullable|string|max:255',
+        ]);
+
+        $promotionDate = Carbon::now();
+        if ($request->has('promotion_date') && !empty($request->promotion_date)) {
+            $rawDate = $request->promotion_date;
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $rawDate)) {
+                $promotionDate = Carbon::createFromFormat('Y-m-d', $rawDate);
+            } elseif (preg_match('/^\d{2}-\d{2}-\d{4}$/', $rawDate)) {
+                $promotionDate = Carbon::createFromFormat('d-m-Y', $rawDate);
+            } else {
+                try {
+                    $promotionDate = Carbon::parse($rawDate);
+                } catch (\Exception $e) {
+                    $promotionDate = Carbon::now();
+                }
+            }
+        }
+
+        $allRanks = Rank::orderBy('rank_category_id')->orderBy('order')->get()->groupBy('rank_category_id');
+        $nextRankMap = [];
+        foreach ($allRanks as $catId => $ranks) {
+            for ($i = 0; $i < count($ranks) - 1; $i++) {
+                $nextRankMap[$ranks[$i]->id] = $ranks[$i + 1];
+            }
+        }
+
+        $promotionsLedgerId = 'promotions-ledger';
+        $ledger = LedgerDefinition::find($promotionsLedgerId);
+        $fields = $ledger ? LedgerField::where('ledger_id', $ledger->id)->get()->keyBy('key') : collect();
+
+        $people = Personnel::with(['rank', 'subDepartment', 'department'])->whereIn('id', $request->personnel_ids)->get();
+
+        DB::beginTransaction();
+        try {
+            $promotedCount = 0;
+            $decisionNumber = $request->decision_number ?? '';
+
+            foreach ($people as $person) {
+                $currentRank = $person->rank;
+                $newRank = $nextRankMap[$person->rank_id] ?? null;
+                if (!$newRank) {
+                    continue;
+                }
+
+                $oldPromotionDate = $person->last_promotion_date;
+                $oldPromotionDateStr = $oldPromotionDate ? ($oldPromotionDate instanceof \DateTimeInterface ? $oldPromotionDate->format('Y-m-d') : \Carbon\Carbon::parse((string)$oldPromotionDate)->format('Y-m-d')) : null;
+
+                $person->update([
+                    'rank_id' => $newRank->id,
+                    'last_promotion_date' => $promotionDate,
+                ]);
+
+                if ($ledger) {
+                    $lastSerial = LedgerEntry::where('ledger_id', $ledger->id)->max('serial_number') ?? 0;
+                    $entry = LedgerEntry::create([
+                        'ledger_id' => $ledger->id,
+                        'person_id' => $person->id,
+                        'serial_number' => $lastSerial + 1,
+                    ]);
+
+                    $values = [
+                        'fullName'                  => $person->name,
+                        'current_rank'              => $currentRank->title,
+                        'workUnit'                  => $person->subDepartment?->name ?? $person->department?->name ?? '',
+                        'promotion_date'            => $promotionDate->format('Y-m-d'),
+                        'ministerialDecisionNumber' => $decisionNumber,
+                        'new_rank'                  => $newRank->id,
+                        'old_promotion_date'        => $oldPromotionDateStr,
+                        'notes'                     => 'ترقية تلقائية دفعة واحدة من خلال نظام الترقيات الذكي',
+                    ];
+
+                    foreach ($values as $key => $val) {
+                        if (isset($fields[$key])) {
+                            $field = $fields[$key];
+                            $entryValue = ['entry_id' => $entry->id, 'field_id' => $field->id];
+                            
+                            if ($field->type === 'number') {
+                                $entryValue['value_number'] = $val;
+                            } elseif ($field->type === 'date') {
+                                $entryValue['value_date'] = $val;
+                            } else {
+                                $entryValue['value_string'] = $val;
+                            }
+
+                            LedgerEntryValue::create($entryValue);
+                        }
+                    }
+                }
+                $promotedCount++;
+            }
+
+            DB::commit();
+            return response()->json([
+                'success' => true,
+                'message' => "تمت ترقية عدد {$promotedCount} أفراد بنجاح",
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء تنفيذ الترقية الجماعية: ' . $e->getMessage(),
             ], 500);
         }
     }
