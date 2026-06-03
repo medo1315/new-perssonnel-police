@@ -22,9 +22,11 @@ class PromotionController extends Controller
     use HasReminders;
     public function index()
     {
-        $ledger = \App\Models\LedgerDefinition::with(['fields' => function($q) {
-            $q->orderBy('sort_order');
-        }])->find('promotions-ledger');
+        $ledger = \App\Models\LedgerDefinition::with([
+            'fields' => function ($q) {
+                $q->orderBy('sort_order');
+            }
+        ])->find('promotions-ledger');
 
         return Inertia::render('dashboard/promotions/index', [
             'ledger' => $ledger
@@ -83,7 +85,7 @@ class PromotionController extends Controller
         $nearestCutoffDate = $nearest['date'];
         $nearestCutoffMonth = $nearest['month'];
 
-        $month = (int)$request->input('month');
+        $month = (int) $request->input('month');
         if ($month === 6 || $month === 12) {
             $promotionMonth = $month;
         } else {
@@ -166,13 +168,13 @@ class PromotionController extends Controller
         }
 
         // Reusable SQL fragments referencing JOIN columns (no correlated subqueries)
-        $ledgerDateCol  = $promotionDateField ? 'lpd.ledger_promotion_date' : 'NULL';
-        $postponeCol    = $postponeUntilField  ? 'ppd.latest_postpone_date'  : 'NULL';
-        $effectiveDateSql  = "COALESCE({$ledgerDateCol}, personnel.last_promotion_date, CASE WHEN personnel.rank_id = 32 THEN personnel.hire_date ELSE NULL END)";
-        $intervalSql       = "COALESCE(ranks.promotion_interval_years, rank_categories.promotion_interval_years)";
+        $ledgerDateCol = $promotionDateField ? 'lpd.ledger_promotion_date' : 'NULL';
+        $postponeCol = $postponeUntilField ? 'ppd.latest_postpone_date' : 'NULL';
+        $effectiveDateSql = "COALESCE({$ledgerDateCol}, personnel.last_promotion_date, CASE WHEN personnel.rank_id = 32 THEN personnel.hire_date ELSE NULL END)";
+        $intervalSql = "COALESCE(ranks.promotion_interval_years, rank_categories.promotion_interval_years)";
         $defaultDueDateSql = "DATE_ADD({$effectiveDateSql}, INTERVAL {$intervalSql} YEAR)";
-        $dueDateSql        = "COALESCE({$postponeCol}, {$defaultDueDateSql})";
-        $postponeDateSql   = $postponeCol; // kept for orderColumn compat
+        $dueDateSql = "COALESCE({$postponeCol}, {$defaultDueDateSql})";
+        $postponeDateSql = $postponeCol; // kept for orderColumn compat
 
         // Filter: has effective date AND due date is eligible
         // السنوات السابقة: يظهر الكل (متأخرين بغض النظر عن الشهر)
@@ -199,11 +201,11 @@ class PromotionController extends Controller
         }
 
         $query->whereExists(function ($q) {
-                $q->select(DB::raw(1))
-                    ->from('ranks as r2')
-                    ->whereColumn('r2.rank_category_id', 'ranks.rank_category_id')
-                    ->whereColumn('r2.order', '>', 'ranks.order');
-            });
+            $q->select(DB::raw(1))
+                ->from('ranks as r2')
+                ->whereColumn('r2.rank_category_id', 'ranks.rank_category_id')
+                ->whereColumn('r2.order', '>', 'ranks.order');
+        });
 
         $selectCols = [
             'personnel.*',
@@ -211,8 +213,10 @@ class PromotionController extends Controller
             'ranks.order as rank_order',
             DB::raw("COALESCE(ranks.promotion_interval_years, rank_categories.promotion_interval_years) as cat_interval"),
         ];
-        if ($promotionDateField) $selectCols[] = DB::raw('lpd.ledger_promotion_date');
-        if ($postponeUntilField) $selectCols[] = DB::raw('ppd.latest_postpone_date');
+        if ($promotionDateField)
+            $selectCols[] = DB::raw('lpd.ledger_promotion_date');
+        if ($postponeUntilField)
+            $selectCols[] = DB::raw('ppd.latest_postpone_date');
         $query->select($selectCols);
 
         // 4. Handle search
@@ -222,11 +226,11 @@ class PromotionController extends Controller
         }
 
         if (!empty($searchTerm)) {
-            $query->where(function($q) use ($searchTerm) {
+            $query->where(function ($q) use ($searchTerm) {
                 \App\Helpers\ArabicHelper::wrapSearchQuery($q, 'personnel.name', $searchTerm);
                 $q->orWhere('personnel.police_number', 'LIKE', "%{$searchTerm}%")
-                  ->orWhere('personnel.id', $searchTerm);
-                
+                    ->orWhere('personnel.id', $searchTerm);
+
                 $rankPattern = \App\Helpers\ArabicHelper::getRegexPattern($searchTerm);
                 $q->orWhereRaw("ranks.title REGEXP ?", [$rankPattern]);
             });
@@ -244,39 +248,49 @@ class PromotionController extends Controller
             return DataTables::of($query)
                 ->addIndexColumn()
                 ->addColumn('current_rank', fn($p) => ['title' => $p->rank_title])
-                ->addColumn('next_rank', function($p) use ($nextRankMap) {
+                ->addColumn('next_rank', function ($p) use ($nextRankMap) {
                     $next = $nextRankMap[$p->rank_id] ?? null;
                     return $next ? ['title' => $next->title, 'id' => $next->id] : null;
                 })
-                ->addColumn('years_service', function($p) use ($cutoffDate, $resolveStart) {
-                    $start = $resolveStart($p); return $start ? $start->diff($cutoffDate)->y : 0;
-                })
-                ->addColumn('months_service', function($p) use ($cutoffDate, $resolveStart) {
-                    $start = $resolveStart($p); return $start ? $start->diff($cutoffDate)->m : 0;
-                })
-                ->addColumn('days_service', function($p) use ($cutoffDate, $resolveStart) {
-                    $start = $resolveStart($p); return $start ? $start->diff($cutoffDate)->d : 0;
-                })
-                ->addColumn('due_date', function($p) use ($resolveStart) {
-                    if (!empty($p->latest_postpone_date)) return Carbon::parse($p->latest_postpone_date)->format('d-m-Y');
+                ->addColumn('years_service', function ($p) use ($cutoffDate, $resolveStart) {
                     $start = $resolveStart($p);
-                    return $start ? $start->copy()->addYears((int)$p->cat_interval)->format('d-m-Y') : '-';
+                    return $start ? $start->diff($cutoffDate)->y : 0;
+                })
+                ->addColumn('months_service', function ($p) use ($cutoffDate, $resolveStart) {
+                    $start = $resolveStart($p);
+                    return $start ? $start->diff($cutoffDate)->m : 0;
+                })
+                ->addColumn('days_service', function ($p) use ($cutoffDate, $resolveStart) {
+                    $start = $resolveStart($p);
+                    return $start ? $start->diff($cutoffDate)->d : 0;
+                })
+                ->addColumn('due_date', function ($p) use ($resolveStart) {
+                    if (!empty($p->latest_postpone_date))
+                        return Carbon::parse($p->latest_postpone_date)->format('d-m-Y');
+                    $start = $resolveStart($p);
+                    return $start ? $start->copy()->addYears((int) $p->cat_interval)->format('d-m-Y') : '-';
                 })
                 ->addColumn('hire_date_formatted', fn($p) => $p->hire_date ? Carbon::parse($p->hire_date)->format('d-m-Y') : '-')
-                ->addColumn('actual_years',   function($p) use ($resolveStart) { $s = $resolveStart($p); return $s ? $s->diff(Carbon::now())->y : 0; })
-                ->addColumn('actual_months',  function($p) use ($resolveStart) { $s = $resolveStart($p); return $s ? $s->diff(Carbon::now())->m : 0; })
-                ->addColumn('actual_days',    function($p) use ($resolveStart) { $s = $resolveStart($p); return $s ? $s->diff(Carbon::now())->d : 0; })
-                ->filter(function($q) {}, true)
+                ->addColumn('actual_years', function ($p) use ($resolveStart) {
+                    $s = $resolveStart($p);
+                    return $s ? $s->diff(Carbon::now())->y : 0; })
+                ->addColumn('actual_months', function ($p) use ($resolveStart) {
+                    $s = $resolveStart($p);
+                    return $s ? $s->diff(Carbon::now())->m : 0; })
+                ->addColumn('actual_days', function ($p) use ($resolveStart) {
+                    $s = $resolveStart($p);
+                    return $s ? $s->diff(Carbon::now())->d : 0; })
+                ->filter(function ($q) {}, true)
                 ->orderColumn('current_rank.title', 'ranks.order $1')
-                ->orderColumn('next_rank.title',    'ranks.order $1')
+                ->orderColumn('next_rank.title', 'ranks.order $1')
                 ->orderColumn('years_service', function ($q, $order) use ($effectiveDateSql) {
                     $q->orderBy(DB::raw($effectiveDateSql), $order === 'asc' ? 'desc' : 'asc');
                 })
                 ->orderColumn('due_date', function ($q, $order) use ($dueDateSql) {
                     $q->orderBy(DB::raw($dueDateSql), $order);
                 })
-                ->orderColumn('name',         'personnel.name $1')
-                ->orderColumn('police_number','personnel.police_number $1')
+                ->orderColumn('name', 'personnel.name $1')
+                ->orderColumn('police_number', 'personnel.police_number $1')
                 ->with(['promotion_month' => $promotionMonth])
                 ->make(true);
         }
@@ -335,7 +349,7 @@ class PromotionController extends Controller
 
             DB::transaction(function () use ($person, $currentRank, $newRank, $promotionDate, $decisionNumber) {
                 $oldPromotionDate = $person->last_promotion_date;
-                $oldPromotionDateStr = $oldPromotionDate ? ($oldPromotionDate instanceof \DateTimeInterface ? $oldPromotionDate->format('Y-m-d') : \Carbon\Carbon::parse((string)$oldPromotionDate)->format('Y-m-d')) : null;
+                $oldPromotionDateStr = $oldPromotionDate ? ($oldPromotionDate instanceof \DateTimeInterface ? $oldPromotionDate->format('Y-m-d') : \Carbon\Carbon::parse((string) $oldPromotionDate)->format('Y-m-d')) : null;
 
                 $person->update([
                     'rank_id' => $newRank->id,
@@ -355,21 +369,21 @@ class PromotionController extends Controller
                     $fields = LedgerField::where('ledger_id', $ledger->id)->get()->keyBy('key');
 
                     $values = [
-                        'fullName'                  => $person->name,
-                        'current_rank'              => $currentRank->title,
-                        'workUnit'                  => $person->subDepartment?->name ?? $person->department?->name ?? '',
-                        'promotion_date'            => $promotionDate->format('Y-m-d'),
+                        'fullName' => $person->name,
+                        'current_rank' => $currentRank->title,
+                        'workUnit' => $person->subDepartment?->name ?? $person->department?->name ?? '',
+                        'promotion_date' => $promotionDate->format('Y-m-d'),
                         'ministerialDecisionNumber' => $decisionNumber,
-                        'new_rank'                  => $newRank->id,
-                        'old_promotion_date'        => $oldPromotionDateStr,
-                        'notes'                     => 'ترقية تلقائية من خلال نظام الترقيات الذكي',
+                        'new_rank' => $newRank->id,
+                        'old_promotion_date' => $oldPromotionDateStr,
+                        'notes' => 'ترقية تلقائية من خلال نظام الترقيات الذكي',
                     ];
 
                     foreach ($values as $key => $val) {
                         if (isset($fields[$key])) {
                             $field = $fields[$key];
                             $entryValue = ['entry_id' => $entry->id, 'field_id' => $field->id];
-                            
+
                             if ($field->type === 'number') {
                                 $entryValue['value_number'] = $val;
                             } elseif ($field->type === 'date') {
@@ -403,17 +417,17 @@ class PromotionController extends Controller
     public function postpone(Request $request)
     {
         $request->validate([
-            'personnel_id'   => 'required|exists:personnel,id',
-            'next_rank_id'   => 'required|exists:ranks,id',
-            'postpone_reason'=> 'nullable|string|max:500',
+            'personnel_id' => 'required|exists:personnel,id',
+            'next_rank_id' => 'required|exists:ranks,id',
+            'postpone_reason' => 'nullable|string|max:500',
             'postpone_until' => 'required|date',
-            'decision_number'=> 'nullable|string|max:255',
-            'notes'          => 'nullable|string|max:1000',
+            'decision_number' => 'nullable|string|max:255',
+            'notes' => 'nullable|string|max:1000',
         ]);
 
         DB::beginTransaction();
         try {
-            $person  = Personnel::with(['rank', 'subDepartment', 'department'])->findOrFail($request->personnel_id);
+            $person = Personnel::with(['rank', 'subDepartment', 'department'])->findOrFail($request->personnel_id);
             $newRank = Rank::findOrFail($request->next_rank_id);
 
             $ledger = LedgerDefinition::find('postponed-promotions-ledger');
@@ -423,25 +437,25 @@ class PromotionController extends Controller
 
             $lastSerial = LedgerEntry::where('ledger_id', $ledger->id)->max('serial_number') ?? 0;
             $entry = LedgerEntry::create([
-                'ledger_id'     => $ledger->id,
-                'person_id'     => $person->id,
+                'ledger_id' => $ledger->id,
+                'person_id' => $person->id,
                 'serial_number' => $lastSerial + 1,
-                'notes'         => $request->notes,
+                'notes' => $request->notes,
             ]);
 
             $fields = LedgerField::where('ledger_id', $ledger->id)->get()->keyBy('key');
 
             // Map correct field keys to match the actual ledger field definitions
             $values = [
-                'fullName'                  => $person->name,
-                'rank'                      => $person->rank?->title ?? '',
-                'policeNumber'              => (string)($person->police_number ?? ''),
-                'birthDate'                 => $person->birth_date     ? Carbon::parse($person->birth_date)->format('Y-m-d')     : null,
-                'appointmentDate'           => $person->hire_date      ? Carbon::parse($person->hire_date)->format('Y-m-d')      : null,
-                'workUnit'                  => $person->subDepartment?->name ?? $person->department?->name ?? '',
-                'currentRankPromotionDate'  => $person->last_promotion_date ? Carbon::parse($person->last_promotion_date)->format('Y-m-d') : null,
-                'nextRankPromotionDate'     => Carbon::parse($request->postpone_until)->format('Y-m-d'),
-                'postponementReason'        => $request->postpone_reason,
+                'fullName' => $person->name,
+                'rank' => $person->rank?->title ?? '',
+                'policeNumber' => (string) ($person->police_number ?? ''),
+                'birthDate' => $person->birth_date ? Carbon::parse($person->birth_date)->format('Y-m-d') : null,
+                'appointmentDate' => $person->hire_date ? Carbon::parse($person->hire_date)->format('Y-m-d') : null,
+                'workUnit' => $person->subDepartment?->name ?? $person->department?->name ?? '',
+                'currentRankPromotionDate' => $person->last_promotion_date ? Carbon::parse($person->last_promotion_date)->format('Y-m-d') : null,
+                'nextRankPromotionDate' => Carbon::parse($request->postpone_until)->format('Y-m-d'),
+                'postponementReason' => $request->postpone_reason,
             ];
 
             foreach ($values as $key => $val) {
@@ -466,8 +480,8 @@ class PromotionController extends Controller
             if (!isset($fields['appointmentDate']) && isset($fields[$hireDateAlt])) {
                 $field = $fields[$hireDateAlt];
                 LedgerEntryValue::create([
-                    'entry_id'   => $entry->id,
-                    'field_id'   => $field->id,
+                    'entry_id' => $entry->id,
+                    'field_id' => $field->id,
                     'value_date' => $person->hire_date ? Carbon::parse($person->hire_date)->format('Y-m-d') : null,
                 ]);
             }
@@ -489,11 +503,11 @@ class PromotionController extends Controller
     public function bulkPostpone(Request $request)
     {
         $request->validate([
-            'personnel_ids'   => 'required|array',
+            'personnel_ids' => 'required|array',
             'personnel_ids.*' => 'exists:personnel,id',
             'postpone_reason' => 'nullable|string|max:500',
-            'postpone_until'  => 'required|date',
-            'notes'           => 'nullable|string|max:1000',
+            'postpone_until' => 'required|date',
+            'notes' => 'nullable|string|max:1000',
         ]);
 
         $ledger = LedgerDefinition::find('postponed-promotions-ledger');
@@ -527,22 +541,22 @@ class PromotionController extends Controller
 
                 $lastSerial = LedgerEntry::where('ledger_id', $ledger->id)->max('serial_number') ?? 0;
                 $entry = LedgerEntry::create([
-                    'ledger_id'     => $ledger->id,
-                    'person_id'     => $person->id,
+                    'ledger_id' => $ledger->id,
+                    'person_id' => $person->id,
                     'serial_number' => $lastSerial + 1,
-                    'notes'         => $notes,
+                    'notes' => $notes,
                 ]);
 
                 $values = [
-                    'fullName'                  => $person->name,
-                    'rank'                      => $person->rank?->title ?? '',
-                    'policeNumber'              => (string)($person->police_number ?? ''),
-                    'birthDate'                 => $person->birth_date     ? Carbon::parse($person->birth_date)->format('Y-m-d')     : null,
-                    'appointmentDate'           => $person->hire_date      ? Carbon::parse($person->hire_date)->format('Y-m-d')      : null,
-                    'workUnit'                  => $person->subDepartment?->name ?? $person->department?->name ?? '',
-                    'currentRankPromotionDate'  => $person->last_promotion_date ? Carbon::parse($person->last_promotion_date)->format('Y-m-d') : null,
-                    'nextRankPromotionDate'     => $postponeUntil,
-                    'postponementReason'        => $postponeReason,
+                    'fullName' => $person->name,
+                    'rank' => $person->rank?->title ?? '',
+                    'policeNumber' => (string) ($person->police_number ?? ''),
+                    'birthDate' => $person->birth_date ? Carbon::parse($person->birth_date)->format('Y-m-d') : null,
+                    'appointmentDate' => $person->hire_date ? Carbon::parse($person->hire_date)->format('Y-m-d') : null,
+                    'workUnit' => $person->subDepartment?->name ?? $person->department?->name ?? '',
+                    'currentRankPromotionDate' => $person->last_promotion_date ? Carbon::parse($person->last_promotion_date)->format('Y-m-d') : null,
+                    'nextRankPromotionDate' => $postponeUntil,
+                    'postponementReason' => $postponeReason,
                 ];
 
                 foreach ($values as $key => $val) {
@@ -567,8 +581,8 @@ class PromotionController extends Controller
                 if (!isset($fields['appointmentDate']) && isset($fields[$hireDateAlt])) {
                     $field = $fields[$hireDateAlt];
                     LedgerEntryValue::create([
-                        'entry_id'   => $entry->id,
-                        'field_id'   => $field->id,
+                        'entry_id' => $entry->id,
+                        'field_id' => $field->id,
                         'value_date' => $person->hire_date ? Carbon::parse($person->hire_date)->format('Y-m-d') : null,
                     ]);
                 }
@@ -642,7 +656,7 @@ class PromotionController extends Controller
                 }
 
                 $oldPromotionDate = $person->last_promotion_date;
-                $oldPromotionDateStr = $oldPromotionDate ? ($oldPromotionDate instanceof \DateTimeInterface ? $oldPromotionDate->format('Y-m-d') : \Carbon\Carbon::parse((string)$oldPromotionDate)->format('Y-m-d')) : null;
+                $oldPromotionDateStr = $oldPromotionDate ? ($oldPromotionDate instanceof \DateTimeInterface ? $oldPromotionDate->format('Y-m-d') : \Carbon\Carbon::parse((string) $oldPromotionDate)->format('Y-m-d')) : null;
 
                 $person->update([
                     'rank_id' => $newRank->id,
@@ -658,21 +672,21 @@ class PromotionController extends Controller
                     ]);
 
                     $values = [
-                        'fullName'                  => $person->name,
-                        'current_rank'              => $currentRank->title,
-                        'workUnit'                  => $person->subDepartment?->name ?? $person->department?->name ?? '',
-                        'promotion_date'            => $promotionDate->format('Y-m-d'),
+                        'fullName' => $person->name,
+                        'current_rank' => $currentRank->title,
+                        'workUnit' => $person->subDepartment?->name ?? $person->department?->name ?? '',
+                        'promotion_date' => $promotionDate->format('Y-m-d'),
                         'ministerialDecisionNumber' => $decisionNumber,
-                        'new_rank'                  => $newRank->id,
-                        'old_promotion_date'        => $oldPromotionDateStr,
-                        'notes'                     => 'ترقية تلقائية دفعة واحدة من خلال نظام الترقيات الذكي',
+                        'new_rank' => $newRank->id,
+                        'old_promotion_date' => $oldPromotionDateStr,
+                        'notes' => 'ترقية تلقائية دفعة واحدة من خلال نظام الترقيات الذكي',
                     ];
 
                     foreach ($values as $key => $val) {
                         if (isset($fields[$key])) {
                             $field = $fields[$key];
                             $entryValue = ['entry_id' => $entry->id, 'field_id' => $field->id];
-                            
+
                             if ($field->type === 'number') {
                                 $entryValue['value_number'] = $val;
                             } elseif ($field->type === 'date') {
