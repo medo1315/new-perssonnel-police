@@ -5072,7 +5072,7 @@ class LedgersController extends Controller
         $oldestDeletedEntry = null;
         $oldestDate = null;
 
-        $deletedEntries = LedgerEntry::whereIn('id', $excludeEntryIds)->get();
+        $deletedEntries = LedgerEntry::whereIn('id', $excludeEntryIds)->where('person_id', $personId)->get();
         if ($promotionDateField) {
             foreach ($deletedEntries as $delEntry) {
                 $valObj = LedgerEntryValue::where('entry_id', $delEntry->id)

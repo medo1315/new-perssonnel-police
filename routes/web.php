@@ -193,6 +193,7 @@ Route::middleware(['auth'])->group(function () {
             Route::post('api/promotions/promote', 'promote')->name('api.promotions.promote')->middleware('permission:edit-ledger-entries');
             Route::post('api/promotions/bulk-promote', 'bulkPromote')->name('api.promotions.bulk-promote')->middleware('permission:edit-ledger-entries');
             Route::post('api/promotions/postpone', 'postpone')->name('api.promotions.postpone')->middleware('permission:edit-ledger-entries');
+            Route::post('api/promotions/bulk-postpone', 'bulkPostpone')->name('api.promotions.bulk-postpone')->middleware('permission:edit-ledger-entries');
         });
     });
 

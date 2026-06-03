@@ -150,17 +150,17 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
         if (printWindow) {
             const today = new Date();
             const dateStr = `${toArabicNumerals(today.getDate())}/${toArabicNumerals(today.getMonth() + 1)}/${toArabicNumerals(today.getFullYear())}`;
-            
+
             let headerHtml = '';
             if (print_settings) {
-                const leftPart = print_settings.header_left_type === 'text' 
+                const leftPart = print_settings.header_left_type === 'text'
                     ? `<div style="font-weight:bold;font-size:14px">${print_settings.header_left_content}</div>`
                     : `<img src="/storage/${print_settings.header_left_content}" style="height:80px;object-fit:contain" />`;
-                
+
                 const rightPart = print_settings.header_right_type === 'text'
                     ? `<div style="font-weight:bold;font-size:14px">${print_settings.header_right_content}</div>`
                     : `<img src="/storage/${print_settings.header_right_content}" style="height:80px;object-fit:contain" />`;
-                
+
                 headerHtml = `
                     <div style="display:flex;justify-content:between;align-items:center;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid #000">
                         <div style="width:30%;text-align:right">${rightPart}</div>
@@ -290,7 +290,7 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1), orderable: false,
         },
         {
-            title: 'الدرجة', data: 'rank.title', className: 'font-bold text-blue-800 dark:text-blue-300',
+            title: 'الدرجة', data: 'rank.title', className: 'text-center font-bold text-blue-800 text-md dark:text-blue-300',
             render: (data: any) => data || '-',
         },
         {
@@ -350,12 +350,12 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
                 render: (personTeams: any[], type: string) => {
                     const typeName = courseType.name;
                     const matchedTeam = personTeams?.find((t: any) => t.type === typeName);
-                    
+
                     if (!matchedTeam) return '-';
 
                     const start = matchedTeam.start_date ? formatDateArabic(matchedTeam.start_date) : '';
                     if (!start) return '-';
-                    
+
                     if (type === 'export' || type === 'print') {
                         return start;
                     }
@@ -372,12 +372,12 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
                 render: (personTeams: any[], type: string) => {
                     const typeName = courseType.name;
                     const matchedTeam = personTeams?.find((t: any) => t.type === typeName);
-                    
+
                     if (!matchedTeam) return '-';
 
                     const end = matchedTeam.end_date ? formatDateArabic(matchedTeam.end_date) : '';
                     if (!end) return '-';
-                    
+
                     if (type === 'export' || type === 'print') {
                         return end;
                     }
@@ -396,11 +396,11 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1), orderable: false,
         },
         {
-            title: 'الدرجة', data: 'rank.title', className: 'font-bold text-blue-800 dark:text-blue-300',
+            title: 'الدرجة', data: 'rank.title', className: 'text-center font-bold text-blue-800 dark:text-blue-300',
             render: (data: any) => data || '-',
         },
         {
-            title: 'الاسم', data: 'name', className: 'font-bold min-w-[200px]',
+            title: 'الاسم', data: 'name', className: 'text-center font-bold min-w-[200px]',
             render: (data: string, _type: any, row: any) => `
                 <div class="flex flex-col">
                     <span class="text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">${data}</span>

@@ -42,9 +42,9 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
     const { can } = usePermissions();
 
     const handleYearChange = (year: string) => {
-        router.visit(route('teams.personnel-by-type', { 
-            type, 
-            year: year === 'all' ? null : year 
+        router.visit(route('teams.personnel-by-type', {
+            type,
+            year: year === 'all' ? null : year
         }), {
             preserveState: true,
             only: ['personnel', 'selectedYear']
@@ -86,7 +86,7 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
             if (editBtn) {
                 const personId = editBtn.getAttribute('data-person-id');
                 const teamId = editBtn.getAttribute('data-team-id');
-                
+
                 const person = personnel.find(p => p.id.toString() === personId);
                 if (person) {
                     const team = person.teams.find((t: any) => t.id.toString() === teamId);
@@ -281,7 +281,7 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
         {
             title: 'الدرجة',
             data: 'rank.title',
-            className: 'font-bold text-blue-800 dark:text-blue-300',
+            className: 'font-bold text-center text-blue-800 dark:text-blue-300',
             render: (data: any) => data || '-',
         },
         {
@@ -415,8 +415,8 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
                             </div>
                             <div className="flex items-center gap-2">
                                 {availableYears && availableYears.length > 0 && (
-                                    <Select 
-                                        value={selectedYear?.toString() || 'all'} 
+                                    <Select
+                                        value={selectedYear?.toString() || 'all'}
                                         onValueChange={handleYearChange}
                                     >
                                         <SelectTrigger className="w-[140px] bg-slate-100 border-slate-200 text-slate-700 rounded-2xl h-11 px-4 shadow-sm hover:bg-slate-200 transition-all focus:ring-blue-500">

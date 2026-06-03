@@ -39,12 +39,12 @@ class PromotionController extends Controller
         $now = Carbon::now();
         $year = $now->year;
 
-        // Build candidates: June 30 and December 31 of this year and next
+        // Build candidates: June 1 and December 1 of this year and next
         $candidates = [
-            Carbon::create($year, 6, 30, 23, 59, 59),
-            Carbon::create($year, 12, 31, 23, 59, 59),
-            Carbon::create($year + 1, 6, 30, 23, 59, 59),
-            Carbon::create($year + 1, 12, 31, 23, 59, 59),
+            Carbon::create($year, 6, 1, 23, 59, 59),
+            Carbon::create($year, 12, 1, 23, 59, 59),
+            Carbon::create($year + 1, 6, 1, 23, 59, 59),
+            Carbon::create($year + 1, 12, 1, 23, 59, 59),
         ];
 
         // Pick the nearest future (or today) candidate
@@ -57,7 +57,7 @@ class PromotionController extends Controller
 
         // Fallback (should not happen)
         if (!$nearest) {
-            $nearest = Carbon::create($year + 1, 6, 30, 23, 59, 59);
+            $nearest = Carbon::create($year + 1, 6, 1, 23, 59, 59);
         }
 
         return [
@@ -72,7 +72,7 @@ class PromotionController extends Controller
         $year = $now->year;
 
         // Always use current year only — we show this year's candidates only
-        $day = ($month === 6) ? 30 : 31;
+        $day = 1;
         return Carbon::create($year, $month, $day, 23, 59, 59);
     }
 
@@ -180,8 +180,22 @@ class PromotionController extends Controller
         $query->whereRaw("{$effectiveDateSql} IS NOT NULL");
         if ($promotionMonth === 6) {
             $query->whereRaw("YEAR({$dueDateSql}) <= ? AND MONTH({$dueDateSql}) BETWEEN 1 AND 6", [$year]);
+            // استثناء الأفراد الذين رُقِّيوا بالفعل في هذا الدور (نفس السنة، شهر 1-6)
+            if ($promotionDateField) {
+                $query->whereRaw(
+                    "NOT (lpd.ledger_promotion_date IS NOT NULL AND YEAR(lpd.ledger_promotion_date) = ? AND MONTH(lpd.ledger_promotion_date) BETWEEN 1 AND 6)",
+                    [$year]
+                );
+            }
         } else {
             $query->whereRaw("YEAR({$dueDateSql}) <= ? AND MONTH({$dueDateSql}) BETWEEN 7 AND 12", [$year]);
+            // استثناء الأفراد الذين رُقِّيوا بالفعل في هذا الدور (نفس السنة، شهر 7-12)
+            if ($promotionDateField) {
+                $query->whereRaw(
+                    "NOT (lpd.ledger_promotion_date IS NOT NULL AND YEAR(lpd.ledger_promotion_date) = ? AND MONTH(lpd.ledger_promotion_date) BETWEEN 7 AND 12)",
+                    [$year]
+                );
+            }
         }
 
         $query->whereExists(function ($q) {
@@ -471,6 +485,111 @@ class PromotionController extends Controller
             ], 500);
         }
     }
+
+    public function bulkPostpone(Request $request)
+    {
+        $request->validate([
+            'personnel_ids'   => 'required|array',
+            'personnel_ids.*' => 'exists:personnel,id',
+            'postpone_reason' => 'nullable|string|max:500',
+            'postpone_until'  => 'required|date',
+            'notes'           => 'nullable|string|max:1000',
+        ]);
+
+        $ledger = LedgerDefinition::find('postponed-promotions-ledger');
+        if (!$ledger) {
+            return response()->json(['success' => false, 'message' => 'دفتر المؤجلين غير موجود. يرجى تشغيل سكريبت إنشاء الدفتر أولاً.'], 422);
+        }
+
+        $allRanks = Rank::orderBy('rank_category_id')->orderBy('order')->get()->groupBy('rank_category_id');
+        $nextRankMap = [];
+        foreach ($allRanks as $catId => $ranks) {
+            for ($i = 0; $i < count($ranks) - 1; $i++) {
+                $nextRankMap[$ranks[$i]->id] = $ranks[$i + 1];
+            }
+        }
+
+        $fields = LedgerField::where('ledger_id', $ledger->id)->get()->keyBy('key');
+        $people = Personnel::with(['rank', 'subDepartment', 'department'])->whereIn('id', $request->personnel_ids)->get();
+
+        DB::beginTransaction();
+        try {
+            $postponedCount = 0;
+            $postponeUntil = Carbon::parse($request->postpone_until)->format('Y-m-d');
+            $postponeReason = $request->postpone_reason;
+            $notes = $request->notes;
+
+            foreach ($people as $person) {
+                $newRank = $nextRankMap[$person->rank_id] ?? null;
+                if (!$newRank) {
+                    continue;
+                }
+
+                $lastSerial = LedgerEntry::where('ledger_id', $ledger->id)->max('serial_number') ?? 0;
+                $entry = LedgerEntry::create([
+                    'ledger_id'     => $ledger->id,
+                    'person_id'     => $person->id,
+                    'serial_number' => $lastSerial + 1,
+                    'notes'         => $notes,
+                ]);
+
+                $values = [
+                    'fullName'                  => $person->name,
+                    'rank'                      => $person->rank?->title ?? '',
+                    'policeNumber'              => (string)($person->police_number ?? ''),
+                    'birthDate'                 => $person->birth_date     ? Carbon::parse($person->birth_date)->format('Y-m-d')     : null,
+                    'appointmentDate'           => $person->hire_date      ? Carbon::parse($person->hire_date)->format('Y-m-d')      : null,
+                    'workUnit'                  => $person->subDepartment?->name ?? $person->department?->name ?? '',
+                    'currentRankPromotionDate'  => $person->last_promotion_date ? Carbon::parse($person->last_promotion_date)->format('Y-m-d') : null,
+                    'nextRankPromotionDate'     => $postponeUntil,
+                    'postponementReason'        => $postponeReason,
+                ];
+
+                foreach ($values as $key => $val) {
+                    if (isset($fields[$key])) {
+                        $field = $fields[$key];
+                        $entryValue = ['entry_id' => $entry->id, 'field_id' => $field->id];
+
+                        if ($field->type === 'date') {
+                            $entryValue['value_date'] = $val ?: null;
+                        } elseif ($field->type === 'number') {
+                            $entryValue['value_number'] = $val ?: null;
+                        } else {
+                            $entryValue['value_string'] = $val ?? '';
+                        }
+
+                        LedgerEntryValue::create($entryValue);
+                    }
+                }
+
+                // Also try both possible key names for hire date (DB might have either)
+                $hireDateAlt = 'hireDate';
+                if (!isset($fields['appointmentDate']) && isset($fields[$hireDateAlt])) {
+                    $field = $fields[$hireDateAlt];
+                    LedgerEntryValue::create([
+                        'entry_id'   => $entry->id,
+                        'field_id'   => $field->id,
+                        'value_date' => $person->hire_date ? Carbon::parse($person->hire_date)->format('Y-m-d') : null,
+                    ]);
+                }
+
+                $postponedCount++;
+            }
+
+            DB::commit();
+            return response()->json([
+                'success' => true,
+                'message' => "تم تأجيل ترقية عدد {$postponedCount} أفراد بنجاح حتى " . Carbon::parse($request->postpone_until)->format('d/m/Y'),
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'حدث خطأ أثناء تسجيل التأجيل الجماعي: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
 
     public function bulkPromote(Request $request)
     {

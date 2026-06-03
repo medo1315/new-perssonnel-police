@@ -253,8 +253,8 @@ export default function RemindersPage({ reminders }: Props) {
                                                                 onClick={() => handleToggle(reminder.id)}
                                                                 className={cn(
                                                                     "rounded-xl gap-2 h-9",
-                                                                    reminder.is_active 
-                                                                        ? "border-green-200 text-green-600 hover:bg-green-50 hover:text-green-700 dark:border-green-900/30 dark:text-green-400" 
+                                                                    reminder.is_active
+                                                                        ? "border-green-200 text-green-600 hover:bg-green-50 hover:text-green-700 dark:border-green-900/30 dark:text-green-400"
                                                                         : "text-slate-400"
                                                                 )}
                                                                 title={reminder.is_active ? 'تحديد كمنتهي' : 'إعادة تفعيل'}
@@ -318,11 +318,11 @@ export default function RemindersPage({ reminders }: Props) {
                                 </Card>
                             ))
                         ) : (
-                            <Card className="border-0 shadow-xl bg-white dark:bg-slate-900 p-12 text-center">
+                            <Card className="border-0 shadow-xl bg-white dark:bg-slate-900 p-12 text-center flex flex-col items-center justify-center min-h-[400px]">
                                 <div className="bg-slate-50 dark:bg-slate-800 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
                                     <Bell className="w-12 h-12 text-slate-300" />
                                 </div>
-                                <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-100 mb-2">لا توجد تنبيهات حالياً</h2>
+                                <h2 className="text-2xl font-bold text-slate-800  dark:text-slate-100 mb-2">لا توجد تنبيهات حالياً</h2>
                                 <p className="text-slate-500 max-w-md mx-auto">
                                     {searchTerm ? 'لم نجد نتائج مطابقة لبحثك، جرب كلمات أخرى.' : 'عندما تقوم بإضافة تنبيه (Remind me) من أي صفحة في النظام، ستظهر جميع التنبيهات هنا لمتابعتها.'}
                                 </p>

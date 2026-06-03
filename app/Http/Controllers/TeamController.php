@@ -606,90 +606,118 @@ class TeamController extends Controller
     public function teamsReportData(Request $request)
     {
         $courseTypeIds = $request->get('team_ids', []);
-        $courseTypes = \App\Models\CourseType::whereIn('id', $courseTypeIds)->get();
-        $typeNames = $courseTypes->pluck('name')->toArray();
+        $courseTypes   = \App\Models\CourseType::whereIn('id', $courseTypeIds)->get();
+        $typeNames     = $courseTypes->pluck('name')->toArray();
 
-        $defaultDept = \App\Models\Department::where('default', true)->first();
-        $defaultDeptId = $defaultDept ? $defaultDept->id : null;
-
-        // Get participants
-        $pQuery = Personnel::whereHas('teams', function ($q) use ($typeNames) {
-            $q->whereIn('teams.type', $typeNames);
-        });
-
-        if ($defaultDeptId) {
-            $pQuery->where('department_id', $defaultDeptId);
+        if (empty($typeNames)) {
+            return response()->json([
+                'teams'                 => $courseTypes,
+                'completedPersonnel'    => [],
+                'notCompletedPersonnel' => [],
+                'totalAbsentPersonnel'  => [],
+            ]);
         }
 
-        $categoryId = $request->get('total_absent_category_id');
-        $rankId = $request->get('total_absent_rank_id');
-        $deptId = $request->get('total_absent_dept_id');
+        $defaultDeptId = \App\Models\Department::where('default', true)->value('id');
+        $categoryId    = $request->get('total_absent_category_id');
+        $rankId        = $request->get('total_absent_rank_id');
+        $deptId        = $request->get('total_absent_dept_id');
 
-        // Apply filters to participants
-        if (!empty($categoryId)) {
-            $pQuery->whereHas('rank', function ($q) use ($categoryId) {
-                $q->where('rank_category_id', $categoryId);
-            });
-        }
-        if (!empty($rankId)) {
-            $pQuery->where('rank_id', $rankId);
-        }
-        if (!empty($deptId)) {
-            $pQuery->where('sub_department_id', $deptId);
-        }
+        // ── 1. Get participant IDs via a fast raw subquery ─────────────────
+        $participantIdsQuery = \DB::table('team_personnel as tp')
+            ->join('teams as t', 't.id', '=', 'tp.team_id')
+            ->whereIn('t.type', $typeNames)
+            ->select('tp.personnel_id');
 
-        $personnel = $pQuery->with(['rank', 'department', 'subDepartment', 'teams' => function ($q) use ($typeNames) {
-            $q->whereIn('teams.type', $typeNames)->withPivot('result');
-        }])->get();
+        // ── 2. Load participants with only needed columns ───────────────────
+        $pQuery = \DB::table('personnel as p')
+            ->join('ranks as r', 'r.id', '=', 'p.rank_id')
+            ->leftJoin('sub_departments as sd', 'sd.id', '=', 'p.sub_department_id')
+            ->whereIn('p.id', $participantIdsQuery)
+            ->select('p.id', 'p.name', 'p.police_number',
+                     'r.id as rank_id', 'r.title as rank_title', 'r.order as rank_order',
+                     'sd.name as sub_department_name');
 
-        $participantIds = $personnel->pluck('id')->toArray();
-        $rankCategoryIds = $personnel->pluck('rank.rank_category_id')->filter()->unique()->toArray();
-        $subDeptIds = $personnel->pluck('sub_department_id')->filter()->unique()->toArray();
+        if ($defaultDeptId) $pQuery->where('p.department_id', $defaultDeptId);
+        if (!empty($rankId)) $pQuery->where('p.rank_id', $rankId);
+        if (!empty($deptId)) $pQuery->where('p.sub_department_id', $deptId);
+        if (!empty($categoryId)) $pQuery->where('r.rank_category_id', $categoryId);
 
-        $completedPersonnel = [];
+        $rawPersonnel = $pQuery->orderBy('r.order')->orderBy('p.name')->get();
+        $personnelIds = $rawPersonnel->pluck('id')->toArray();
+
+        // ── 3. Load teams pivot data in ONE query ──────────────────────────
+        $teamsData = \DB::table('team_personnel as tp')
+            ->join('teams as t', 't.id', '=', 'tp.team_id')
+            ->whereIn('tp.personnel_id', $personnelIds)
+            ->whereIn('t.type', $typeNames)
+            ->select('tp.personnel_id', 't.id', 't.type', 't.start_date', 't.end_date',
+                     't.course_number', 'tp.result')
+            ->get()
+            ->groupBy('personnel_id');
+
+        // ── 4. Build flat response arrays ──────────────────────────────────
+        $completedPersonnel    = [];
         $notCompletedPersonnel = [];
 
-        foreach ($personnel as $person) {
-            $allCompleted = $person->teams->isNotEmpty() && $person->teams->every(function ($team) {
-                return !empty($team->pivot->result);
-            });
+        foreach ($rawPersonnel as $person) {
+            $personTeams  = $teamsData->get($person->id, collect())->values()->toArray();
+            $allCompleted = count($personTeams) > 0 && collect($personTeams)->every(
+                fn($t) => !empty($t->result)
+            );
+
+            $record = [
+                'id'             => $person->id,
+                'name'           => $person->name,
+                'police_number'  => $person->police_number,
+                'rank'           => ['title' => $person->rank_title],
+                'sub_department' => ['name' => $person->sub_department_name],
+                'teams'          => $personTeams,
+            ];
 
             if ($allCompleted) {
-                $completedPersonnel[] = $person;
+                $completedPersonnel[] = $record;
+            } else {
+                $notCompletedPersonnel[] = $record;
             }
-            else {
-                $notCompletedPersonnel[] = $person;
-            }
         }
 
-        // Total Absent Logic with filters
-        $totalAbsentQuery = Personnel::whereNotIn('id', $participantIds);
+        // ── 5. Absent: whereNotExists (fastest approach) ───────────────────
+        $absentQuery = \DB::table('personnel as p')
+            ->join('ranks as r', 'r.id', '=', 'p.rank_id')
+            ->leftJoin('sub_departments as sd', 'sd.id', '=', 'p.sub_department_id')
+            ->whereNotExists(function ($sub) use ($typeNames) {
+                $sub->from('team_personnel as tp2')
+                    ->join('teams as t2', 't2.id', '=', 'tp2.team_id')
+                    ->whereIn('t2.type', $typeNames)
+                    ->whereColumn('tp2.personnel_id', 'p.id');
+            })
+            ->select('p.id', 'p.name', 'p.police_number',
+                     'r.title as rank_title', 'r.order as rank_order',
+                     'sd.name as sub_department_name');
 
-        if ($defaultDeptId) {
-            $totalAbsentQuery->where('department_id', $defaultDeptId);
-        }
+        if ($defaultDeptId) $absentQuery->where('p.department_id', $defaultDeptId);
+        if (!empty($rankId)) $absentQuery->where('p.rank_id', $rankId);
+        if (!empty($deptId)) $absentQuery->where('p.sub_department_id', $deptId);
+        if (!empty($categoryId)) $absentQuery->where('r.rank_category_id', $categoryId);
 
-        if (!empty($categoryId)) {
-            $totalAbsentQuery->whereHas('rank', function ($q) use ($categoryId) {
-                $q->where('rank_category_id', $categoryId);
-            });
-        }
-
-        if (!empty($rankId)) {
-            $totalAbsentQuery->where('rank_id', $rankId);
-        }
-
-        if (!empty($deptId)) {
-            $totalAbsentQuery->where('sub_department_id', $deptId);
-        }
-
-        $totalAbsentPersonnel = $totalAbsentQuery->with(['rank', 'subDepartment'])->get();
+        $totalAbsentPersonnel = $absentQuery
+            ->orderBy('r.order')
+            ->orderBy('p.name')
+            ->get()
+            ->map(fn($p) => [
+                'id'             => $p->id,
+                'name'           => $p->name,
+                'police_number'  => $p->police_number,
+                'rank'           => ['title' => $p->rank_title],
+                'sub_department' => ['name' => $p->sub_department_name],
+            ]);
 
         return response()->json([
-            'teams' => $courseTypes,
-            'completedPersonnel' => $completedPersonnel,
+            'teams'                 => $courseTypes,
+            'completedPersonnel'    => $completedPersonnel,
             'notCompletedPersonnel' => $notCompletedPersonnel,
-            'totalAbsentPersonnel' => $totalAbsentPersonnel,
+            'totalAbsentPersonnel'  => $totalAbsentPersonnel,
         ]);
     }
 

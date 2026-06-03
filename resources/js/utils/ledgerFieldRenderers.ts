@@ -535,6 +535,17 @@ export const generateTableColumns = (ledger: LedgerDefinition | null, searchTerm
     });
   }
 
+  // Move workUnit (جهة العمل) right after fullName (الاسم) in promotions-ledger
+  if (ledger.id === 'promotions-ledger') {
+    const fullNameIndex = columns.findIndex(col => col.data === 'fullName');
+    const workUnitIndex = columns.findIndex(col => col.data === 'workUnit');
+    if (fullNameIndex !== -1 && workUnitIndex !== -1) {
+      const [workUnitCol] = columns.splice(workUnitIndex, 1);
+      const newFullNameIndex = columns.findIndex(col => col.data === 'fullName');
+      columns.splice(newFullNameIndex + 1, 0, workUnitCol);
+    }
+  }
+
   if (includeActions) {
     columns.push({
       title: 'إجراءات',

@@ -80,6 +80,11 @@ export default function PromotionsPage() {
     const [selectedPersonnelIds, setSelectedPersonnelIds] = useState<Set<string>>(new Set());
     const [selectedHistoryEntryIds, setSelectedHistoryEntryIds] = useState<Set<string>>(new Set());
     const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
+    const [bulkPostponeOpen, setBulkPostponeOpen] = useState(false);
+    const [bulkPostponeReason, setBulkPostponeReason] = useState('');
+    const [bulkPostponeUntil, setBulkPostponeUntil] = useState('');
+    const [bulkPostponeNotes, setBulkPostponeNotes] = useState('');
+    const [bulkPostponeLoading, setBulkPostponeLoading] = useState(false);
     const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
     const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false);
     const selectedPersonnelIdsRef = useRef(selectedPersonnelIds);
@@ -166,7 +171,7 @@ export default function PromotionsPage() {
     const handleTabChange = (value: string) => {
         if (value === activeTab) return;
         setActiveTab(value);
-        
+
         const url = new URL(window.location.href);
         url.searchParams.set('tab', value);
         window.history.pushState(window.history.state, '', url.toString());
@@ -292,7 +297,7 @@ export default function PromotionsPage() {
             className: 'text-center w-[40px]',
             width: '40px',
             render: (data: any, type: any, row: any) => {
-                return `<input type="checkbox" class="eligible-row-checkbox rounded border-slate-300 cursor-pointer" data-person-id="${row.id}" />`;
+                return `<input type="checkbox" class="eligible-row-checkbox rounded border-slate-300 cursor-pointer" data-person-id="${row.id}" data-due-date="${row.due_date || ''}" />`;
             }
         },
         {
@@ -360,7 +365,9 @@ export default function PromotionsPage() {
             }
         },
         {
-            title: `مدة الخدمة حتى شهر ${toArabicNumerals(String(targetMonth))}`,
+            title: targetMonth === 6
+                ? `مدة الخدمة حتى شهر ${toArabicNumerals('6')}`
+                : `مدة الخدمة حتى شهر ${toArabicNumerals('12')}`,
             data: 'years_service',
             className: 'text-right w-[1%] whitespace-nowrap',
             searchable: false,
@@ -373,7 +380,7 @@ export default function PromotionsPage() {
                 if (row.days_service > 0) parts.push(`${toArabicNumerals(row.days_service)} يوم`);
 
                 const durationText = parts.length > 0
-                    ? `<span class="font-semibold text-slate-700 dark:text-slate-200">${parts.join(' و ')}</span>`
+                    ? `<span class="font-bold text-slate-800 dark:text-slate-200">${parts.join(' و ')}</span>`
                     : '<span class="text-slate-400">أقل من يوم</span>';
 
                 return `
@@ -397,9 +404,9 @@ export default function PromotionsPage() {
                     const y = parts[0].length === 4 ? parts[0] : parts[2];
                     const d = parts[0].length === 4 ? parts[2] : parts[0];
                     const m = parts[1];
-                    return `<span dir="ltr" class="inline-block">${toArabicNumerals(`${y}/${m}/${d}`)}</span>`;
+                    return `<span dir="ltr" class="font-bold text-slate-800 dark:text-slate-200">${toArabicNumerals(`${y}/${m}/${d}`)}</span>`;
                 }
-                return `<span dir="ltr" class="inline-block">${toArabicNumerals(data.replace(/-/g, '/'))}</span>`;
+                return `<span dir="ltr" class="font-bold text-slate-800 dark:text-slate-200">${toArabicNumerals(data.replace(/-/g, '/'))}</span>`;
             }
         },
         {
@@ -523,11 +530,11 @@ export default function PromotionsPage() {
     }, []);
 
     const handleExportCsv = useCallback(() => {
-        const ref = activeTab === 'eligible-6' 
-            ? eligibleTable6Ref 
-            : activeTab === 'eligible-12' 
-            ? eligibleTable12Ref 
-            : tableRef;
+        const ref = activeTab === 'eligible-6'
+            ? eligibleTable6Ref
+            : activeTab === 'eligible-12'
+                ? eligibleTable12Ref
+                : tableRef;
         const api = ref.current?.getApi?.();
         if (api) {
             api.button('.buttons-excel').trigger();
@@ -631,6 +638,87 @@ export default function PromotionsPage() {
             });
     }, [selectedPersonnelIds, selectedPromotionDate, decisionNumber, fetchEligible, reloadTable, reloadEligibleTable]);
 
+    const handleOpenBulkPostponeDialog = useCallback(() => {
+        let target_date = new Date();
+        let parsedYear = target_date.getFullYear();
+        let parsedMonth = target_date.getMonth() + 1;
+
+        const checkedCheckboxes = document.querySelectorAll<HTMLInputElement>('.eligible-row-checkbox:checked');
+        if (checkedCheckboxes.length > 0) {
+            const firstCheckbox = checkedCheckboxes[0];
+            const dueDate = firstCheckbox.getAttribute('data-due-date');
+            if (dueDate) {
+                const parts = dueDate.split(/[-/]/);
+                if (parts.length === 3) {
+                    let d, m, y;
+                    if (parts[0].length === 4) {
+                        y = parseInt(parts[0]);
+                        m = parseInt(parts[1]);
+                        d = parseInt(parts[2]);
+                    } else {
+                        d = parseInt(parts[0]);
+                        m = parseInt(parts[1]);
+                        y = parseInt(parts[2]);
+                    }
+                    if (!isNaN(y) && !isNaN(m)) {
+                        parsedYear = y;
+                        parsedMonth = m;
+                    }
+                }
+            }
+        } else {
+            parsedMonth = activeTab === 'eligible-6' ? 6 : 12;
+            if (activeTab === 'eligible-12') {
+                const currentMonth = target_date.getMonth() + 1;
+                if (currentMonth < 12) {
+                    parsedYear = target_date.getFullYear() - 1;
+                }
+            }
+        }
+
+        if (parsedMonth >= 1 && parsedMonth <= 6) {
+            target_date = new Date(parsedYear, 11, 1);
+        } else {
+            target_date = new Date(parsedYear + 1, 5, 1);
+        }
+        const y = target_date.getFullYear();
+        const m = String(target_date.getMonth() + 1).padStart(2, '0');
+        const d = String(target_date.getDate()).padStart(2, '0');
+
+        setBulkPostponeUntil(`${y}-${m}-${d}`);
+        setBulkPostponeReason('');
+        setBulkPostponeNotes('');
+        setBulkPostponeOpen(true);
+    }, [activeTab]);
+
+    const handleBulkPostpone = useCallback(() => {
+        if (selectedPersonnelIds.size === 0 || !bulkPostponeUntil) return;
+        setBulkPostponeLoading(true);
+
+        axios.post(route('api.promotions.bulk-postpone'), {
+            personnel_ids: Array.from(selectedPersonnelIds),
+            postpone_reason: bulkPostponeReason,
+            postpone_until: bulkPostponeUntil,
+            notes: bulkPostponeNotes || null,
+        })
+            .then(res => {
+                if (res.data.success) {
+                    toast.success(res.data.message);
+                    fetchEligible();
+                    reloadEligibleTable();
+                    setBulkPostponeOpen(false);
+                    setSelectedPersonnelIds(new Set());
+                    setBulkPostponeReason('');
+                    setBulkPostponeUntil('');
+                    setBulkPostponeNotes('');
+                }
+            })
+            .catch(err => {
+                toast.error(err.response?.data?.message || 'فشل تنفيذ التأجيل الجماعي');
+            })
+            .finally(() => setBulkPostponeLoading(false));
+    }, [selectedPersonnelIds, bulkPostponeReason, bulkPostponeUntil, bulkPostponeNotes, fetchEligible, reloadEligibleTable]);
+
     const handleDelete = useCallback(() => {
         if (!selectedEntryId || !ledger) return;
 
@@ -693,11 +781,11 @@ export default function PromotionsPage() {
             // Postpone Promotion button
             const postponeBtn = target.closest<HTMLButtonElement>('.postpone-promotion-btn');
             if (postponeBtn) {
-                const pid   = postponeBtn.getAttribute('data-personnel-id');
+                const pid = postponeBtn.getAttribute('data-personnel-id');
                 const nextId = postponeBtn.getAttribute('data-next-rank-id');
-                const pName  = postponeBtn.getAttribute('data-personnel-name');
-                const cRank  = postponeBtn.getAttribute('data-current-rank-title');
-                const nRank  = postponeBtn.getAttribute('data-next-rank-title');
+                const pName = postponeBtn.getAttribute('data-personnel-name');
+                const cRank = postponeBtn.getAttribute('data-current-rank-title');
+                const nRank = postponeBtn.getAttribute('data-next-rank-title');
                 if (pid && nextId) {
                     setSelectedForPostpone({
                         personnel_id: pid,
@@ -966,11 +1054,11 @@ export default function PromotionsPage() {
                         <Button
                             className="bg-slate-700 hover:bg-slate-800 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base px-6 rounded-md font-bold whitespace-nowrap"
                             onClick={() => {
-                                const ref = activeTab === 'eligible-6' 
-                                    ? eligibleTable6Ref 
-                                    : activeTab === 'eligible-12' 
-                                    ? eligibleTable12Ref 
-                                    : tableRef;
+                                const ref = activeTab === 'eligible-6'
+                                    ? eligibleTable6Ref
+                                    : activeTab === 'eligible-12'
+                                        ? eligibleTable12Ref
+                                        : tableRef;
                                 const api = ref.current?.getApi?.() || ref.current?.dt?.() || ref.current?.api?.();
                                 if (api) {
                                     api.button('.buttons-print').trigger();
@@ -994,7 +1082,7 @@ export default function PromotionsPage() {
                 <Tabs value={activeTab} className="w-full" onValueChange={handleTabChange}>
                     <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl mb-6">
                         <TabsTrigger value="eligible-6" className="rounded-xl px-8 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-600 shadow-sm">
-                            مستحقي ترقية شهر 6
+                            مستحقي ترقية شهر ٦
                             {eligiblePersonnel6.length > 0 && (
                                 <Badge className="mr-2 bg-red-500 text-white border-0">
                                     {toArabicNumerals(eligiblePersonnel6.length)}
@@ -1002,7 +1090,7 @@ export default function PromotionsPage() {
                             )}
                         </TabsTrigger>
                         <TabsTrigger value="eligible-12" className="rounded-xl px-8 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-600 shadow-sm">
-                            مستحقي ترقية شهر 12
+                            مستحقي ترقية شهر ١٢
                             {eligiblePersonnel12.length > 0 && (
                                 <Badge className="mr-2 bg-red-500 text-white border-0">
                                     {toArabicNumerals(eligiblePersonnel12.length)}
@@ -1020,17 +1108,26 @@ export default function PromotionsPage() {
                                 <CardTitle className="flex items-center justify-between">
                                     <div className="flex items-center gap-3">
                                         <Users className="w-5 h-5 text-blue-600" />
-                                        <span className="font-bold">كشف بأسماء الأفراد المستحقين للترقية لشهر 6</span>
+                                        <span className="font-bold">كشف بأسماء الأفراد المستحقين للترقية لشهر ٦</span>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         {selectedPersonnelIds.size > 0 && (
-                                            <Button
-                                                onClick={handleOpenBulkPromoteDialog}
-                                                className="bg-green-600 hover:bg-green-700 gap-2 rounded-xl font-bold"
-                                                size="sm"
-                                            >
-                                                ترقية المحددين ({toArabicNumerals(selectedPersonnelIds.size)})
-                                            </Button>
+                                            <>
+                                                <Button
+                                                    onClick={handleOpenBulkPromoteDialog}
+                                                    className="bg-green-600 hover:bg-green-700 gap-2 rounded-xl font-bold"
+                                                    size="sm"
+                                                >
+                                                    ترقية المحددين ({toArabicNumerals(selectedPersonnelIds.size)})
+                                                </Button>
+                                                <Button
+                                                    onClick={handleOpenBulkPostponeDialog}
+                                                    className="bg-amber-500 hover:bg-amber-600 gap-2 rounded-xl font-bold text-white"
+                                                    size="sm"
+                                                >
+                                                    تأجيل المحددين ({toArabicNumerals(selectedPersonnelIds.size)})
+                                                </Button>
+                                            </>
                                         )}
                                         <Button
                                             variant="outline"
@@ -1077,35 +1174,35 @@ export default function PromotionsPage() {
                                                     className: 'hidden buttons-print',
                                                     title: '',
                                                     exportOptions: {
-                                                         stripHtml: false,
+                                                        stripHtml: false,
                                                         columns: [1, 2, 3, 4, 5, 6, 7, 8]
                                                     },
                                                     customize: function (win: any) {
-                                                         win.document.body.style.direction = 'rtl';
-                                                         win.document.body.style.textAlign = 'right';
-                                                         
-                                                         // Hide default h1
-                                                         const h1s = win.document.querySelectorAll('h1');
-                                                         h1s.forEach((h1: any) => h1.style.display = 'none');
+                                                        win.document.body.style.direction = 'rtl';
+                                                        win.document.body.style.textAlign = 'right';
 
-                                                         // Clean Text Header exactly like Secondments
-                                                         const header = win.document.createElement('div');
-                                                         header.style.textAlign = 'center';
-                                                         header.style.marginBottom = '20px';
-                                                         header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">كشف بأسماء الأفراد المستحقين للترقية لشهر ٦</h1>`;
-                                                         win.document.body.insertBefore(header, win.document.body.firstChild);
+                                                        // Hide default h1
+                                                        const h1s = win.document.querySelectorAll('h1');
+                                                        h1s.forEach((h1: any) => h1.style.display = 'none');
 
-                                                         // Apply compact table styling exactly like Secondments
-                                                         const table = win.document.body.querySelector('table');
-                                                         if (table) {
-                                                             table.classList.add('compact');
-                                                             table.style.fontSize = '8pt';
-                                                             table.style.width = '100%';
-                                                             table.style.tableLayout = 'fixed';
-                                                         }
-                                                         
-                                                         // Custom CSS
-                                                         const css = `
+                                                        // Clean Text Header exactly like Secondments
+                                                        const header = win.document.createElement('div');
+                                                        header.style.textAlign = 'center';
+                                                        header.style.marginBottom = '20px';
+                                                        header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">كشف بأسماء الأفراد المستحقين للترقية لشهر ٦</h1>`;
+                                                        win.document.body.insertBefore(header, win.document.body.firstChild);
+
+                                                        // Apply compact table styling exactly like Secondments
+                                                        const table = win.document.body.querySelector('table');
+                                                        if (table) {
+                                                            table.classList.add('compact');
+                                                            table.style.fontSize = '8pt';
+                                                            table.style.width = '100%';
+                                                            table.style.tableLayout = 'fixed';
+                                                        }
+
+                                                        // Custom CSS
+                                                        const css = `
                                                              @page { size: landscape !important; margin: 1cm !important; }
                                                              body { font-family: 'Cairo', Arial, sans-serif !important; direction: rtl !important; background: white !important; }
                                                              
@@ -1206,13 +1303,13 @@ export default function PromotionsPage() {
                                                              
                                                              * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
                                                          `;
-                                                         
-                                                         const head = win.document.head || win.document.getElementsByTagName('head')[0];
-                                                         const style = win.document.createElement('style');
-                                                         style.type = 'text/css';
-                                                         style.media = 'all';
-                                                         style.appendChild(win.document.createTextNode(css));
-                                                         head.appendChild(style);
+
+                                                        const head = win.document.head || win.document.getElementsByTagName('head')[0];
+                                                        const style = win.document.createElement('style');
+                                                        style.type = 'text/css';
+                                                        style.media = 'all';
+                                                        style.appendChild(win.document.createTextNode(css));
+                                                        head.appendChild(style);
                                                     }
                                                 },
                                                 'colvis',
@@ -1240,7 +1337,7 @@ export default function PromotionsPage() {
                                                     const pid = cb.getAttribute('data-person-id');
                                                     cb.checked = pid ? selectedPersonnelIdsRef.current.has(pid) : false;
                                                 });
-                                                
+
                                                 const allCheckboxes = container.querySelectorAll('.eligible-row-checkbox');
                                                 const checkedCheckboxes = container.querySelectorAll('.eligible-row-checkbox:checked');
                                                 const selectAllCb = container.querySelector('#select-all-eligible-6, #select-all-eligible-12') as HTMLInputElement;
@@ -1302,17 +1399,26 @@ export default function PromotionsPage() {
                                 <CardTitle className="flex items-center justify-between">
                                     <div className="flex items-center gap-3">
                                         <Users className="w-5 h-5 text-blue-600" />
-                                        <span className="font-bold">كشف بأسماء الأفراد المستحقين للترقية لشهر 12</span>
+                                        <span className="font-bold">كشف بأسماء الأفراد المستحقين للترقية لشهر ١٢</span>
                                     </div>
                                     <div className="flex items-center gap-2">
                                         {selectedPersonnelIds.size > 0 && (
-                                            <Button
-                                                onClick={handleOpenBulkPromoteDialog}
-                                                className="bg-green-600 hover:bg-green-700 gap-2 rounded-xl font-bold"
-                                                size="sm"
-                                            >
-                                                ترقية المحددين ({toArabicNumerals(selectedPersonnelIds.size)})
-                                            </Button>
+                                            <>
+                                                <Button
+                                                    onClick={handleOpenBulkPromoteDialog}
+                                                    className="bg-green-600 hover:bg-green-700 gap-2 rounded-xl font-bold"
+                                                    size="sm"
+                                                >
+                                                    ترقية المحددين ({toArabicNumerals(selectedPersonnelIds.size)})
+                                                </Button>
+                                                <Button
+                                                    onClick={handleOpenBulkPostponeDialog}
+                                                    className="bg-amber-500 hover:bg-amber-600 gap-2 rounded-xl font-bold text-white"
+                                                    size="sm"
+                                                >
+                                                    تأجيل المحددين ({toArabicNumerals(selectedPersonnelIds.size)})
+                                                </Button>
+                                            </>
                                         )}
                                         <Button
                                             variant="outline"
@@ -1359,35 +1465,35 @@ export default function PromotionsPage() {
                                                     className: 'hidden buttons-print',
                                                     title: '',
                                                     exportOptions: {
-                                                         stripHtml: false,
+                                                        stripHtml: false,
                                                         columns: [1, 2, 3, 4, 5, 6, 7, 8]
                                                     },
                                                     customize: function (win: any) {
-                                                         win.document.body.style.direction = 'rtl';
-                                                         win.document.body.style.textAlign = 'right';
-                                                         
-                                                         // Hide default h1
-                                                         const h1s = win.document.querySelectorAll('h1');
-                                                         h1s.forEach((h1: any) => h1.style.display = 'none');
+                                                        win.document.body.style.direction = 'rtl';
+                                                        win.document.body.style.textAlign = 'right';
 
-                                                         // Clean Text Header exactly like Secondments
-                                                         const header = win.document.createElement('div');
-                                                         header.style.textAlign = 'center';
-                                                         header.style.marginBottom = '20px';
-                                                         header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">كشف بأسماء الأفراد المستحقين للترقية لشهر ١٢</h1>`;
-                                                         win.document.body.insertBefore(header, win.document.body.firstChild);
+                                                        // Hide default h1
+                                                        const h1s = win.document.querySelectorAll('h1');
+                                                        h1s.forEach((h1: any) => h1.style.display = 'none');
 
-                                                         // Apply compact table styling exactly like Secondments
-                                                         const table = win.document.body.querySelector('table');
-                                                         if (table) {
-                                                             table.classList.add('compact');
-                                                             table.style.fontSize = '8pt';
-                                                             table.style.width = '100%';
-                                                             table.style.tableLayout = 'fixed';
-                                                         }
-                                                         
-                                                         // Custom CSS
-                                                         const css = `
+                                                        // Clean Text Header exactly like Secondments
+                                                        const header = win.document.createElement('div');
+                                                        header.style.textAlign = 'center';
+                                                        header.style.marginBottom = '20px';
+                                                        header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">كشف بأسماء الأفراد المستحقين للترقية لشهر ١٢</h1>`;
+                                                        win.document.body.insertBefore(header, win.document.body.firstChild);
+
+                                                        // Apply compact table styling exactly like Secondments
+                                                        const table = win.document.body.querySelector('table');
+                                                        if (table) {
+                                                            table.classList.add('compact');
+                                                            table.style.fontSize = '8pt';
+                                                            table.style.width = '100%';
+                                                            table.style.tableLayout = 'fixed';
+                                                        }
+
+                                                        // Custom CSS
+                                                        const css = `
                                                              @page { size: landscape !important; margin: 1cm !important; }
                                                              body { font-family: 'Cairo', Arial, sans-serif !important; direction: rtl !important; background: white !important; }
                                                              
@@ -1488,13 +1594,13 @@ export default function PromotionsPage() {
                                                              
                                                              * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
                                                          `;
-                                                         
-                                                         const head = win.document.head || win.document.getElementsByTagName('head')[0];
-                                                         const style = win.document.createElement('style');
-                                                         style.type = 'text/css';
-                                                         style.media = 'all';
-                                                         style.appendChild(win.document.createTextNode(css));
-                                                         head.appendChild(style);
+
+                                                        const head = win.document.head || win.document.getElementsByTagName('head')[0];
+                                                        const style = win.document.createElement('style');
+                                                        style.type = 'text/css';
+                                                        style.media = 'all';
+                                                        style.appendChild(win.document.createTextNode(css));
+                                                        head.appendChild(style);
                                                     }
                                                 },
                                                 'colvis',
@@ -1522,7 +1628,7 @@ export default function PromotionsPage() {
                                                     const pid = cb.getAttribute('data-person-id');
                                                     cb.checked = pid ? selectedPersonnelIdsRef.current.has(pid) : false;
                                                 });
-                                                
+
                                                 const allCheckboxes = container.querySelectorAll('.eligible-row-checkbox');
                                                 const checkedCheckboxes = container.querySelectorAll('.eligible-row-checkbox:checked');
                                                 const selectAllCb = container.querySelector('#select-all-eligible-6, #select-all-eligible-12') as HTMLInputElement;
@@ -1626,13 +1732,13 @@ export default function PromotionsPage() {
                                                     className: 'hidden buttons-print',
                                                     title: '',
                                                     exportOptions: {
-                                                         stripHtml: false,
+                                                        stripHtml: false,
                                                         columns: canDelete ? ':not(:first-child):not(:last-child)' : ':not(:last-child)'
                                                     },
                                                     customize: function (win: any) {
                                                         win.document.body.style.direction = 'rtl';
                                                         win.document.body.style.textAlign = 'right';
-                                                        
+
                                                         // Hide default h1
                                                         const h1s = win.document.querySelectorAll('h1');
                                                         h1s.forEach((h1: any) => h1.style.display = 'none');
@@ -1652,7 +1758,7 @@ export default function PromotionsPage() {
                                                             table.style.width = '100%';
                                                             table.style.tableLayout = 'fixed';
                                                         }
-                                                        
+
                                                         // Custom CSS
                                                         const css = `
                                                             @page { size: landscape !important; margin: 1cm !important; }
@@ -1715,7 +1821,7 @@ export default function PromotionsPage() {
                                                             
                                                             * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
                                                         `;
-                                                        
+
                                                         const head = win.document.head || win.document.getElementsByTagName('head')[0];
                                                         const style = win.document.createElement('style');
                                                         style.type = 'text/css';
@@ -1749,7 +1855,7 @@ export default function PromotionsPage() {
                                                     const eid = cb.getAttribute('data-entry-id');
                                                     cb.checked = eid ? selectedHistoryEntryIdsRef.current.has(eid) : false;
                                                 });
-                                                
+
                                                 const allCheckboxes = container.querySelectorAll('.history-row-checkbox');
                                                 const checkedCheckboxes = container.querySelectorAll('.history-row-checkbox:checked');
                                                 const selectAllCb = container.querySelector('#select-all-history') as HTMLInputElement;
@@ -2011,6 +2117,102 @@ export default function PromotionsPage() {
                 </DialogContent>
             </Dialog>
 
+            {/* ===== Bulk Postpone Promotion Dialog ===== */}
+            <Dialog open={bulkPostponeOpen} onOpenChange={setBulkPostponeOpen}>
+                <DialogContent
+                    aria-describedby={undefined}
+                    className="max-w-lg bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl"
+                    dir="rtl"
+                >
+                    <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+                        <DialogTitle className="text-right text-xl font-black flex items-center gap-2 text-amber-600 dark:text-amber-400">
+                            <PauseCircle className="w-6 h-6" />
+                            تأجيل ترقية المحددين
+                        </DialogTitle>
+                    </DialogHeader>
+
+                    <div className="mt-4 space-y-4">
+                        <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-2xl border border-amber-100 dark:border-amber-800 space-y-2">
+                            <div className="flex justify-between items-center">
+                                <span className="text-sm text-slate-600 dark:text-slate-400">عدد الأفراد المحددين للتأجيل:</span>
+                                <span className="font-black text-slate-800 dark:text-slate-100">{toArabicNumerals(selectedPersonnelIds.size)}</span>
+                            </div>
+                        </div>
+
+                        {/* Reason */}
+                        <div className="space-y-1.5">
+                            <Label className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                سبب التأجيل للجميع
+                            </Label>
+                            <Input
+                                value={bulkPostponeReason}
+                                onChange={(e) => setBulkPostponeReason(e.target.value)}
+                                placeholder="أدخل سبب تأجيل الترقية..."
+                                className="h-11 rounded-xl text-right font-bold border-slate-200 focus:border-amber-500 focus:ring-amber-500/20"
+                            />
+                        </div>
+
+                        {/* Postpone Until */}
+                        <div className="space-y-1.5">
+                            <Label className="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 flex-row-reverse">
+                                تاريخ الترقية المقبلة للجميع <span className="text-red-500">*</span>
+                                <Clock className="w-3.5 h-3.5 text-amber-500" />
+                            </Label>
+                            <MyDatePicker
+                                value={bulkPostponeUntil}
+                                onChange={(date) => setBulkPostponeUntil(date || '')}
+                                placeholder="اختر تاريخ الترقية التالية"
+                            />
+                            <p className="text-[10px] text-slate-400 text-right">
+                                * لن يظهر الأفراد المحددون في قائمة المستحقين حتى هذا التاريخ.
+                            </p>
+                        </div>
+
+                        {/* Notes */}
+                        <div className="space-y-1.5">
+                            <Label className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                                ملاحظات (اختياري)
+                            </Label>
+                            <textarea
+                                value={bulkPostponeNotes}
+                                onChange={(e) => setBulkPostponeNotes(e.target.value)}
+                                placeholder="أي ملاحظات إضافية..."
+                                rows={3}
+                                className="w-full rounded-xl text-right font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:border-amber-500 focus:ring-1 focus:ring-amber-500/20 p-3 text-sm resize-none outline-none"
+                            />
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex gap-3 pt-2">
+                            <Button
+                                onClick={handleBulkPostpone}
+                                disabled={bulkPostponeLoading || !bulkPostponeUntil}
+                                className="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-black h-12 rounded-2xl shadow-lg shadow-amber-500/20 transition-all active:scale-95"
+                            >
+                                {bulkPostponeLoading ? (
+                                    <span className="flex items-center gap-2">
+                                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                                        جاري الحفظ...
+                                    </span>
+                                ) : (
+                                    <span className="flex items-center gap-2">
+                                        <PauseCircle className="w-5 h-5" />
+                                        تأجيل ترقية الجميع
+                                    </span>
+                                )}
+                            </Button>
+                            <Button
+                                variant="outline"
+                                onClick={() => setBulkPostponeOpen(false)}
+                                className="flex-1 font-bold h-12 rounded-2xl border-slate-200 hover:bg-slate-50 transition-all"
+                            >
+                                إلغاء
+                            </Button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
             <AlertDialog open={bulkConfirmOpen} onOpenChange={setBulkConfirmOpen}>
                 <AlertDialogContent dir="rtl" className="max-w-md rounded-3xl border-0 shadow-2xl">
                     <AlertDialogHeader className="text-right">
@@ -2021,7 +2223,7 @@ export default function PromotionsPage() {
                         <AlertDialogDescription asChild>
                             <div className="text-slate-600 dark:text-slate-400 text-lg leading-relaxed pt-2">
                                 هل أنت متأكد من ترقية عدد <strong className="text-blue-600">{toArabicNumerals(selectedPersonnelIds.size)}</strong> أفراد دفعة واحدة؟
-                                
+
                                 <div className="max-h-[60vh] overflow-y-auto px-1 mt-4">
                                     <div className="p-4 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 space-y-4">
                                         <div className="space-y-2">

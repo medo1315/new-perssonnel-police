@@ -189,10 +189,10 @@ export default function SubDepartmentDetail({
             handleBackToPersonnel();
             return;
         }
-        
+
         setActiveLedgerId(ledgerId);
         setActiveLedgerLabel(label);
-        
+
         if (['missions', 'secondments', 'absences', 'rests', 'vacations', 'teams'].includes(ledgerId)) {
             // These are handled by specific components or special logic
             setLedgerDefinition(null);
@@ -249,7 +249,7 @@ export default function SubDepartmentDetail({
                 if (ledgerId) {
                     const personName = statusBadge.getAttribute('data-person-name');
                     const searchParam = personName ? `&search=${encodeURIComponent(personName)}` : '';
-                    
+
                     // صفحة الانتداب
                     const commonParams = `&department_id=${subDepartment.id}&highlight_person_id=${personId}${searchParam}`;
                     if (ledgerId === 'internal-delegation-ledger') {
@@ -312,7 +312,7 @@ export default function SubDepartmentDetail({
 
     const handleBack = () => {
         const urlParams = new URLSearchParams(window.location.search);
-        
+
         // إذا كان قادماً من لوحة التحكم، يرجع إليها
         const from = urlParams.get('from');
         if (from === 'dashboard') {
@@ -321,7 +321,7 @@ export default function SubDepartmentDetail({
         }
 
         const fromExpanded = urlParams.get('from_expanded');
-        
+
         // إذا كان هناك جهة محددة للرجوع إليها في صفحة التوزيع
         if (fromExpanded) {
             router.visit(route('departments.index', { expanded: fromExpanded }));
@@ -344,13 +344,13 @@ export default function SubDepartmentDetail({
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Backspace') {
                 const target = e.target as HTMLElement;
-                const isInput = target.tagName === 'INPUT' || 
-                    target.tagName === 'TEXTAREA' || 
-                    target.isContentEditable || 
-                    target.closest('.select-container') || 
-                    target.closest('[role="combobox"]') || 
+                const isInput = target.tagName === 'INPUT' ||
+                    target.tagName === 'TEXTAREA' ||
+                    target.isContentEditable ||
+                    target.closest('.select-container') ||
+                    target.closest('[role="combobox"]') ||
                     target.closest('.rdp');
-                
+
                 if (!isInput) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -433,30 +433,27 @@ export default function SubDepartmentDetail({
                             {internalSections.map((section) => (
                                 <Card
                                     key={section.id}
-                                    className={`border transition-all duration-300 cursor-pointer overflow-hidden group ${
-                                        subDepartmentFilter === String(section.id) 
-                                        ? 'border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/30' 
-                                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md'
-                                    }`}
+                                    className={`border transition-all duration-300 cursor-pointer overflow-hidden group ${subDepartmentFilter === String(section.id)
+                                            ? 'border-blue-500 ring-2 ring-blue-500/20 bg-blue-50/30'
+                                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:shadow-md'
+                                        }`}
                                     onClick={() => {
                                         setSubDepartmentFilter(String(section.id));
                                     }}
                                 >
                                     <div className="p-4 flex items-center justify-between gap-3">
                                         <div className="text-right flex-1 truncate">
-                                            <h3 className={`text-sm font-bold transition-colors truncate ${
-                                                subDepartmentFilter === String(section.id)
-                                                ? 'text-blue-700'
-                                                : 'text-slate-800 dark:text-slate-100 group-hover:text-blue-600'
-                                            }`}>
+                                            <h3 className={`text-sm font-bold transition-colors truncate ${subDepartmentFilter === String(section.id)
+                                                    ? 'text-blue-700'
+                                                    : 'text-slate-800 dark:text-slate-100 group-hover:text-blue-600'
+                                                }`}>
                                                 {toArabicNumerals(section.name)}
                                             </h3>
                                         </div>
-                                        <div className={`px-3 py-1 rounded-full text-sm font-mono font-bold transition-colors ${
-                                            subDepartmentFilter === String(section.id)
-                                            ? 'bg-blue-600 text-white'
-                                            : 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400'
-                                        }`}>
+                                        <div className={`px-3 py-1 rounded-full text-sm font-mono font-bold transition-colors ${subDepartmentFilter === String(section.id)
+                                                ? 'bg-blue-600 text-white'
+                                                : 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400'
+                                            }`}>
                                             {toArabicNumerals(section.count)}
                                         </div>
                                     </div>
@@ -673,7 +670,7 @@ export default function SubDepartmentDetail({
                         </div>
 
                         <div className="rounded-xl overflow-hidden border border-slate-100 dark:border-slate-700">
-                             {activeLedgerId ? (
+                            {activeLedgerId ? (
                                 <div className="bg-white dark:bg-slate-800 p-6 animate-in slide-in-from-bottom-2 duration-300">
                                     <div className="flex items-center justify-between mb-8">
                                         <div className="flex items-center gap-4">
@@ -697,15 +694,15 @@ export default function SubDepartmentDetail({
                                     </div>
 
                                     {activeLedgerId === 'missions' && (
-                                        <MissionsManagement 
+                                        <MissionsManagement
                                             type={
-                                                activeLedgerLabel?.includes('خارجية') ? 'external_mission' : 
-                                                activeLedgerLabel?.includes('حفظ سلام') ? 'un_mission' : 
-                                                activeLedgerLabel?.includes('يومية') ? 'daily_mission' : 
-                                                'internal_mission'
-                                            } 
-                                            countMode="active" 
-                                            subDepartmentId={subDepartment.id} 
+                                                activeLedgerLabel?.includes('خارجية') ? 'external_mission' :
+                                                    activeLedgerLabel?.includes('حفظ سلام') ? 'un_mission' :
+                                                        activeLedgerLabel?.includes('يومية') ? 'daily_mission' :
+                                                            'internal_mission'
+                                            }
+                                            countMode="active"
+                                            subDepartmentId={subDepartment.id}
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             globalSearch={search}
@@ -714,8 +711,8 @@ export default function SubDepartmentDetail({
                                     )}
 
                                     {activeLedgerId === 'secondments' && (
-                                        <SecondmentsManagement 
-                                            subDepartmentId={subDepartment.id} 
+                                        <SecondmentsManagement
+                                            subDepartmentId={subDepartment.id}
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             search={search}
@@ -723,8 +720,8 @@ export default function SubDepartmentDetail({
                                     )}
 
                                     {activeLedgerId === 'absences' && (
-                                        <AbsencesManagement 
-                                            subDepartmentId={subDepartment.id} 
+                                        <AbsencesManagement
+                                            subDepartmentId={subDepartment.id}
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             search={search}
@@ -732,8 +729,8 @@ export default function SubDepartmentDetail({
                                     )}
 
                                     {activeLedgerId === 'rests' && (
-                                        <RestsManagement 
-                                            subDepartmentId={subDepartment.id} 
+                                        <RestsManagement
+                                            subDepartmentId={subDepartment.id}
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             search={search}
@@ -777,18 +774,18 @@ export default function SubDepartmentDetail({
                                             )}
                                         </>
                                     )}
-                                    
+
                                     {activeLedgerId === 'vacations' && (
-                                        <VacationsManagement 
+                                        <VacationsManagement
                                             subDepartmentId={subDepartment.id}
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             globalSearch={search}
                                         />
                                     )}
-                                    
+
                                     {activeLedgerId === 'teams' && (
-                                        <TeamPersonnelManagement 
+                                        <TeamPersonnelManagement
                                             subDepartmentId={subDepartment.id}
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
@@ -796,7 +793,7 @@ export default function SubDepartmentDetail({
                                         />
                                     )}
                                 </div>
-                             ) : (
+                            ) : (
                                 <CustomDataTable
                                     ref={tableRef}
                                     columns={[
@@ -810,7 +807,7 @@ export default function SubDepartmentDetail({
                                         {
                                             title: 'الاسم',
                                             data: 'name',
-                                            className: 'min-w-[140px]',
+                                            className: ' text-center  min-w-[140px]',
                                             render: (_d: any, _t: any, row: any) => `
                                                 <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">
                                                     ${row.name}
@@ -822,7 +819,7 @@ export default function SubDepartmentDetail({
                                         {
                                             title: 'الدرجات',
                                             data: 'rank',
-                                            className: 'min-w-[90px]',
+                                            className: ' text-center min-w-[90px]',
                                             render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>`,
                                             orderable: true,
                                             searchable: true,
@@ -830,7 +827,7 @@ export default function SubDepartmentDetail({
                                         {
                                             title: 'رقم الشرطة',
                                             data: 'police_number',
-                                            className: 'min-w-[80px] font-semibold',
+                                            className: ' text-center min-w-[80px] font-semibold',
                                             render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(d)}</span>`,
                                             orderable: true,
                                             searchable: true,
@@ -838,7 +835,7 @@ export default function SubDepartmentDetail({
                                         {
                                             title: 'الجهة',
                                             data: 'sub_department',
-                                            className: 'min-w-[120px]',
+                                            className: ' text-center min-w-[120px]',
                                             render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${d || '-'}</span>`,
                                             orderable: true,
                                             searchable: true,
@@ -846,7 +843,7 @@ export default function SubDepartmentDetail({
                                         {
                                             title: 'المحافظة',
                                             data: 'governorate',
-                                            className: 'min-w-[90px]',
+                                            className: ' text-center min-w-[90px]',
                                             render: (d: any) => `<span class="text-slate-600 dark:text-white font-bold">${d || '-'}</span>`,
                                             orderable: true,
                                             searchable: true,
@@ -875,7 +872,7 @@ export default function SubDepartmentDetail({
                                                 const classes = colorMap[data.color] || colorMap.slate;
                                                 const untilText = data.until ? ` <span class="mr-1 text-[0.85em]" dir="rtl">(حتى ${formatDateArabic(data.until)})</span>` : '';
                                                 const cursorClass = (data.ledger_id || row.status_target_url) ? 'cursor-pointer hover:opacity-80 transition-opacity' : '';
-    
+
                                                 return `
                                                     <span 
                                                         class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${classes} shadow-sm whitespace-nowrap ${cursorClass}"
@@ -960,7 +957,7 @@ export default function SubDepartmentDetail({
                                     } as any}
                                     search={search}
                                 />
-                             )}
+                            )}
                         </div>
                     </CardContent>
                 </Card>

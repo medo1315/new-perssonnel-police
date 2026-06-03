@@ -249,13 +249,13 @@ export default function RankPersonnel({ rank, ranks, departments, subdepartments
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Backspace') {
                 const target = e.target as HTMLElement;
-                const isInput = target.tagName === 'INPUT' || 
-                    target.tagName === 'TEXTAREA' || 
-                    target.isContentEditable || 
-                    target.closest('.select-container') || 
-                    target.closest('[role="combobox"]') || 
+                const isInput = target.tagName === 'INPUT' ||
+                    target.tagName === 'TEXTAREA' ||
+                    target.isContentEditable ||
+                    target.closest('.select-container') ||
+                    target.closest('[role="combobox"]') ||
                     target.closest('.rdp');
-                
+
                 if (!isInput) {
                     e.preventDefault();
                     e.stopPropagation();
@@ -542,9 +542,9 @@ export default function RankPersonnel({ rank, ranks, departments, subdepartments
                                     {
                                         title: 'الاسم',
                                         data: 'name',
-                                        className: 'min-w-[140px]',
+                                        className: ' text-center  min-w-[140px]',
                                         render: (_d: any, _t: any, row: any) => `
-                      <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">
+                      <span class="font-bold text-blue-700 hover:text-blue-900  cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">
                         ${row.name}
                       </span>
                     `,
@@ -554,32 +554,32 @@ export default function RankPersonnel({ rank, ranks, departments, subdepartments
                                     {
                                         title: 'الدرجات',
                                         data: 'rank',
-                                        className: 'min-w-[90px]',
-                                        render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>`,
+                                        className: ' text-center min-w-[90px]',
+                                        render: (d: any) => `<span class="text-blue-800  dark:text-blue-300 font-bold">${d}</span>`,
                                         orderable: true,
                                         searchable: false,
                                     },
                                     {
                                         title: 'رقم الشرطة',
                                         data: 'police_number',
-                                        className: 'min-w-[80px] font-semibold',
-                                        render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(d)}</span>`,
+                                        className: ' text-center min-w-[80px] font-semibold',
+                                        render: (d: any) => `<span class="text-slate-700  dark:text-white font-bold">${toArabicNumerals(d)}</span>`,
                                         orderable: true,
                                         searchable: false,
                                     },
                                     {
                                         title: 'الجهة',
                                         data: 'sub_department',
-                                        className: 'min-w-[120px]',
-                                        render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${d || '-'}</span>`,
+                                        className: ' text-center  min-w-[120px]',
+                                        render: (d: any) => `<span class="text-slate-700   dark:text-white font-bold">${d || '-'}</span>`,
                                         orderable: true,
                                         searchable: false,
                                     },
                                     {
                                         title: 'المحافظة',
                                         data: 'governorate',
-                                        className: 'min-w-[90px]',
-                                        render: (d: any) => `<span class="text-slate-600 dark:text-white font-bold">${d || '-'}</span>`,
+                                        className: ' text-center min-w-[90px]',
+                                        render: (d: any) => `<span class="text-slate-600  dark:text-white font-bold">${d || '-'}</span>`,
                                         orderable: true,
                                         searchable: false,
                                     },

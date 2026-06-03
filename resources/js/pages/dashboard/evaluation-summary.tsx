@@ -438,10 +438,10 @@ export default function EvaluationSummary() {
                                         searchable: false,
                                         render: (data: any) => {
                                             if (!data) {
-                                                return '<span class="text-slate-700 dark:text-white">-</span>';
+                                                return '<span class="text-slate-800 dark:text-white">-</span>';
                                             }
 
-                                            return `<span class="font-mono font-bold text-slate-700 dark:text-white">${formatDateArabic(data)}</span>`;
+                                            return `<span class="font-bold text-slate-800 dark:text-white">${formatDateArabic(data)}</span>`;
                                         },
                                         orderable: true,
                                     },
@@ -453,7 +453,7 @@ export default function EvaluationSummary() {
                                         render: (data: any) => {
                                             return `<span class="font-bold text-slate-700 dark:text-white">${toArabicNumerals(data || '-')}</span>`;
                                         },
-                                        orderable: false,
+                                        orderable: true,
                                     })),
                                 ]}
                                 ajax={{

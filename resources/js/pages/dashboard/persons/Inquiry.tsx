@@ -74,6 +74,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
     const currentYear = new Date().getFullYear();
     const year1 = currentYear - 1; // e.g. 2025
     const year2 = currentYear - 2; // e.g. 2024
+    const year3 = currentYear - 3; // e.g. 2023
 
     const ALL_PRINT_COLUMNS = [
         { key: 'name', label: 'الاسم', defaultOn: true },
@@ -89,6 +90,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         { key: 'service_duration', label: 'مدة الخدمة', defaultOn: false },
         { key: 'secret_report_y1', label: ` ${toArabicNumerals(year1)}`, defaultOn: false },
         { key: 'secret_report_y2', label: ` ${toArabicNumerals(year2)}`, defaultOn: false },
+        { key: 'secret_report_y3', label: ` ${toArabicNumerals(year3)}`, defaultOn: false },
     ] as const;
     const [selectedPrintCols, setSelectedPrintCols] = useState<Set<string>>(
         () => new Set(ALL_PRINT_COLUMNS.filter(c => c.defaultOn).map(c => c.key))
@@ -304,6 +306,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             options: [
                 { value: String(currentYear - 1), label: toArabicNumerals(currentYear - 1) },
                 { value: String(currentYear - 2), label: toArabicNumerals(currentYear - 2) },
+                { value: String(currentYear - 3), label: toArabicNumerals(currentYear - 3) },
             ],
             value: secretReportYears,
             onChange: (val: any) => setSecretReportYears(val),
@@ -509,6 +512,16 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
             className: 'text-center',
             searchable: false,
             orderable: true,
+        }, {
+            title: `${toArabicNumerals(year3)}`,
+            data: 'secret_report_year3_eval',
+            name: 'secret_report_year3_eval',
+            render: (d: any) => d
+                ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">${d}</span>`
+                : `<span class="text-slate-300 text-xs">-</span>`,
+            className: 'text-center',
+            searchable: false,
+            orderable: true,
         },
         // eslint-disable-next-line react-hooks/exhaustive-deps
     ], []);
@@ -623,6 +636,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                         case 'service_duration': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>`;
                         case 'secret_report_y1': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.secret_report_year1_eval || '-'}</td>`;
                         case 'secret_report_y2': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.secret_report_year2_eval || '-'}</td>`;
+                        case 'secret_report_y3': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.secret_report_year3_eval || '-'}</td>`;
                         default: return '';
                     }
                 };
@@ -735,6 +749,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
                     case 'service_duration': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${toArabicNumerals(p.service_duration)} سنة</td>`;
                     case 'secret_report_y1': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.secret_report_year1_eval || '-'}</td>`;
                     case 'secret_report_y2': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.secret_report_year2_eval || '-'}</td>`;
+                    case 'secret_report_y3': return `<td style="border:1px solid #000;padding:4px;text-align:center;font-weight:bold;font-size:13px">${p.secret_report_year3_eval || '-'}</td>`;
                     default: return '';
                 }
             };

@@ -639,7 +639,7 @@ class PersonController extends Controller
         if ($request->filled('department_id'))
             $query->where('personnel.department_id', $request->input('department_id'));
         if ($request->filled('sub_department_id')) {
-            $subDeptId = (int)$request->input('sub_department_id');
+            $subDeptId = (int) $request->input('sub_department_id');
             $subDeptIds = \App\Models\SubDepartment::getRecursiveIds($subDeptId);
             $query->whereIn('personnel.sub_department_id', $subDeptIds);
         }
@@ -707,16 +707,17 @@ class PersonController extends Controller
                     $pattern = \App\Helpers\ArabicHelper::getRegexPattern($keyword);
                     $query->where(function ($q) use ($pattern, $keyword) {
                         $q->where('personnel.name', 'REGEXP', $pattern)
-                          ->orWhere('personnel.police_number', 'LIKE', "%{$keyword}%")
-                          ->orWhere('ranks.title', 'REGEXP', $pattern)
-                          ->orWhere('sub_departments.name', 'REGEXP', $pattern)
-                          ->orWhere('governates.governate_name', 'REGEXP', $pattern);
+                            ->orWhere('personnel.police_number', 'LIKE', "%{$keyword}%")
+                            ->orWhere('ranks.title', 'REGEXP', $pattern)
+                            ->orWhere('sub_departments.name', 'REGEXP', $pattern)
+                            ->orWhere('governates.governate_name', 'REGEXP', $pattern);
                     });
                 }
             }, true)  // true = override DataTables auto-filter (prevents 'Unknown column' on computed cols)
             ->addIndexColumn()
             ->addColumn('rank', function ($row) {
-                return $row->rank_title ?? ($row->rank ? $row->rank->title : '-'); })
+                return $row->rank_title ?? ($row->rank ? $row->rank->title : '-');
+            })
             ->addColumn('status_target_url', function ($row) {
                 if ($row->status_label === 'في العمل' || empty($row->status_ledger_id))
                     return null;
@@ -768,14 +769,17 @@ class PersonController extends Controller
                 $query->orderBy('ranks.title', $order);
             })
             ->orderColumn('excel_m', function ($query, $order) {
-                $query->orderByRaw('CAST(excel_m AS UNSIGNED) ' . $order); })
+                $query->orderByRaw('CAST(excel_m AS UNSIGNED) ' . $order);
+            })
             ->addColumn('sub_department', function ($row) {
-                return $row->sub_department_name ?? ($row->subDepartment ? $row->subDepartment->name : '-'); })
+                return $row->sub_department_name ?? ($row->subDepartment ? $row->subDepartment->name : '-');
+            })
             ->orderColumn('sub_department', function ($query, $order) {
                 $query->orderBy('sub_departments.name', $order);
             })
             ->addColumn('governorate', function ($row) {
-                return $row->governate_name ?? ($row->governorate ? $row->governorate->governate_name : '-'); })
+                return $row->governate_name ?? ($row->governorate ? $row->governorate->governate_name : '-');
+            })
             ->orderColumn('governorate', function ($query, $order) {
                 $query->orderBy('governates.governate_name', $order);
             })
@@ -808,9 +812,11 @@ class PersonController extends Controller
                 ];
             })
             ->editColumn('hire_date', function ($row) {
-                return Carbon::parse($row->hire_date)->format('Y-m-d'); })
+                return Carbon::parse($row->hire_date)->format('Y-m-d');
+            })
             ->orderColumn('status', function ($query, $order) {
-                $query->orderBy('status_priority', $order); })
+                $query->orderBy('status_priority', $order);
+            })
             ->make(true);
     }
 
@@ -1055,6 +1061,7 @@ class PersonController extends Controller
         $currentYear = (int) date('Y');
         $year1 = $currentYear - 1;  // e.g. 2025
         $year2 = $currentYear - 2;  // e.g. 2024
+        $year3 = $currentYear - 3;  // e.g. 2023
 
         // ── Filter by secret report evaluation (multi-select evals + multi-select years) ──
         $secretReportEvalsRaw = $request->input('secret_report_evals', '');
@@ -1064,12 +1071,13 @@ class PersonController extends Controller
         $secretReportYears = array_filter(array_map('trim', explode(',', $secretReportYearsRaw)));
         // If no years selected, default to both
         if (empty($secretReportYears)) {
-            $secretReportYears = [strval($year1), strval($year2)];
+            $secretReportYears = [strval($year1), strval($year2), strval($year3)];
         }
 
+
         // Fetch field IDs for 'year' and 'evaluation' from secret-reports-ledger
-        $srYearFieldId      = DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'year')->value('id');
-        $srEvalFieldId      = DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'evaluation')->value('id');
+        $srYearFieldId = DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'year')->value('id');
+        $srEvalFieldId = DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'evaluation')->value('id');
 
         if ($srYearFieldId && $srEvalFieldId) {
             // LEFT JOIN for year1 (e.g. 2025)
@@ -1093,25 +1101,44 @@ class PersonController extends Controller
                  AND (lev_year.value_string = '{$year2}' OR lev_year.value_number = {$year2})
                  GROUP BY le.person_id) as sr_y2
             "), 'sr_y2.person_id', '=', 'personnel.id');
+            // LEFT JOIN for year3 (e.g. 2023)
+            $query->leftJoin(DB::raw("
+                (SELECT le.person_id, MAX(lev_eval.value_string) AS secret_eval_y3
+                 FROM ledger_entries le
+                 JOIN ledger_entry_values lev_year  ON lev_year.entry_id  = le.id AND lev_year.field_id  = {$srYearFieldId}
+                 JOIN ledger_entry_values lev_eval  ON lev_eval.entry_id  = le.id AND lev_eval.field_id  = {$srEvalFieldId}
+                 WHERE le.ledger_id = 'secret-reports-ledger'
+                 AND (lev_year.value_string = '{$year3}' OR lev_year.value_number = {$year3})
+                 GROUP BY le.person_id) as sr_y3
+            "), 'sr_y3.person_id', '=', 'personnel.id');
 
-            $query->addSelect(DB::raw("sr_y1.secret_eval_y1, sr_y2.secret_eval_y2"));
+
+            $query->addSelect(DB::raw("sr_y1.secret_eval_y1, sr_y2.secret_eval_y2, sr_y3.secret_eval_y3"));
 
             // Apply evaluation filter on selected years
             if (!empty($secretReportEvals)) {
                 $filterOnY1 = in_array(strval($year1), $secretReportYears);
                 $filterOnY2 = in_array(strval($year2), $secretReportYears);
+                $filterOnY3 = in_array(strval($year3), $secretReportYears);
 
-                if ($filterOnY1 && $filterOnY2) {
-                    // Both years: person must match in either year
-                    $evalsQuoted = implode(',', array_map(fn($e) => "'" . addslashes($e) . "'", $secretReportEvals));
-                    $query->where(function ($q) use ($evalsQuoted) {
-                        $q->whereRaw("sr_y1.secret_eval_y1 IN ({$evalsQuoted})")
-                          ->orWhereRaw("sr_y2.secret_eval_y2 IN ({$evalsQuoted})");
+                $evalsQuoted = implode(',', array_map(fn($e) => "'" . addslashes($e) . "'", $secretReportEvals));
+
+                // Build OR conditions dynamically for whichever years are selected
+                $yearConditions = [];
+                if ($filterOnY1) $yearConditions[] = "sr_y1.secret_eval_y1 IN ({$evalsQuoted})";
+                if ($filterOnY2) $yearConditions[] = "sr_y2.secret_eval_y2 IN ({$evalsQuoted})";
+                if ($filterOnY3) $yearConditions[] = "sr_y3.secret_eval_y3 IN ({$evalsQuoted})";
+
+                if (!empty($yearConditions)) {
+                    $query->where(function ($q) use ($yearConditions) {
+                        foreach ($yearConditions as $i => $cond) {
+                            if ($i === 0) {
+                                $q->whereRaw($cond);
+                            } else {
+                                $q->orWhereRaw($cond);
+                            }
+                        }
                     });
-                } elseif ($filterOnY1) {
-                    $query->whereIn(DB::raw("sr_y1.secret_eval_y1"), array_values($secretReportEvals));
-                } elseif ($filterOnY2) {
-                    $query->whereIn(DB::raw("sr_y2.secret_eval_y2"), array_values($secretReportEvals));
                 }
             }
         } elseif (!empty($secretReportEvals)) {
@@ -1132,13 +1159,18 @@ class PersonController extends Controller
             })
             ->addColumn('secret_report_year1_label', fn($row) => $currentYear - 1)
             ->addColumn('secret_report_year2_label', fn($row) => $currentYear - 2)
+            ->addColumn('secret_report_year3_label', fn($row) => $currentYear - 3)
             ->addColumn('secret_report_year1_eval', fn($row) => $row->secret_eval_y1 ?? null)
             ->addColumn('secret_report_year2_eval', fn($row) => $row->secret_eval_y2 ?? null)
+            ->addColumn('secret_report_year3_eval', fn($row) => $row->secret_eval_y3 ?? null)
             ->orderColumn('secret_report_year1_eval', function ($query, $order) {
                 $query->orderBy('sr_y1.secret_eval_y1', $order);
             })
             ->orderColumn('secret_report_year2_eval', function ($query, $order) {
                 $query->orderBy('sr_y2.secret_eval_y2', $order);
+            })
+            ->orderColumn('secret_report_year3_eval', function ($query, $order) {
+                $query->orderBy('sr_y3.secret_eval_y3', $order);
             })
             ->make(true);
     }
@@ -1206,6 +1238,61 @@ class PersonController extends Controller
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
+        $applyFilters = function ($q) use ($request, $defaultDeptId) {
+            // Apply department filters
+            if ($request->filled('sub_department_id')) {
+                $subDeptId = (int) $request->input('sub_department_id');
+                $subDeptIds = \App\Models\SubDepartment::getRecursiveIds($subDeptId);
+                $q->whereIn('personnel.sub_department_id', $subDeptIds);
+            } else if ($request->filled('department_id')) {
+                $q->where('personnel.department_id', $request->input('department_id'));
+            } else if ($defaultDeptId) {
+                $q->where('personnel.department_id', $defaultDeptId);
+            }
+
+            // Search query from datatable or basic search
+            if ($request->filled('search.value') || $request->filled('search_value') || $request->filled('search')) {
+                $searchTerm = $request->input('search.value') ?? $request->input('search_value') ?? $request->input('search');
+                $pattern = \App\Helpers\ArabicHelper::getRegexPattern($searchTerm);
+
+                $q->where(function ($sub) use ($searchTerm, $pattern) {
+                    $sub->whereRaw("personnel.name REGEXP ?", [$pattern]);
+                    $sub->orWhere('personnel.police_number', 'like', '%' . $searchTerm . '%')
+                        ->orWhere('personnel.excel_m', 'like', '%' . $searchTerm . '%')
+                        ->orWhereRaw("ranks.title REGEXP ?", [$pattern])
+                        ->orWhereRaw("sub_departments.name REGEXP ?", [$pattern])
+                        ->orWhereRaw("departments.name REGEXP ?", [$pattern])
+                        ->orWhereRaw("governates.governate_name REGEXP ?", [$pattern]);
+                });
+            }
+
+            if ($request->filled('name')) {
+                $q->whereRaw("personnel.name REGEXP ?", [\App\Helpers\ArabicHelper::getRegexPattern($request->input('name'))]);
+            }
+            if ($request->filled('police_number')) {
+                $q->where('personnel.police_number', 'like', '%' . $request->input('police_number') . '%');
+            }
+            if ($request->filled('rank_id')) {
+                $rankInput = $request->input('rank_id');
+                if (is_numeric($rankInput)) {
+                    $q->where('personnel.rank_id', $rankInput);
+                } else {
+                    $q->whereRaw("ranks.title REGEXP ?", [\App\Helpers\ArabicHelper::getRegexPattern($rankInput)]);
+                }
+            }
+            if ($request->filled('governorate_id')) {
+                $q->where('personnel.governorate_id', $request->input('governorate_id'));
+            }
+            if ($request->input('has_license') == '1') {
+                $q->where(function ($sub) {
+                    $sub->where('personnel.is_driver', true)
+                        ->orWhereNotNull('personnel.license_expiry_date');
+                });
+            }
+
+            $q->doesntHaveExternalTransfers();
+        };
+
         $query = Personnel::query()
             ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
             ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
@@ -1219,18 +1306,8 @@ class PersonController extends Controller
         }
         $query->selectRaw($selectRaw);
 
-        // Apply department filters
-        if ($request->filled('sub_department_id')) {
-            $subDeptId = (int) $request->input('sub_department_id');
-            $subDeptIds = \App\Models\SubDepartment::getRecursiveIds($subDeptId);
-            $query->whereIn('personnel.sub_department_id', $subDeptIds);
-        } else if ($request->filled('department_id')) {
-            $query->where('personnel.department_id', $request->input('department_id'));
-        } else if ($defaultDeptId) {
-            $query->where('personnel.department_id', $defaultDeptId);
-        }
-
-        $query->doesntHaveExternalTransfers();
+        // Apply filters
+        $applyFilters($query);
 
         // Execution for aggregated independent stats
         $statsData = $query->get()->first();
@@ -1270,18 +1347,15 @@ class PersonController extends Controller
 
         // Calculate "At Work" (Total - Anyone who has ANY active status)
         $allActiveSql = "(" . implode(" OR ", array_values($conds)) . ")";
-        $activeAnyCount = Personnel::query()
-            ->where(function ($q) use ($request, $defaultDeptId) {
-                if ($request->filled('sub_department_id')) {
-                    $q->whereIn('sub_department_id', \App\Models\SubDepartment::getRecursiveIds((int) $request->input('sub_department_id')));
-                } else if ($request->filled('department_id')) {
-                    $q->where('department_id', $request->input('department_id'));
-                } else if ($defaultDeptId) {
-                    $q->where('department_id', $defaultDeptId);
-                }
-            })
-            ->whereRaw($allActiveSql)
-            ->count();
+        $activeAnyCountQuery = Personnel::query()
+            ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
+            ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
+            ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
+            ->leftJoin('governates', 'personnel.governorate_id', '=', 'governates.id');
+
+        $applyFilters($activeAnyCountQuery);
+
+        $activeAnyCount = $activeAnyCountQuery->whereRaw($allActiveSql)->count();
 
         $totalCount = (int) $statsData->total;
         $atWorkCount = max(0, $totalCount - $activeAnyCount);
@@ -2273,7 +2347,8 @@ class PersonController extends Controller
     {
         $today = now()->format('Y-m-d');
         $f = function ($l, $k) {
-            return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0; };
+            return DB::table('ledger_fields')->where('ledger_id', $l)->where('key', $k)->value('id') ?? 0;
+        };
 
         $fields = [
             'banMed' => $f('weapons-ban-medical-ledger', 'liftDate'),
