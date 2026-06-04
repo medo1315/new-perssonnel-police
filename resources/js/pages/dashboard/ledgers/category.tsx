@@ -7,21 +7,128 @@ import type { LedgerDefinition } from '../../../types';
 import { router, usePage } from '@inertiajs/react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
-import { BookOpen, Eye, Plus, ArrowLeft, Search, ClipboardList, FolderOpen } from 'lucide-react';
+import { BookOpen, Eye, Plus, ArrowLeft, Search, ClipboardList, FolderOpen, Calendar, CalendarRange, ListFilter, Loader2 } from 'lucide-react';
 import { toArabicNumerals } from '@/lib/utils';
 import { highlightOptionLabel } from '@/lib/highlightMatch';
+import CreatableSelect from 'react-select/creatable';
+import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
 
 interface Props {
     ledgers: LedgerDefinition[];
     category: string;
     categories: { name: string; count: number; entries: number }[];
+    filters?: any;
+    available_years?: number[];
 }
 
 export default function LedgerCategoryPage() {
-    const { ledgers = [], category, categories = [] } = usePage<any>().props as Props;
+    const { ledgers = [], category, categories = [], filters = {}, available_years = [] } = usePage<any>().props as Props;
     const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
     const [selectedLedger, setSelectedLedger] = useState<LedgerDefinition | null>(null);
     const [search, setSearch] = useState('');
+
+    const [filterMode, setFilterMode] = useState<'year' | 'range' | 'all' | 'year_range'>(filters.mode || 'year');
+    const [selectedYear, setSelectedYear] = useState<number>(filters.year || new Date().getFullYear());
+    const [fromYear, setFromYear] = useState<number>(filters.from_year || new Date().getFullYear());
+    const [toYear, setToYear] = useState<number>(filters.to_year || new Date().getFullYear());
+    const [dateFrom, setDateFrom] = useState<string>(filters.from || '');
+    const [dateTo, setDateTo] = useState<string>(filters.to || '');
+    const [isFiltering, setIsFiltering] = useState(false);
+
+    const applyFilter = useCallback((
+      mode: 'year' | 'range' | 'all' | 'year_range',
+      year?: number,
+      from?: string,
+      to?: string,
+      fY?: number,
+      tY?: number
+    ) => {
+      setIsFiltering(true);
+      const params = new URLSearchParams(window.location.search);
+      params.set('mode', mode);
+      if (mode === 'year') {
+        params.set('year', String(year || selectedYear));
+        params.delete('from');
+        params.delete('to');
+        params.delete('from_year');
+        params.delete('to_year');
+      }
+      if (mode === 'range') {
+        params.set('from', from || dateFrom);
+        params.set('to', to || dateTo);
+        params.delete('year');
+        params.delete('from_year');
+        params.delete('to_year');
+      }
+      if (mode === 'year_range') {
+        params.set('from_year', String(fY || fromYear));
+        params.set('to_year', String(tY || toYear));
+        params.delete('year');
+        params.delete('from');
+        params.delete('to');
+      }
+      if (mode === 'all') {
+        params.delete('year');
+        params.delete('from');
+        params.delete('to');
+        params.delete('from_year');
+        params.delete('to_year');
+      }
+
+      const nextUrl = window.location.pathname + '?' + params.toString();
+      router.visit(nextUrl, {
+        preserveScroll: true,
+        onFinish: () => {
+          setIsFiltering(false);
+        }
+      });
+    }, [selectedYear, dateFrom, dateTo, fromYear, toYear]);
+
+    const yearOptions = useMemo(() => {
+      return (available_years || []).map((y: number) => ({
+        value: y,
+        label: toArabicNumerals(y),
+      }));
+    }, [available_years]);
+
+    const selectedOption = useMemo(() => {
+      return yearOptions.find((opt: any) => opt.value === selectedYear) || null;
+    }, [yearOptions, selectedYear]);
+
+    const selectStyles = useMemo(() => ({
+      control: (base: any) => ({
+        ...base,
+        borderColor: '#cbd5e1',
+        borderRadius: '0.5rem',
+        minHeight: '38px',
+        boxShadow: 'none',
+        '&:hover': {
+          borderColor: '#3b82f6',
+        }
+      }),
+      option: (base: any, state: any) => ({
+        ...base,
+        backgroundColor: state.isSelected 
+          ? '#2563eb' 
+          : state.isFocused 
+            ? '#eff6ff' 
+            : 'white',
+        color: state.isSelected ? 'white' : '#334155',
+        cursor: 'pointer',
+        fontWeight: 'bold',
+        textAlign: 'right'
+      }),
+      singleValue: (base: any) => ({
+        ...base,
+        color: '#334155',
+        textAlign: 'right'
+      }),
+      menu: (base: any) => ({
+        ...base,
+        zIndex: 9999,
+        textAlign: 'right'
+      })
+    }), []);
 
     // Reload data on mount to ensure counts are fresh
     useEffect(() => {
@@ -74,11 +181,146 @@ export default function LedgerCategoryPage() {
                     </div>
                 </PageGradientHeader>
 
+                {/* شريط فلترة السنوات والمدد */}
+                <div className="bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 shadow-sm">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    {/* Mode Buttons */}
+                    <div className="flex items-center bg-slate-100 dark:bg-slate-900 rounded-lg p-1 gap-1">
+                      <button
+                        onClick={() => { setFilterMode('year'); applyFilter('year', selectedYear); }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'year' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                      >
+                        <Calendar className="w-4 h-4" />
+                        <span>سنة</span>
+                      </button>
+                      <button
+                        onClick={() => { setFilterMode('year_range'); }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'year_range' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                      >
+                        <CalendarRange className="w-4 h-4" />
+                        <span>من سنة لسنة</span>
+                      </button>
+                      <button
+                        onClick={() => { setFilterMode('range'); }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'range' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                      >
+                        <CalendarRange className="w-4 h-4" />
+                        <span>مدة</span>
+                      </button>
+                      <button
+                        onClick={() => { setFilterMode('all'); applyFilter('all'); }}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'all' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                      >
+                        <ListFilter className="w-4 h-4" />
+                        <span>عرض الكل</span>
+                      </button>
+                    </div>
+
+                    {/* Year Selector */}
+                    {filterMode === 'year' && (
+                      <div className="flex items-center gap-2">
+                        <CreatableSelect
+                          value={selectedOption}
+                          onChange={(opt: any) => {
+                            if (opt) {
+                              const y = parseInt(opt.value);
+                              if (!isNaN(y)) {
+                                setSelectedYear(y);
+                                applyFilter('year', y);
+                              }
+                            }
+                          }}
+                          options={yearOptions}
+                          placeholder="اختر السنة"
+                          className="w-40 text-sm font-bold text-slate-700"
+                          classNamePrefix="react-select"
+                          formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                          styles={selectStyles}
+                        />
+                      </div>
+                    )}
+
+                    {/* Year Range Selector */}
+                    {filterMode === 'year_range' && (
+                      <div className="flex items-center gap-2">
+                        <label className="text-sm font-bold text-slate-600 dark:text-slate-300">من:</label>
+                        <CreatableSelect
+                          value={yearOptions.find((opt: any) => opt.value === fromYear) || (fromYear ? { value: fromYear, label: toArabicNumerals(fromYear) } : null)}
+                          onChange={(opt: any) => {
+                            if (opt) {
+                              const y = parseInt(opt.value);
+                              if (!isNaN(y)) setFromYear(y);
+                            }
+                          }}
+                          options={yearOptions}
+                          placeholder="من سنة"
+                          className="w-36 text-sm font-bold text-slate-700"
+                          classNamePrefix="react-select"
+                          formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                          styles={selectStyles}
+                        />
+                        <label className="text-sm font-bold text-slate-600 dark:text-slate-300">إلى:</label>
+                        <CreatableSelect
+                          value={yearOptions.find((opt: any) => opt.value === toYear) || (toYear ? { value: toYear, label: toArabicNumerals(toYear) } : null)}
+                          onChange={(opt: any) => {
+                            if (opt) {
+                              const y = parseInt(opt.value);
+                              if (!isNaN(y)) setToYear(y);
+                            }
+                          }}
+                          options={yearOptions}
+                          placeholder="إلى سنة"
+                          className="w-36 text-sm font-bold text-slate-700"
+                          classNamePrefix="react-select"
+                          formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                          styles={selectStyles}
+                        />
+                        <button
+                          onClick={() => applyFilter('year_range', undefined, undefined, undefined, fromYear, toYear)}
+                          className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors"
+                        >
+                          تطبيق
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Date Range */}
+                    {filterMode === 'range' && (
+                      <div className="flex items-center gap-2">
+                        <label className="text-sm font-bold text-slate-600 dark:text-slate-300">من:</label>
+                        <MyDatePicker
+                          value={dateFrom}
+                          onChange={(val) => setDateFrom(val)}
+                          className="w-44"
+                        />
+                        <label className="text-sm font-bold text-slate-600 dark:text-slate-300">إلى:</label>
+                        <MyDatePicker
+                          value={dateTo}
+                          onChange={(val) => setDateTo(val)}
+                          className="w-44"
+                        />
+                        <button
+                          onClick={() => applyFilter('range')}
+                          disabled={!dateFrom || !dateTo}
+                          className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          تطبيق
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Loader and Filter info */}
+                    <div className="mr-auto flex items-center gap-2 text-sm font-bold text-slate-500">
+                      {isFiltering && <Loader2 className="w-4 h-4 animate-spin text-blue-500" />}
+                    </div>
+                  </div>
+                </div>
+
                 {/* Back button and Search */}
                 <div className="flex items-center gap-4">
                     <Button
                         variant="outline"
-                        onClick={() => router.visit('/ledgers')}
+                        onClick={() => router.visit('/ledgers' + window.location.search)}
                         className="gap-2"
                     >
                         <ArrowLeft className="w-4 h-4" />
@@ -104,11 +346,11 @@ export default function LedgerCategoryPage() {
                                 className="group border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm hover:shadow-xl hover:border-blue-400 transition-all duration-300 rounded-xl overflow-hidden cursor-pointer"
                                 onClick={() => {
                                     if (ledger.id === 'cultural-parade-ledger') {
-                                        router.visit('/cultural-parade');
+                                        router.visit('/cultural-parade' + window.location.search);
                                     } else if (ledger.id === 'promotions-ledger') {
                                         router.visit('/promotions?tab=history');
                                     } else {
-                                        router.visit(`/ledgers/${ledger.id}`);
+                                        router.visit(`/ledgers/${ledger.id}` + window.location.search);
                                     }
                                 }}
                             >
@@ -137,11 +379,11 @@ export default function LedgerCategoryPage() {
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 if (ledger.id === 'cultural-parade-ledger') {
-                                                    router.visit('/cultural-parade');
+                                                    router.visit('/cultural-parade' + window.location.search);
                                                 } else if (ledger.id === 'promotions-ledger') {
                                                     router.visit('/promotions?tab=history');
                                                 } else {
-                                                    router.visit(`/ledgers/${ledger.id}`);
+                                                    router.visit(`/ledgers/${ledger.id}` + window.location.search);
                                                 }
                                             }}
                                             size="sm"

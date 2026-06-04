@@ -5,7 +5,9 @@ import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { User, Users, Briefcase, IdCard, ArrowLeft, Printer, Edit, ChevronDown, BookOpen, FileText, Eye, FolderOpen, Paperclip, Search, FileDown, ShieldAlert, TrendingUp } from 'lucide-react';
+import { User, Users, Briefcase, IdCard, ArrowLeft, Printer, Edit, ChevronDown, BookOpen, FileText, Eye, FolderOpen, Paperclip, Search, FileDown, ShieldAlert, TrendingUp, Calendar, CalendarRange, ListFilter, Loader2 } from 'lucide-react';
+import CreatableSelect from 'react-select/creatable';
+import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
 import { toast } from 'sonner';
 import { Label } from '@/components/ui/label';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
@@ -222,7 +224,99 @@ import { usePermissions } from '@/hooks/usePermissions';
 
 export default function PersonnelView() {
   const { can } = usePermissions();
-  const { person, currentStatus, is_weapons_banned } = usePage<PageProps>().props;
+  const { person, currentStatus, is_weapons_banned, filters = {}, available_years = [] } = usePage<any>().props;
+
+  const [filterMode, setFilterMode] = useState<'year' | 'range' | 'all' | 'year_range'>(filters.mode || 'year');
+  const [selectedYear, setSelectedYear] = useState<number>(filters.year || new Date().getFullYear());
+  const [fromYear, setFromYear] = useState<number>(filters.from_year || new Date().getFullYear());
+  const [toYear, setToYear] = useState<number>(filters.to_year || new Date().getFullYear());
+  const [dateFrom, setDateFrom] = useState<string>(filters.from || '');
+  const [dateTo, setDateTo] = useState<string>(filters.to || '');
+  const [isFiltering, setIsFiltering] = useState(false);
+
+  const yearOptions = useMemo(() => {
+    return (available_years || []).map((y: number) => ({
+      value: y,
+      label: toArabicNumerals(y),
+    }));
+  }, [available_years]);
+
+  const selectedOption = useMemo(() => {
+    return yearOptions.find((opt: any) => opt.value === selectedYear) || null;
+  }, [yearOptions, selectedYear]);
+
+  const selectStyles = useMemo(() => ({
+    control: (base: any) => ({
+      ...base,
+      borderColor: '#cbd5e1',
+      borderRadius: '0.5rem',
+      minHeight: '38px',
+      boxShadow: 'none',
+      '&:hover': {
+        borderColor: '#3b82f6',
+      }
+    }),
+    option: (base: any, state: any) => ({
+      ...base,
+      backgroundColor: state.isSelected 
+        ? '#2563eb' 
+        : state.isFocused 
+          ? '#eff6ff' 
+          : 'white',
+      color: state.isSelected ? 'white' : '#334155',
+      cursor: 'pointer',
+      fontWeight: 'bold',
+      textAlign: 'right'
+    }),
+    singleValue: (base: any) => ({
+      ...base,
+      color: '#334155',
+      textAlign: 'right'
+    }),
+    menu: (base: any) => ({
+      ...base,
+      zIndex: 9999,
+      textAlign: 'right'
+    })
+  }), []);
+
+  // Sync state to URL and reload grid
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', filterMode);
+      if (filterMode === 'year') {
+        url.searchParams.set('year', String(selectedYear));
+        url.searchParams.delete('from');
+        url.searchParams.delete('to');
+        url.searchParams.delete('from_year');
+        url.searchParams.delete('to_year');
+      } else if (filterMode === 'range') {
+        if (dateFrom) url.searchParams.set('from', dateFrom);
+        if (dateTo) url.searchParams.set('to', dateTo);
+        url.searchParams.delete('year');
+        url.searchParams.delete('from_year');
+        url.searchParams.delete('to_year');
+      } else if (filterMode === 'year_range') {
+        url.searchParams.set('from_year', String(fromYear));
+        url.searchParams.set('to_year', String(toYear));
+        url.searchParams.delete('year');
+        url.searchParams.delete('from');
+        url.searchParams.delete('to');
+      } else {
+        url.searchParams.delete('year');
+        url.searchParams.delete('from');
+        url.searchParams.delete('to');
+        url.searchParams.delete('from_year');
+        url.searchParams.delete('to_year');
+      }
+      window.history.replaceState({}, '', url.toString());
+    }
+
+    if (ledgerGridRef.current) {
+      ledgerGridRef.current.reload();
+    }
+  }, [filterMode, selectedYear, fromYear, toYear, dateFrom, dateTo]);
 
   // Get initial tabs from URL to preserve state on back navigation
   const [mainTab, setMainTab] = useState(() => {
@@ -942,6 +1036,119 @@ export default function PersonnelView() {
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="p-4 space-y-4">
+                      {/* شريط فلترة السنوات والمدد */}
+                      <div className="bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800 p-3">
+                        <div className="flex items-center gap-3 flex-wrap">
+                          {/* Mode Buttons */}
+                          <div className="flex items-center bg-slate-100 dark:bg-slate-900 rounded-lg p-1 gap-1">
+                            <button
+                              onClick={() => { setFilterMode('year'); }}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'year' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                            >
+                              <Calendar className="w-4 h-4" />
+                              <span>سنة</span>
+                            </button>
+                            <button
+                              onClick={() => { setFilterMode('year_range'); }}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'year_range' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                            >
+                              <CalendarRange className="w-4 h-4" />
+                              <span>من سنة لسنة</span>
+                            </button>
+                            <button
+                              onClick={() => { setFilterMode('range'); }}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'range' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                            >
+                              <CalendarRange className="w-4 h-4" />
+                              <span>مدة</span>
+                            </button>
+                            <button
+                              onClick={() => { setFilterMode('all'); }}
+                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'all' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                            >
+                              <ListFilter className="w-4 h-4" />
+                              <span>عرض الكل</span>
+                            </button>
+                          </div>
+
+                          {/* Year Selector */}
+                          {filterMode === 'year' && (
+                            <div className="flex items-center gap-2">
+                              <CreatableSelect
+                                value={selectedOption}
+                                onChange={(opt: any) => {
+                                  if (opt) {
+                                    const y = parseInt(opt.value);
+                                    if (!isNaN(y)) setSelectedYear(y);
+                                  }
+                                }}
+                                options={yearOptions}
+                                placeholder="اختر السنة"
+                                className="w-40 text-sm font-bold text-slate-700"
+                                classNamePrefix="react-select"
+                                formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                                styles={selectStyles}
+                              />
+                            </div>
+                          )}
+
+                          {/* Year Range Selector */}
+                          {filterMode === 'year_range' && (
+                            <div className="flex items-center gap-2">
+                              <label className="text-sm font-bold text-slate-600 dark:text-slate-300">من:</label>
+                              <CreatableSelect
+                                value={yearOptions.find((opt: any) => opt.value === fromYear) || (fromYear ? { value: fromYear, label: toArabicNumerals(fromYear) } : null)}
+                                onChange={(opt: any) => {
+                                  if (opt) {
+                                    const y = parseInt(opt.value);
+                                    if (!isNaN(y)) setFromYear(y);
+                                  }
+                                }}
+                                options={yearOptions}
+                                placeholder="من سنة"
+                                className="w-36 text-sm font-bold text-slate-700"
+                                classNamePrefix="react-select"
+                                formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                                styles={selectStyles}
+                              />
+                              <label className="text-sm font-bold text-slate-600 dark:text-slate-300">إلى:</label>
+                              <CreatableSelect
+                                value={yearOptions.find((opt: any) => opt.value === toYear) || (toYear ? { value: toYear, label: toArabicNumerals(toYear) } : null)}
+                                onChange={(opt: any) => {
+                                  if (opt) {
+                                    const y = parseInt(opt.value);
+                                    if (!isNaN(y)) setToYear(y);
+                                  }
+                                }}
+                                options={yearOptions}
+                                placeholder="إلى سنة"
+                                className="w-36 text-sm font-bold text-slate-700"
+                                classNamePrefix="react-select"
+                                formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                                styles={selectStyles}
+                              />
+                            </div>
+                          )}
+
+                          {/* Date Range */}
+                          {filterMode === 'range' && (
+                            <div className="flex items-center gap-2">
+                              <label className="text-sm font-bold text-slate-600 dark:text-slate-300">من:</label>
+                              <MyDatePicker
+                                value={dateFrom}
+                                onChange={(val) => setDateFrom(val)}
+                                className="w-44"
+                              />
+                              <label className="text-sm font-bold text-slate-600 dark:text-slate-300">إلى:</label>
+                              <MyDatePicker
+                                value={dateTo}
+                                onChange={(val) => setDateTo(val)}
+                                className="w-44"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </div>
                       {/* Search Input */}
                       <div className="flex items-center gap-3">
                         <div className="relative flex-1">
@@ -977,6 +1184,17 @@ export default function PersonnelView() {
                             }
                             if (showOnlyWithRecordsRef.current) {
                               d.only_with_records = true;
+                            }
+                            // Pass date filters to API call
+                            d.mode = filterMode;
+                            if (filterMode === 'year') d.year = selectedYear;
+                            if (filterMode === 'year_range') {
+                              d.from_year = fromYear;
+                              d.to_year = toYear;
+                            }
+                            if (filterMode === 'range') {
+                              d.from = dateFrom;
+                              d.to = dateTo;
                             }
                             return d;
                           },

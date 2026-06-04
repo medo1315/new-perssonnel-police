@@ -1510,7 +1510,7 @@ class PersonController extends Controller
         }
     }
 
-    public function view($id)
+    public function view(Request $request, $id)
     {
         $person = Personnel::with('rank', 'department', 'subDepartment', 'governorate', 'teams')->findOrFail($id);
         $ranks = Rank::all();
@@ -1520,6 +1520,55 @@ class PersonController extends Controller
         // Check current status using helper
         $currentStatus = \App\Helpers\PersonnelHelper::getCurrentStatus($id);
 
+        $mode = $request->input('mode', 'year');
+        $currentYear = (int) date('Y');
+        $year = (int) $request->input('year', $currentYear);
+        $from = $request->input('from');
+        $to = $request->input('to');
+        $fromYear = $request->input('from_year');
+        $toYear = $request->input('to_year');
+
+        $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+        $yearExpr = $isSqlite ? "strftime('%Y', created_at)" : "YEAR(created_at)";
+
+        // Standard ledger entries
+        $dbYearsQuery = LedgerEntry::where('person_id', $id);
+        
+        // Include years from cultural-parade-ledger where they participated
+        $participantsFieldId = DB::table('ledger_fields')
+            ->where('ledger_id', 'cultural-parade-ledger')
+            ->where('key', 'participants')
+            ->value('id');
+        if ($participantsFieldId) {
+            $dbYearsQuery->orWhere(function($q) use ($participantsFieldId, $id) {
+                $q->where('ledger_id', 'cultural-parade-ledger')
+                  ->whereExists(function($sub) use ($participantsFieldId, $id) {
+                      $sub->select(DB::raw(1))
+                          ->from('ledger_entry_values')
+                          ->whereColumn('entry_id', 'ledger_entries.id')
+                          ->where('field_id', $participantsFieldId)
+                          ->where(function($sq) use ($id) {
+                              $sq->whereJsonContains('value_json', [['value' => (int) $id]])
+                                 ->orWhereJsonContains('value_json', [['value' => (string) $id]]);
+                          });
+                  });
+            });
+        }
+
+        $dbYears = $dbYearsQuery->selectRaw("DISTINCT {$yearExpr} as year")
+            ->pluck('year')
+            ->map(fn($y) => (int) $y)
+            ->filter(fn($y) => $y > 0)
+            ->toArray();
+
+        $availableYears = range(2000, $currentYear);
+        foreach ($dbYears as $y) {
+            if (!in_array($y, $availableYears)) {
+                $availableYears[] = $y;
+            }
+        }
+        rsort($availableYears);
+
         return Inertia::render('dashboard/persons/view', [
             'person' => $person,
             'ranks' => $ranks,
@@ -1527,6 +1576,15 @@ class PersonController extends Controller
             'departments' => $departments,
             'currentStatus' => $currentStatus,
             'is_weapons_banned' => $this->checkWeaponsBan($id),
+            'filters' => [
+                'mode' => $mode,
+                'year' => $year,
+                'from' => $from,
+                'to' => $to,
+                'from_year' => $fromYear,
+                'to_year' => $toYear,
+            ],
+            'available_years' => $availableYears,
         ]);
     }
 
@@ -1995,6 +2053,13 @@ class PersonController extends Controller
     public function getPersonLedgerEntries(Request $request, $personId)
     {
         try {
+            $mode = $request->input('mode', 'all');
+            $year = (int) $request->input('year');
+            $from = $request->input('from');
+            $to = $request->input('to');
+            $fromYear = $request->input('from_year');
+            $toYear = $request->input('to_year');
+
             // Get all ledgers
             $query = \App\Models\LedgerDefinition::query();
 
@@ -2019,22 +2084,64 @@ class PersonController extends Controller
                 });
             }
 
-            $ledgers = $query->get()->map(function ($ledger) use ($personId, $participantsFieldId) {
+            $ledgers = $query->get()->map(function ($ledger) use ($personId, $participantsFieldId, $mode, $year, $from, $to, $fromYear, $toYear) {
                 // Default count for standard ledgers (where person_id is a column)
-                $count = LedgerEntry::where('ledger_id', $ledger->id)
-                    ->where('person_id', $personId)
-                    ->count();
+                $entriesQuery = LedgerEntry::where('ledger_id', $ledger->id)
+                    ->where('person_id', $personId);
+
+                // Apply date filters
+                $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+                if ($mode === 'year' && $year) {
+                    if ($isSqlite) {
+                        $entriesQuery->whereRaw("strftime('%Y', created_at) = ?", [(string)$year]);
+                    } else {
+                        $entriesQuery->whereYear('created_at', $year);
+                    }
+                } elseif ($mode === 'year_range' && $fromYear && $toYear) {
+                    if ($isSqlite) {
+                        $entriesQuery->whereRaw("strftime('%Y', created_at) >= ?", [(string)$fromYear])
+                                     ->whereRaw("strftime('%Y', created_at) <= ?", [(string)$toYear]);
+                    } else {
+                        $entriesQuery->whereRaw('YEAR(created_at) >= ?', [(int)$fromYear])
+                                     ->whereRaw('YEAR(created_at) <= ?', [(int)$toYear]);
+                    }
+                } elseif ($mode === 'range' && $from && $to) {
+                    $entriesQuery->whereDate('created_at', '>=', $from)
+                                 ->whereDate('created_at', '<=', $to);
+                }
+
+                $count = $entriesQuery->count();
 
                 // Special handling for cultural-parade-ledger (group participation)
                 if ($ledger->id === 'cultural-parade-ledger' && $participantsFieldId) {
-                    $groupCount = DB::table('ledger_entry_values')
-                        ->where('field_id', $participantsFieldId)
+                    $groupQuery = DB::table('ledger_entry_values')
+                        ->join('ledger_entries', 'ledger_entry_values.entry_id', '=', 'ledger_entries.id')
+                        ->where('ledger_entry_values.field_id', $participantsFieldId)
                         ->where(function ($q) use ($personId) {
-                            $q->whereJsonContains('value_json', [['value' => (int) $personId]])
-                                ->orWhereJsonContains('value_json', [['value' => (string) $personId]]);
-                        })
-                        ->count();
-                    $count += $groupCount;
+                            $q->whereJsonContains('ledger_entry_values.value_json', [['value' => (int) $personId]])
+                                ->orWhereJsonContains('ledger_entry_values.value_json', [['value' => (string) $personId]]);
+                        });
+
+                    if ($mode === 'year' && $year) {
+                        if ($isSqlite) {
+                            $groupQuery->whereRaw("strftime('%Y', ledger_entries.created_at) = ?", [(string)$year]);
+                        } else {
+                            $groupQuery->whereYear('ledger_entries.created_at', $year);
+                        }
+                    } elseif ($mode === 'year_range' && $fromYear && $toYear) {
+                        if ($isSqlite) {
+                            $groupQuery->whereRaw("strftime('%Y', ledger_entries.created_at) >= ?", [(string)$fromYear])
+                                       ->whereRaw("strftime('%Y', ledger_entries.created_at) <= ?", [(string)$toYear]);
+                        } else {
+                            $groupQuery->whereRaw('YEAR(ledger_entries.created_at) >= ?', [(int)$fromYear])
+                                       ->whereRaw('YEAR(ledger_entries.created_at) <= ?', [(int)$toYear]);
+                        }
+                    } elseif ($mode === 'range' && $from && $to) {
+                        $groupQuery->whereDate('ledger_entries.created_at', '>=', $from)
+                                   ->whereDate('ledger_entries.created_at', '<=', $to);
+                    }
+
+                    $count += $groupQuery->count();
                 }
 
                 return [

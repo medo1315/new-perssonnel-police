@@ -28,14 +28,23 @@ class LedgersController extends Controller
 {
     use HasReminders;
 
-    public function index()
+    public function index(Request $request)
     {
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
         $visibleLedgerIds = $this->getVisibleLedgerIds();
 
+        // Determine filter mode and parameters
+        $mode = $request->input('mode', 'year');
+        $currentYear = (int) date('Y');
+        $year = (int) $request->input('year', $currentYear);
+        $from = $request->input('from');
+        $to = $request->input('to');
+        $fromYear = $request->input('from_year');
+        $toYear = $request->input('to_year');
+
         $ledgers = LedgerDefinition::with(['fields'])->withCount([
-            'entries' => function ($q) use ($defaultDeptId) {
+            'entries' => function ($q) use ($defaultDeptId, $mode, $year, $from, $to, $fromYear, $toYear) {
                 if ($defaultDeptId) {
                     $q->where(function ($sq) use ($defaultDeptId) {
                         $sq->whereHas('person', function ($pq) use ($defaultDeptId) {
@@ -60,6 +69,27 @@ class LedgersController extends Controller
                             ->whereRaw($higherPrioritySql);
                     })->orWhereRaw("ledger_entries.ledger_id NOT IN ('annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger', 'hajj-umrah-ledger')");
                 });
+
+                // Apply date filtering
+                $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+                if ($mode === 'year') {
+                    if ($isSqlite) {
+                        $q->whereRaw("strftime('%Y', ledger_entries.created_at) = ?", [(string)$year]);
+                    } else {
+                        $q->whereYear('ledger_entries.created_at', $year);
+                    }
+                } elseif ($mode === 'year_range' && $fromYear && $toYear) {
+                    if ($isSqlite) {
+                        $q->whereRaw("strftime('%Y', ledger_entries.created_at) >= ?", [(string)$fromYear])
+                          ->whereRaw("strftime('%Y', ledger_entries.created_at) <= ?", [(string)$toYear]);
+                    } else {
+                        $q->whereRaw('YEAR(ledger_entries.created_at) >= ?', [(int)$fromYear])
+                          ->whereRaw('YEAR(ledger_entries.created_at) <= ?', [(int)$toYear]);
+                    }
+                } elseif ($mode === 'range' && $from && $to) {
+                    $q->whereDate('ledger_entries.created_at', '>=', $from)
+                      ->whereDate('ledger_entries.created_at', '<=', $to);
+                }
             }
         ])
             ->when(
@@ -69,8 +99,33 @@ class LedgersController extends Controller
             )
             ->get();
 
+        $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+        $yearExpr = $isSqlite ? "strftime('%Y', created_at)" : "YEAR(created_at)";
+        $dbYears = LedgerEntry::selectRaw("DISTINCT {$yearExpr} as year")
+            ->pluck('year')
+            ->map(fn($y) => (int) $y)
+            ->filter(fn($y) => $y > 0)
+            ->toArray();
+
+        $availableYears = range(2000, $currentYear);
+        foreach ($dbYears as $y) {
+            if (!in_array($y, $availableYears)) {
+                $availableYears[] = $y;
+            }
+        }
+        rsort($availableYears);
+
         return Inertia::render('dashboard/ledgers/grid', [
-            'ledgers' => $ledgers
+            'ledgers' => $ledgers,
+            'filters' => [
+                'mode' => $mode,
+                'year' => $year,
+                'from' => $from,
+                'to' => $to,
+                'from_year' => $fromYear,
+                'to_year' => $toYear,
+            ],
+            'available_years' => $availableYears,
         ]);
     }
 
@@ -131,7 +186,7 @@ class LedgersController extends Controller
         return DataTables::of($query)->make(true);
     }
 
-    public function viewLedger($id)
+    public function viewLedger(Request $request, $id)
     {
         $this->authorizeDashboardLedgerPageAccess((string) $id);
 
@@ -156,23 +211,67 @@ class LedgersController extends Controller
                 $q->orderBy('sort_order');
             }
         ])->findOrFail($id);
+
+        $mode = $request->input('mode', 'year');
+        $currentYear = (int) date('Y');
+        $year = (int) $request->input('year', $currentYear);
+        $from = $request->input('from');
+        $to = $request->input('to');
+        $fromYear = $request->input('from_year');
+        $toYear = $request->input('to_year');
+
+        $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+        $yearExpr = $isSqlite ? "strftime('%Y', created_at)" : "YEAR(created_at)";
+        $dbYears = LedgerEntry::where('ledger_id', $id)
+            ->selectRaw("DISTINCT {$yearExpr} as year")
+            ->pluck('year')
+            ->map(fn($y) => (int) $y)
+            ->filter(fn($y) => $y > 0)
+            ->toArray();
+
+        $availableYears = range(2000, $currentYear);
+        foreach ($dbYears as $y) {
+            if (!in_array($y, $availableYears)) {
+                $availableYears[] = $y;
+            }
+        }
+        rsort($availableYears);
+
         return Inertia::render('dashboard/ledgers/view', [
             'ledger' => $ledger,
             'bannedLedgerIds' => \App\Models\Personnel::BANNED_LEDGER_IDS,
+            'filters' => [
+                'mode' => $mode,
+                'year' => $year,
+                'from' => $from,
+                'to' => $to,
+                'from_year' => $fromYear,
+                'to_year' => $toYear,
+            ],
+            'available_years' => $availableYears,
         ]);
     }
 
-    public function categoryView($category)
+    public function categoryView(Request $request, $category)
     {
         $category = urldecode($category);
         $defaultDept = Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
         $visibleLedgerIds = $this->getVisibleLedgerIds();
 
+        // Determine filter mode and parameters
+        $mode = $request->input('mode', 'year');
+        $currentYear = (int) date('Y');
+        $year = (int) $request->input('year', $currentYear);
+        $from = $request->input('from');
+        $to = $request->input('to');
+        $fromYear = $request->input('from_year');
+        $toYear = $request->input('to_year');
+
         // Get ledgers in this category
         $ledgers = LedgerDefinition::with(['fields'])
             ->withCount([
-                'entries' => function ($q) use ($defaultDeptId) {
+                'entries' => function ($q) use ($defaultDeptId, $mode, $year, $from, $to, $fromYear, $toYear) {
                     if ($defaultDeptId) {
                         $q->where(function ($sq) use ($defaultDeptId) {
                             $sq->whereHas('person', function ($pq) use ($defaultDeptId) {
@@ -197,6 +296,27 @@ class LedgersController extends Controller
                                 ->whereRaw($higherPrioritySql);
                         })->orWhereRaw("ledger_entries.ledger_id NOT IN ('annual-leave-ledger', 'emergency-leave-ledger', 'sick-leave-ledger', 'special-leave-ledger', 'hajj-umrah-ledger')");
                     });
+
+                    // Apply date filtering
+                    $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+                    if ($mode === 'year') {
+                        if ($isSqlite) {
+                            $q->whereRaw("strftime('%Y', ledger_entries.created_at) = ?", [(string)$year]);
+                        } else {
+                            $q->whereYear('ledger_entries.created_at', $year);
+                        }
+                    } elseif ($mode === 'year_range' && $fromYear && $toYear) {
+                        if ($isSqlite) {
+                            $q->whereRaw("strftime('%Y', ledger_entries.created_at) >= ?", [(string)$fromYear])
+                              ->whereRaw("strftime('%Y', ledger_entries.created_at) <= ?", [(string)$toYear]);
+                        } else {
+                            $q->whereRaw('YEAR(ledger_entries.created_at) >= ?', [(int)$fromYear])
+                              ->whereRaw('YEAR(ledger_entries.created_at) <= ?', [(int)$toYear]);
+                        }
+                    } elseif ($mode === 'range' && $from && $to) {
+                        $q->whereDate('ledger_entries.created_at', '>=', $from)
+                          ->whereDate('ledger_entries.created_at', '<=', $to);
+                    }
                 }
             ])
             ->when(
@@ -217,7 +337,7 @@ class LedgersController extends Controller
 
         // Get all categories for navigation
         $allLedgers = LedgerDefinition::withCount([
-            'entries' => function ($q) use ($defaultDeptId) {
+            'entries' => function ($q) use ($defaultDeptId, $mode, $year, $from, $to, $fromYear, $toYear) {
                 if ($defaultDeptId) {
                     $q->where(function ($sq) use ($defaultDeptId) {
                         $sq->whereHas('person', function ($pq) use ($defaultDeptId) {
@@ -230,6 +350,27 @@ class LedgersController extends Controller
                             });
                         });
                     });
+                }
+
+                // Apply date filtering to navigation counts too
+                $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+                if ($mode === 'year') {
+                    if ($isSqlite) {
+                        $q->whereRaw("strftime('%Y', ledger_entries.created_at) = ?", [(string)$year]);
+                    } else {
+                        $q->whereYear('ledger_entries.created_at', $year);
+                    }
+                } elseif ($mode === 'year_range' && $fromYear && $toYear) {
+                    if ($isSqlite) {
+                        $q->whereRaw("strftime('%Y', ledger_entries.created_at) >= ?", [(string)$fromYear])
+                          ->whereRaw("strftime('%Y', ledger_entries.created_at) <= ?", [(string)$toYear]);
+                    } else {
+                        $q->whereRaw('YEAR(ledger_entries.created_at) >= ?', [(int)$fromYear])
+                          ->whereRaw('YEAR(ledger_entries.created_at) <= ?', [(int)$toYear]);
+                    }
+                } elseif ($mode === 'range' && $from && $to) {
+                    $q->whereDate('ledger_entries.created_at', '>=', $from)
+                      ->whereDate('ledger_entries.created_at', '<=', $to);
                 }
             }
         ])
@@ -249,10 +390,35 @@ class LedgersController extends Controller
             ];
         })->values();
 
+        $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+        $yearExpr = $isSqlite ? "strftime('%Y', created_at)" : "YEAR(created_at)";
+        $dbYears = LedgerEntry::selectRaw("DISTINCT {$yearExpr} as year")
+            ->pluck('year')
+            ->map(fn($y) => (int) $y)
+            ->filter(fn($y) => $y > 0)
+            ->toArray();
+
+        $availableYears = range(2000, $currentYear);
+        foreach ($dbYears as $y) {
+            if (!in_array($y, $availableYears)) {
+                $availableYears[] = $y;
+            }
+        }
+        rsort($availableYears);
+
         return Inertia::render('dashboard/ledgers/category', [
             'ledgers' => $ledgers,
             'category' => $category,
             'categories' => $categories,
+            'filters' => [
+                'mode' => $mode,
+                'year' => $year,
+                'from' => $from,
+                'to' => $to,
+                'from_year' => $fromYear,
+                'to_year' => $toYear,
+            ],
+            'available_years' => $availableYears,
         ]);
     }
 
@@ -526,6 +692,34 @@ class LedgersController extends Controller
             $ledger = LedgerDefinition::with('fields')->findOrFail($id);
             $query = LedgerEntry::query()->where('ledger_id', $id);
             $today = date('Y-m-d');
+
+            // Apply date filters
+            $mode = $request->input('mode', 'all');
+            $year = (int) $request->input('year');
+            $from = $request->input('from');
+            $to = $request->input('to');
+            $fromYear = $request->input('from_year');
+            $toYear = $request->input('to_year');
+
+            $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+            if ($mode === 'year' && $year) {
+                if ($isSqlite) {
+                    $query->whereRaw("strftime('%Y', ledger_entries.created_at) = ?", [(string)$year]);
+                } else {
+                    $query->whereYear('ledger_entries.created_at', $year);
+                }
+            } elseif ($mode === 'year_range' && $fromYear && $toYear) {
+                if ($isSqlite) {
+                    $query->whereRaw("strftime('%Y', ledger_entries.created_at) >= ?", [(string)$fromYear])
+                          ->whereRaw("strftime('%Y', ledger_entries.created_at) <= ?", [(string)$toYear]);
+                } else {
+                    $query->whereRaw('YEAR(ledger_entries.created_at) >= ?', [(int)$fromYear])
+                          ->whereRaw('YEAR(ledger_entries.created_at) <= ?', [(int)$toYear]);
+                }
+            } elseif ($mode === 'range' && $from && $to) {
+                $query->whereDate('ledger_entries.created_at', '>=', $from)
+                      ->whereDate('ledger_entries.created_at', '<=', $to);
+            }
 
             // Exclude personnel with higher priority statuses for vacation ledgers
             if (\App\Helpers\PersonnelHelper::isVacationLedger($id)) {
@@ -1097,6 +1291,34 @@ class LedgersController extends Controller
                     DB::raw("{$secondaryStatusSql} as person_secondary_status"),
                     DB::raw("(" . \App\Helpers\PersonnelHelper::secondaryStatusUrlSql($today) . ") as person_secondary_status_url")
                 );
+
+            // Apply date filters
+            $mode = $request->input('mode', 'all');
+            $year = (int) $request->input('year');
+            $from = $request->input('from');
+            $to = $request->input('to');
+            $fromYear = $request->input('from_year');
+            $toYear = $request->input('to_year');
+
+            $isSqlite = DB::connection() instanceof \Illuminate\Database\SQLiteConnection;
+            if ($mode === 'year' && $year) {
+                if ($isSqlite) {
+                    $query->whereRaw("strftime('%Y', ledger_entries.created_at) = ?", [(string)$year]);
+                } else {
+                    $query->whereYear('ledger_entries.created_at', $year);
+                }
+            } elseif ($mode === 'year_range' && $fromYear && $toYear) {
+                if ($isSqlite) {
+                    $query->whereRaw("strftime('%Y', ledger_entries.created_at) >= ?", [(string)$fromYear])
+                          ->whereRaw("strftime('%Y', ledger_entries.created_at) <= ?", [(string)$toYear]);
+                } else {
+                    $query->whereRaw('YEAR(ledger_entries.created_at) >= ?', [(int)$fromYear])
+                          ->whereRaw('YEAR(ledger_entries.created_at) <= ?', [(int)$toYear]);
+                }
+            } elseif ($mode === 'range' && $from && $to) {
+                $query->whereDate('ledger_entries.created_at', '>=', $from)
+                      ->whereDate('ledger_entries.created_at', '<=', $to);
+            }
 
             // Exclude personnel with higher priority statuses for vacation ledgers - REMOVED per user request
             /*

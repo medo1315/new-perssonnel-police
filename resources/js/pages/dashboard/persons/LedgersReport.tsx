@@ -492,7 +492,7 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
                     </label>
                     <button onClick={handlePrint} className="flex items-center gap-2 bg-slate-800 text-white px-6 py-2 rounded-lg hover:bg-slate-900 transition-colors font-bold shadow-lg shadow-slate-200">
                         <Printer className="w-5 h-5" />
-                        <span>طباعة السجل</span>
+                        <span>طباعة بيان الحالة الوظيفية</span>
                     </button>
                 </div>
             </div>
