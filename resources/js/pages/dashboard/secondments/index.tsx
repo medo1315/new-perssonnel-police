@@ -29,6 +29,7 @@ export default function Secondments() {
                 sub_department_id: urlParams.get('sub_department_id'),
                 rank_id: urlParams.get('rank_id'),
                 governorate_id: urlParams.get('governorate_id')
+                
             }
         })
         .then(res => {

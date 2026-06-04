@@ -187,14 +187,14 @@ export function SecondmentsManagement({
 
                 const cells = [
                     td(toArabicNumerals(index + 1)),
-                    td(name, 'text-align:right;padding-right:8px;white-space:nowrap;'),
+                    td(name, 'text-align:center;padding-right:8px;white-space:nowrap;'),
                     td(rank),
                     td(workUnit),
                     td(delegatedUnit),
                     td(decisionNumber ? toArabicNumerals(decisionNumber) : '-'),
                     td(decisionDate),
                     td(returnDate),
-                    td(notes, 'white-space:pre-wrap;text-align:right;max-width:180px;'),
+                    td(notes, 'white-space:pre-wrap;text-align:center;max-width:180px;'),
                 ].join('');
 
                 return `<tr style="background:${index % 2 === 0 ? '#fff' : '#f9fafb'}">${cells}</tr>`;

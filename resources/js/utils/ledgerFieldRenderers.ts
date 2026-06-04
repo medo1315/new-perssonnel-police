@@ -303,12 +303,21 @@ export const generateTableColumns = (ledger: LedgerDefinition | null, searchTerm
 
     if (field.type === 'date') {
       column.className = 'text-center align-middle whitespace-nowrap font-bold';
-      column.render = (data: any) => {
-        if (!data) return '-';
+      column.render = (data: any, type: any, row: any) => {
+        let displayData = data;
+        if (field.key === 'decisionDate' && !data && ledger && [
+          'internal-delegation-ledger',
+          'external-delegation-ledger',
+          'foreign-ministry-secondment-ledger'
+        ].includes(ledger.id)) {
+          displayData = row.delegationFrom || row.secondmentStartDate;
+        }
+
+        if (!displayData) return '-';
         let colorClass = '';
         if ((ledger.id === 'medical-decisions-ledger' && field.key === 'renewalDate') ||
             (['weapons-ban-medical-ledger', 'weapons-ban-criminal-ledger', 'weapons-ban-political-ledger'].includes(ledger.id) && field.key === 'liftDate')) {
-          const date = new Date(data);
+          const date = new Date(displayData);
           if (!isNaN(date.getTime())) {
             const now = new Date();
             now.setHours(0, 0, 0, 0);
@@ -320,7 +329,7 @@ export const generateTableColumns = (ledger: LedgerDefinition | null, searchTerm
             }
           }
         }
-        return colorClass ? `<span class="${colorClass}">${formatDateArabic(data)}</span>` : formatDateArabic(data);
+        return colorClass ? `<span class="${colorClass}">${formatDateArabic(displayData)}</span>` : formatDateArabic(displayData);
       };
     }
 
@@ -589,7 +598,16 @@ export const generateCsvData = (
         return;
       }
 
-      row[field.label] = entry[field.key] || '';
+      let val = entry[field.key] || '';
+      if (field.key === 'decisionDate' && !val && ledgerId && [
+        'internal-delegation-ledger',
+        'external-delegation-ledger',
+        'foreign-ministry-secondment-ledger'
+      ].includes(ledgerId)) {
+        val = entry.delegationFrom || entry.secondmentStartDate || '';
+      }
+
+      row[field.label] = val;
     });
 
     // List of ledgers that need duration column
