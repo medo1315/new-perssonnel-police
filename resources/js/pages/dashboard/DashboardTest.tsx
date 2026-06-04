@@ -432,8 +432,8 @@ function getGeneralShortcutGroups(): SpecializedShortcutGroup[] {
         },
         {
             key: 'general-outgoing',
-            title: 'الصادر',
-            description: 'الوصول المباشر لدفتر الصادر.',
+            title: 'الصادر والوارد',
+            description: 'الوصول المباشر لدفاتر الصادر والوارد.',
             icon: FileText,
             ...premiumGoldShortcutTheme,
             items: [
@@ -443,6 +443,14 @@ function getGeneralShortcutGroups(): SpecializedShortcutGroup[] {
                     description: 'تسجيل ومتابعة الخطابات الصادرة.',
                     icon: BookOpen,
                     href: route('ledgers.view', { id: 'outgoing-mail-ledger' }),
+                    permission: 'view-ledgers',
+                },
+                {
+                    key: 'incoming-mail-ledger',
+                    label: 'الــــــــــوارد',
+                    description: 'تسجيل ومتابعة الخطابات الواردة.',
+                    icon: BookOpen,
+                    href: route('ledgers.view', { id: 'incoming-mail-ledger' }),
                     permission: 'view-ledgers',
                 },
             ],

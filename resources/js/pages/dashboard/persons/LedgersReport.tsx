@@ -50,7 +50,7 @@ interface PageProps {
 }
 
 export default function LedgersReport({ person, ledgers, print_settings }: PageProps) {
-    const reportTitle = "سجل الدفاتر";
+    const reportTitle = "بيان الحالة الوظيفية";
     const contentRef = useRef<HTMLDivElement>(null);
     const todayDate = useMemo(
         () => formatDateArabic(new Date()),
@@ -260,7 +260,7 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
         doc.write(`
             <html dir="rtl">
             <head>
-                <title>سجل الدفاتر - ${person.name}</title>
+                <title>بيان الحالة الوظيفية - ${person.name}</title>
                 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
                 <style>
                     @page { 
@@ -291,7 +291,7 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
             <body>
                 <div class="report-content">
                     <div class="header-box">
-                        <h2 style="display: inline-block; border-bottom: 2.5px solid #000; padding: 5px 20px; margin-top: 10px;">سجل الدفاتر</h2>
+                        <h2 style="display: inline-block; border-bottom: 2.5px solid #000; padding: 5px 20px; margin-top: 10px;">بيان الحالة الوظيفية</h2>
                     </div>
 
                     <div class="info-box">

@@ -266,8 +266,11 @@ export const dashboardTestPermissionCatalog = {
                 ],
             },
             {
-                title: 'الصادر',
-                items: [{ key: 'outgoing-mail-ledger', label: 'الصادر' }],
+                title: 'الصادر والوارد',
+                items: [
+                    { key: 'outgoing-mail-ledger', label: 'الصادر' },
+                    { key: 'incoming-mail-ledger', label: 'الوارد' },
+                ],
             },
         ],
     },
@@ -331,9 +334,9 @@ export const dashboardTestRolePermissionCategories = Object.fromEntries(
             permissions: getDashboardTestCategoryItems(category).map((item) =>
                 buildDashboardPermission(cardSlug as DashboardTestPermissionCardSlug, item.key),
             ),
-            groups: category.groups?.map((group) => ({
+            groups: (category as DashboardTestPermissionCategory).groups?.map((group: DashboardTestPermissionGroup) => ({
                 title: group.title,
-                permissions: group.items.map((item) =>
+                permissions: group.items.map((item: DashboardTestPermissionItem) =>
                     buildDashboardPermission(cardSlug as DashboardTestPermissionCardSlug, item.key),
                 ),
             })),

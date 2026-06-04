@@ -16,6 +16,7 @@ class RunLatestUpdatesSeeder extends Seeder
             PromotionsLedgerRenameSeeder::class,
             PromotionsLedgerFixSeeder::class,
             UpdateSecretReportsLedgerSeeder::class,
+            AddIncomingMailLedgerSeeder::class,
         ]);
 
         $this->command->info('✅ All latest updates ran successfully!');

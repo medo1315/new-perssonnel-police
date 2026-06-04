@@ -315,6 +315,7 @@ export default function ActivityLogPage() {
     'officers-delegated-work-ledger': 'دفتر قيد الأمناء المسند اليهم بعض أعمال السادة الضباط',
     'officers-promotions-ledger': 'دفتر ترقيات الامناء',
     'outgoing-mail-ledger': 'دفتــــر الصــــــــــادر',
+    'incoming-mail-ledger': 'دفتــــر الــــــــــوارد',
     'peacekeeping-mission-ledger': 'دفتر مأمورية حفظ السلام',
     'penalties-clearance-ledger': 'دفتر محـــو الجزاءات الإدارية',
     'pensions-register-ledger': 'دفتر قيد أفراد المعاشات و المنهي خدمتهم',

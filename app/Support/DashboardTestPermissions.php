@@ -117,6 +117,7 @@ class DashboardTestPermissions
         ['card' => 'general', 'item_key' => 'drivers-booklets-delivery-ledger', 'label' => 'تسليم كراسات السائقين افراد', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'general', 'item_key' => 'drivers-ledger', 'label' => 'الأفراد السائقين', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'general', 'item_key' => 'outgoing-mail-ledger', 'label' => 'الصادر', 'legacy_permission' => 'view-ledgers'],
+        ['card' => 'general', 'item_key' => 'incoming-mail-ledger', 'label' => 'الوارد', 'legacy_permission' => 'view-ledgers'],
     ];
 
     public static function permission(string $cardSlug, string $itemKey): string
