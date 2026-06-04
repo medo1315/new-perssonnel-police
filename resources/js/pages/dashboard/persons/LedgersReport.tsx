@@ -331,6 +331,18 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
             if (type === 'resize-tl') {
                 return { ...img, w: Math.max(2, original.w - dx), h: Math.max(2, original.h - dy), x: original.x + dx, y: original.y + dy };
             }
+            if (type === 'resize-r') {
+                return { ...img, w: Math.max(2, original.w + dx) };
+            }
+            if (type === 'resize-b') {
+                return { ...img, h: Math.max(2, original.h + dy) };
+            }
+            if (type === 'resize-l') {
+                return { ...img, w: Math.max(2, original.w - dx), x: original.x + dx };
+            }
+            if (type === 'resize-t') {
+                return { ...img, h: Math.max(2, original.h - dy), y: original.y + dy };
+            }
             return img;
         }));
     };
@@ -351,7 +363,7 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
         if (!doc) return;
 
         const imagesHtml = placedImages.map(img =>
-            `<img src="${img.src}" style="position: absolute; left: ${img.x}%; top: ${img.y}%; width: ${img.w}%; height: ${img.h}%; object-fit: contain;">`
+            `<img src="${img.src}" style="position: absolute; left: ${img.x}%; top: ${img.y}%; width: ${img.w}%; height: ${img.h}%; object-fit: fill;">`
         ).join('');
 
         doc.write(`
@@ -760,7 +772,7 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
 
                             {/* Placed Images (Hidden handles in print) */}
                             {placedImages.map(img => (
-                                <img key={img.id} src={img.src} alt="" style={{ position: 'absolute', left: `${img.x}%`, top: `${img.y}%`, width: `${img.w}%`, height: `${img.h}%`, objectFit: 'contain', pointerEvents: 'none' }} />
+                                <img key={img.id} src={img.src} alt="" style={{ position: 'absolute', left: `${img.x}%`, top: `${img.y}%`, width: `${img.w}%`, height: `${img.h}%`, objectFit: 'fill', pointerEvents: 'none' }} />
                             ))}
                         </div>
 
@@ -776,6 +788,10 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
                                             <div style={{ ...hStyle, top: -5, right: -5, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-tr')} />
                                             <div style={{ ...hStyle, bottom: -5, left: -5, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-bl')} />
                                             <div style={{ ...hStyle, bottom: -5, right: -5, cursor: 'nwse-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-br')} />
+                                            <div style={{ ...hStyle, top: '50%', right: -5, marginTop: -5, cursor: 'ew-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-r')} />
+                                            <div style={{ ...hStyle, top: '50%', left: -5, marginTop: -5, cursor: 'ew-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-l')} />
+                                            <div style={{ ...hStyle, left: '50%', top: -5, marginLeft: -5, cursor: 'ns-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-t')} />
+                                            <div style={{ ...hStyle, left: '50%', bottom: -5, marginLeft: -5, cursor: 'ns-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-b')} />
                                             <div style={{ position: 'absolute', top: -25, left: '50%', transform: 'translateX(-50%)', backgroundColor: '#ef4444', color: 'white', padding: '2px 8px', borderRadius: 4, fontSize: 10, fontWeight: 'bold', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); deleteImage(img.id); }}>حذف</div>
                                         </>
                                     )}

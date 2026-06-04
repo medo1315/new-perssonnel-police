@@ -40,8 +40,17 @@ class HandleInertiaRequests extends Middleware
         [$message, $author] = str(Inspiring::quotes()->random())->explode('-');
 
         $user = $request->user();
-        $defaultDept = \App\Models\Department::where('default', true)->first();
+
+        // تحميل الـ Department مرة واحدة فقط مع Cache لمدة 5 دقائق
+        $defaultDept = \Illuminate\Support\Facades\Cache::remember('default_department', 300, function () {
+            return \App\Models\Department::where('default', true)->first();
+        });
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
+
+        // تحميل الـ System Logo مع Cache لمدة 10 دقائق
+        $systemLogo = \Illuminate\Support\Facades\Cache::remember('system_logo', 600, function () {
+            return \App\Models\SystemSetting::get('system_logo');
+        });
 
         return [
             ...parent::share($request),
@@ -49,10 +58,12 @@ class HandleInertiaRequests extends Middleware
             'quote' => ['message' => trim($message), 'author' => trim($author)],
             'auth' => [
                 'user' => $user,
+                // Spatie تعمل cache تلقائي للـ permissions — هنا مش بيحصل query جديدة بعد أول مرة
                 'permissions' => $user ? $user->getAllPermissions()->pluck('name')->toArray() : [],
                 'roles' => $user ? $user->getRoleNames()->toArray() : [],
             ],
             'sidebarOpen' => !$request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // الـ Notifications مش بتتحمل إلا لو المستخدم logged in ومش على صفحة الـ login
             'globalNotifications' => [
                 'unreadCount' => ($user && $user->can('view-notifications')) ? Notification::where('read', false)->forDepartment($defaultDeptId)->count() : 0,
                 'recent' => ($user && $user->can('view-notifications')) ? Notification::with('actor')->orderBy('created_at', 'desc')->forDepartment($defaultDeptId)->take(8)->get()->map(function ($n) {
@@ -71,7 +82,7 @@ class HandleInertiaRequests extends Middleware
                     ];
                 }) : [],
             ],
-            'systemLogo' => \App\Models\SystemSetting::get('system_logo'),
+            'systemLogo' => $systemLogo,
             'defaultDepartment' => $defaultDept,
         ];
     }

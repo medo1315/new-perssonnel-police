@@ -47,7 +47,7 @@ interface PlacedImage {
 interface DragState {
     active: boolean;
     id: string;
-    mode: 'drag' | 'resize-br' | 'resize-bl' | 'resize-tr' | 'resize-tl';
+    mode: 'drag' | 'resize-br' | 'resize-bl' | 'resize-tr' | 'resize-tl' | 'resize-r' | 'resize-l' | 'resize-t' | 'resize-b';
     startMouseX: number;
     startMouseY: number;
     startImgX: number;
@@ -90,6 +90,18 @@ export default function DistributionReport({ statistics, tomorrow, print_setting
                 }
                 if (d.mode === 'resize-tl') {
                     return { ...img, x: d.startImgX + dx, y: d.startImgY + dy, w: Math.max(5, d.startImgW - dx), h: Math.max(2, d.startImgH - dy) };
+                }
+                if (d.mode === 'resize-r') {
+                    return { ...img, w: Math.max(5, d.startImgW + dx) };
+                }
+                if (d.mode === 'resize-b') {
+                    return { ...img, h: Math.max(2, d.startImgH + dy) };
+                }
+                if (d.mode === 'resize-l') {
+                    return { ...img, w: Math.max(5, d.startImgW - dx), x: d.startImgX + dx };
+                }
+                if (d.mode === 'resize-t') {
+                    return { ...img, h: Math.max(2, d.startImgH - dy), y: d.startImgY + dy };
                 }
                 return img;
             }));
@@ -367,7 +379,7 @@ export default function DistributionReport({ statistics, tomorrow, print_setting
                         top: `${img.y}%`,
                         width: `${img.w}%`,
                         height: `${img.h}%`,
-                        objectFit: 'contain', userSelect: 'none', pointerEvents: 'none',
+                        objectFit: 'fill', userSelect: 'none', pointerEvents: 'none',
                         maxWidth: 'none', // Override tailwind preflight
                     }} />
                 ))}
@@ -414,6 +426,10 @@ export default function DistributionReport({ statistics, tomorrow, print_setting
                                 <div style={{ ...handleStyle, top: -6, left: -6, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-tr')} />
                                 <div style={{ ...handleStyle, bottom: -6, right: -6, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-bl')} />
                                 <div style={{ ...handleStyle, bottom: -6, left: -6, cursor: 'nwse-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-br')} />
+                                <div style={{ ...handleStyle, top: '50%', left: -6, marginTop: -6, cursor: 'ew-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-r')} />
+                                <div style={{ ...handleStyle, top: '50%', right: -6, marginTop: -6, cursor: 'ew-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-l')} />
+                                <div style={{ ...handleStyle, right: '50%', top: -6, marginRight: -6, cursor: 'ns-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-t')} />
+                                <div style={{ ...handleStyle, right: '50%', bottom: -6, marginRight: -6, cursor: 'ns-resize' }} onMouseDown={e => startDrag(e, img.id, 'resize-b')} />
                                 {/* Delete button */}
                                 <div
                                     style={{

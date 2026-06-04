@@ -22,7 +22,7 @@ import { LedgerRegisterDialog } from '../ledgers/components/LedgerRegisterDialog
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { router, usePage, Head } from '@inertiajs/react';
 import { generateTableColumns, generateCsvString, exportCsvFile } from '@/utils/ledgerFieldRenderers';
-import { toArabicNumerals, formatDateForInput } from '@/lib/utils';
+import { toArabicNumerals, formatDateForInput, formatDateArabic } from '@/lib/utils';
 import { route } from 'ziggy-js';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
@@ -87,6 +87,7 @@ export default function PromotionsPage() {
     const [bulkPostponeLoading, setBulkPostponeLoading] = useState(false);
     const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
     const [bulkDeleteLoading, setBulkDeleteLoading] = useState(false);
+    const [isPrinting, setIsPrinting] = useState(false);
     const selectedPersonnelIdsRef = useRef(selectedPersonnelIds);
     const selectedHistoryEntryIdsRef = useRef(selectedHistoryEntryIds);
 
@@ -746,6 +747,200 @@ export default function PromotionsPage() {
         setBulkDeleteDialogOpen(true);
     }, []);
 
+    const handleCustomPrint = async () => {
+        setIsPrinting(true);
+        try {
+            const isEligible = activeTab === 'eligible-6' || activeTab === 'eligible-12';
+            const month = activeTab === 'eligible-6' ? 6 : 12;
+            const title = isEligible
+                ? `كشف بأسماء الأفراد المستحقين للترقية لشهر ${toArabicNumerals(month)}`
+                : 'سجل الترقيات ';
+
+            let url = '';
+            const params = new URLSearchParams();
+            params.append('length', '-1');
+            params.append('start', '0');
+            params.append('draw', '1');
+            if (searchQuery) {
+                params.append('search[value]', searchQuery);
+            }
+
+            if (isEligible) {
+                url = route('api.promotions.eligible', { month }) + '?' + params.toString();
+            } else {
+                url = `/api/ledgers/${ledger.id}/entries?` + params.toString();
+            }
+
+            const response = await fetch(url, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'include',
+            });
+
+            if (!response.ok) throw new Error('فشل جلب البيانات');
+
+            const json = await response.json();
+            const data: any[] = json.data || [];
+
+            const tdStyle = 'border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px';
+            const tdNameStyle = 'border:1px solid #000; padding:6px 4px; text-align:center; font-weight:900; font-size:13px; padding-right:8px; white-space:nowrap';
+
+            let tableRows = '';
+            let tableHeaders = '';
+
+            if (isEligible) {
+                tableHeaders = `
+                    <tr>
+                        <th style="width:30px">م</th>
+                        <th style="width:85px">الدرجة الحالية</th>
+                        <th style="width:200px">الاسم</th>
+                        <th style="width:120px">جهة العمل</th>
+                        <th style="width:135px">المدة الفعلية</th>
+                        <th style="width:135px">مدة الخدمة</th>
+                        <th style="width:85px">تاريخ الاستحقاق</th>
+                        <th style="width:85px">تاريخ التعيين</th>
+                        <th style="width:85px">الدرجة القادمة</th>
+                    </tr>
+                `;
+
+                tableRows = data.map((row, index) => {
+                    const name = row.name || '-';
+                    const policeNumber = row.police_number || '-';
+                    const currentRank = row.current_rank?.title || row.rank?.title || row.rank_title || '-';
+                    const nextRank = row.next_rank?.title || '-';
+                    const workUnit = row.sub_department?.name || row.department?.name || '-';
+                    const hireDate = row.hire_date_formatted ? formatDateArabic(row.hire_date_formatted) : '-';
+                    const dueDate = row.due_date ? formatDateArabic(row.due_date) : '-';
+
+                    const actualParts: string[] = [];
+                    if (row.actual_years > 0) actualParts.push(`${row.actual_years} سنة`);
+                    if (row.actual_months > 0) actualParts.push(`${row.actual_months} شهر`);
+                    if (row.actual_days > 0) actualParts.push(`${row.actual_days} يوم`);
+                    const actualStr = actualParts.length > 0 ? actualParts.join(' و ') : '-';
+
+                    const serviceParts: string[] = [];
+                    if (row.years_service > 0) serviceParts.push(`${row.years_service} سنة`);
+                    if (row.months_service > 0) serviceParts.push(`${row.months_service} شهر`);
+                    if (row.days_service > 0) serviceParts.push(`${row.days_service} يوم`);
+                    const serviceStr = serviceParts.length > 0 ? serviceParts.join(' و ') : 'أقل من يوم';
+
+                    return `
+                        <tr>
+                          <td style="${tdStyle}">${toArabicNumerals(index + 1)}</td>
+                          <td style="${tdStyle}">${currentRank}</td>
+                          <td style="${tdNameStyle}">${name}<br/><span style="font-size:10px; font-weight:normal; color:#555">رقم الشرطة: ${toArabicNumerals(policeNumber)}</span></td>
+                          <td style="${tdStyle}">${workUnit}</td>
+                          <td style="${tdStyle}">${toArabicNumerals(actualStr)}</td>
+                          <td style="${tdStyle}">${toArabicNumerals(serviceStr)}</td>
+                          <td style="${tdStyle}">${dueDate}</td>
+                          <td style="${tdStyle}">${hireDate}</td>
+                          <td style="${tdStyle}">${nextRank}</td>
+                        </tr>
+                    `;
+                }).join('');
+            } else {
+                const sorted = [...ledger.fields]
+                    .sort((a, b) => a.sort_order - b.sort_order)
+                    .filter((f: any) => f.key !== 'old_promotion_date' && f.type !== 'attachment');
+
+                const fullNameIndex = sorted.findIndex((f: any) => f.key === 'fullName');
+                const workUnitIndex = sorted.findIndex((f: any) => f.key === 'workUnit');
+                if (fullNameIndex !== -1 && workUnitIndex !== -1) {
+                    const [workUnitField] = sorted.splice(workUnitIndex, 1);
+                    const newFullNameIndex = sorted.findIndex((f: any) => f.key === 'fullName');
+                    sorted.splice(newFullNameIndex + 1, 0, workUnitField);
+                }
+                const visibleFields = sorted;
+
+                tableHeaders = `
+                    <tr>
+                        <th style="width:35px">م</th>
+                        ${visibleFields.map((f: any) => `<th>${f.label}</th>`).join('')}
+                    </tr>
+                `;
+
+                tableRows = data.map((row, index) => {
+                    const cols = visibleFields.map((f: any) => {
+                        let val = row[f.key] || '-';
+                        if (val !== '-' && typeof val === 'string') {
+                            if (/^\d{4}-\d{2}-\d{2}$/.test(val) || /^\d{2}-\d{2}-\d{4}$/.test(val) || /^\d{4}\/\d{2}\/\d{2}$/.test(val) || /^\d{2}\/\d{2}\/\d{4}$/.test(val)) {
+                                return `<td style="${f.key === 'fullName' ? tdNameStyle : tdStyle}">${formatDateArabic(val)}</td>`;
+                            }
+                        }
+                        const formattedVal = val !== '-' ? toArabicNumerals(String(val)) : '-';
+                        const style = f.key === 'fullName' ? tdNameStyle : tdStyle;
+                        return `<td style="${style}">${formattedVal}</td>`;
+                    }).join('');
+
+                    return `
+                        <tr>
+                          <td style="${tdStyle}">${toArabicNumerals(index + 1)}</td>
+                          ${cols}
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            const printWindow = window.open('', '_blank');
+            if (!printWindow) return;
+
+            printWindow.document.write(`
+                <html dir="rtl">
+                <head>
+                  <title>${title}</title>
+                  <style>
+                    @page { size: A4 landscape; margin: 10mm; }
+                    @media print {
+                      .no-print { display: none !important; }
+                    }
+                    body { font-family: 'Arial', sans-serif; margin: 0; padding: 10px; direction: rtl; }
+                    h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 900; }
+                    table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 12px; }
+                    th { border: 1px solid #000; background: #f0f0f0; padding: 7px 4px; font-weight: bold; font-size: 12px; text-align: center; }
+                    td { border: 1px solid #000; padding: 5px 4px; }
+                    .no-print-btn {
+                      position: fixed;
+                      top: 20px;
+                      left: 20px;
+                      padding: 10px 20px;
+                      background: #ef4444;
+                      color: white;
+                      border: none;
+                      border-radius: 8px;
+                      cursor: pointer;
+                      font-weight: bold;
+                      z-index: 9999;
+                    }
+                  </style>
+                </head>
+                <body>
+                  <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
+                  <h2>${title}</h2>
+                  <table dir="rtl">
+                    <thead>
+                      ${tableHeaders}
+                    </thead>
+                    <tbody>
+                      ${tableRows}
+                    </tbody>
+                  </table>
+                </body>
+                </html>
+            `);
+
+            printWindow.document.close();
+            printWindow.focus();
+            window.setTimeout(() => {
+                printWindow.print();
+            }, 500);
+
+        } catch (error) {
+            console.error('Print error:', error);
+            toast.error('حدث خطأ أثناء تجهيز الطباعة');
+        } finally {
+            setIsPrinting(false);
+        }
+    };
+
     const handleBulkDelete = useCallback(() => {
         if (selectedHistoryEntryIds.size === 0 || !ledger) return;
 
@@ -1053,19 +1248,10 @@ export default function PromotionsPage() {
                         )}
                         <Button
                             className="bg-slate-700 hover:bg-slate-800 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base px-6 rounded-md font-bold whitespace-nowrap"
-                            onClick={() => {
-                                const ref = activeTab === 'eligible-6'
-                                    ? eligibleTable6Ref
-                                    : activeTab === 'eligible-12'
-                                        ? eligibleTable12Ref
-                                        : tableRef;
-                                const api = ref.current?.getApi?.() || ref.current?.dt?.() || ref.current?.api?.();
-                                if (api) {
-                                    api.button('.buttons-print').trigger();
-                                }
-                            }}
+                            onClick={handleCustomPrint}
+                            disabled={isPrinting}
                         >
-                            <span>طباعة الكشف</span>
+                            <span>{isPrinting ? 'جاري التجهيز...' : 'طباعة الكشف'}</span>
                             <Printer className="w-4 h-4" />
                         </Button>
                         <Button
@@ -1098,7 +1284,7 @@ export default function PromotionsPage() {
                             )}
                         </TabsTrigger>
                         <TabsTrigger value="history" className="rounded-xl px-8 font-bold data-[state=active]:bg-white data-[state=active]:text-blue-600 shadow-sm">
-                            سجل الترقيات (رصد يدوي)
+                            سجل الترقيات
                         </TabsTrigger>
                     </TabsList>
 
@@ -1690,7 +1876,7 @@ export default function PromotionsPage() {
                                 <CardTitle className="flex items-center justify-between text-slate-800 dark:text-slate-100">
                                     <div className="flex items-center gap-3">
                                         <TrendingUp className="w-5 h-5 text-blue-600" />
-                                        <span className="font-bold">سجل الترقيات (رصد يدوي)</span>
+                                        <span className="font-bold">سجل الترقيات </span>
                                     </div>
                                     {selectedHistoryEntryIds.size > 0 && canDelete && (
                                         <Button
@@ -1747,7 +1933,7 @@ export default function PromotionsPage() {
                                                         const header = win.document.createElement('div');
                                                         header.style.textAlign = 'center';
                                                         header.style.marginBottom = '20px';
-                                                        header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">سجل الترقيات (رصد يدوي)</h1>`;
+                                                        header.innerHTML = `<h1 style="font-family: Cairo, Arial, sans-serif; font-size: 24px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 10px; display: inline-block;">سجل الترقيات </h1>`;
                                                         win.document.body.insertBefore(header, win.document.body.firstChild);
 
                                                         // Apply compact table styling exactly like Secondments

@@ -24,7 +24,7 @@ interface PlacedElement {
 interface DragState {
     active: boolean;
     id: string;
-    mode: 'drag' | 'resize-br' | 'resize-bl' | 'resize-tr' | 'resize-tl';
+    mode: 'drag' | 'resize-br' | 'resize-bl' | 'resize-tr' | 'resize-tl' | 'resize-r' | 'resize-l' | 'resize-t' | 'resize-b';
     startMouseX: number;
     startMouseY: number;
     startImgX: number;
@@ -100,6 +100,10 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                 if (d.mode === 'resize-bl') return { ...el, x: d.startImgX + dx, w: Math.max(2, d.startImgW - dx), h: Math.max(2, d.startImgH + dy) };
                 if (d.mode === 'resize-tr') return { ...el, y: d.startImgY + dy, w: Math.max(2, d.startImgW + dx), h: Math.max(2, d.startImgH - dy) };
                 if (d.mode === 'resize-tl') return { ...el, x: d.startImgX + dx, y: d.startImgY + dy, w: Math.max(2, d.startImgW - dx), h: Math.max(2, d.startImgH - dy) };
+                if (d.mode === 'resize-r') return { ...el, w: Math.max(2, d.startImgW + dx) };
+                if (d.mode === 'resize-b') return { ...el, h: Math.max(2, d.startImgH + dy) };
+                if (d.mode === 'resize-l') return { ...el, w: Math.max(2, d.startImgW - dx), x: d.startImgX + dx };
+                if (d.mode === 'resize-t') return { ...el, h: Math.max(2, d.startImgH - dy), y: d.startImgY + dy };
                 return el;
             }));
         };
@@ -253,7 +257,7 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                 return true;
             }).map(el => {
                 if (el.type === 'image') {
-                    return `<img src="${el.content}" class="fixed-element" style="left: ${el.x}%; top: ${el.y}%; width: ${el.w}%; height: ${el.h}%; object-fit: contain;">`;
+                    return `<img src="${el.content}" class="fixed-element" style="left: ${el.x}%; top: ${el.y}%; width: ${el.w}%; height: ${el.h}%; object-fit: fill;">`;
                 } else {
                     return `<div class="fixed-element" style="left: ${el.x}%; top: ${el.y}%; width: ${el.w}%; height: ${el.h}%; font-size: ${el.fontSize}px; font-weight: ${el.fontWeight}; color: ${el.color}; display: flex; align-items: center; justify-content: center; white-space: pre-wrap; word-break: break-word; text-align: center;">${el.content.replace(/\n/g, '<br/>')}</div>`;
                 }
@@ -560,7 +564,7 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                                                             key={`${pageIdx}-${el.id}`}
                                                             src={el.content}
                                                             alt=""
-                                                            style={{ position: 'absolute', left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, height: `${el.h}%`, objectFit: 'contain', pointerEvents: 'none', zIndex: 10 }}
+                                                            style={{ position: 'absolute', left: `${el.x}%`, top: `${el.y}%`, width: `${el.w}%`, height: `${el.h}%`, objectFit: 'fill', pointerEvents: 'none', zIndex: 10 }}
                                                         />
                                                     ) : (
                                                         <div
@@ -663,6 +667,10 @@ export default function PrintPreview({ print_settings, filters }: PageProps) {
                                                                     <div style={{ ...hStyle, top: -4, right: -4, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, el.id, 'resize-tr')} />
                                                                     <div style={{ ...hStyle, bottom: -4, left: -4, cursor: 'nesw-resize' }} onMouseDown={e => startDrag(e, el.id, 'resize-bl')} />
                                                                     <div style={{ ...hStyle, bottom: -4, right: -4, cursor: 'nwse-resize' }} onMouseDown={e => startDrag(e, el.id, 'resize-br')} />
+                                                                    <div style={{ ...hStyle, top: '50%', right: -4, marginTop: -4, cursor: 'ew-resize' }} onMouseDown={e => startDrag(e, el.id, 'resize-r')} />
+                                                                    <div style={{ ...hStyle, top: '50%', left: -4, marginTop: -4, cursor: 'ew-resize' }} onMouseDown={e => startDrag(e, el.id, 'resize-l')} />
+                                                                    <div style={{ ...hStyle, left: '50%', top: -4, marginLeft: -4, cursor: 'ns-resize' }} onMouseDown={e => startDrag(e, el.id, 'resize-t')} />
+                                                                    <div style={{ ...hStyle, left: '50%', bottom: -4, marginLeft: -4, cursor: 'ns-resize' }} onMouseDown={e => startDrag(e, el.id, 'resize-b')} />
                                                                     <div
                                                                         style={{ position: 'absolute', top: -30, left: '50%', transform: 'translateX(-50%)', backgroundColor: '#ef4444', color: 'white', padding: '4px 12px', borderRadius: 6, fontSize: 11, fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 2px 5px rgba(0,0,0,0.2)', display: 'flex', alignItems: 'center', gap: '4px' }}
                                                                         onClick={e => { e.stopPropagation(); deleteElement(el.id); }}

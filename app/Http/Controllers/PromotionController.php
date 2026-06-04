@@ -217,7 +217,7 @@ class PromotionController extends Controller
             $selectCols[] = DB::raw('lpd.ledger_promotion_date');
         if ($postponeUntilField)
             $selectCols[] = DB::raw('ppd.latest_postpone_date');
-        $query->select($selectCols);
+        $query->select($selectCols)->with(['subDepartment', 'department']);
 
         // 4. Handle search
         $searchTerm = $request->input('q') ?? $request->input('search.value');
