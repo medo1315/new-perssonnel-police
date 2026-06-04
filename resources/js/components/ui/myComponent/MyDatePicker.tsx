@@ -348,6 +348,26 @@ export function MyDatePicker({
     const [open, setOpen] = React.useState(false);
     const inputRef = React.useRef<HTMLInputElement>(null);
 
+    const monthOptions = React.useMemo<SelectOption[]>(() => {
+        const dummyDate = new Date();
+        return Array.from({ length: 12 }, (_, monthIndex) => ({
+            value: String(monthIndex),
+            label: format(new Date(dummyDate.getFullYear(), monthIndex, 1), "LLLL", { locale: arSA }),
+        }));
+    }, []);
+
+    const yearOptions = React.useMemo<SelectOption[]>(() => {
+        const lowerYearLimit = 1900;
+        const upperYearLimit = 2100;
+        return Array.from({ length: upperYearLimit - lowerYearLimit + 1 }, (_, index) => {
+            const year = upperYearLimit - index;
+            return {
+                value: String(year),
+                label: toArabicNumerals(String(year)),
+            };
+        });
+    }, []);
+
     const scrollCurrentNavOptionIntoView = React.useCallback(() => {
         if (typeof document === "undefined") {
             return;
@@ -355,11 +375,18 @@ export function MyDatePicker({
 
         // Small delay to ensure the menu is portalled and rendered
         setTimeout(() => {
-            const selectedOptions = document.querySelectorAll(".react-select__option--is-selected");
-            selectedOptions.forEach(option => {
-                option.scrollIntoView({ block: 'center', behavior: 'auto' });
+            const menus = document.querySelectorAll(".react-select__menu");
+            menus.forEach(menu => {
+                const selectedOption = menu.querySelector(".react-select__option--is-selected") as HTMLElement;
+                const menuList = menu.querySelector(".react-select__menu-list") as HTMLElement;
+                if (selectedOption && menuList) {
+                    const menuListHeight = menuList.clientHeight;
+                    const optionHeight = selectedOption.clientHeight || 35;
+                    const optionOffsetTop = selectedOption.offsetTop;
+                    menuList.scrollTop = optionOffsetTop - (menuListHeight / 2) + (optionHeight / 2);
+                }
             });
-        }, 50);
+        }, 80);
     }, []);
 
     const renderCalendarNavigator = React.useCallback(
@@ -368,21 +395,6 @@ export function MyDatePicker({
             changeShownDate: (value: number | Date, mode?: CalendarChangeMode) => void,
             props: CalendarNavigatorProps
         ) => {
-            const monthOptions: SelectOption[] = Array.from({ length: 12 }, (_, monthIndex) => ({
-                value: String(monthIndex),
-                label: format(new Date(focusedDate.getFullYear(), monthIndex, 1), "LLLL", { locale: arSA }),
-            }));
-
-            const lowerYearLimit = (props.minDate ?? new Date(1900, 0, 1)).getFullYear();
-            const upperYearLimit = (props.maxDate ?? new Date(2100, 11, 31)).getFullYear();
-            const yearOptions: SelectOption[] = Array.from({ length: upperYearLimit - lowerYearLimit + 1 }, (_, index) => {
-                const year = upperYearLimit - index;
-                return {
-                    value: String(year),
-                    label: toArabicNumerals(String(year)),
-                };
-            });
-
             const isPrevDisabled =
                 !!props.minDate &&
                 focusedDate.getFullYear() === props.minDate.getFullYear() &&

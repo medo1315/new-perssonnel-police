@@ -1530,20 +1530,76 @@ class PersonController extends Controller
         ]);
     }
 
-    public function ledgersReport($id)
+    public function ledgersReport(Request $request, $id)
     {
         $person = Personnel::with(['rank', 'department', 'subDepartment', 'governorate'])->findOrFail($id);
 
-        // Get all ledgers where this person has AT LEAST ONE entry
-        $ledgersData = \App\Models\LedgerDefinition::whereHas('entries', function ($q) use ($id) {
+        // Determine filter mode and parameters
+        $mode = $request->input('mode', 'year'); // 'year', 'range', 'year_range', or 'all'
+        $currentYear = (int) date('Y');
+        $year = (int) $request->input('year', $currentYear);
+        $from = $request->input('from');
+        $to = $request->input('to');
+        $fromYear = $request->input('from_year');
+        $toYear = $request->input('to_year');
+
+        // Get available years: from hire year or 2000 to current year, plus any year containing ledger entries
+        $startYear = 1900;
+        $endYear = $currentYear;
+        if ($person->hire_date) {
+            $hireYear = (int) date('Y', strtotime($person->hire_date));
+            if ($hireYear > 1900 && $hireYear < $startYear) {
+                $startYear = $hireYear;
+            }
+        }
+        $dbYears = LedgerEntry::where('person_id', $id)
+            ->selectRaw('DISTINCT YEAR(created_at) as year')
+            ->pluck('year')
+            ->map(fn($y) => (int) $y)
+            ->toArray();
+
+        $availableYears = range($startYear, $endYear);
+        foreach ($dbYears as $y) {
+            if (!in_array($y, $availableYears)) {
+                $availableYears[] = $y;
+            }
+        }
+        rsort($availableYears);
+
+        // Build the entry filter closure
+        $entryFilter = function ($q) use ($id, $mode, $year, $from, $to, $fromYear, $toYear) {
+            $q->where('person_id', $id)->with('values');
+
+            if ($mode === 'year') {
+                $q->whereYear('created_at', $year);
+            } elseif ($mode === 'year_range' && $fromYear && $toYear) {
+                $q->whereRaw('YEAR(created_at) >= ?', [(int)$fromYear])
+                  ->whereRaw('YEAR(created_at) <= ?', [(int)$toYear]);
+            } elseif ($mode === 'range' && $from && $to) {
+                $q->whereDate('created_at', '>=', $from)
+                  ->whereDate('created_at', '<=', $to);
+            }
+            // mode === 'all' → no date filter
+        };
+
+        // Get all ledgers where this person has AT LEAST ONE entry matching the filter
+        $ledgersData = \App\Models\LedgerDefinition::whereHas('entries', function ($q) use ($id, $mode, $year, $from, $to, $fromYear, $toYear) {
             $q->where('person_id', $id);
+
+            if ($mode === 'year') {
+                $q->whereYear('created_at', $year);
+            } elseif ($mode === 'year_range' && $fromYear && $toYear) {
+                $q->whereRaw('YEAR(created_at) >= ?', [(int)$fromYear])
+                  ->whereRaw('YEAR(created_at) <= ?', [(int)$toYear]);
+            } elseif ($mode === 'range' && $from && $to) {
+                $q->whereDate('created_at', '>=', $from)
+                  ->whereDate('created_at', '<=', $to);
+            }
         })->with([
                     'fields' => function ($q) {
                         $q->orderBy('sort_order');
                     },
-                    'entries' => function ($q) use ($id) {
-                        $q->where('person_id', $id)->with('values');
-                    }
+                    'entries' => $entryFilter
                 ])->get();
 
         $formattedLedgers = $ledgersData->map(function ($ledger) {
@@ -1597,6 +1653,13 @@ class PersonController extends Controller
             ],
             'ledgers' => $formattedLedgers,
             'print_settings' => $person->department,
+            'filters' => [
+                'mode' => $mode,
+                'year' => $year,
+                'from' => $from,
+                'to' => $to,
+            ],
+            'available_years' => $availableYears,
         ]);
     }
 

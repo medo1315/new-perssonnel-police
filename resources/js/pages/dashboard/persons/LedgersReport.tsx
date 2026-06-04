@@ -1,11 +1,13 @@
 import { toArabicNumerals, normalizeArabic, formatDateArabic } from '@/lib/utils';
-import React, { useMemo, useRef } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import React, { useMemo, useRef, useState, useCallback } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
 import { route } from 'ziggy-js';
 import './PrintStyles.css';
 import logoP from '../../../assets/logoP.png';
 import Picture2 from '../../../assets/Picture2.jpg';
-import { Plus, Printer, Trash2, Upload, ArrowRight, Loader2, X } from 'lucide-react';
+import { Plus, Printer, Trash2, Upload, ArrowRight, Loader2, X, Calendar, CalendarRange, ListFilter } from 'lucide-react';
+import CreatableSelect from 'react-select/creatable';
+import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
 
 interface Field {
     key: string;
@@ -30,6 +32,15 @@ interface Ledger {
 
 import { Department } from '@/types';
 
+interface Filters {
+    mode: 'year' | 'range' | 'all' | 'year_range';
+    year?: number;
+    from?: string;
+    to?: string;
+    from_year?: number;
+    to_year?: number;
+}
+
 interface PageProps {
     person: {
         id: number;
@@ -47,15 +58,101 @@ interface PageProps {
     };
     ledgers: Ledger[];
     print_settings?: Department;
+    filters: Filters;
+    available_years: number[];
 }
 
-export default function LedgersReport({ person, ledgers, print_settings }: PageProps) {
+export default function LedgersReport({ person, ledgers, print_settings, filters, available_years }: PageProps) {
     const reportTitle = "بيان الحالة الوظيفية";
     const contentRef = useRef<HTMLDivElement>(null);
     const todayDate = useMemo(
         () => formatDateArabic(new Date()),
         [],
     );
+
+    // Filter state
+    const [filterMode, setFilterMode] = useState<'year' | 'range' | 'all' | 'year_range'>(filters.mode || 'year');
+    const [selectedYear, setSelectedYear] = useState<number>(filters.year || new Date().getFullYear());
+    const [fromYear, setFromYear] = useState<number>(filters.from_year || new Date().getFullYear());
+    const [toYear, setToYear] = useState<number>(filters.to_year || new Date().getFullYear());
+    const [dateFrom, setDateFrom] = useState<string>(filters.from || '');
+    const [dateTo, setDateTo] = useState<string>(filters.to || '');
+    const [isFiltering, setIsFiltering] = useState(false);
+
+    const applyFilter = useCallback((
+        mode: 'year' | 'range' | 'all' | 'year_range',
+        year?: number,
+        from?: string,
+        to?: string,
+        fY?: number,
+        tY?: number
+    ) => {
+        setIsFiltering(true);
+        const params: Record<string, any> = { mode };
+        if (mode === 'year') params.year = year || selectedYear;
+        if (mode === 'range') { params.from = from || dateFrom; params.to = to || dateTo; }
+        if (mode === 'year_range') { params.from_year = fY || fromYear; params.to_year = tY || toYear; }
+
+        router.get(route('personnel.ledgers-report', person.id), params, {
+            preserveScroll: true,
+            onFinish: () => setIsFiltering(false),
+        });
+    }, [person.id, selectedYear, dateFrom, dateTo, fromYear, toYear]);
+
+    const filterLabel = useMemo(() => {
+        if (filters.mode === 'all') return 'جميع السنوات';
+        if (filters.mode === 'range' && filters.from && filters.to)
+            return `من ${formatDateArabic(filters.from)} إلى ${formatDateArabic(filters.to)}`;
+        if (filters.mode === 'year_range' && filters.from_year && filters.to_year)
+            return `من سنة ${toArabicNumerals(filters.from_year)} إلى سنة ${toArabicNumerals(filters.to_year)}`;
+        return `سنة ${toArabicNumerals(filters.year)}`;
+    }, [filters]);
+
+    const yearOptions = useMemo(() => {
+        return (available_years || []).map(y => ({
+            value: y,
+            label: toArabicNumerals(y),
+        }));
+    }, [available_years]);
+
+    const selectedOption = useMemo(() => {
+        return yearOptions.find(opt => opt.value === selectedYear) || null;
+    }, [yearOptions, selectedYear]);
+
+    const selectStyles = useMemo(() => ({
+        control: (base: any) => ({
+            ...base,
+            borderColor: '#cbd5e1',
+            borderRadius: '0.5rem',
+            minHeight: '38px',
+            boxShadow: 'none',
+            '&:hover': {
+                borderColor: '#3b82f6',
+            }
+        }),
+        option: (base: any, state: any) => ({
+            ...base,
+            backgroundColor: state.isSelected 
+                ? '#2563eb' 
+                : state.isFocused 
+                    ? '#eff6ff' 
+                    : 'white',
+            color: state.isSelected ? 'white' : '#334155',
+            cursor: 'pointer',
+            fontWeight: 'bold',
+            textAlign: 'right'
+        }),
+        singleValue: (base: any) => ({
+            ...base,
+            color: '#334155',
+            textAlign: 'right'
+        }),
+        menu: (base: any) => ({
+            ...base,
+            zIndex: 9999,
+            textAlign: 'right'
+        })
+    }), []);
 
     const [isGenerating, setIsGenerating] = React.useState(false);
     const [placedImages, setPlacedImages] = React.useState<any[]>([]);
@@ -291,7 +388,7 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
             <body>
                 <div class="report-content">
                     <div class="header-box">
-                        <h2 style="display: inline-block; border-bottom: 2.5px solid #000; padding: 5px 20px; margin-top: 10px;">بيان الحالة الوظيفية</h2>
+                        <h2 style="display: inline-block; border-bottom: 2.5px solid #000; padding: 5px 20px; margin-top: 10px;">بيان الحالة الوظيفية <span style="font-size: 18px; font-weight: 700;">( ${filterLabel} )</span></h2>
                     </div>
 
                     <div class="info-box">
@@ -400,6 +497,142 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
                 </div>
             </div>
 
+            {/* Filter Toolbar */}
+            <div className="no-print bg-white rounded-xl shadow-sm border border-slate-200 p-3 mb-6 sticky top-[88px] z-40 max-w-[1400px] mx-auto">
+                <div className="flex items-center gap-3 flex-wrap">
+                    {/* Mode Buttons */}
+                    <div className="flex items-center bg-slate-100 rounded-lg p-1 gap-1">
+                        <button
+                            onClick={() => { setFilterMode('year'); applyFilter('year', selectedYear); }}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'year' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-200'}`}
+                        >
+                            <Calendar className="w-4 h-4" />
+                            <span>سنة</span>
+                        </button>
+                        <button
+                            onClick={() => { setFilterMode('year_range'); }}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'year_range' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-200'}`}
+                        >
+                            <CalendarRange className="w-4 h-4" />
+                            <span>من سنة لسنة</span>
+                        </button>
+                        <button
+                            onClick={() => { setFilterMode('range'); }}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'range' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-200'}`}
+                        >
+                            <CalendarRange className="w-4 h-4" />
+                            <span>مدة</span>
+                        </button>
+                        <button
+                            onClick={() => { setFilterMode('all'); applyFilter('all'); }}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'all' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-200'}`}
+                        >
+                            <ListFilter className="w-4 h-4" />
+                            <span>عرض الكل</span>
+                        </button>
+                    </div>
+
+                    {/* Year Selector */}
+                    {filterMode === 'year' && (
+                        <div className="flex items-center gap-2">
+                            <CreatableSelect
+                                value={selectedOption}
+                                onChange={(opt: any) => {
+                                    if (opt) {
+                                        const y = parseInt(opt.value);
+                                        if (!isNaN(y)) {
+                                            setSelectedYear(y);
+                                            applyFilter('year', y);
+                                        }
+                                    }
+                                }}
+                                options={yearOptions}
+                                placeholder="اختر السنة"
+                                className="w-40 text-sm font-bold text-slate-700"
+                                classNamePrefix="react-select"
+                                formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                                styles={selectStyles}
+                            />
+                        </div>
+                    )}
+
+                    {/* Year Range Selector */}
+                    {filterMode === 'year_range' && (
+                        <div className="flex items-center gap-2">
+                            <label className="text-sm font-bold text-slate-600">من:</label>
+                            <CreatableSelect
+                                value={yearOptions.find(opt => opt.value === fromYear) || (fromYear ? { value: fromYear, label: toArabicNumerals(fromYear) } : null)}
+                                onChange={(opt: any) => {
+                                    if (opt) {
+                                        const y = parseInt(opt.value);
+                                        if (!isNaN(y)) setFromYear(y);
+                                    }
+                                }}
+                                options={yearOptions}
+                                placeholder="من سنة"
+                                className="w-36 text-sm font-bold text-slate-700"
+                                classNamePrefix="react-select"
+                                formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                                styles={selectStyles}
+                            />
+                            <label className="text-sm font-bold text-slate-600">إلى:</label>
+                            <CreatableSelect
+                                value={yearOptions.find(opt => opt.value === toYear) || (toYear ? { value: toYear, label: toArabicNumerals(toYear) } : null)}
+                                onChange={(opt: any) => {
+                                    if (opt) {
+                                        const y = parseInt(opt.value);
+                                        if (!isNaN(y)) setToYear(y);
+                                    }
+                                }}
+                                options={yearOptions}
+                                placeholder="إلى سنة"
+                                className="w-36 text-sm font-bold text-slate-700"
+                                classNamePrefix="react-select"
+                                formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                                styles={selectStyles}
+                            />
+                            <button
+                                onClick={() => applyFilter('year_range', undefined, undefined, undefined, fromYear, toYear)}
+                                className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors"
+                            >
+                                تطبيق
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Date Range */}
+                    {filterMode === 'range' && (
+                        <div className="flex items-center gap-2">
+                            <label className="text-sm font-bold text-slate-600">من:</label>
+                            <MyDatePicker
+                                value={dateFrom}
+                                onChange={(val) => setDateFrom(val)}
+                                className="w-44"
+                            />
+                            <label className="text-sm font-bold text-slate-600">إلى:</label>
+                            <MyDatePicker
+                                value={dateTo}
+                                onChange={(val) => setDateTo(val)}
+                                className="w-44"
+                            />
+                            <button
+                                onClick={() => applyFilter('range')}
+                                disabled={!dateFrom || !dateTo}
+                                className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                تطبيق
+                            </button>
+                        </div>
+                    )}
+
+                    {/* Current Filter Label */}
+                    <div className="mr-auto flex items-center gap-2 text-sm font-bold text-slate-500">
+                        {isFiltering && <Loader2 className="w-4 h-4 animate-spin text-blue-500" />}
+                        <span>📋 الفترة: {filterLabel}</span>
+                        <span className="text-slate-400">({toArabicNumerals(ledgers.reduce((sum, l) => sum + l.entries.length, 0))} سجل)</span>
+                    </div>
+                </div>
+            </div>
             <div className="flex gap-6 max-w-[1500px] mx-auto overflow-visible">
                 {/* Sidebar */}
                 <div className="w-80 flex-shrink-0 no-print">
@@ -441,7 +674,7 @@ export default function LedgersReport({ person, ledgers, print_settings }: PageP
 
                             {/* Header */}
                             <div className="report-header text-center-im mb-10 pb-4">
-                                <h2 className="text-2xl font-black inline-block border-b-2 border-black pb-1 px-8">بيـــان الحـــالـــة الوظيفية</h2>
+                                <h2 className="text-2xl font-black inline-block border-b-2 border-black pb-1 px-8">بيـــان الحـــالـــة الوظيفية <span className="text-lg font-bold">( {filterLabel} )</span></h2>
                             </div>
 
                             {/* Personnel Info Section */}
