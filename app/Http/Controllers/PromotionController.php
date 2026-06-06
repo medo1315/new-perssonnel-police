@@ -237,7 +237,9 @@ class PromotionController extends Controller
             WHEN ranks.title LIKE '%جندي%' THEN 15
             ELSE 99
         END";
-        $query->orderBy(DB::raw($rankOrderSql), 'ASC')->orderBy('personnel.name', 'ASC');
+        if ($request->input('sort_by_rank') === '1' || !$request->has('draw')) {
+            $query->orderBy(DB::raw($rankOrderSql), 'ASC')->orderBy('personnel.name', 'ASC');
+        }
 
         // 4. Handle search
         $searchTerm = $request->input('q') ?? $request->input('search.value');

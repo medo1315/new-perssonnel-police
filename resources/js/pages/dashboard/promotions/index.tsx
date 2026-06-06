@@ -761,6 +761,7 @@ export default function PromotionsPage() {
             params.append('length', '-1');
             params.append('start', '0');
             params.append('draw', '1');
+            params.append('sort_by_rank', '1');
             if (searchQuery) {
                 params.append('search[value]', searchQuery);
             }
@@ -1381,6 +1382,7 @@ export default function PromotionsPage() {
                                             autoWidth: false,
                                             searching: false,
                                             ordering: true,
+                                            order: [[2, 'asc']],
                                             layout: {
                                                 topStart: 'buttons',
                                             },
@@ -1672,6 +1674,7 @@ export default function PromotionsPage() {
                                             autoWidth: false,
                                             searching: false,
                                             ordering: true,
+                                            order: [[2, 'asc']],
                                             layout: {
                                                 topStart: 'buttons',
                                             },
