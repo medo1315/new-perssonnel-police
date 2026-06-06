@@ -126,7 +126,7 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
         if (personnel.length === 0) return;
 
         const reportTitle = `كشف بأسماء الحاصلين على فرقة: ${COURSE_TYPE_NAMES[type] || type}`;
-        const headers = ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الجهة', 'اسم المجموعة', 'من', 'إلى', 'النتيجة'];
+        const headers = ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الجهة', 'من', 'إلى', 'النتيجة'];
 
         const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:10px;background:#f8f9fa;font-weight:bold;font-size:16px;text-align:center;">${h}</th>`).join('');
 
@@ -135,8 +135,7 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
             const rank = row.rank?.title || '-';
             const name = row.name || '-';
             const policeNumber = row.police_number ? toArabicNumerals(row.police_number) : '-';
-            const subDept = row.sub_department?.name || '-';
-            const teamNames = (row.teams || []).map((t: any) => t.name).join(' / ') || '-';
+            const subDept = row.sub_department?.name ? toArabicNumerals(row.sub_department.name) : '-';
             const fromDates = (row.teams || []).map((t: any) => {
                 const date = t.pivot?.start_date || t.start_date;
                 return formatDateArabic(date);
@@ -157,10 +156,9 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
             return `<tr style="${rowStyle}">
                 <td style="border:1px solid #000;padding:8px;text-align:center;font-weight:bold;width:40px;">${toArabicNumerals(idx + 1)}</td>
                 <td style="border:1px solid #000;padding:8px;text-align:center;">${rank}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:right;font-weight:bold;padding-right:10px;">${name}</td>
+                <td style="border:1px solid #000;padding:8px;text-align:center;font-weight:bold;padding-right:10px;">${name}</td>
                 <td style="border:1px solid #000;padding:8px;text-align:center;">${policeNumber}</td>
                 <td style="border:1px solid #000;padding:8px;text-align:center;">${subDept}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;">${teamNames}</td>
                 <td style="border:1px solid #000;padding:8px;text-align:center;">${fromDates}</td>
                 <td style="border:1px solid #000;padding:8px;text-align:center;">${toDates}</td>
                 <td style="border:1px solid #000;padding:8px;text-align:center;">${resultText}</td>
@@ -174,8 +172,7 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
                     <head>
                         <title>${reportTitle}</title>
                         <style>
-                            @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');
-                            body { font-family: 'Amiri', 'Traditional Arabic', serif; padding: 40px; margin: 0; background-color: #fff; }
+                            body { font-family: 'Arial', sans-serif; padding: 40px; margin: 0; background-color: #fff; }
                             .print-container { max-width: 100%; margin: 0 auto; }
                             .header { text-align: center; margin-bottom: 40px; border-bottom: 3px double #000; padding-bottom: 15px; }
                             .header h1 { margin: 0; font-size: 28px; font-weight: bold; color: #000; }
@@ -287,7 +284,7 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
         {
             title: 'الاسم',
             data: 'name',
-            className: 'font-bold min-w-[200px]',
+            className: 'font-bold text-center min-w-[200px]',
             render: (data: string, _type: any, row: any) => `
                 <div class="flex flex-col">
                     <span class="text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">
@@ -300,16 +297,8 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
         {
             title: 'الجهة',
             data: 'sub_department.name',
-            className: 'text-center font-semibold',
-            render: (data: any) => data || '-',
-        },
-        {
-            title: 'اسم المجموعة',
-            data: 'teams',
-            className: 'text-center font-bold text-slate-600',
-            render: (teams: any[]) => {
-                return teams.map(t => t.name).join(' / ') || '-';
-            }
+            className: 'text-center font-semibold max-w-[120px] truncate',
+            render: (data: any) => toArabicNumerals(data || '-'),
         },
         {
             title: 'من',

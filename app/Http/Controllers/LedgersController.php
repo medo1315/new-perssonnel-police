@@ -194,10 +194,6 @@ class LedgersController extends Controller
             return redirect()->route('cultural-parade.index', request()->query());
         }
 
-        if ($id === 'promotions-ledger') {
-            return redirect()->route('promotions.index', request()->query());
-        }
-
         if ($id === 'complaints-ledger' && !request()->routeIs('reports.complaints')) {
             return redirect()->route('reports.complaints', request()->query());
         }
@@ -1280,6 +1276,7 @@ class LedgersController extends Controller
                 ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
                 ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
                 ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
+                ->leftJoin('sub_departments as parent_sub_departments', 'sub_departments.parent_id', '=', 'parent_sub_departments.id')
                 ->select(
                     'ledger_entries.*', 
                     'personnel.name as person_name', 
@@ -1287,6 +1284,7 @@ class LedgersController extends Controller
                     'ranks.title as person_rank_title', 
                     'departments.name as person_department_name', 
                     'sub_departments.name as person_sub_department_name',
+                    'parent_sub_departments.name as person_parent_sub_department_name',
                     'personnel.id as person_id_main',
                     DB::raw("{$secondaryStatusSql} as person_secondary_status"),
                     DB::raw("(" . \App\Helpers\PersonnelHelper::secondaryStatusUrlSql($today) . ") as person_secondary_status_url")
@@ -1715,7 +1713,15 @@ class LedgersController extends Controller
                     return $entry->person_police_number ?? '-';
                 })
                 ->addColumn('workUnit', function($entry) {
-                    return $entry->person_sub_department_name ?? $entry->person_department_name ?? '-';
+                    $subDeptName = $entry->person_sub_department_name;
+                    $parentSubDeptName = $entry->person_parent_sub_department_name;
+                    if (!empty($subDeptName)) {
+                        $fullName = !empty($parentSubDeptName)
+                            ? "{$parentSubDeptName} - {$subDeptName}"
+                            : $subDeptName;
+                        return \App\Helpers\ArabicHelper::arabicDigits($fullName);
+                    }
+                    return $entry->person_department_name ? \App\Helpers\ArabicHelper::arabicDigits($entry->person_department_name) : '-';
                 })
                 ->addColumn('person_name_full', function($entry) {
                     if (!$entry->person_name) return '-';
@@ -1772,7 +1778,7 @@ class LedgersController extends Controller
                 });
             }
 
-            $dataTable->order(function ($query) use ($request, $ledger) {
+            $dataTable->order(function ($query) use ($request, $ledger, $id) {
                     if ($request->has('order')) {
                         $order = $request->input('order')[0];
                         $columnIndex = $order['column'];
@@ -1783,8 +1789,27 @@ class LedgersController extends Controller
                             $query->orderBy('ledger_entries.serial_number', $direction);
                         elseif (in_array($columnName, ['fullName', 'person_name_full', 'person_name']))
                             $query->orderBy('personnel.name', $direction);
-                        elseif (in_array($columnName, ['rank', 'person_rank_title']))
-                            $query->orderBy('ranks.id', $direction);
+                        elseif (in_array($columnName, ['rank', 'person_rank_title'])) {
+                            $rankOrderSql = "CASE 
+                                WHEN ranks.title LIKE '%امين ممتاز اول%' THEN 1
+                                WHEN ranks.title LIKE '%امين ممتاز ثان%' OR ranks.title LIKE '%امين ممتاز ثاني%' THEN 2
+                                WHEN ranks.title LIKE '%امين ممتاز%' THEN 3
+                                WHEN ranks.title LIKE '%امين شرطة اول%' THEN 4
+                                WHEN ranks.title LIKE '%امين شرطة ثان%' OR ranks.title LIKE '%امين شرطة ثاني%' OR ranks.title LIKE '%امين شرطة تاني%' THEN 5
+                                WHEN ranks.title LIKE '%امين شرطة ثالث%' OR ranks.title LIKE '%امين شرطة تالت%' THEN 6
+                                WHEN ranks.title LIKE '%مساعد شرطة اول%' OR ranks.title LIKE '%مساعد اول%' THEN 7
+                                WHEN ranks.title LIKE '%مساعد شرطة ثان%' OR ranks.title LIKE '%مساعد ثان%' THEN 8
+                                WHEN ranks.title LIKE '%مساعد شرطة ثالث%' OR ranks.title LIKE '%مساعد ثالث%' THEN 9
+                                WHEN ranks.title LIKE '%معاون امن ثالث%' THEN 10
+                                WHEN ranks.title LIKE '%رقيب اول%' THEN 11
+                                WHEN ranks.title LIKE '%رقيب%' THEN 12
+                                WHEN ranks.title LIKE '%عريف%' THEN 13
+                                WHEN ranks.title LIKE '%جندي اول%' THEN 14
+                                WHEN ranks.title LIKE '%جندي%' THEN 15
+                                ELSE 99
+                            END";
+                            $query->orderBy(DB::raw($rankOrderSql), $direction)->orderBy('personnel.name', 'asc');
+                        }
                         elseif (in_array($columnName, ['policeNumber', 'person_police_number']))
                             $query->orderBy('personnel.police_number', $direction);
                         elseif (in_array($columnName, ['workUnit', 'person_sub_department_name']))
@@ -1813,7 +1838,43 @@ class LedgersController extends Controller
                             );
                         }
                     } else {
-                        $query->orderBy('ledger_entries.serial_number', 'asc');
+                        if ($id === 'promotions-ledger') {
+                            $rankField = $ledger->fields->where('key', 'new_rank')->first();
+                            if ($rankField) {
+                                $rankOrderSql = "CASE 
+                                    WHEN r2.title LIKE '%امين ممتاز اول%' THEN 1
+                                    WHEN r2.title LIKE '%امين ممتاز ثان%' OR r2.title LIKE '%امين ممتاز ثاني%' THEN 2
+                                    WHEN r2.title LIKE '%امين ممتاز%' THEN 3
+                                    WHEN r2.title LIKE '%امين شرطة اول%' THEN 4
+                                    WHEN r2.title LIKE '%امين شرطة ثان%' OR r2.title LIKE '%امين شرطة ثاني%' OR r2.title LIKE '%امين شرطة تاني%' THEN 5
+                                    WHEN r2.title LIKE '%امين شرطة ثالث%' OR r2.title LIKE '%امين شرطة تالت%' THEN 6
+                                    WHEN r2.title LIKE '%مساعد شرطة اول%' OR r2.title LIKE '%مساعد اول%' THEN 7
+                                    WHEN r2.title LIKE '%مساعد شرطة ثان%' OR r2.title LIKE '%مساعد ثان%' THEN 8
+                                    WHEN r2.title LIKE '%مساعد شرطة ثالث%' OR r2.title LIKE '%مساعد ثالث%' THEN 9
+                                    WHEN r2.title LIKE '%معاون امن ثالث%' THEN 10
+                                    WHEN r2.title LIKE '%رقيب اول%' THEN 11
+                                    WHEN r2.title LIKE '%رقيب%' THEN 12
+                                    WHEN r2.title LIKE '%عريف%' THEN 13
+                                    WHEN r2.title LIKE '%جندي اول%' THEN 14
+                                    WHEN r2.title LIKE '%جندي%' THEN 15
+                                    ELSE 99
+                                END";
+
+                                $query->orderBy(
+                                    DB::table('ledger_entry_values')
+                                        ->join('ranks as r2', 'ledger_entry_values.value_string', '=', 'r2.id')
+                                        ->select(DB::raw($rankOrderSql))
+                                        ->whereColumn('ledger_entry_values.entry_id', 'ledger_entries.id')
+                                        ->where('ledger_entry_values.field_id', $rankField->id)
+                                        ->limit(1),
+                                    'asc'
+                                )->orderBy('personnel.name', 'asc');
+                            } else {
+                                $query->orderBy('ledger_entries.serial_number', 'asc');
+                            }
+                        } else {
+                            $query->orderBy('ledger_entries.serial_number', 'asc');
+                        }
                     }
                 });
 

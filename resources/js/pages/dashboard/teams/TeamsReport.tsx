@@ -75,38 +75,44 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
             { title: 'الدرجة', getValue: (r: any) => r.rank?.title || '-' },
             { title: 'الاسم', getValue: (r: any) => r.name || '-' },
             { title: 'رقم الشرطة', getValue: (r: any) => String(r.police_number || '-') },
-            { title: 'الجهة', getValue: (r: any) => r.sub_department?.name || '-' },
+            { title: 'الجهة', getValue: (r: any) => toArabicNumerals(r.sub_department?.name || '-') },
         ];
         if (isAbsent) return base;
         return [
             ...base,
-            ...teams.flatMap(ct => [
-                {
-                    title: `${ct.name} - الحالة`,
+            ...teams.flatMap(ct => {
+                const statusCol = {
+                    title: ct.name,
                     getValue: (r: any) => {
                         const matched = r.teams?.find((t: any) => t.type === ct.name);
                         const courseNumStr = matched?.course_number ? ` (رقم الدورة: ${toArabicNumerals(matched.course_number)})` : '';
-
                         if (matched?.pivot?.result) return `أتم - ${matched.pivot.result}${courseNumStr}`;
-                        if (matched) return `ملتحق - لم ترصد${courseNumStr}`;
+                        if (matched) return `حضر${courseNumStr}`;
                         return 'لم يحضر';
                     }
-                },
-                {
-                    title: `${ct.name} - تاريخ البداية`,
-                    getValue: (r: any) => {
-                        const matched = r.teams?.find((t: any) => t.type === ct.name);
-                        return matched?.start_date ? formatDateArabic(matched.start_date) : '-';
+                };
+
+                // Only include date columns if this team has at least one attendee
+                if (!teamsWithAttendees.has(ct.name)) return [statusCol];
+
+                return [
+                    statusCol,
+                    {
+                        title: 'تاريخ البداية',
+                        getValue: (r: any) => {
+                            const matched = r.teams?.find((t: any) => t.type === ct.name);
+                            return matched?.start_date ? formatDateArabic(matched.start_date) : '-';
+                        }
+                    },
+                    {
+                        title: 'تاريخ الانتهاء',
+                        getValue: (r: any) => {
+                            const matched = r.teams?.find((t: any) => t.type === ct.name);
+                            return matched?.end_date ? formatDateArabic(matched.end_date) : '-';
+                        }
                     }
-                },
-                {
-                    title: `${ct.name} - تاريخ الانتهاء`,
-                    getValue: (r: any) => {
-                        const matched = r.teams?.find((t: any) => t.type === ct.name);
-                        return matched?.end_date ? formatDateArabic(matched.end_date) : '-';
-                    }
-                }
-            ])
+                ];
+            })
         ];
     };
 
@@ -138,11 +144,28 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
     const handlePrint = () => {
         const isAbsent = activeTab === 'total_absent';
         const cols = getExportColumns(isAbsent);
-        const headerRow = cols.map(c => `<th style="border:1.5px solid #000;padding:10px;background:#f8fafc;font-weight:bold;text-align:center;font-size:12px">${c.title}</th>`).join('');
+        const printCols = cols.filter(c => c.title !== 'رقم الشرطة');
+        const headerRow = printCols.map(c => {
+            let widthStyle = '';
+            if (c.title === 'م') widthStyle = 'style="width:2.5%"';
+            else if (c.title === 'الاسم') widthStyle = 'style="width:20%"';
+            else if (c.title === 'الدرجة') widthStyle = 'style="width:10%"';
+            else if (c.title === 'الجهة') widthStyle = 'style="width:7%"';
+            return `<th ${widthStyle}>${c.title}</th>`;
+        }).join('');
+
         const bodyRows = current.displayData.map((row: any, idx: number) =>
-            `<tr>${cols.map((c, ci) => {
+            `<tr>${printCols.map((c, ci) => {
                 const val = ci === 0 ? toArabicNumerals(idx + 1) : c.getValue(row);
-                return `<td style="border:1px solid #000;padding:8px;text-align:center;font-size:12px">${val}</td>`;
+                if (c.title === 'الاسم') {
+                    return `<td style="padding: 8px 4px; text-align: center; white-space: nowrap; font-weight: 900; font-size: 15px;">
+                        <div style="display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                            <span style="font-weight:900; font-size:15px; color:#000;">${row.name || '-'}</span>
+                            <span style="font-size:11px; color:#555; font-weight:normal; margin-top:2px;">رقم الشرطة: ${toArabicNumerals(row.police_number || '-')}</span>
+                        </div>
+                    </td>`;
+                }
+                return `<td>${val}</td>`;
             }).join('')}</tr>`
         ).join('');
 
@@ -155,11 +178,11 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
             if (print_settings) {
                 const leftPart = print_settings.header_left_type === 'text'
                     ? `<div style="font-weight:bold;font-size:14px">${print_settings.header_left_content}</div>`
-                    : `<img src="/storage/${print_settings.header_left_content}" style="height:80px;object-fit:contain" />`;
+                    : '';
 
                 const rightPart = print_settings.header_right_type === 'text'
                     ? `<div style="font-weight:bold;font-size:14px">${print_settings.header_right_content}</div>`
-                    : `<img src="/storage/${print_settings.header_right_content}" style="height:80px;object-fit:contain" />`;
+                    : '';
 
                 headerHtml = `
                     <div style="display:flex;justify-content:between;align-items:center;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid #000">
@@ -172,37 +195,7 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
                     </div>
                 `;
             } else {
-                headerHtml = `<h2 style="text-align:center;border-bottom:2px solid #000;padding-bottom:10px">${current.label}</h2>`;
-            }
-
-            let footerHtml = '';
-            if (print_settings) {
-                const signaturesHtml = (print_settings.signatures || []).map((sig: any) => `
-                    <div style="text-align:center;min-width:150px">
-                        <div style="font-weight:bold;font-size:14px;margin-bottom:5px">${sig.name}</div>
-                        <div style="font-size:12px">${sig.title}</div>
-                        <div style="width:120px;height:1px;background:#000;margin:10px auto"></div>
-                    </div>
-                `).join('');
-
-                footerHtml = `
-                    <div style="margin-top:40px;border-top:1.5px solid #000;padding-top:20px">
-                        ${print_settings.footer_text ? `<div style="text-align:center;font-size:12px;margin-bottom:20px;color:#666">${print_settings.footer_text}</div>` : ''}
-                        <div style="text-align:right;font-size:12px;margin-bottom:20px">تحريراً في: ${dateStr}</div>
-                        <div style="display:flex;justify-content:space-around;align-items:start;flex-direction:row-reverse">
-                            ${signaturesHtml || `
-                                <div style="text-align:center">
-                                    <div style="font-weight:bold;font-size:14px">عقيد / أحمد ابراهيم</div>
-                                    <div style="font-size:12px">رئيس قسم شئون الأفراد</div>
-                                </div>
-                                <div style="text-align:center">
-                                    <div style="font-weight:bold;font-size:14px">عميد / محمد ممدوح الكفراوي</div>
-                                    <div style="font-size:12px">مدير إدارة الشئون الإدارية</div>
-                                </div>
-                            `}
-                        </div>
-                    </div>
-                `;
+                headerHtml = `<h2>${current.label}</h2>`;
             }
 
             printWindow.document.write(`
@@ -210,26 +203,41 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
                 <head>
                     <title>طباعة - ${current.label}</title>
                     <style>
-                        body { font-family: 'Arial', sans-serif; padding: 20px; }
-                        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+                        @page { size: A4 landscape; margin: 10mm; }
                         @media print {
-                            @page { margin: 15mm; size: auto; }
-                            .no-print { display: none; }
+                            .no-print { display: none !important; }
+                        }
+                        body { font-family: 'Arial', sans-serif; margin: 0; padding: 10px; direction: rtl; }
+                        h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 900; }
+                        table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 14px; }
+                        th { border: 1px solid #000; background-color: #eeeeee !important; padding: 10px 4px; font-weight: bold; font-size: 14px; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+                        td { border: 1px solid #000; padding: 8px 4px; text-align: center; font-weight: bold; font-size: 14px; }
+                        .no-print-btn {
+                            position: fixed;
+                            top: 20px;
+                            left: 20px;
+                            padding: 10px 20px;
+                            background: #ef4444;
+                            color: white;
+                            border: none;
+                            border-radius: 8px;
+                            cursor: pointer;
+                            font-weight: bold;
+                            z-index: 9999;
                         }
                     </style>
                 </head>
                 <body>
+                    <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
                     ${headerHtml}
-                    <table>
+                    <table dir="rtl">
                         <thead><tr>${headerRow}</tr></thead>
                         <tbody>${bodyRows}</tbody>
                     </table>
-                    ${footerHtml}
                     <script>
                         window.onload = function() {
                             setTimeout(function() {
                                 window.print();
-                                // window.close();
                             }, 500);
                         };
                     </script>
@@ -284,9 +292,23 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
 
     const handleBackToSelection = () => setStep(1);
 
+    const participantsData = [...completedPersonnel, ...notCompletedPersonnel];
+    const filteredParticipants = showCompletedOnly ? completedPersonnel : participantsData;
+
+    // Compute which teams have at least one attendee - only show date columns for those
+    const teamsWithAttendees = new Set<string>(
+        teams
+            .filter(courseType =>
+                participantsData.some((person: any) =>
+                    person.teams?.some((t: any) => t.type === courseType.name)
+                )
+            )
+            .map(ct => ct.name)
+    );
+
     const tableColumns = [
         {
-            title: 'م', data: 'id', className: 'text-center font-bold w-12',
+            title: 'م', data: 'id', className: 'text-center font-bold w-8',
             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1), orderable: false,
         },
         {
@@ -302,13 +324,14 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
                 </div>`
         },
         {
-            title: 'الجهة', data: 'sub_department', className: 'text-center font-semibold',
-            render: (data: any) => data?.name || '-',
+            title: 'الجهة', data: 'sub_department', className: 'text-center font-semibold max-w-[120px] truncate',
+            render: (data: any) => toArabicNumerals(data?.name || '-'),
         },
         // Dynamic per-team columns
-        ...teams.flatMap(courseType => [
-            {
-                title: `${courseType.name} - الحالة`,
+        ...teams.flatMap(courseType => {
+            const hasAttendees = teamsWithAttendees.has(courseType.name);
+            const statusCol = {
+                title: courseType.name,
                 data: 'teams',
                 className: 'text-center min-w-[120px]',
                 render: (personTeams: any[], type: string) => {
@@ -319,13 +342,11 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
 
                     if (type === 'export' || type === 'print') {
                         const courseNumStr = matchedTeam?.course_number ? ` (رقم الدورة: ${toArabicNumerals(matchedTeam.course_number)})` : '';
-                        // Clean text for Excel/Print
                         if (hasResult) return `أتم - ${matchedTeam.pivot.result}${courseNumStr}`;
-                        if (enrolled) return `ملتحق - لم ترصد${courseNumStr}`;
+                        if (enrolled) return `حضر${courseNumStr}`;
                         return 'لم يحضر';
                     }
 
-                    // HTML for display
                     if (hasResult) {
                         const courseNumStr = matchedTeam.course_number ? `<div class="text-[9px] text-slate-500 font-bold mt-0.5">الدورة: ${toArabicNumerals(matchedTeam.course_number)}</div>` : '';
                         return `<div class="px-2 py-1.5 rounded-lg border bg-green-50 border-green-200">
@@ -334,7 +355,7 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
                     } else if (enrolled) {
                         const courseNumStr = matchedTeam.course_number ? `<div class="text-[9px] text-slate-500 font-bold mt-0.5">الدورة: ${toArabicNumerals(matchedTeam.course_number)}</div>` : '';
                         return `<div class="px-2 py-1.5 rounded-lg border bg-yellow-50 border-yellow-200">
-                            <div class="text-[11px] font-bold text-yellow-700">⏳ لم ترصد</div>${courseNumStr}
+                            <div class="text-[11px] font-bold text-yellow-700"> حضر</div>${courseNumStr}
                         </div>`;
                     } else {
                         return `<div class="px-2 py-1.5 rounded-lg border bg-red-50 border-red-200">
@@ -342,57 +363,48 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
                         </div>`;
                     }
                 }
-            },
-            {
-                title: `${courseType.name} - تاريخ البداية`,
-                data: 'teams',
-                className: 'text-center min-w-[100px]',
-                render: (personTeams: any[], type: string) => {
-                    const typeName = courseType.name;
-                    const matchedTeam = personTeams?.find((t: any) => t.type === typeName);
+            };
 
-                    if (!matchedTeam) return '-';
+            // Only include date columns if at least one person attended this team
+            if (!hasAttendees) return [statusCol];
 
-                    const start = matchedTeam.start_date ? formatDateArabic(matchedTeam.start_date) : '';
-                    if (!start) return '-';
-
-                    if (type === 'export' || type === 'print') {
-                        return start;
+            return [
+                statusCol,
+                {
+                    title: 'تاريخ البداية',
+                    data: 'teams',
+                    className: 'text-center min-w-[100px]',
+                    render: (personTeams: any[], type: string) => {
+                        const typeName = courseType.name;
+                        const matchedTeam = personTeams?.find((t: any) => t.type === typeName);
+                        if (!matchedTeam) return '-';
+                        const start = matchedTeam.start_date ? formatDateArabic(matchedTeam.start_date) : '';
+                        if (!start) return '-';
+                        if (type === 'export' || type === 'print') return start;
+                        return `<div class="text-center">${start}</div>`;
                     }
-
-                    return `<div class="text-center">
-                        ${start}
-                    </div>`;
-                }
-            },
-            {
-                title: `${courseType.name} - تاريخ الانتهاء`,
-                data: 'teams',
-                className: 'text-center min-w-[100px]',
-                render: (personTeams: any[], type: string) => {
-                    const typeName = courseType.name;
-                    const matchedTeam = personTeams?.find((t: any) => t.type === typeName);
-
-                    if (!matchedTeam) return '-';
-
-                    const end = matchedTeam.end_date ? formatDateArabic(matchedTeam.end_date) : '';
-                    if (!end) return '-';
-
-                    if (type === 'export' || type === 'print') {
-                        return end;
+                },
+                {
+                    title: 'تاريخ الانتهاء',
+                    data: 'teams',
+                    className: 'text-center min-w-[100px]',
+                    render: (personTeams: any[], type: string) => {
+                        const typeName = courseType.name;
+                        const matchedTeam = personTeams?.find((t: any) => t.type === typeName);
+                        if (!matchedTeam) return '-';
+                        const end = matchedTeam.end_date ? formatDateArabic(matchedTeam.end_date) : '';
+                        if (!end) return '-';
+                        if (type === 'export' || type === 'print') return end;
+                        return `<div class="text-center">${end}</div>`;
                     }
-
-                    return `<div class="text-center">
-                        ${end}
-                    </div>`;
                 }
-            }
-        ]),
+            ];
+        }),
     ];
 
     const absentColumns = [
         {
-            title: 'م', data: 'id', className: 'text-center font-bold w-12',
+            title: 'م', data: 'id', className: 'text-center font-bold w-8',
             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1), orderable: false,
         },
         {
@@ -408,8 +420,8 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
                 </div>`
         },
         {
-            title: 'الجهة', data: 'sub_department', className: 'text-center font-semibold',
-            render: (data: any) => data?.name || '-',
+            title: 'الجهة', data: 'sub_department', className: 'text-center font-semibold max-w-[120px] truncate',
+            render: (data: any) => toArabicNumerals(data?.name || '-'),
         },
     ];
 
@@ -422,8 +434,6 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
         }
     };
 
-    const participantsData = [...completedPersonnel, ...notCompletedPersonnel];
-    const filteredParticipants = showCompletedOnly ? completedPersonnel : participantsData;
 
     const tabConfig = {
         participants: {
@@ -743,12 +753,21 @@ export default function TeamsReport({ allTeams, departments, rankCategories, ran
                             </div>
                             <CardContent className="pt-6">
                                 {current.displayData.length > 0 ? (
-                                    <CustomDataTable
-                                        key={`${activeTab}-${showCompletedOnly}`}
-                                        data={current.displayData}
-                                        columns={current.columns}
-                                        options={{ pageLength: 25, ordering: true } as any}
-                                    />
+                                    <div className="w-full overflow-x-auto">
+                                        <CustomDataTable
+                                            key={`${activeTab}-${showCompletedOnly}-${current.columns.map(c => c.title).join(',')}`}
+                                            data={current.displayData}
+                                            columns={current.columns}
+                                            className="min-w-max w-full"
+                                            options={{
+                                                pageLength: 25,
+                                                ordering: true,
+                                                order: [],
+                                                scrollX: false,
+                                                disableScrollY: true
+                                            } as any}
+                                        />
+                                    </div>
                                 ) : (
                                     <div className="text-center py-12 text-slate-400">
                                         <CurrentIcon className="w-10 h-10 mx-auto mb-3 opacity-30" />

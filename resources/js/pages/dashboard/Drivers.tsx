@@ -184,15 +184,35 @@ export default function DriversOverview({
     const handleLedgerSwitch = async (ledgerId: string, label: string) => {
         if (!ledgerId) return;
 
-        if (activeLedgerId === ledgerId) {
+        let targetLedgerId = ledgerId;
+        if ([
+            'internal-mission-ledger',
+            'external-mission-ledger',
+            'peacekeeping-mission-ledger',
+            'daily-mission-ledger'
+        ].includes(ledgerId)) {
+            targetLedgerId = 'missions';
+        } else if ([
+            'internal-delegation-ledger',
+            'external-delegation-ledger',
+            'foreign-ministry-secondment-ledger'
+        ].includes(ledgerId)) {
+            targetLedgerId = 'secondments';
+        } else if ([
+            'absent-personnel-ledger'
+        ].includes(ledgerId)) {
+            targetLedgerId = 'absences';
+        }
+
+        if (activeLedgerId === targetLedgerId) {
             handleBackToPersonnel();
             return;
         }
-        
-        setActiveLedgerId(ledgerId);
+
+        setActiveLedgerId(targetLedgerId);
         setActiveLedgerLabel(label);
-        
-        if (['missions', 'secondments', 'absences', 'rests', 'vacations', 'teams'].includes(ledgerId)) {
+
+        if (['missions', 'secondments', 'absences', 'rests', 'vacations', 'teams'].includes(targetLedgerId)) {
             // These are handled by specific components or special logic
             setLedgerDefinition(null);
             return;
@@ -653,7 +673,7 @@ export default function DriversOverview({
                                         <MissionsManagement 
                                             type={
                                                 activeLedgerLabel?.includes('خارجية') ? 'external_mission' : 
-                                                activeLedgerLabel?.includes('حفظ سلام') ? 'un_mission' : 
+                                                (activeLedgerLabel?.includes('حفظ') || activeLedgerLabel?.includes('peace')) ? 'un_mission' : 
                                                 activeLedgerLabel?.includes('يومية') ? 'daily_mission' : 
                                                 'internal_mission'
                                             } 
@@ -668,7 +688,9 @@ export default function DriversOverview({
                                     )}
 
                                     {activeLedgerId === 'secondments' && (
-                                        <SecondmentsManagement 
+                                        <SecondmentsManagement
+                                            countMode="active"
+                                            initialFilter={activeLedgerLabel}
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             departmentId={DepartmentFilter}

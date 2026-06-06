@@ -20,7 +20,7 @@ type EvaluationSummaryPageProps = SharedData & {
 
 export default function EvaluationSummary() {
     const { can } = usePermissions();
-    const { ranks = [], departments = [], subdepartments = [], lastThreeYears: incomingYears = [] } =
+    const { ranks = [], subdepartments = [], lastThreeYears: incomingYears = [] } =
         usePage<EvaluationSummaryPageProps>().props;
 
     const tableRef = useRef<any>(null);
@@ -60,10 +60,6 @@ export default function EvaluationSummary() {
         () => ranks.map((rank) => ({ value: String(rank.id), label: rank.title })),
         [ranks],
     );
-    const departmentOptions: SelectOption[] = useMemo(
-        () => departments.map((department) => ({ value: String(department.id), label: department.name })),
-        [departments],
-    );
     const subDepartmentOptions: SelectOption[] = useMemo(
         () => subdepartments.map((subDepartment) => ({ value: String(subDepartment.id), label: subDepartment.name })),
         [subdepartments],
@@ -82,24 +78,15 @@ export default function EvaluationSummary() {
             },
             {
                 label: 'الجهة',
-                name: 'department',
-                type: 'select',
-                placeholder: 'اختر الجهة',
-                options: departmentOptions,
-                value: departmentFilter,
-                onChange: setDepartmentFilter,
-            },
-            {
-                label: 'الجهة الفرعية',
                 name: 'sub_department',
                 type: 'select',
-                placeholder: 'اختر الجهة الفرعية',
+                placeholder: 'اختر الجهة',
                 options: subDepartmentOptions,
                 value: subDepartmentFilter,
                 onChange: setSubDepartmentFilter,
             },
         ],
-        [rankOptions, departmentOptions, subDepartmentOptions, rankFilter, departmentFilter, subDepartmentFilter],
+        [rankOptions, subDepartmentOptions, rankFilter, subDepartmentFilter],
     );
 
     useEffect(() => {
@@ -176,14 +163,13 @@ export default function EvaluationSummary() {
                 .map(
                     (person, index) => `
                         <tr>
-                          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(index + 1)}</td>
-                          <td style="border:1px solid #000; padding:6px 4px; text-align:right; font-weight:900; font-size:13px; padding-right:8px; white-space:nowrap">${person.name}</td>
-                          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(person.police_number || '-')}</td>
-                          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${person.rank || '-'}</td>
-                          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${person.department || '-'}</td>
-                          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${person.sub_department || '-'}</td>
-                          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:11px">${person.hire_date ? formatDateArabic(person.hire_date) : '-'}</td>
-                          ${fetchedYears.map((year) => `<td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(person['eval_' + year] || '-')}</td>`).join('')}
+                          <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${toArabicNumerals(index + 1)}</td>
+                          <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:900; font-size:15px; padding-right:8px; white-space:nowrap">${person.name}</td>
+                          <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${toArabicNumerals(person.police_number || '-')}</td>
+                          <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${person.rank || '-'}</td>
+                          <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${person.sub_department || '-'}</td>
+                          <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:13px">${person.hire_date ? formatDateArabic(person.hire_date) : '-'}</td>
+                          ${fetchedYears.map((year) => `<td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${toArabicNumerals(person['eval_' + year] || '-')}</td>`).join('')}
                         </tr>
                     `,
                 )
@@ -197,7 +183,7 @@ export default function EvaluationSummary() {
             printWindow.document.write(`
                 <html dir="rtl">
                 <head>
-                  <title>ملخص التقييمات</title>
+                   <title>ملخص التقييمات</title>
                   <style>
                     @page { size: A4 landscape; margin: 10mm; }
                     @media print {
@@ -205,9 +191,9 @@ export default function EvaluationSummary() {
                     }
                     body { font-family: 'Arial', sans-serif; margin: 0; padding: 10px; direction: rtl; }
                     h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 900; }
-                    table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 12px; }
-                    th { border: 1px solid #000; background: #f0f0f0; padding: 7px 4px; font-weight: bold; font-size: 12px; text-align: center; }
-                    td { border: 1px solid #000; padding: 5px 4px; }
+                    table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 14px; }
+                    th { border: 1px solid #000; background-color: #eeeeee !important; padding: 10px 4px; font-weight: bold; font-size: 14px; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+                    td { border: 1px solid #000; padding: 8px 4px; }
                     .no-print-btn {
                       position: fixed;
                       top: 20px;
@@ -229,14 +215,13 @@ export default function EvaluationSummary() {
                   <table dir="rtl">
                     <thead>
                       <tr>
-                        <th style="width:30px">م</th>
-                        <th>الاسم</th>
-                        <th style="width:90px">رقم الشرطة</th>
-                        <th style="width:100px">الدرجة</th>
-                        <th>الجهة</th>
-                        <th>الجهة الفرعية</th>
-                        <th style="width:100px">تاريخ التعيين</th>
-                        ${fetchedYears.map((year) => `<th style="width:70px">تقييم ${toArabicNumerals(year)}</th>`).join('')}
+                        <th style="width:4%">م</th>
+                        <th style="width:22%">الاسم</th>
+                        <th style="width:10%">رقم الشرطة</th>
+                        <th style="width:11%">الدرجة</th>
+                        <th style="width:12%">الجهة</th>
+                        <th style="width:11%">تاريخ التعيين</th>
+                        ${fetchedYears.map((year) => `<th style="width:10%">تقييم ${toArabicNumerals(year)}</th>`).join('')}
                       </tr>
                     </thead>
                     <tbody>
@@ -319,7 +304,7 @@ export default function EvaluationSummary() {
                                     <Search className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                                     <Input
                                         type="text"
-                                        placeholder="ابحث باسم أو رقم الشرطة أو الدرجة أو الجهة..."
+                                        placeholder="ابحث باسم أو رقم الشرطة أو الدرجة..."
                                         value={search}
                                         onChange={(event) => setSearch(event.target.value)}
                                         className="h-11 pr-10 text-sm sm:h-11 sm:text-base md:h-12"
@@ -413,16 +398,6 @@ export default function EvaluationSummary() {
                                     },
                                     {
                                         title: 'الجهة',
-                                        data: 'department',
-                                        className: 'text-center min-w-[180px]',
-                                        searchable: false,
-                                        render: (data: any) => {
-                                            return `<span class="font-bold text-sm text-slate-800 dark:text-white">${data || '-'}</span>`;
-                                        },
-                                        orderable: true,
-                                    },
-                                    {
-                                        title: 'الجهة الفرعية',
                                         data: 'sub_department',
                                         className: 'text-center min-w-[200px]',
                                         searchable: false,

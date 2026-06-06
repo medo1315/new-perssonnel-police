@@ -160,10 +160,6 @@ export default function LedgerListPage() {
           router.visit('/cultural-parade');
           return;
         }
-        if (ledgerId === 'promotions-ledger') {
-          router.visit('/promotions?tab=history');
-          return;
-        }
 
         const ledger = getLedgerFromButton(addButton);
         if (ledger) {
@@ -178,8 +174,6 @@ export default function LedgerListPage() {
         if (ledgerId) {
           if (ledgerId === 'cultural-parade-ledger') {
             router.visit('/cultural-parade');
-          } else if (ledgerId === 'promotions-ledger') {
-            router.visit('/promotions?tab=history');
           } else {
             router.visit(`/ledgers/${ledgerId}`);
           }

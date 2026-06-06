@@ -532,7 +532,7 @@ class HomeController extends Controller
             })
             ->orderColumn('department', 'departments.name $1')
             ->addColumn('sub_department', function ($row) {
-                return $row->sub_dept_name ?: 'غير محدد';
+                return $this->getFormattedSubDepartmentName($row->sub_dept_name, $row->parent_sub_dept_name);
             })
             ->orderColumn('sub_department', 'sub_departments.name $1')
             ->editColumn('hire_date', function ($row) {
@@ -566,9 +566,64 @@ class HomeController extends Controller
             $this->applyEvaluationSummarySearch($query, $searchTerm);
         }
 
+        $normalize = function ($str) {
+            if (!$str) return '';
+            $str = trim($str);
+            $str = str_replace(['أ', 'إ', 'آ'], 'ا', $str);
+            $str = str_replace('ة', 'ه', $str);
+            $str = str_replace('ى', 'ي', $str);
+            return $str;
+        };
+
+        $rawRankOrder = [
+            'امين ممتاز اول',
+            'امين ممتاز ثان',
+            'امين ممتاز ثاني',
+            'امين ممتاز',
+            'امين شرطة اول',
+            'امين شرطة ثان',
+            'امين شرطة ثاني',
+            'امين شرطة تاني',
+            'امين شرطة ثالث',
+            'امين شرطة تالت',
+            'مساعد شرطة اول',
+            'مساعد اول',
+            'مساعد شرطة ثان',
+            'مساعد ثان',
+            'مساعد شرطة ثالث',
+            'مساعد ثالث',
+            'معاون امن ثالث',
+            'رقيب اول',
+            'رقيب',
+            'عريف',
+            'جندي اول',
+            'جندي',
+        ];
+
+        $rankWeights = [];
+        foreach ($rawRankOrder as $idx => $title) {
+            $normalizedTitle = $normalize($title);
+            if (!isset($rankWeights[$normalizedTitle])) {
+                $rankWeights[$normalizedTitle] = 1000 - $idx;
+            }
+        }
+
         $personnel = $query
-            ->orderBy('personnel.name')
             ->get()
+            ->sort(function ($a, $b) use ($normalize, $rankWeights) {
+                $normA = $normalize($a->rank_title);
+                $normB = $normalize($b->rank_title);
+                
+                $weightA = isset($rankWeights[$normA]) ? $rankWeights[$normA] : (int) ($a->order ?? 0);
+                $weightB = isset($rankWeights[$normB]) ? $rankWeights[$normB] : (int) ($b->order ?? 0);
+                
+                if ($weightA !== $weightB) {
+                    return $weightB <=> $weightA;
+                }
+                
+                return strcmp($a->name, $b->name);
+            })
+            ->values()
             ->map(function ($person) use ($years) {
                 return $this->mapEvaluationSummaryRow($person, $years);
             })
@@ -619,11 +674,13 @@ class HomeController extends Controller
             ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
             ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
             ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
+            ->leftJoin('sub_departments as parent_sub_departments', 'sub_departments.parent_id', '=', 'parent_sub_departments.id')
             ->select([
                 'personnel.*',
                 'ranks.title as rank_title',
                 'departments.name as dept_name',
                 'sub_departments.name as sub_dept_name',
+                'parent_sub_departments.name as parent_sub_dept_name',
             ]);
 
         if ($request->filled('rank_id')) {
@@ -715,6 +772,19 @@ class HomeController extends Controller
         return $value;
     }
 
+    private function getFormattedSubDepartmentName($subDeptName, $parentSubDeptName): string
+    {
+        if (empty($subDeptName)) {
+            return 'غير محدد';
+        }
+
+        $fullName = !empty($parentSubDeptName)
+            ? "{$parentSubDeptName} - {$subDeptName}"
+            : $subDeptName;
+
+        return \App\Helpers\ArabicHelper::arabicDigits($fullName);
+    }
+
     private function mapEvaluationSummaryRow($person, array $years): array
     {
         $row = [
@@ -723,7 +793,7 @@ class HomeController extends Controller
             'police_number' => $person->police_number,
             'rank' => $person->rank_title ?: 'غير محدد',
             'department' => $person->dept_name ?: 'غير محدد',
-            'sub_department' => $person->sub_dept_name ?: 'غير محدد',
+            'sub_department' => $this->getFormattedSubDepartmentName($person->sub_dept_name, $person->parent_sub_dept_name),
             'hire_date' => $person->hire_date ? $person->hire_date->format('Y-m-d') : null,
         ];
 

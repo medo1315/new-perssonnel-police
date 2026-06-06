@@ -96,18 +96,17 @@ export default function EvaluationSummaryReport({ personnel, lastThreeYears, pri
                     </div>
 
                     <div className="w-full">
-                        <table className="master-print-table" style={{ fontSize: '14px' }}>
+                        <table className="master-print-table" style={{ fontSize: '15px' }}>
                             <thead>
                                 <tr>
-                                    <th style={{ width: '40px' }}>م</th>
-                                    <th>الاسم</th>
-                                    <th style={{ width: '90px' }}>رقم الشرطة</th>
-                                    <th style={{ width: '100px' }}>الدرجة</th>
-                                    <th>الجهة</th>
-                                    <th>الجهة الفرعية</th>
-                                    <th style={{ width: '100px' }}>تاريخ التعيين</th>
+                                    <th style={{ width: '4%' }}>م</th>
+                                    <th style={{ width: '22%' }}>الاسم</th>
+                                    <th style={{ width: '10%' }}>رقم الشرطة</th>
+                                    <th style={{ width: '11%' }}>الدرجة</th>
+                                    <th style={{ width: '12%' }}>الجهة</th>
+                                    <th style={{ width: '11%' }}>تاريخ التعيين</th>
                                     {lastThreeYears.map((year) => (
-                                        <th key={year} style={{ width: '70px' }}>
+                                        <th key={year} style={{ width: '10%' }}>
                                             تقييم {toArabicNumerals(year)}
                                         </th>
                                     ))}
@@ -117,12 +116,11 @@ export default function EvaluationSummaryReport({ personnel, lastThreeYears, pri
                                 {personnel.map((person, index) => (
                                     <tr key={person.id}>
                                         <td>{toArabicNumerals(index + 1)}</td>
-                                        <td className="text-right font-black" style={{ textAlign: 'right', paddingRight: '8px', whiteSpace: 'nowrap' }}>
+                                        <td className="text-center font-black" style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                                             {person.name}
                                         </td>
                                         <td className="font-bold">{toArabicNumerals(person.police_number || '-')}</td>
                                         <td>{person.rank || '-'}</td>
-                                        <td>{person.department || '-'}</td>
                                         <td>{person.sub_department || '-'}</td>
                                         <td>{person.hire_date ? formatDateArabic(person.hire_date) : '-'}</td>
                                         {lastThreeYears.map((year) => (
@@ -145,6 +143,16 @@ export default function EvaluationSummaryReport({ personnel, lastThreeYears, pri
             <style
                 dangerouslySetInnerHTML={{
                     __html: `
+                        .master-print-table th,
+                        .master-print-table td {
+                            font-size: 15px !important;
+                            padding: 10px 8px !important;
+                        }
+                        .master-print-table th {
+                            background-color: #eeeeee !important;
+                            print-color-adjust: exact;
+                            -webkit-print-color-adjust: exact;
+                        }
                         @media print {
                             @page { size: A4 landscape; margin: 10mm; }
                             .printable-wrapper { box-shadow: none !important; margin: 0 !important; width: 100% !important; }

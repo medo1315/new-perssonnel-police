@@ -765,6 +765,31 @@ export default function PromotionsPage() {
                 params.append('search[value]', searchQuery);
             }
 
+            // Get active datatable ordering if available
+            try {
+                const api = activeTab === 'eligible-6' 
+                    ? (eligibleTable6Ref.current?.getApi?.() || eligibleTable6Ref.current?.dt?.() || eligibleTable6Ref.current?.api?.())
+                    : activeTab === 'eligible-12'
+                    ? (eligibleTable12Ref.current?.getApi?.() || eligibleTable12Ref.current?.dt?.() || eligibleTable12Ref.current?.api?.())
+                    : (tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.());
+
+                if (api) {
+                    const order = api.order();
+                    if (order && order.length > 0) {
+                        const colIndex = order[0][0];
+                        const dir = order[0][1];
+                        const colName = api.column(colIndex).dataSrc();
+                        if (colName) {
+                            params.append('order[0][column]', String(colIndex));
+                            params.append('order[0][dir]', dir);
+                            params.append(`columns[${colIndex}][data]`, colName);
+                        }
+                    }
+                }
+            } catch (e) {
+                console.warn('Failed to get active table order:', e);
+            }
+
             if (isEligible) {
                 url = route('api.promotions.eligible', { month }) + '?' + params.toString();
             } else {
@@ -781,8 +806,8 @@ export default function PromotionsPage() {
             const json = await response.json();
             const data: any[] = json.data || [];
 
-            const tdStyle = 'border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px';
-            const tdNameStyle = 'border:1px solid #000; padding:6px 4px; text-align:center; font-weight:900; font-size:13px; padding-right:8px; white-space:nowrap';
+            const tdStyle = 'border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:13.5px';
+            const tdNameStyle = 'border:1px solid #000; padding:6px 4px; text-align:center; font-weight:900; font-size:14.5px; padding-right:8px; white-space:nowrap';
 
             let tableRows = '';
             let tableHeaders = '';
@@ -793,9 +818,9 @@ export default function PromotionsPage() {
                         <th style="width:30px">م</th>
                         <th style="width:85px">الدرجة الحالية</th>
                         <th style="width:200px">الاسم</th>
-                        <th style="width:120px">جهة العمل</th>
-                        <th style="width:135px">المدة الفعلية</th>
-                        <th style="width:135px">مدة الخدمة</th>
+                        <th style="width:100px">الجهة</th>
+                        <th style="width:125px">المدة الفعلية</th>
+                        <th style="width:125px">مدة الخدمة</th>
                         <th style="width:85px">تاريخ الاستحقاق</th>
                         <th style="width:85px">تاريخ التعيين</th>
                         <th style="width:85px">الدرجة القادمة</th>
@@ -807,7 +832,19 @@ export default function PromotionsPage() {
                     const policeNumber = row.police_number || '-';
                     const currentRank = row.current_rank?.title || row.rank?.title || row.rank_title || '-';
                     const nextRank = row.next_rank?.title || '-';
-                    const workUnit = row.sub_department?.name || row.department?.name || '-';
+                    
+                    let workUnit = '-';
+                    if (row.sub_department) {
+                        if (row.sub_department.parent) {
+                            workUnit = `${row.sub_department.parent.name} - ${row.sub_department.name}`;
+                        } else {
+                            workUnit = row.sub_department.name;
+                        }
+                    } else if (row.department) {
+                        workUnit = row.department.name;
+                    }
+                    const formattedWorkUnit = toArabicNumerals(workUnit);
+
                     const hireDate = row.hire_date_formatted ? formatDateArabic(row.hire_date_formatted) : '-';
                     const dueDate = row.due_date ? formatDateArabic(row.due_date) : '-';
 
@@ -827,8 +864,8 @@ export default function PromotionsPage() {
                         <tr>
                           <td style="${tdStyle}">${toArabicNumerals(index + 1)}</td>
                           <td style="${tdStyle}">${currentRank}</td>
-                          <td style="${tdNameStyle}">${name}<br/><span style="font-size:10px; font-weight:normal; color:#555">رقم الشرطة: ${toArabicNumerals(policeNumber)}</span></td>
-                          <td style="${tdStyle}">${workUnit}</td>
+                          <td style="${tdNameStyle}">${name}<br/><span style="font-size:11px; font-weight:normal; color:#555">رقم الشرطة: ${toArabicNumerals(policeNumber)}</span></td>
+                          <td style="${tdStyle}">${formattedWorkUnit}</td>
                           <td style="${tdStyle}">${toArabicNumerals(actualStr)}</td>
                           <td style="${tdStyle}">${toArabicNumerals(serviceStr)}</td>
                           <td style="${tdStyle}">${dueDate}</td>
@@ -840,7 +877,7 @@ export default function PromotionsPage() {
             } else {
                 const sorted = [...ledger.fields]
                     .sort((a, b) => a.sort_order - b.sort_order)
-                    .filter((f: any) => f.key !== 'old_promotion_date' && f.type !== 'attachment');
+                    .filter((f: any) => f.key !== 'old_promotion_date' && f.key !== 'serialNumber' && f.type !== 'attachment');
 
                 const fullNameIndex = sorted.findIndex((f: any) => f.key === 'fullName');
                 const workUnitIndex = sorted.findIndex((f: any) => f.key === 'workUnit');
@@ -854,7 +891,7 @@ export default function PromotionsPage() {
                 tableHeaders = `
                     <tr>
                         <th style="width:35px">م</th>
-                        ${visibleFields.map((f: any) => `<th>${f.label}</th>`).join('')}
+                        ${visibleFields.map((f: any) => `<th>${f.key === 'workUnit' ? 'الجهة' : f.label}</th>`).join('')}
                     </tr>
                 `;
 
@@ -891,11 +928,12 @@ export default function PromotionsPage() {
                     @page { size: A4 landscape; margin: 10mm; }
                     @media print {
                       .no-print { display: none !important; }
+                      th { background-color: #f2f2f2 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
                     }
                     body { font-family: 'Arial', sans-serif; margin: 0; padding: 10px; direction: rtl; }
                     h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 900; }
-                    table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 12px; }
-                    th { border: 1px solid #000; background: #f0f0f0; padding: 7px 4px; font-weight: bold; font-size: 12px; text-align: center; }
+                    table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 13.5px; }
+                    th { border: 1px solid #000; background-color: #f2f2f2 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; padding: 8px 4px; font-weight: bold; font-size: 13.5px; text-align: center; }
                     td { border: 1px solid #000; padding: 5px 4px; }
                     .no-print-btn {
                       position: fixed;

@@ -41,6 +41,21 @@ const LEDGERS = [
     },
 ];
 
+const cleanArabicText = (text: string) => {
+    if (!text) return '';
+    return text
+        .replace(/[0-9٠-٩]/g, '') // remove numbers
+        .split(/\s+/)
+        .map(word => {
+            let cleaned = word.replace(/^(ال|لل|ل)/, ''); // remove leading "ال", "لل", "ل"
+            return cleaned
+                .replace(/[أإآ]/g, 'ا')
+                .replace(/ة/g, 'ه')
+                .replace(/[ىي]/g, 'ي');
+        })
+        .join('');
+};
+
 interface SecondmentsManagementProps {
     departmentId?: string | number;
     subDepartmentId?: string | number;
@@ -49,6 +64,7 @@ interface SecondmentsManagementProps {
     search?: string;
     initialFilter?: string | null;
     showTabs?: boolean;
+    countMode?: 'active' | 'all';
 }
 
 export function SecondmentsManagement({
@@ -58,12 +74,16 @@ export function SecondmentsManagement({
     governorateId,
     search: initialSearch,
     initialFilter,
-    showTabs = true
+    showTabs = true,
+    countMode = 'all'
 }: SecondmentsManagementProps) {
     const [activeTab, setActiveTab] = useState(() => {
         if (initialFilter) {
-            const normalized = initialFilter.replace(/[0-9٠-٩]/g, '').trim();
-            const found = LEDGERS.find(l => normalized.includes(l.label) || l.label.includes(normalized));
+            const cleanedFilter = cleanArabicText(initialFilter);
+            const found = LEDGERS.find(l => {
+                const cleanedLabel = cleanArabicText(l.label);
+                return cleanedFilter.includes(cleanedLabel) || cleanedLabel.includes(cleanedFilter);
+            });
             if (found) return found.id;
         }
         return 'internal-delegation-ledger';
@@ -79,8 +99,11 @@ export function SecondmentsManagement({
 
     useEffect(() => {
         if (initialFilter) {
-            const normalized = initialFilter.replace(/[0-9٠-٩]/g, '').trim();
-            const found = LEDGERS.find(l => normalized.includes(l.label) || l.label.includes(normalized));
+            const cleanedFilter = cleanArabicText(initialFilter);
+            const found = LEDGERS.find(l => {
+                const cleanedLabel = cleanArabicText(l.label);
+                return cleanedFilter.includes(cleanedLabel) || cleanedLabel.includes(cleanedFilter);
+            });
             if (found) {
                 setActiveTab(found.id);
             }
@@ -181,7 +204,7 @@ export function SecondmentsManagement({
                 const workUnit = p.workUnit || p.work_unit || '-';
                 const delegatedUnit = p.delegatedUnit || p.delegated_unit || p.secondmentUnit || '-';
                 const decisionNumber = p.decisionNumber || p.decision_number || '-';
-                const decisionDate = formatDateArabic(p.decisionDate || p.decision_date);
+                const decisionDate = formatDateArabic(p.decisionDate || p.decision_date || p.delegationFrom || p.secondmentStartDate);
                 const returnDate = formatDateArabic(p.returnDate || p.secondmentEndDate || p.delegationTo || p.return_date);
                 const notes = p.notes || '-';
 
@@ -379,6 +402,10 @@ export function SecondmentsManagement({
                                             if (rankId) d.rank_id = rankId;
                                             if (governorateId) d.governorate_id = governorateId;
                                             if (search) d.search = { value: search, regex: false };
+                                            if (countMode === 'active') {
+                                                d.active_today = 'true';
+                                                d.status = 'active';
+                                            }
                                             return d;
                                         }
                                     } as any}

@@ -75,6 +75,10 @@ export const generateTableColumns = (ledger: LedgerDefinition | null, searchTerm
       searchable: true,
     };
 
+    if (field.key === 'workUnit') {
+      column.title = 'الجهة';
+    }
+
     // Shorten long column titles specifically for the medical decisions ledger
     if (ledger.id === 'medical-decisions-ledger') {
       if (field.key === 'commissionPresentationDate') column.title = 'ت. القومسيون';

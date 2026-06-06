@@ -347,8 +347,6 @@ export default function LedgerCategoryPage() {
                                 onClick={() => {
                                     if (ledger.id === 'cultural-parade-ledger') {
                                         router.visit('/cultural-parade' + window.location.search);
-                                    } else if (ledger.id === 'promotions-ledger') {
-                                        router.visit('/promotions?tab=history');
                                     } else {
                                         router.visit(`/ledgers/${ledger.id}` + window.location.search);
                                     }
@@ -380,8 +378,6 @@ export default function LedgerCategoryPage() {
                                                 e.stopPropagation();
                                                 if (ledger.id === 'cultural-parade-ledger') {
                                                     router.visit('/cultural-parade' + window.location.search);
-                                                } else if (ledger.id === 'promotions-ledger') {
-                                                    router.visit('/promotions?tab=history');
                                                 } else {
                                                     router.visit(`/ledgers/${ledger.id}` + window.location.search);
                                                 }

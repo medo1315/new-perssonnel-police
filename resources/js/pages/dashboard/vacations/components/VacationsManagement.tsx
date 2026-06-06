@@ -35,11 +35,11 @@ interface VacationsManagementProps {
     countMode?: 'active' | 'all';
 }
 
-export function VacationsManagement({ 
-    departmentId, 
-    subDepartmentId, 
-    rankId, 
-    governorateId, 
+export function VacationsManagement({
+    departmentId,
+    subDepartmentId,
+    rankId,
+    governorateId,
     globalSearch = '',
     showTabs = true,
     countMode = 'active'
@@ -56,7 +56,7 @@ export function VacationsManagement({
         try {
             const params: any = {};
             if (countMode === 'all') params.all = 1;
-            
+
             if (departmentId) params.department_id = departmentId;
             if (subDepartmentId) params.sub_department_id = subDepartmentId;
             if (rankId) params.rank_id = rankId;
@@ -84,9 +84,9 @@ export function VacationsManagement({
 
     const filteredEntries = entries.filter(entry => {
         const matchesType = activeTypeKey === 'all' || entry.type_key === activeTypeKey;
-        const matchesSearch = !search || 
-            entry.name.includes(search) || 
-            entry.rank.includes(search) || 
+        const matchesSearch = !search ||
+            entry.name.includes(search) ||
+            entry.rank.includes(search) ||
             entry.sub_department.includes(search) ||
             entry.type.includes(search);
         return matchesType && matchesSearch;
@@ -102,23 +102,26 @@ export function VacationsManagement({
         {
             title: 'الاسم',
             data: 'name',
+            className: 'text-center font-bold min-w-[150px]',
             render: (data: any, _type: any, row: any) => `
-                <div class="flex flex-col text-right cursor-pointer" onclick="window.location.href='/personnel/view/${row.person_id}'">
-                    <span class="font-bold text-blue-700 hover:underline text-lg">${data}</span>
-                    <span class="text-sm text-slate-500 font-bold">${row.rank}</span>
+                <div class="flex flex-col items-center justify-center cursor-pointer" onclick="window.location.href='/personnel/view/${row.person_id}'">
+                    <span class="font-bold text-blue-700 hover:underline text-sm">${data}</span>
+                    <span class="text-xs text-slate-500 font-medium mt-0.5">${row.rank}</span>
                 </div>
             `,
         },
         {
             title: 'الجهة',
             data: 'sub_department',
-            render: (data: any) => `<span class="font-bold text-slate-700 dark:text-slate-200 text-base">${data || '-'}</span>`,
+            className: 'text-center font-bold',
+            render: (data: any) => `<span class="font-bold text-slate-700 dark:text-slate-200 text-sm">${data || '-'}</span>`,
         },
         {
             title: 'نوع الأجازة',
             data: 'type',
+            className: 'text-center font-bold',
             render: (data: any) => `
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
+                <span class="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300">
                     ${data}
                 </span>
             `,
@@ -126,17 +129,20 @@ export function VacationsManagement({
         {
             title: 'من',
             data: 'fromDate',
-            render: (data: any) => formatDateArabic(data),
+            className: 'text-center font-bold',
+            render: (data: any) => `<span class="font-bold text-slate-700 dark:text-slate-200 text-sm">${formatDateArabic(data)}</span>`,
         },
         {
             title: 'إلى',
             data: 'toDate',
-            render: (data: any) => formatDateArabic(data),
+            className: 'text-center font-bold',
+            render: (data: any) => `<span class="font-bold text-slate-700 dark:text-slate-200 text-sm">${formatDateArabic(data)}</span>`,
         },
         {
             title: 'المدة',
             data: 'duration',
-            render: (data: any) => `<span class="font-bold">${toArabicNumerals(data)} يوم</span>`,
+            className: 'text-center font-bold',
+            render: (data: any) => `<span class="font-bold text-slate-700 dark:text-slate-200 text-sm">${toArabicNumerals(data)} يوم</span>`,
         }
     ];
 
@@ -163,39 +169,39 @@ export function VacationsManagement({
             <CardContent className="px-0 pt-0 space-y-6">
                 {showTabs && (
                     <Tabs value={activeTypeKey} onValueChange={setActiveTypeKey} dir="rtl" className="w-full">
-                        <TabsList className="w-full flex h-20 p-2 bg-white/40 dark:bg-slate-900/40 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-3xl gap-3 shadow-lg overflow-x-auto overflow-y-hidden no-scrollbar">
-                                <TabsTrigger 
-                                    value="all" 
-                                    className="flex-1 min-w-[120px] flex items-center justify-center gap-3 h-full rounded-2xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-blue-600 data-[state=active]:shadow-xl transition-all duration-300 group font-black text-xl"
-                                >
-                                    <div className="p-2 rounded-lg bg-slate-100 dark:bg-slate-700/50 group-data-[state=active]:bg-blue-50 dark:group-data-[state=active]:bg-blue-900/20 group-data-[state=active]:text-blue-600 transition-colors">
-                                        <Users className="w-5 h-5" />
-                                    </div>
-                                    <span className="whitespace-nowrap">الكل</span>
-                                    <span className="text-slate-900 dark:text-white font-black text-2xl mr-2 group-data-[state=active]:text-blue-600 transition-colors">
-                                        ({toArabicNumerals(entries.length)})
-                                    </span>
-                                </TabsTrigger>
-                                {Object.entries(ledgerNames)
-                                    .map(([key, name]) => {
-                                        const Icon = typeIcons[key] || Calendar;
-                                        const cleanName = name.replace('أجازات ', '').replace('أجازة ', '');
-                                        return (
-                                            <TabsTrigger 
-                                                key={key} 
-                                                value={key} 
-                                                className="flex-1 min-w-[120px] flex items-center justify-center gap-3 h-full rounded-2xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-blue-600 data-[state=active]:shadow-xl transition-all duration-300 group font-black text-xl"
-                                            >
-                                                <div className="p-2 rounded-lg group-data-[state=active]:bg-blue-50 dark:group-data-[state=active]:bg-blue-900/20 group-data-[state=active]:text-blue-600 transition-colors">
-                                                    <Icon className="w-5 h-5" />
-                                                </div>
-                                                <span className="whitespace-nowrap">{cleanName}</span>
-                                                <span className="text-slate-900 dark:text-white font-black text-2xl mr-2 group-data-[state=active]:text-blue-600 transition-colors">
-                                                    ({toArabicNumerals(counts[key] || 0)})
-                                                </span>
-                                            </TabsTrigger>
-                                        );
-                                    })}
+                        <TabsList className="w-full flex h-14 p-1 bg-white/40 dark:bg-slate-900/40 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl gap-2 shadow-md overflow-x-auto overflow-y-hidden no-scrollbar">
+                            <TabsTrigger
+                                value="all"
+                                className="flex-1 min-w-[100px] flex items-center justify-center gap-2 h-full rounded-xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-blue-600 data-[state=active]:shadow-md transition-all duration-300 group font-bold text-sm"
+                            >
+                                <div className="p-1.5 rounded-md bg-slate-100 dark:bg-slate-700/50 group-data-[state=active]:bg-blue-50 dark:group-data-[state=active]:bg-blue-900/20 group-data-[state=active]:text-blue-600 transition-colors">
+                                    <Users className="w-4 h-4" />
+                                </div>
+                                <span className="whitespace-nowrap">الكل</span>
+                                <span className="text-xl font-black mr-1 text-slate-500 dark:text-slate-400 group-data-[state=active]:text-blue-600 transition-colors">
+                                    ({toArabicNumerals(entries.length)})
+                                </span>
+                            </TabsTrigger>
+                            {Object.entries(ledgerNames)
+                                .map(([key, name]) => {
+                                    const Icon = typeIcons[key] || Calendar;
+                                    const cleanName = name.replace('أجازات ', '').replace('أجازة ', '');
+                                    return (
+                                        <TabsTrigger
+                                            key={key}
+                                            value={key}
+                                            className="flex-1 min-w-[100px] flex items-center justify-center gap-2 h-full rounded-xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-blue-600 data-[state=active]:shadow-md transition-all duration-300 group font-bold text-sm"
+                                        >
+                                            <div className="p-1.5 rounded-md group-data-[state=active]:bg-blue-50 dark:group-data-[state=active]:bg-blue-900/20 group-data-[state=active]:text-blue-600 transition-colors">
+                                                <Icon className="w-4 h-4" />
+                                            </div>
+                                            <span className="whitespace-nowrap">{cleanName}</span>
+                                            <span className="text-xl font-black mr-1 text-slate-500 dark:text-slate-400 group-data-[state=active]:text-blue-600 transition-colors">
+                                                ({toArabicNumerals(counts[key] || 0)})
+                                            </span>
+                                        </TabsTrigger>
+                                    );
+                                })}
                         </TabsList>
                     </Tabs>
                 )}
@@ -203,15 +209,15 @@ export function VacationsManagement({
                 <div className="flex gap-4">
                     <div className="relative flex-1">
                         <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <Input 
-                            placeholder="بحث في النتائج المعروضة..." 
+                        <Input
+                            placeholder="بحث في النتائج المعروضة..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="pr-9"
                         />
                     </div>
-                    <Button 
-                        variant="outline" 
+                    <Button
+                        variant="outline"
                         onClick={() => router.visit(route('vacations.index'))}
                         className="gap-2"
                     >
@@ -221,7 +227,7 @@ export function VacationsManagement({
                 </div>
 
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
-                    <CustomDataTable 
+                    <CustomDataTable
                         columns={columns}
                         data={filteredEntries}
                         options={{

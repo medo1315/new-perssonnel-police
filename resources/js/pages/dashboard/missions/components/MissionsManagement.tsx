@@ -38,9 +38,9 @@ interface MissionsManagementProps {
     showTabs?: boolean;
 }
 
-export function MissionsManagement({ 
-    type: initialType = 'internal_mission', 
-    onRefreshCounts, 
+export function MissionsManagement({
+    type: initialType = 'internal_mission',
+    onRefreshCounts,
     countMode = 'active',
     departmentId,
     subDepartmentId,
@@ -233,7 +233,7 @@ export function MissionsManagement({
             const isUN = activeType === 'un_mission';
 
             const headers = isUN
-                ? ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الدولة', 'الجهة الموفد إليها', 'تاريخ السفر', 'تاريخ العودة', 'ملاحظات', 'القرار الوزاري']
+                ? ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الدولة', 'جهة العمل', 'تاريخ السفر', 'تاريخ العودة', 'ملاحظات', 'القرار الوزاري']
                 : ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'جهة العمل', 'المكان', 'تاريخ القيام', 'تاريخ العودة', 'ملاحظات'];
 
             const td = (content: string, extra = '') =>
@@ -242,7 +242,7 @@ export function MissionsManagement({
             const tableRows = data.map((p: any, index: number) => {
                 const seqNum = toArabicNumerals(index + 1);
                 const rank = p.person_rank_title || '-';
-                const name = isUN ? (p.person_name_full || p.person_name || '-') : (p.person_name || '-');
+                const name = p.person_name || '-';
                 const policeNum = toArabicNumerals(p.person_police_number || '-');
                 const notes = p.notes ? p.notes : '-';
 
@@ -251,26 +251,26 @@ export function MissionsManagement({
                     cells = [
                         td(seqNum),
                         td(rank),
-                        td(name, 'text-align:right;padding-right:8px;white-space:nowrap;'),
+                        td(name, 'text-align:center;padding-right:8px;white-space:nowrap;'),
                         td(policeNum),
                         td(p.country || '-'),
-                        td(p.destinationEntity || '-'),
+                        td(p.workUnit || '-'),
                         td(formatDateArabic(p.travelDate)),
                         td(formatDateArabic(p.returnDate)),
-                        td(notes, 'white-space:pre-wrap;text-align:right;max-width:200px;'),
+                        td(notes, 'white-space:pre-wrap;text-align:center;max-width:200px;'),
                         td(p.ministerialDecisionNumber ? toArabicNumerals(p.ministerialDecisionNumber) : '-'),
                     ].join('');
                 } else {
                     cells = [
                         td(seqNum),
                         td(rank),
-                        td(name, 'text-align:right;padding-right:8px;white-space:nowrap;'),
+                        td(name, 'text-align:center;padding-right:8px;white-space:nowrap;'),
                         td(policeNum),
                         td(p.workUnit || '-'),
                         td(p.location || '-'),
                         td(formatDateArabic(p.travelDate)),
                         td(formatDateArabic(p.returnDate)),
-                        td(notes, 'white-space:pre-wrap;text-align:right;max-width:200px;'),
+                        td(notes, 'white-space:pre-wrap;text-align:center;max-width:200px;'),
                     ].join('');
                 }
                 return `<tr style="background:${index % 2 === 0 ? '#fff' : '#f9fafb'}">${cells}</tr>`;
@@ -440,196 +440,196 @@ export function MissionsManagement({
                     key={`${activeType}-${departmentId}-${subDepartmentId}-${rankId}-${governorateId}-${searchValue}-${globalSearch}`}
                     ref={ledgerTableRef}
                     ajax={{
-                                url: `/api/ledgers/${currentLedgerId}/entries`,
-                                data: (d: any) => {
-                                    const urlParams = new URLSearchParams(window.location.search);
-                                    const deptId = departmentId || urlParams.get('department_id');
-                                    if (deptId) d.department_id = deptId;
-                                    
-                                    const subDeptId = subDepartmentId || urlParams.get('sub_department_id');
-                                    if (subDeptId) d.sub_department_id = subDeptId;
-                                    
-                                    if (rankId) d.rank_id = rankId;
-                                    if (governorateId) d.governorate_id = governorateId;
+                        url: `/api/ledgers/${currentLedgerId}/entries`,
+                        data: (d: any) => {
+                            const urlParams = new URLSearchParams(window.location.search);
+                            const deptId = departmentId || urlParams.get('department_id');
+                            if (deptId) d.department_id = deptId;
 
-                                    const highlightPersonId = urlParams.get('highlight_person_id');
-                                    if (highlightPersonId) d.highlight_person_id = highlightPersonId;
+                            const subDeptId = subDepartmentId || urlParams.get('sub_department_id');
+                            if (subDeptId) d.sub_department_id = subDeptId;
 
-                                    d.search = { value: searchRef.current, regex: false };
-                                    if (countModeRef.current === 'active') {
-                                        d.active_today = 'true';
-                                        d.status = 'active';
-                                    } else {
-                                        d.status = 'all';
+                            if (rankId) d.rank_id = rankId;
+                            if (governorateId) d.governorate_id = governorateId;
+
+                            const highlightPersonId = urlParams.get('highlight_person_id');
+                            if (highlightPersonId) d.highlight_person_id = highlightPersonId;
+
+                            d.search = { value: searchRef.current, regex: false };
+                            if (countModeRef.current === 'active') {
+                                d.active_today = 'true';
+                                d.status = 'active';
+                            } else {
+                                d.status = 'all';
+                            }
+                        }
+                    }}
+                    onInit={(e: any) => {
+                        // Event Delegation for Table Actions
+                        const api = (ledgerTableRef.current as any)?.getApi();
+                        const tbody = api?.table().body();
+
+                        if (tbody) {
+                            tbody.addEventListener('click', (event: MouseEvent) => {
+                                const target = event.target as HTMLElement;
+
+                                // Edit Button
+                                const editBtn = target.closest('.ledger-edit-btn');
+                                if (editBtn) {
+                                    const index = editBtn.getAttribute('data-index');
+                                    const rowData = api.row(index).data();
+                                    setEditingLedgerEntry(rowData);
+                                    setLedgerRegisterOpen(true);
+                                    return;
+                                }
+
+                                // Delete Button
+                                const deleteBtn = target.closest('.ledger-delete-btn');
+                                if (deleteBtn) {
+                                    const index = deleteBtn.getAttribute('data-index');
+                                    const rowData = api.row(index).data();
+                                    setItemToDelete(rowData);
+                                    setDeleteDialogOpen(true);
+                                    return;
+                                }
+
+                                // Name View Link
+                                const nameLink = target.closest('[data-action="view-name"]');
+                                if (nameLink) {
+                                    const personId = nameLink.getAttribute('data-person-id');
+                                    if (personId) {
+                                        router.visit(`/personnel/view/${personId}`);
                                     }
+                                    return;
                                 }
-                            }}
-                            onInit={(e: any) => {
-                                // Event Delegation for Table Actions
-                                const api = (ledgerTableRef.current as any)?.getApi();
-                                const tbody = api?.table().body();
 
-                                if (tbody) {
-                                    tbody.addEventListener('click', (event: MouseEvent) => {
-                                        const target = event.target as HTMLElement;
-
-                                        // Edit Button
-                                        const editBtn = target.closest('.ledger-edit-btn');
-                                        if (editBtn) {
-                                            const index = editBtn.getAttribute('data-index');
-                                            const rowData = api.row(index).data();
-                                            setEditingLedgerEntry(rowData);
-                                            setLedgerRegisterOpen(true);
-                                            return;
-                                        }
-
-                                        // Delete Button
-                                        const deleteBtn = target.closest('.ledger-delete-btn');
-                                        if (deleteBtn) {
-                                            const index = deleteBtn.getAttribute('data-index');
-                                            const rowData = api.row(index).data();
-                                            setItemToDelete(rowData);
-                                            setDeleteDialogOpen(true);
-                                            return;
-                                        }
-
-                                        // Name View Link
-                                        const nameLink = target.closest('[data-action="view-name"]');
-                                        if (nameLink) {
-                                            const personId = nameLink.getAttribute('data-person-id');
-                                            if (personId) {
-                                                router.visit(`/personnel/view/${personId}`);
-                                            }
-                                            return;
-                                        }
-
-                                        // View Notes Button
-                                        const notesBtn = target.closest('.view-notes-btn');
-                                        if (notesBtn) {
-                                            const notes = notesBtn.getAttribute('data-notes');
-                                            if (notes) {
-                                                setCurrentNotes(decodeURIComponent(notes));
-                                                setNotesDialogOpen(true);
-                                            }
-                                            return;
-                                        }
-                                    });
-                                }
-                            }}
-                            options={{
-                                processing: true,
-                                serverSide: true,
-                                scrollX: true,
-                                searching: true,
-                                buttons: [
-                                    'excel', 'pdf'
-                                ],
-                                createdRow: (row: HTMLTableRowElement, data: any) => {
-                                    const urlParams = new URLSearchParams(window.location.search);
-                                    const highlightPersonId = urlParams.get('highlight_person_id');
-                                    if (highlightPersonId && String(data.person_id) === String(highlightPersonId)) {
-                                        row.classList.add('bg-blue-50/80', 'dark:bg-blue-900/30', 'ring-2', 'ring-blue-500', 'ring-inset');
-                                        setTimeout(() => {
-                                            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                        }, 500);
+                                // View Notes Button
+                                const notesBtn = target.closest('.view-notes-btn');
+                                if (notesBtn) {
+                                    const notes = notesBtn.getAttribute('data-notes');
+                                    if (notes) {
+                                        setCurrentNotes(decodeURIComponent(notes));
+                                        setNotesDialogOpen(true);
                                     }
-                                },
-                                drawCallback: function () {
-                                    const dtApi = (this as any).api();
-                                    const tbody = dtApi.table().body();
-                                    if (!tbody) return;
-
-                                    // Highlight search text
-                                    const searchTerm = searchRef.current;
-
-                                    // 1. First cleanup: Remove any existing highlight spans from previous draws
-                                    tbody.querySelectorAll('span[data-hl="1"]').forEach((span: Element) => {
-                                        const parent = span.parentNode;
-                                        if (parent) {
-                                            const textNode = document.createTextNode(span.textContent || '');
-                                            parent.replaceChild(textNode, span);
-                                            parent.normalize();
-                                        }
-                                    });
-
-                                    // 2. Apply new highlights if there's a search term
-                                    if (!searchTerm || searchTerm.trim().length === 0) return;
-
-                                    const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                                    const regex = new RegExp(`(${escaped})`, 'gi');
-
-                                    tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
-                                        // Skip cells with action buttons to avoid breaking icons
-                                        if (td.querySelector('.action-btn') || td.querySelector('button') || td.querySelector('svg')) return;
-
-                                        const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
-                                        const textNodes: Text[] = [];
-                                        while (walker.nextNode()) {
-                                            textNodes.push(walker.currentNode as Text);
-                                        }
-
-                                        textNodes.forEach((node) => {
-                                            const text = node.textContent || '';
-                                            regex.lastIndex = 0;
-                                            if (!regex.test(text)) return;
-                                            regex.lastIndex = 0;
-
-                                            const span = document.createElement('span');
-                                            span.setAttribute('data-hl', '1');
-                                            span.innerHTML = text.replace(
-                                                regex,
-                                                '<mark class="bg-yellow-100/80 dark:bg-yellow-500/20 text-yellow-900 dark:text-yellow-100 px-0.5 rounded-sm font-bold border-b-2 border-yellow-400 dark:border-yellow-500 shadow-sm">$1</mark>'
-                                            );
-                                            node.parentNode?.replaceChild(span, node);
-                                        });
-                                    });
+                                    return;
                                 }
-                            } as any}
-                            columns={activeType === 'un_mission' ? [
-                                { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
-                                { title: 'الدرجة', data: 'person_rank_title', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d || '-'}</span>`, searchable: false },
-                                {
-                                    title: 'الاسم',
-                                    data: 'person_name_full',
-                                    className: 'min-w-[200px] text-right',
-                                    render: (d: any, _type: any, row: any) => {
-                                        const secondaryStatus = row.person_secondary_status || row.personSecondaryStatus;
-                                        const secondaryStatusUrl = row.person_secondary_status_url || row.personSecondaryStatusUrl;
-                                        const personId = row.person_id || row.personId;
-                                        const cleanStatus = secondaryStatus ? secondaryStatus.replace(/^\s*-\s*/, '') : '';
-                                        
-                                        const statusBadge = cleanStatus ? `
+                            });
+                        }
+                    }}
+                    options={{
+                        processing: true,
+                        serverSide: true,
+                        scrollX: true,
+                        searching: true,
+                        buttons: [
+                            'excel', 'pdf'
+                        ],
+                        createdRow: (row: HTMLTableRowElement, data: any) => {
+                            const urlParams = new URLSearchParams(window.location.search);
+                            const highlightPersonId = urlParams.get('highlight_person_id');
+                            if (highlightPersonId && String(data.person_id) === String(highlightPersonId)) {
+                                row.classList.add('bg-blue-50/80', 'dark:bg-blue-900/30', 'ring-2', 'ring-blue-500', 'ring-inset');
+                                setTimeout(() => {
+                                    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                }, 500);
+                            }
+                        },
+                        drawCallback: function () {
+                            const dtApi = (this as any).api();
+                            const tbody = dtApi.table().body();
+                            if (!tbody) return;
+
+                            // Highlight search text
+                            const searchTerm = searchRef.current;
+
+                            // 1. First cleanup: Remove any existing highlight spans from previous draws
+                            tbody.querySelectorAll('span[data-hl="1"]').forEach((span: Element) => {
+                                const parent = span.parentNode;
+                                if (parent) {
+                                    const textNode = document.createTextNode(span.textContent || '');
+                                    parent.replaceChild(textNode, span);
+                                    parent.normalize();
+                                }
+                            });
+
+                            // 2. Apply new highlights if there's a search term
+                            if (!searchTerm || searchTerm.trim().length === 0) return;
+
+                            const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                            const regex = new RegExp(`(${escaped})`, 'gi');
+
+                            tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
+                                // Skip cells with action buttons to avoid breaking icons
+                                if (td.querySelector('.action-btn') || td.querySelector('button') || td.querySelector('svg')) return;
+
+                                const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
+                                const textNodes: Text[] = [];
+                                while (walker.nextNode()) {
+                                    textNodes.push(walker.currentNode as Text);
+                                }
+
+                                textNodes.forEach((node) => {
+                                    const text = node.textContent || '';
+                                    regex.lastIndex = 0;
+                                    if (!regex.test(text)) return;
+                                    regex.lastIndex = 0;
+
+                                    const span = document.createElement('span');
+                                    span.setAttribute('data-hl', '1');
+                                    span.innerHTML = text.replace(
+                                        regex,
+                                        '<mark class="bg-yellow-100/80 dark:bg-yellow-500/20 text-yellow-900 dark:text-yellow-100 px-0.5 rounded-sm font-bold border-b-2 border-yellow-400 dark:border-yellow-500 shadow-sm">$1</mark>'
+                                    );
+                                    node.parentNode?.replaceChild(span, node);
+                                });
+                            });
+                        }
+                    } as any}
+                    columns={activeType === 'un_mission' ? [
+                        { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
+                        {
+                            title: 'الاسم',
+                            data: 'person_name',
+                            className: 'min-w-[200px] text-right',
+                            render: (d: any, _type: any, row: any) => {
+                                const secondaryStatus = row.person_secondary_status || row.personSecondaryStatus;
+                                const secondaryStatusUrl = row.person_secondary_status_url || row.personSecondaryStatusUrl;
+                                const personId = row.person_id || row.personId;
+                                const cleanStatus = secondaryStatus ? secondaryStatus.replace(/^\s*-\s*/, '') : '';
+
+                                const statusBadge = cleanStatus ? `
                                             <a href="${secondaryStatusUrl || '#'}" class="mt-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold border border-amber-200 inline-block hover:bg-amber-200 transition-colors cursor-pointer decoration-none">
                                                 ${cleanStatus}
                                             </a>` : '';
-                                        return `<div class="flex flex-col items-center justify-center gap-0.5 py-1">
+                                return `<div class="flex flex-col items-center justify-center gap-0.5 py-1">
                                             <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d || (row.fullName || '-')}</span>
                                             ${statusBadge}
                                         </div>`;
-                                    },
-                                    searchable: true
-                                },
-                                { title: 'رقم الشرطة', data: 'person_police_number', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d || '-'), searchable: true },
-                                { title: 'الدولة', data: 'country', className: 'text-center font-bold', searchable: false },
-                                { title: 'الجهة الموفد إليها', data: 'destinationEntity', className: 'text-center font-bold', searchable: false },
-                                { title: 'تاريخ السفر', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
-                                { title: 'تاريخ العودة', data: 'returnDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
-                                {
-                                    title: 'ملاحظات',
-                                    data: 'notes',
-                                    className: 'text-center',
-                                    searchable: false,
-                                    render: (data: any) => {
-                                        if (!data) return '-';
-                                        return `<button class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-notes="${encodeURIComponent(data)}" title="عرض الملاحظات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></button>`;
-                                    }
-                                },
-                                { title: 'القرار الوزاري', data: 'ministerialDecisionNumber', className: 'text-center font-black text-blue-600', render: (d: any) => d ? toArabicNumerals(d) : '-', searchable: false },
-                                ...(canEdit || canDelete ? [{
-                                    title: 'الإجراءات',
-                                    data: null,
-                                    className: 'text-center w-24',
-                                    render: (_: any, __: any, ___: any, meta: any) => `
+                            },
+                            searchable: true
+                        },
+                        { title: 'الدرجة', data: 'person_rank_title', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d || '-'}</span>`, searchable: false },
+                        { title: 'رقم الشرطة', data: 'person_police_number', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d || '-'), searchable: true },
+                        { title: 'الدولة', data: 'country', className: 'text-center font-bold', searchable: false },
+                        { title: 'جهة العمل', data: 'workUnit', className: 'text-center min-w-[120px]', searchable: false },
+                        { title: 'تاريخ السفر', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
+                        { title: 'تاريخ العودة', data: 'returnDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
+                        {
+                            title: 'ملاحظات',
+                            data: 'notes',
+                            className: 'text-center',
+                            searchable: false,
+                            render: (data: any) => {
+                                if (!data) return '-';
+                                return `<button class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-notes="${encodeURIComponent(data)}" title="عرض الملاحظات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></button>`;
+                            }
+                        },
+                        { title: 'القرار الوزاري', data: 'ministerialDecisionNumber', className: 'text-center font-black text-blue-600', render: (d: any) => d ? toArabicNumerals(d) : '-', searchable: false },
+                        ...(canEdit || canDelete ? [{
+                            title: 'الإجراءات',
+                            data: null,
+                            className: 'text-center w-24',
+                            render: (_: any, __: any, ___: any, meta: any) => `
                                         <div class="flex items-center justify-center gap-1">
                                             ${canEdit ? `
                                             <button class="ledger-edit-btn action-btn px-2 py-1.5 rounded-lg hover:bg-amber-50 text-amber-600 hover:text-amber-700 border border-amber-200 hover:border-amber-300 transition-all shadow-sm" data-index="${meta.row}" title="تعديل">
@@ -641,50 +641,50 @@ export function MissionsManagement({
                                             </button>` : ''}
                                         </div>
                                     `
-                                }] : [])
-                            ] : [
-                                { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
-                                { title: 'الدرجة', data: 'person_rank_title', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d || '-'}</span>`, searchable: false },
-                                {
-                                    title: 'الاسم',
-                                    data: 'person_name',
-                                    className: 'min-w-[200px] text-right',
-                                    render: (d: any, _type: any, row: any) => {
-        const secondaryStatus = row.person_secondary_status || row.personSecondaryStatus;
-        const secondaryStatusUrl = row.person_secondary_status_url || row.personSecondaryStatusUrl;
-        const cleanStatus = secondaryStatus ? secondaryStatus.replace(/^\s*-\s*/, '') : '';
-        const statusBadge = cleanStatus ? `
-          <a href="${secondaryStatusUrl || '#'}" class="mt-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold border border-amber-200 inline-block hover:bg-amber-200 transition-colors cursor-pointer decoration-none">
-            ${cleanStatus}
-          </a>` : '';
-        return `<div class="flex flex-col items-center justify-center gap-0.5 py-1">
-            <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d || (row.fullName || '-')}</span>
-            ${statusBadge}
-        </div>`;
-    },
-                                    searchable: true
-                                },
-                                { title: 'رقم الشرطة', data: 'person_police_number', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d || '-'), searchable: true },
-                                { title: 'جهة العمل', data: 'workUnit', className: 'text-center min-w-[120px]', searchable: false },
-                                { title: 'المكان', data: 'location', className: 'text-center font-bold', searchable: false },
-                                { title: 'تاريخ القيام', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
-                                { title: 'تاريخ العودة', data: 'returnDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
-                                
-                                {
-                                    title: 'ملاحظات',
-                                    data: 'notes',
-                                    className: 'text-center',
-                                    searchable: false,
-                                    render: (data: any) => {
-                                        if (!data) return '-';
-                                        return `<button class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-notes="${encodeURIComponent(data)}" title="عرض الملاحظات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></button>`;
-                                    }
-                                },
-                                ...(canEdit || canDelete ? [{
-                                    title: 'إدارة',
-                                    data: null,
-                                    className: 'text-center w-24',
-                                    render: (_: any, __: any, ___: any, meta: any) => `
+                        }] : [])
+                    ] : [
+                        { title: 'م', data: 'DT_RowIndex', className: 'text-center font-bold w-12', orderable: false, searchable: false, render: (d: any) => toArabicNumerals(d) },
+                        {
+                            title: 'الاسم',
+                            data: 'person_name',
+                            className: 'min-w-[200px] text-right',
+                            render: (d: any, _type: any, row: any) => {
+                                const secondaryStatus = row.person_secondary_status || row.personSecondaryStatus;
+                                const secondaryStatusUrl = row.person_secondary_status_url || row.personSecondaryStatusUrl;
+                                const cleanStatus = secondaryStatus ? secondaryStatus.replace(/^\s*-\s*/, '') : '';
+                                const statusBadge = cleanStatus ? `
+                                          <a href="${secondaryStatusUrl || '#'}" class="mt-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-bold border border-amber-200 inline-block hover:bg-amber-200 transition-colors cursor-pointer decoration-none">
+                                            ${cleanStatus}
+                                          </a>` : '';
+                                return `<div class="flex flex-col items-center justify-center gap-0.5 py-1">
+                                            <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d || (row.fullName || '-')}</span>
+                                            ${statusBadge}
+                                        </div>`;
+                            },
+                            searchable: true
+                        },
+                        { title: 'الدرجة', data: 'person_rank_title', className: 'text-center', render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d || '-'}</span>`, searchable: false },
+                        { title: 'رقم الشرطة', data: 'person_police_number', className: 'text-center font-semibold', render: (d: any) => toArabicNumerals(d || '-'), searchable: true },
+                        { title: 'جهة العمل', data: 'workUnit', className: 'text-center min-w-[120px]', searchable: false },
+                        { title: 'المكان', data: 'location', className: 'text-center font-bold', searchable: false },
+                        { title: 'تاريخ القيام', data: 'travelDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
+                        { title: 'تاريخ العودة', data: 'returnDate', className: 'text-center font-semibold', render: (d: any) => formatDateArabic(d), searchable: false },
+
+                        {
+                            title: 'ملاحظات',
+                            data: 'notes',
+                            className: 'text-center',
+                            searchable: false,
+                            render: (data: any) => {
+                                if (!data) return '-';
+                                return `<button class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm" data-notes="${encodeURIComponent(data)}" title="عرض الملاحظات"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></svg></button>`;
+                            }
+                        },
+                        ...(canEdit || canDelete ? [{
+                            title: 'إدارة',
+                            data: null,
+                            className: 'text-center w-24',
+                            render: (_: any, __: any, ___: any, meta: any) => `
                                         <div class="flex items-center justify-center gap-1">
                                             ${canEdit ? `
                                             <button class="ledger-edit-btn action-btn px-2 py-1.5 rounded-lg hover:bg-amber-50 text-amber-600 hover:text-amber-700 border border-amber-200 hover:border-amber-300 transition-all shadow-sm" data-index="${meta.row}" title="تعديل">
@@ -696,10 +696,10 @@ export function MissionsManagement({
                                             </button>` : ''}
                                         </div>
                                     `
-                                }] : [])
-                            ]}
-                        />
-                    </div>
+                        }] : [])
+                    ]}
+                />
+            </div>
 
             {ledger && (
                 <LedgerRegisterDialog

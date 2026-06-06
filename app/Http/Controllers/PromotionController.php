@@ -217,7 +217,27 @@ class PromotionController extends Controller
             $selectCols[] = DB::raw('lpd.ledger_promotion_date');
         if ($postponeUntilField)
             $selectCols[] = DB::raw('ppd.latest_postpone_date');
-        $query->select($selectCols)->with(['subDepartment', 'department']);
+        $query->select($selectCols)->with(['subDepartment.parent', 'department']);
+
+        $rankOrderSql = "CASE 
+            WHEN ranks.title LIKE '%امين ممتاز اول%' THEN 1
+            WHEN ranks.title LIKE '%امين ممتاز ثان%' OR ranks.title LIKE '%امين ممتاز ثاني%' THEN 2
+            WHEN ranks.title LIKE '%امين ممتاز%' THEN 3
+            WHEN ranks.title LIKE '%امين شرطة اول%' THEN 4
+            WHEN ranks.title LIKE '%امين شرطة ثان%' OR ranks.title LIKE '%امين شرطة ثاني%' OR ranks.title LIKE '%امين شرطة تاني%' THEN 5
+            WHEN ranks.title LIKE '%امين شرطة ثالث%' OR ranks.title LIKE '%امين شرطة تالت%' THEN 6
+            WHEN ranks.title LIKE '%مساعد شرطة اول%' OR ranks.title LIKE '%مساعد اول%' THEN 7
+            WHEN ranks.title LIKE '%مساعد شرطة ثان%' OR ranks.title LIKE '%مساعد ثان%' THEN 8
+            WHEN ranks.title LIKE '%مساعد شرطة ثالث%' OR ranks.title LIKE '%مساعد ثالث%' THEN 9
+            WHEN ranks.title LIKE '%معاون امن ثالث%' THEN 10
+            WHEN ranks.title LIKE '%رقيب اول%' THEN 11
+            WHEN ranks.title LIKE '%رقيب%' THEN 12
+            WHEN ranks.title LIKE '%عريف%' THEN 13
+            WHEN ranks.title LIKE '%جندي اول%' THEN 14
+            WHEN ranks.title LIKE '%جندي%' THEN 15
+            ELSE 99
+        END";
+        $query->orderBy(DB::raw($rankOrderSql), 'ASC')->orderBy('personnel.name', 'ASC');
 
         // 4. Handle search
         $searchTerm = $request->input('q') ?? $request->input('search.value');
@@ -281,8 +301,12 @@ class PromotionController extends Controller
                     $s = $resolveStart($p);
                     return $s ? $s->diff(Carbon::now())->d : 0; })
                 ->filter(function ($q) {}, true)
-                ->orderColumn('current_rank.title', 'ranks.order $1')
-                ->orderColumn('next_rank.title', 'ranks.order $1')
+                ->orderColumn('current_rank.title', function ($q, $order) use ($rankOrderSql) {
+                    $q->orderBy(DB::raw($rankOrderSql), $order)->orderBy('personnel.name', 'asc');
+                })
+                ->orderColumn('next_rank.title', function ($q, $order) use ($rankOrderSql) {
+                    $q->orderBy(DB::raw($rankOrderSql), $order)->orderBy('personnel.name', 'asc');
+                })
                 ->orderColumn('years_service', function ($q, $order) use ($effectiveDateSql) {
                     $q->orderBy(DB::raw($effectiveDateSql), $order === 'asc' ? 'desc' : 'asc');
                 })
