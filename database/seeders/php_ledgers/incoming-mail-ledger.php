@@ -11,7 +11,7 @@ return [
         ['id' => 'incomingLetterDate', 'label' => 'تاريخ المكاتبة الواردة', 'type' => 'date'],
         ['id' => 'letterSubject', 'label' => 'الخطاب الوارد', 'type' => 'text'],
         ['id' => 'sender', 'label' => 'الجهة الوارد منها الخطاب', 'type' => 'text'],
-        ['id' => 'copybookNumber', 'label' => 'رقم و صحفه دفتر الكوبيا', 'type' => 'text'],
+        ['id' => 'copybookNumber', 'label' => 'رقم وصفحة دفتر الكوبيا', 'type' => 'text'],
         ['id' => 'attachmentsCount', 'label' => 'عدد المرفقات', 'type' => 'number'],
         ['id' => 'attachment', 'label' => 'المرفق', 'type' => 'attachment'],
         ['id' => 'letterSummary', 'label' => 'ملخص الخطاب الوارد', 'type' => 'textarea'],

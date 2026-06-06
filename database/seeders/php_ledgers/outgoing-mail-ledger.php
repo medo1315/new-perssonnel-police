@@ -9,7 +9,7 @@ return [
     'fields' => [
         ['id' => 'letterSubject', 'label' => 'الخطاب الصادر', 'type' => 'text'],
         ['id' => 'recipient', 'label' => 'الجهة الصادر لها الخطاب', 'type' => 'text'],
-        ['id' => 'copybookNumber', 'label' => 'رقم و صحفه دفتر الكوبيا', 'type' => 'text'],
+        ['id' => 'copybookNumber', 'label' => 'رقم وصفحة دفتر الكوبيا', 'type' => 'text'],
         ['id' => 'attachmentsCount', 'label' => 'عدد المرفقات', 'type' => 'number'],
         ['id' => 'attachment', 'label' => 'المرفق', 'type' => 'attachment'],
         ['id' => 'letterSummary', 'label' => 'ملخص الخطاب الصادر', 'type' => 'textarea'],

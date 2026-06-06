@@ -116,8 +116,8 @@ class DashboardTestPermissions
         ['card' => 'general', 'item_key' => 'conscripts-police-applications-ledger', 'label' => 'المجندين الراغبين للعمل بهيئة الشرطة', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'general', 'item_key' => 'drivers-booklets-delivery-ledger', 'label' => 'تسليم كراسات السائقين افراد', 'legacy_permission' => 'view-ledgers'],
         ['card' => 'general', 'item_key' => 'drivers-ledger', 'label' => 'الأفراد السائقين', 'legacy_permission' => 'view-ledgers'],
-        ['card' => 'general', 'item_key' => 'outgoing-mail-ledger', 'label' => 'الصادر', 'legacy_permission' => 'view-ledgers'],
-        ['card' => 'general', 'item_key' => 'incoming-mail-ledger', 'label' => 'الوارد', 'legacy_permission' => 'view-ledgers'],
+        ['card' => 'general', 'item_key' => 'outgoing-mail-ledger', 'label' => 'دفتر الصادر', 'legacy_permission' => 'view-ledgers'],
+        ['card' => 'general', 'item_key' => 'incoming-mail-ledger', 'label' => 'دفتر الوارد', 'legacy_permission' => 'view-ledgers'],
     ];
 
     public static function permission(string $cardSlug, string $itemKey): string
@@ -174,8 +174,19 @@ class DashboardTestPermissions
         }
 
         $permissionNames = self::compatPermissions($permissions);
+        if ($permissionNames === []) {
+            return true;
+        }
 
-        return $permissionNames === [] || $user->hasAnyPermission($permissionNames);
+        try {
+            return $user->hasAnyPermission($permissionNames);
+        } catch (\Spatie\Permission\Exceptions\PermissionDoesNotExist $e) {
+            $existing = \Spatie\Permission\Models\Permission::whereIn('name', $permissionNames)
+                ->where('guard_name', 'web')
+                ->pluck('name')
+                ->toArray();
+            return !empty($existing) && $user->hasAnyPermission($existing);
+        }
     }
 
     public static function userHasCompatiblePermission(
@@ -201,7 +212,17 @@ class DashboardTestPermissions
         $preferredPermissions = self::compatPermissions($dashboardPermissions);
 
         if ($preferredPermissions !== []) {
-            return $user->hasAnyPermission($preferredPermissions);
+            try {
+                return $user->hasAnyPermission($preferredPermissions);
+            } catch (\Spatie\Permission\Exceptions\PermissionDoesNotExist $e) {
+                $existing = \Spatie\Permission\Models\Permission::whereIn('name', $preferredPermissions)
+                    ->where('guard_name', 'web')
+                    ->pluck('name')
+                    ->toArray();
+                if (!empty($existing)) {
+                    return $user->hasAnyPermission($existing);
+                }
+            }
         }
 
         return self::userHasAnyPermission($user, $legacyPermissions);
