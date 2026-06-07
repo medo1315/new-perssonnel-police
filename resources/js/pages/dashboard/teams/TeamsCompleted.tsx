@@ -135,7 +135,7 @@ export function TeamsCompleted() {
                             {
                                 title: 'اسم الفرقة',
                                 data: 'name',
-                                className: 'font-bold text-slate-700 dark:text-slate-300 min-w-[180px] text-right',
+                                className: 'font-bold text-slate-700 dark:text-slate-300 min-w-[180px] text-center',
                             },
                             {
                                 title: 'النوع',

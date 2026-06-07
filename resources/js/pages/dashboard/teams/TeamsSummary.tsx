@@ -234,12 +234,12 @@ export function TeamsSummary() {
                         </DialogHeader>
                         <div className="grid gap-4 py-6">
                             <div className="space-y-2">
-                                <Label htmlFor="name" className="text-right block">اسم الفرقة</Label>
+                                <Label htmlFor="name" className="text-center block">اسم الفرقة</Label>
                                 <Input
                                     id="name"
                                     value={editFormData.name}
                                     onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
-                                    className="text-right h-12 rounded-xl"
+                                    className="text-center h-12 rounded-xl"
                                     required
                                 />
                             </div>

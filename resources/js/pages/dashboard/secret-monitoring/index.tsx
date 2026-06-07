@@ -110,6 +110,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
         {
             title: 'الاسم',
             data: 'name',
+            className: 'text-right min-w-[200px] whitespace-nowrap',
             render: (data: any, _type: any, row: any) => `
                 <div class="cursor-pointer group text-right" data-action="view-person" data-person-id="${row.person_id}">
                     <span class="font-black text-slate-900 dark:text-slate-100 group-hover:text-blue-600 transition-colors">${data}</span>
@@ -124,19 +125,19 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
         {
             title: 'الجهة',
             data: 'work_unit',
-            className: 'text-center font-medium text-slate-600 dark:text-slate-400',
+            className: 'text-center font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap min-w-[140px]',
         },
         {
             title: 'تاريخ القرار',
             data: 'decision_date',
             render: (data: any) => `<span class="text-sm font-medium text-blue-600 dark:text-blue-400">${data ? formatDateArabic(data) : '-'}</span>`,
-            className: 'text-center',
+            className: 'text-center whitespace-nowrap min-w-[120px]',
         },
         {
             title: 'رقم القرار',
             data: 'decision_number',
             render: (data: any) => `<span class="text-sm font-bold text-slate-700 dark:text-slate-300 px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg">${data ? toArabicNumerals(data) : '-'}</span>`,
-            className: 'text-center',
+            className: 'text-center whitespace-nowrap min-w-[100px]',
         },
         {
             title: 'تاريخ آخر قرار',
@@ -145,7 +146,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                 if (!data) return '-';
                 return `<span class="text-sm font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg shadow-sm border border-transparent">${formatDateArabic(data)}</span>`;
             },
-            className: 'text-center',
+            className: 'text-center whitespace-nowrap min-w-[120px]',
         },
         {
             title: 'تاريخ انتهاء اخر قرار',
@@ -169,12 +170,12 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
 
                 return `<span class="text-sm font-bold ${colorClass} px-3 py-1 rounded-lg shadow-sm border ${isWarning ? 'border-red-200 dark:border-red-800' : 'border-blue-100 dark:border-blue-800'}">${formatDateArabic(expiryDate.toISOString().split('T')[0])}</span>`;
             },
-            className: 'text-center',
+            className: 'text-center whitespace-nowrap min-w-[160px]',
         },
         {
             title: 'أسباب الملاحظة',
             data: 'reasons',
-            className: 'text-center',
+            className: 'text-center whitespace-nowrap min-w-[100px]',
             render: (data: any) => {
                 if (!data) return '-';
                 return `
@@ -193,7 +194,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
         {
             title: 'ملاحظات',
             data: 'notes',
-            className: 'text-center',
+            className: 'text-center whitespace-nowrap min-w-[100px]',
             render: (data: any) => {
                 if (!data) return '-';
                 return `
@@ -212,7 +213,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
         {
             title: 'إجراءات',
             data: null,
-            className: 'text-center',
+            className: 'text-center whitespace-nowrap min-w-[140px]',
             render: (_data: any, _type: any, row: any) => {
                 const count = row.entries_count || 1;
                 return `
@@ -391,6 +392,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
 
                         <div className="p-0">
                             <CustomDataTable
+                                className="display cell-bordered medical-ledger-compact"
                                 columns={columns}
                                 data={entries}
                                 search={search}
@@ -398,6 +400,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                                     processing: true,
                                     order: [],
                                     dom: 'Brtip',
+                                    scrollX: true,
                                     buttons: [
                                         {
                                             extend: 'pdf',
@@ -725,21 +728,19 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                     padding: 1.5rem 2rem;
                 }
                 table.dataTable thead th {
-                    background: #f8fafc;
-                    color: #475569;
-                    font-weight: 800;
-                    text-transform: uppercase;
-                    letter-spacing: 0.025em;
-                    padding: 1.25rem 1rem !important;
-                    border-bottom: 2px solid #f1f5f9;
-                }
+                                    background: #f8fafc;
+                                    color: #475569;
+                                    font-weight: 800;
+                                    text-transform: uppercase;
+                                    letter-spacing: 0.025em;
+                                    border-bottom: 2px solid #f1f5f9;
+                                }
                 .dark table.dataTable thead th {
                     background: #1e293b;
                     color: #94a3b8;
                     border-bottom-color: #334155;
                 }
                 table.dataTable tbody td {
-                    padding: 1.25rem 1rem !important;
                     border-bottom: 1px solid #f1f5f9;
                 }
                 .dark table.dataTable tbody td {

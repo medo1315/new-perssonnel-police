@@ -223,10 +223,10 @@ export default function RestsIndex({
             const editButton = target.closest('[data-action="edit-rest"]');
             if (editButton) {
                 const restId = Number(editButton.getAttribute('data-rest-id'));
-                const rest = 
-                    currentRestsRef.current.find((record) => record.id === restId) || 
+                const rest =
+                    currentRestsRef.current.find((record) => record.id === restId) ||
                     restHistoryRef.current.find((record) => record.id === restId);
-                
+
                 if (rest) {
                     setEditingRest(rest);
                     setIsFormOpen(true);
@@ -402,12 +402,12 @@ export default function RestsIndex({
             {
                 title: 'الجهة',
                 data: 'department_name',
-                className: 'min-w-[160px] text-right font-bold',
+                className: 'min-w-[160px] text-center font-bold',
             },
             {
                 title: 'الجهة الفرعية',
                 data: 'sub_department_name',
-                className: 'min-w-[140px] text-right',
+                className: 'min-w-[140px] text-center',
                 render: (data: any) => data || '-',
             },
             {

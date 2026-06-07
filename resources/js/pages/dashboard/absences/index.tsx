@@ -315,7 +315,7 @@ export default function AbsencesIndex({
         if (!subDepartmentFilter) return null;
         const filterId = Number(subDepartmentFilter);
         const ids = [filterId];
-        
+
         const findChildren = (parentId: number) => {
             defaultSubDepartments.forEach(sd => {
                 if (sd.parent_id === parentId) {
@@ -324,14 +324,14 @@ export default function AbsencesIndex({
                 }
             });
         };
-        
+
         findChildren(filterId);
         return ids;
     }, [subDepartmentFilter, defaultSubDepartments]);
 
     const filteredCurrentAbsences = useMemo(() => {
         return currentAbsences.filter((record) => {
-            const matchesSubDepartment = !subDepartmentFilter || 
+            const matchesSubDepartment = !subDepartmentFilter ||
                 (record.sub_department_id && getFamilyIds?.includes(Number(record.sub_department_id)));
             return matchesSubDepartment && matchesDateRange(record, fromDateFilter, toDateFilter);
         });
@@ -339,7 +339,7 @@ export default function AbsencesIndex({
 
     const filteredHistory = useMemo(() => {
         return absenceHistory.filter((record) => {
-            const matchesSubDepartment = !subDepartmentFilter || 
+            const matchesSubDepartment = !subDepartmentFilter ||
                 (record.sub_department_id && getFamilyIds?.includes(Number(record.sub_department_id)));
             const matchesStatus = historyStatusFilter === 'all'
                 || (historyStatusFilter === 'active' && record.is_active)
@@ -397,12 +397,12 @@ export default function AbsencesIndex({
             {
                 title: 'الجهة',
                 data: 'department_name',
-                className: 'min-w-[160px] text-right font-bold',
+                className: 'min-w-[160px] text-center font-bold',
             },
             {
                 title: 'الجهة الفرعية',
                 data: 'sub_department_name',
-                className: 'min-w-[140px] text-right',
+                className: 'min-w-[140px] text-center',
                 render: (data: any) => data || '-',
             },
             {
@@ -550,15 +550,15 @@ export default function AbsencesIndex({
                                 <Button
                                     onClick={() => {
                                         setEditingAbsence(null);
-                                            setIsFormOpen(true);
-                                        }}
-                                        disabled={!defaultDepartment}
-                                        className="h-12 rounded-2xl bg-blue-600 px-6 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400"
-                                    >
-                                        <Plus className="w-4 h-4" />
-                                        تسجيل غياب
-                                    </Button>
-                                )}
+                                        setIsFormOpen(true);
+                                    }}
+                                    disabled={!defaultDepartment}
+                                    className="h-12 rounded-2xl bg-blue-600 px-6 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-slate-400"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    تسجيل غياب
+                                </Button>
+                            )}
                         </div>
 
                     </CardHeader>
@@ -614,88 +614,88 @@ export default function AbsencesIndex({
 
                             {isFiltersOpen && (
                                 <div className="rounded-3xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800/40 mb-6">
-                                <div className="mb-4 flex flex-col gap-3 text-right lg:flex-row lg:items-right lg:justify-between">
-                                   
-                                    <div className="flex flex-wrap items-center justify-end gap-2">
-                                        {selectedSubDepartmentName && (
-                                            <Badge variant="outline" className="rounded-full border-blue-200 bg-white px-3 py-1 text-blue-700 dark:bg-slate-900">
-                                                {selectedSubDepartmentName}
-                                            </Badge>
-                                        )}
-                                        {(fromDateFilter || toDateFilter) && (
-                                            <Badge variant="outline" className="rounded-full border-slate-200 bg-white px-3 py-1 text-slate-700 dark:bg-slate-900">
-                                                <CalendarRange className="ml-1 h-3.5 w-3.5" />
-                                                {fromDateFilter ? formatDateArabic(fromDateFilter) : 'بداية مفتوحة'}
-                                                {' - '}
-                                                {toDateFilter ? formatDateArabic(toDateFilter) : 'نهاية مفتوحة'}
-                                            </Badge>
-                                        )}
-                                        {hasActiveFilters && (
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                onClick={resetFilters}
-                                                className="h-10 rounded-2xl px-4"
-                                            >
-                                                <RotateCcw className="w-4 h-4" />
-                                                إعادة التعيين
-                                            </Button>
-                                        )}
-                                    </div>
-                                </div>
+                                    <div className="mb-4 flex flex-col gap-3 text-right lg:flex-row lg:items-right lg:justify-between">
 
-                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                                    <div className="space-y-2 text-right">
-                                        <label className="flex flex-row-reverse items-center justify-end gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-                                            <Building2 className="h-4 w-4 text-blue-600" />
-                                            الجهة الفرعية
-                                        </label>
-                                        <ReactSelect
-                                            options={subDepartmentOptions}
-                                            value={subDepartmentFilter}
-                                            onChange={(value: string) => setSubDepartmentFilter(value || '')}
-                                            placeholder={defaultSubDepartments.length > 0 ? 'كل الجهات الفرعية' : 'لا توجد جهات فرعية'}
-                                            isDisabled={defaultSubDepartments.length === 0}
-                                            className="text-right"
-                                        />
+                                        <div className="flex flex-wrap items-center justify-end gap-2">
+                                            {selectedSubDepartmentName && (
+                                                <Badge variant="outline" className="rounded-full border-blue-200 bg-white px-3 py-1 text-blue-700 dark:bg-slate-900">
+                                                    {selectedSubDepartmentName}
+                                                </Badge>
+                                            )}
+                                            {(fromDateFilter || toDateFilter) && (
+                                                <Badge variant="outline" className="rounded-full border-slate-200 bg-white px-3 py-1 text-slate-700 dark:bg-slate-900">
+                                                    <CalendarRange className="ml-1 h-3.5 w-3.5" />
+                                                    {fromDateFilter ? formatDateArabic(fromDateFilter) : 'بداية مفتوحة'}
+                                                    {' - '}
+                                                    {toDateFilter ? formatDateArabic(toDateFilter) : 'نهاية مفتوحة'}
+                                                </Badge>
+                                            )}
+                                            {hasActiveFilters && (
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    onClick={resetFilters}
+                                                    className="h-10 rounded-2xl px-4"
+                                                >
+                                                    <RotateCcw className="w-4 h-4" />
+                                                    إعادة التعيين
+                                                </Button>
+                                            )}
+                                        </div>
                                     </div>
 
-                                    <div className="space-y-2 text-right">
-                                        <label className="flex flex-row-reverse items-center justify-end gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-                                            <Clock className="h-4 w-4 text-blue-600" />
-                                            حالة السجل
-                                        </label>
-                                        {activeTab === 'history' ? (
+                                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                                        <div className="space-y-2 text-right">
+                                            <label className="flex flex-row-reverse items-center justify-end gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
+                                                <Building2 className="h-4 w-4 text-blue-600" />
+                                                الجهة الفرعية
+                                            </label>
                                             <ReactSelect
-                                                options={HISTORY_STATUS_OPTIONS}
-                                                value={historyStatusFilter}
-                                                onChange={(value: string) => setHistoryStatusFilter(isHistoryStatusFilter(value) ? value : 'all')}
-                                                placeholder="كل الحالات"
+                                                options={subDepartmentOptions}
+                                                value={subDepartmentFilter}
+                                                onChange={(value: string) => setSubDepartmentFilter(value || '')}
+                                                placeholder={defaultSubDepartments.length > 0 ? 'كل الجهات الفرعية' : 'لا توجد جهات فرعية'}
+                                                isDisabled={defaultSubDepartments.length === 0}
                                                 className="text-right"
                                             />
-                                        ) : (
-                                            <div className="flex h-10 items-center justify-end rounded-2xl border border-blue-100 bg-blue-50 px-4 text-sm font-medium text-blue-700">
-                                                هذا التبويب يعرض السارية الآن فقط
-                                            </div>
-                                        )}
-                                    </div>
+                                        </div>
 
-                                    <div className="space-y-2 text-right">
-                                        <label className="block text-sm font-bold text-slate-700 dark:text-slate-200">من تاريخ</label>
-                                        <MyDatePicker
-                                            value={fromDateFilter}
-                                            onChange={setFromDateFilter}
-                                        />
-                                    </div>
+                                        <div className="space-y-2 text-right">
+                                            <label className="flex flex-row-reverse items-center justify-end gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
+                                                <Clock className="h-4 w-4 text-blue-600" />
+                                                حالة السجل
+                                            </label>
+                                            {activeTab === 'history' ? (
+                                                <ReactSelect
+                                                    options={HISTORY_STATUS_OPTIONS}
+                                                    value={historyStatusFilter}
+                                                    onChange={(value: string) => setHistoryStatusFilter(isHistoryStatusFilter(value) ? value : 'all')}
+                                                    placeholder="كل الحالات"
+                                                    className="text-right"
+                                                />
+                                            ) : (
+                                                <div className="flex h-10 items-center justify-end rounded-2xl border border-blue-100 bg-blue-50 px-4 text-sm font-medium text-blue-700">
+                                                    هذا التبويب يعرض السارية الآن فقط
+                                                </div>
+                                            )}
+                                        </div>
 
-                                    <div className="space-y-2 text-right">
-                                        <label className="block text-sm font-bold text-slate-700 dark:text-slate-200">إلى تاريخ</label>
-                                        <MyDatePicker
-                                            value={toDateFilter}
-                                            onChange={setToDateFilter}
-                                        />
+                                        <div className="space-y-2 text-right">
+                                            <label className="block text-sm font-bold text-slate-700 dark:text-slate-200">من تاريخ</label>
+                                            <MyDatePicker
+                                                value={fromDateFilter}
+                                                onChange={setFromDateFilter}
+                                            />
+                                        </div>
+
+                                        <div className="space-y-2 text-right">
+                                            <label className="block text-sm font-bold text-slate-700 dark:text-slate-200">إلى تاريخ</label>
+                                            <MyDatePicker
+                                                value={toDateFilter}
+                                                onChange={setToDateFilter}
+                                            />
+                                        </div>
                                     </div>
-                                </div>
                                 </div>
                             )}
 

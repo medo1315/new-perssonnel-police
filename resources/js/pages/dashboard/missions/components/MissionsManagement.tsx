@@ -276,9 +276,7 @@ export function MissionsManagement({
                 return `<tr style="background:${index % 2 === 0 ? '#fff' : '#f9fafb'}">${cells}</tr>`;
             }).join('');
 
-            const headerRow = headers.map(h =>
-                `<th style="border:1px solid #000;background:#e5e7eb;padding:8px 6px;font-weight:bold;font-size:13px;text-align:center;">${h}</th>`
-            ).join('');
+            const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:8px;background-color:#eeeeee !important;font-weight:bold;font-size:13px;text-align:center;print-color-adjust:exact;-webkit-print-color-adjust:exact;">${h}</th>`).join('');
 
             const printWindow = window.open('', '_blank');
             if (!printWindow) return;

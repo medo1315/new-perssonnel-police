@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -233,6 +234,7 @@ export default function PersonnelView() {
   const [dateFrom, setDateFrom] = useState<string>(filters.from || '');
   const [dateTo, setDateTo] = useState<string>(filters.to || '');
   const [isFiltering, setIsFiltering] = useState(false);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
 
   const yearOptions = useMemo(() => {
     return (available_years || []).map((y: number) => ({
@@ -551,7 +553,7 @@ export default function PersonnelView() {
                   src={`/storage/${person.image}`}
                   alt={person.name}
                   className="w-full h-full object-cover rounded-3xl cursor-pointer hover:opacity-90 transition-opacity"
-                  onClick={() => window.open(`/storage/${person.image}`, '_blank')}
+                  onClick={() => setImagePreviewUrl(`/storage/${person.image}`)}
                 />
               ) : (
                 <User className="w-10 h-10 text-white" />
@@ -677,7 +679,7 @@ export default function PersonnelView() {
                             src={`/storage/${person.image}`}
                             alt="Personal"
                             className="w-32 h-32 rounded-2xl object-cover border-4 border-blue-100 dark:border-blue-800 shadow-lg cursor-pointer hover:opacity-90 transition-opacity"
-                            onClick={() => window.open(`/storage/${person.image}`, '_blank')}
+                            onClick={() => setImagePreviewUrl(`/storage/${person.image}`)}
                           />
                         )}
                         <div className="flex-1">
@@ -993,7 +995,7 @@ export default function PersonnelView() {
                                       src={`/storage/${person.license_image}`}
                                       alt="License"
                                       className="w-full rounded-xl border shadow-md cursor-pointer hover:opacity-90 transition-opacity"
-                                      onClick={() => window.open(`/storage/${person.license_image}`, '_blank')}
+                                      onClick={() => setImagePreviewUrl(`/storage/${person.license_image}`)}
                                     />
                                   </div>
                                 </div>
@@ -1290,6 +1292,20 @@ export default function PersonnelView() {
         recordName={selectedRecordName}
         recordType={selectedRecordType}
       />
+
+      {/* Image Preview Dialog */}
+      <Dialog open={!!imagePreviewUrl} onOpenChange={(open) => !open && setImagePreviewUrl(null)}>
+        <DialogContent className="max-w-4xl p-2 bg-white dark:bg-slate-900 border-none rounded-xl overflow-hidden shadow-2xl">
+          <DialogTitle className="sr-only">معاينة الصورة</DialogTitle>
+          {imagePreviewUrl && (
+            <img
+              src={imagePreviewUrl}
+              alt="Preview"
+              className="w-full h-full max-h-[85vh] object-contain rounded-lg"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 }

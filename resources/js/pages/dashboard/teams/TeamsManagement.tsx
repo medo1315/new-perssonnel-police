@@ -51,11 +51,11 @@ interface TeamsManagementProps {
     governorateId?: string | number | null;
 }
 
-export function TeamsManagement({ 
-    departmentId, 
-    subDepartmentId, 
-    rankId, 
-    governorateId 
+export function TeamsManagement({
+    departmentId,
+    subDepartmentId,
+    rankId,
+    governorateId
 }: TeamsManagementProps) {
     const { can } = usePermissions();
     const tableRef = useRef<any>(null);
@@ -517,7 +517,7 @@ export function TeamsManagement({
                             {
                                 title: 'اسم الفرقة',
                                 data: 'type',
-                                className: 'font-bold text-blue-700 dark:text-blue-400 min-w-[200px] text-right',
+                                className: 'font-bold text-blue-700 dark:text-blue-400 min-w-[200px] text-center',
                                 render: (data: any) => {
                                     const label = COURSE_TYPE_NAMES[data] || data;
                                     return `<span class="cursor-pointer hover:text-blue-900 transition-colors">${label}</span>`;
@@ -645,7 +645,7 @@ export function TeamsManagement({
                             <div className="grid grid-cols-1 gap-4">
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between gap-2">
-                                        <Label htmlFor="type" className="text-right block font-bold">اسم الفرقة</Label>
+                                        <Label htmlFor="type" className="text-center block font-bold">اسم الفرقة</Label>
                                         <Button
                                             type="button"
                                             variant="ghost"

@@ -523,16 +523,16 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
             return `<th style="border:1px solid #000; padding:0; text-align:center; font-weight:bold; min-width:20px; vertical-align: bottom;">
                 <div style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%;">
                     <div style="writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-size: 10px; font-weight: 900; padding: 2px 0; font-family: 'Cairo', sans-serif;">${dayName}</div>
-                    <div style="width: 100%; background: #f0f0f0; padding: 1px 0; font-size: 9px; font-weight: 900; border-top: 1px solid #000; font-family: 'Cairo', sans-serif; text-align: center;">${toArabicNumerals(i + 1)}</div>
+                    <div style="width: 100%; background: #eeeeee; padding: 1px 0; font-size: 9px; font-weight: 900; border-top: 1px solid #000; font-family: 'Cairo', sans-serif; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact;">${toArabicNumerals(i + 1)}</div>
                 </div>
             </th>`;
         }).join('');
 
         const totalHeaders = Object.keys(STATUS_COLORS).map(status =>
-            `<th style="border:1px solid #000; padding:1px; text-align:center; font-weight:bold; font-size:10px; min-width:20px; background:${STATUS_COLORS[status].bg}; color:#000; font-family: 'Cairo', sans-serif;" title="${STATUS_LABELS[status] || status}">${STATUS_PRINT_SYMBOLS[status]}</th>`
+            `<th class="status-header" style="border:1px solid #000; padding:1px; text-align:center; font-weight:bold; font-size:10px; min-width:20px; background:${STATUS_COLORS[status].bg}; color:#000; font-family: 'Cairo', sans-serif;" title="${STATUS_LABELS[status] || status}">${STATUS_PRINT_SYMBOLS[status]}</th>`
         ).join('');
 
-        
+
         const tableRows = personnel.map((p, idx) => {
             const activeDaysStatuses = Array.from({ length: daysInMonth }, (_, i) => {
                 const s = p.days[String(i + 1)];
@@ -588,9 +588,14 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                     body { font-family: 'Cairo', sans-serif; padding: 0; margin: 0; background: #fff; }
                     #wrapper { transform-origin: top center; width: max-content; padding: 5mm; margin: 0 auto; }
                     table { border-collapse: collapse; border: 2px solid #000; table-layout: auto; width: 100%; }
-                    th { border: 1px solid #000; background: #f1f5f9; padding: 2px 4px; font-weight: bold; font-family: 'Cairo', sans-serif; }
+                    th { border: 1px solid #000; padding: 2px 4px; font-weight: bold; font-family: 'Cairo', sans-serif; }
+                    th:not(.status-header) {
+                        background-color: #eeeeee !important;
+                        print-color-adjust: exact;
+                        -webkit-print-color-adjust: exact;
+                    }
                     td { border: 1px solid #000; padding: 2px 4px; font-family: 'Cairo', sans-serif; }
-                    h2 { text-align: center; margin-bottom: 15px; font-size: 24px; text-decoration: underline; font-weight: bold; font-family: 'Cairo', sans-serif; }
+                    h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 900; font-family: 'Cairo', sans-serif; }
                     .legend { display: flex; gap: 8px; justify-content: center; margin: 10px 0; flex-wrap: wrap; font-size: 11px; font-family: 'Cairo', sans-serif; }
                     .legend-item { display: flex; align-items: center; gap: 4px; border-radius: 9999px; padding: 2px 8px; border: 1px solid; color: #000 !important; }
                     .no-print-btn { position: fixed; top: 10px; right: 10px; padding: 8px 16px; background: #ef4444; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; z-index: 9999; }

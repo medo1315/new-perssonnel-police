@@ -128,7 +128,7 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
         const reportTitle = `كشف بأسماء الحاصلين على فرقة: ${COURSE_TYPE_NAMES[type] || type}`;
         const headers = ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الجهة', 'من', 'إلى', 'النتيجة'];
 
-        const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:10px;background:#f8f9fa;font-weight:bold;font-size:16px;text-align:center;">${h}</th>`).join('');
+        const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:10px;background-color:#eeeeee !important;font-weight:bold;font-size:16px;text-align:center;print-color-adjust:exact;-webkit-print-color-adjust:exact;">${h}</th>`).join('');
 
         let lastDate: string | null = null;
         const bodyRows = personnel.map((row: any, idx: number) => {
@@ -178,7 +178,8 @@ export default function PersonnelByType({ type, personnel, availableYears, selec
                             .header h1 { margin: 0; font-size: 28px; font-weight: bold; color: #000; }
                             .header p { margin: 8px 0 0; font-size: 16px; color: #333; }
                             table { width: 100%; border-collapse: collapse; margin-top: 20px; table-layout: auto; }
-                            th, td { border: 1px solid #000; font-size: 14px; word-wrap: break-word; }
+                            th { border: 1px solid #000; background-color: #eeeeee !important; padding: 10px 4px; font-weight: bold; font-size: 14px; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+                            td { border: 1px solid #000; font-size: 14px; word-wrap: break-word; }
                             .date-footer { margin-top: 40px; text-align: right; font-size: 14px; font-weight: bold; }
                             .signature-section { margin-top: 30px; text-align: left; }
                             .signature-section img { max-width: 280px; height: auto; display: inline-block; }

@@ -748,3 +748,27 @@ table.dataTable.cell-bordered tbody tr:hover td {
 .dark table.dataTable.cell-bordered tbody tr:hover td {
   background-color: rgba(59, 130, 246, 0.1) !important;
 }
+
+/* Hide ghost headers in the scroll body of DataTables */
+.dt-scroll-body table.dataTable thead,
+.dt-scroll-body table.dataTable thead tr,
+.dt-scroll-body table.dataTable thead th,
+.dataTables_scrollBody table.dataTable thead,
+.dataTables_scrollBody table.dataTable thead tr,
+.dataTables_scrollBody table.dataTable thead th {
+  height: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  line-height: 0 !important;
+  visibility: hidden !important;
+}
+
+/* Hide sorting pseudo-elements/indicators in the ghost headers */
+.dt-scroll-body table.dataTable thead th::before,
+.dt-scroll-body table.dataTable thead th::after,
+.dt-scroll-body table.dataTable thead th .dt-column-order,
+.dataTables_scrollBody table.dataTable thead th::before,
+.dataTables_scrollBody table.dataTable thead th::after,
+.dataTables_scrollBody table.dataTable thead th .dt-column-order {
+  display: none !important;
+}

@@ -293,7 +293,7 @@ export function TeamsGeneral() {
                             {
                                 title: 'اسم الفرقة',
                                 data: 'name',
-                                className: 'font-bold text-blue-700 dark:text-blue-400 min-w-[200px] text-right',
+                                className: 'font-bold text-blue-700 dark:text-blue-400 min-w-[200px] text-center',
                                 render: (data: any, type: any, row: any) => {
                                     let statusBadge = '';
                                     if (row.status === 'completed') statusBadge = '<span class="px-2 py-1 rounded-full bg-green-100 text-green-700 text-xs mr-2">مكتملة</span>';
@@ -422,12 +422,12 @@ export function TeamsGeneral() {
                     <form onSubmit={handleSubmit} className="p-6 space-y-6">
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-2">
-                                <Label htmlFor="name" className="text-right block font-bold">اسم الفرقة</Label>
+                                <Label htmlFor="name" className="text-center block font-bold">اسم الفرقة</Label>
                                 <Input
                                     id="name"
                                     value={data.name}
                                     onChange={(e) => setData('name', e.target.value)}
-                                    className="h-12 rounded-xl text-right"
+                                    className="h-12 rounded-xl text-center"
                                     placeholder="مثال: التدريب الصيفي"
                                 />
                                 {errors.name && <p className="text-red-500 text-xs text-right mt-1">{errors.name}</p>}
