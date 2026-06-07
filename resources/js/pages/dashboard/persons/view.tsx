@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { router, usePage } from '@inertiajs/react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogFooter, DialogDescription } from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -235,6 +236,42 @@ export default function PersonnelView() {
   const [dateTo, setDateTo] = useState<string>(filters.to || '');
   const [isFiltering, setIsFiltering] = useState(false);
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const [printCustomDialogOpen, setPrintCustomDialogOpen] = useState(false);
+  const [printOptions, setPrintOptions] = useState<Record<string, boolean>>({
+    name: true,
+    rank: true,
+    police_number: true,
+    excel_m: true,
+    birth_date: true,
+    age: true,
+    department: true,
+    sub_department: true,
+    assigned_work: true,
+    hire_date: true,
+    service: true,
+    last_promotion_date: true,
+    last_decision_number: true,
+    batch_number: true,
+    insurance_number: true,
+    seniority_graduation_year: true,
+    seniority_order: true,
+    job_notes: true,
+    national_id: true,
+    mother_name: true,
+    birth_place: true,
+    governorate: true,
+    gender: true,
+    religion: true,
+    marital_status: true,
+    children_count: true,
+    blood_type: true,
+    license_expiry_date: true,
+    phone1: true,
+    phone2: true,
+    detailed_address: true,
+    image: true,
+    weapons_ban: true,
+  });
 
   const yearOptions = useMemo(() => {
     return (available_years || []).map((y: number) => ({
@@ -582,7 +619,7 @@ export default function PersonnelView() {
             </Button>
           )}
           <Button
-            onClick={() => window.open(route('personnel.profile-report', person.id), '_blank')}
+            onClick={() => setPrintCustomDialogOpen(true)}
             variant="outline"
             className="gap-2"
           >
@@ -826,14 +863,14 @@ export default function PersonnelView() {
                           <div className="space-y-2">
                             <Label className="text-base text-slate-700 dark:text-slate-200">الجهة الأساسية</Label>
                             <div className="h-12 flex items-center px-4 bg-slate-50 dark:bg-slate-700 rounded-lg border">
-                              {person.department?.name || '-'}
+                              {toArabicNumerals(person.department?.name || '-')}
                             </div>
                           </div>
 
                           <div className="space-y-2">
                             <Label className="text-base text-slate-700 dark:text-slate-200">الجهة الفرعية</Label>
                             <div className="h-12 flex items-center px-4 bg-slate-50 dark:bg-slate-700 rounded-lg border">
-                              {person.subDepartment?.name || person.sub_department?.name || '-'}
+                              {toArabicNumerals(person.subDepartment?.name || person.sub_department?.name || '-')}
                             </div>
                           </div>
 
@@ -1304,6 +1341,289 @@ export default function PersonnelView() {
               className="w-full h-full max-h-[85vh] object-contain rounded-lg"
             />
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Print Customization Dialog */}
+      <Dialog open={printCustomDialogOpen} onOpenChange={setPrintCustomDialogOpen}>
+        <DialogContent className="max-w-2xl p-6 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 text-right flex flex-col max-h-[90vh]" dir="rtl">
+          <DialogHeader className="space-y-2 text-right">
+            <DialogTitle className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <Printer className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+              تخصيص طباعة الاستمارة (تفصيلي)
+            </DialogTitle>
+            <DialogDescription className="text-slate-600 dark:text-slate-400 text-sm">
+              حدد البيانات الدقيقة والبنود التي ترغب في إظهارها في تقرير الطباعة:
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto my-4 pr-1 pl-2 space-y-4 max-h-[60vh]">
+            {/* 1. Basic Info Group */}
+            <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-3 bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="flex items-center justify-between border-b pb-2 mb-3">
+                <span className="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                  المعلومات الأساسية
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const group = ['name', 'rank', 'police_number', 'excel_m', 'birth_date', 'age'];
+                    const allSelected = group.every(id => printOptions[id]);
+                    setPrintOptions(prev => {
+                      const updated = { ...prev };
+                      group.forEach(id => { updated[id] = !allSelected; });
+                      return updated;
+                    });
+                  }}
+                  className="h-6 text-xs text-blue-600 hover:text-blue-700 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700"
+                >
+                  {['name', 'rank', 'police_number', 'excel_m', 'birth_date', 'age'].every(id => printOptions[id]) ? "إلغاء تحديد الكل" : "تحديد الكل"}
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { id: 'name', label: 'الاسم الرباعي' },
+                  { id: 'rank', label: 'الدرجة الحالية' },
+                  { id: 'police_number', label: 'رقم الشرطة' },
+                  { id: 'excel_m', label: 'مسلسل الإدارة (م)' },
+                  { id: 'birth_date', label: 'تاريخ الميلاد' },
+                  { id: 'age', label: 'السن الحالي' },
+                ].map(field => (
+                  <label key={field.id} className="flex items-center gap-3 cursor-pointer group p-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-700/50">
+                    <Checkbox
+                      checked={printOptions[field.id]}
+                      onCheckedChange={(checked) => setPrintOptions(prev => ({ ...prev, [field.id]: !!checked }))}
+                    />
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300 select-none">
+                      {field.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* 2. Job Info Group */}
+            <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-3 bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="flex items-center justify-between border-b pb-2 mb-3">
+                <span className="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  البيانات الوظيفية
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const group = ['department', 'sub_department', 'assigned_work', 'hire_date', 'service', 'last_promotion_date', 'last_decision_number', 'batch_number', 'insurance_number', 'seniority_graduation_year', 'seniority_order', 'job_notes'];
+                    const allSelected = group.every(id => printOptions[id]);
+                    setPrintOptions(prev => {
+                      const updated = { ...prev };
+                      group.forEach(id => { updated[id] = !allSelected; });
+                      return updated;
+                    });
+                  }}
+                  className="h-6 text-xs text-blue-600 hover:text-blue-700 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700"
+                >
+                  {['department', 'sub_department', 'assigned_work', 'hire_date', 'service', 'last_promotion_date', 'last_decision_number', 'batch_number', 'insurance_number', 'seniority_graduation_year', 'seniority_order', 'job_notes'].every(id => printOptions[id]) ? "إلغاء تحديد الكل" : "تحديد الكل"}
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { id: 'department', label: 'الجهة الأساسية' },
+                  { id: 'sub_department', label: 'الجهة الفرعية' },
+                  { id: 'assigned_work', label: 'العمل المكلف به' },
+                  { id: 'hire_date', label: 'تاريخ التعيين' },
+                  { id: 'service', label: 'مدة الخدمة' },
+                  { id: 'last_promotion_date', label: 'تاريخ آخر ترقية' },
+                  { id: 'last_decision_number', label: 'رقم آخر قرار' },
+                  { id: 'batch_number', label: 'رقم الدفعة' },
+                  { id: 'insurance_number', label: 'الرقم التأميني' },
+                  { id: 'seniority_graduation_year', label: 'سنة التخرج' },
+                  { id: 'seniority_order', label: 'ترتيب الأقدمية' },
+                  { id: 'job_notes', label: 'ملاحظات وظيفية' },
+                ].map(field => (
+                  <label key={field.id} className="flex items-center gap-3 cursor-pointer group p-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-700/50">
+                    <Checkbox
+                      checked={printOptions[field.id]}
+                      onCheckedChange={(checked) => setPrintOptions(prev => ({ ...prev, [field.id]: !!checked }))}
+                    />
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300 select-none">
+                      {field.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* 3. Personal Info Group */}
+            <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-3 bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="flex items-center justify-between border-b pb-2 mb-3">
+                <span className="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  البيانات الشخصية والاجتماعية
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const group = ['national_id', 'mother_name', 'birth_place', 'governorate', 'gender', 'religion', 'marital_status', 'children_count', 'blood_type', 'license_expiry_date'];
+                    const allSelected = group.every(id => printOptions[id]);
+                    setPrintOptions(prev => {
+                      const updated = { ...prev };
+                      group.forEach(id => { updated[id] = !allSelected; });
+                      return updated;
+                    });
+                  }}
+                  className="h-6 text-xs text-blue-600 hover:text-blue-700 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700"
+                >
+                  {['national_id', 'mother_name', 'birth_place', 'governorate', 'gender', 'religion', 'marital_status', 'children_count', 'blood_type', 'license_expiry_date'].every(id => printOptions[id]) ? "إلغاء تحديد الكل" : "تحديد الكل"}
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { id: 'national_id', label: 'الرقم القومي' },
+                  { id: 'mother_name', label: 'اسم الأم' },
+                  { id: 'birth_place', label: 'محل الميلاد' },
+                  { id: 'governorate', label: 'المحافظة' },
+                  { id: 'gender', label: 'النوع' },
+                  { id: 'religion', label: 'الديانة' },
+                  { id: 'marital_status', label: 'الحالة الاجتماعية' },
+                  { id: 'children_count', label: 'عدد الأبناء' },
+                  { id: 'blood_type', label: 'فصيلة الدم' },
+                  { id: 'license_expiry_date', label: 'تاريخ انتهاء الرخصة' },
+                ].map(field => (
+                  <label key={field.id} className="flex items-center gap-3 cursor-pointer group p-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-700/50">
+                    <Checkbox
+                      checked={printOptions[field.id]}
+                      onCheckedChange={(checked) => setPrintOptions(prev => ({ ...prev, [field.id]: !!checked }))}
+                    />
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300 select-none">
+                      {field.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* 4. Contact Info Group */}
+            <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-3 bg-slate-50/50 dark:bg-slate-900/50">
+              <div className="flex items-center justify-between border-b pb-2 mb-3">
+                <span className="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                  بيانات الاتصال والعنوان
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const group = ['phone1', 'phone2', 'detailed_address'];
+                    const allSelected = group.every(id => printOptions[id]);
+                    setPrintOptions(prev => {
+                      const updated = { ...prev };
+                      group.forEach(id => { updated[id] = !allSelected; });
+                      return updated;
+                    });
+                  }}
+                  className="h-6 text-xs text-blue-600 hover:text-blue-700 bg-white hover:bg-slate-100 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700"
+                >
+                  {['phone1', 'phone2', 'detailed_address'].every(id => printOptions[id]) ? "إلغاء تحديد الكل" : "تحديد الكل"}
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { id: 'phone1', label: 'رقم الهاتف (١)' },
+                  { id: 'phone2', label: 'رقم الهاتف (٢)' },
+                  { id: 'detailed_address', label: 'العنوان التفصيلي' },
+                ].map(field => (
+                  <label key={field.id} className="flex items-center gap-3 cursor-pointer group p-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-700/50">
+                    <Checkbox
+                      checked={printOptions[field.id]}
+                      onCheckedChange={(checked) => setPrintOptions(prev => ({ ...prev, [field.id]: !!checked }))}
+                    />
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300 select-none">
+                      {field.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* 5. Extras Group */}
+            {(person.image || is_weapons_banned) && (
+              <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-3 bg-slate-50/50 dark:bg-slate-900/50">
+                <span className="font-bold text-sm text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b pb-2 mb-3">
+                  <span className="w-2 h-2 rounded-full bg-purple-500" />
+                  خيارات إضافية
+                </span>
+                <div className="grid grid-cols-2 gap-3">
+                  {person.image && (
+                    <label className="flex items-center gap-3 cursor-pointer group p-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-700/50">
+                      <Checkbox
+                        checked={printOptions.image}
+                        onCheckedChange={(checked) => setPrintOptions(prev => ({ ...prev, image: !!checked }))}
+                      />
+                      <span className="text-xs font-medium text-slate-700 dark:text-slate-300 select-none">
+                        تضمين الصورة الشخصية
+                      </span>
+                    </label>
+                  )}
+
+                  {is_weapons_banned && (
+                    <label className="flex items-center gap-3 cursor-pointer group p-1.5 hover:bg-white dark:hover:bg-slate-800 rounded-lg transition-colors border border-transparent hover:border-slate-100 dark:hover:border-slate-700/50">
+                      <Checkbox
+                        checked={printOptions.weapons_ban}
+                        onCheckedChange={(checked) => setPrintOptions(prev => ({ ...prev, weapons_ban: !!checked }))}
+                      />
+                      <span className="text-xs font-medium text-slate-700 dark:text-slate-300 select-none">
+                        شارة (ممنوع من حمل السلاح)
+                      </span>
+                    </label>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="flex gap-2 sm:justify-start flex-row-reverse mt-6">
+            <Button
+              onClick={() => {
+                setPrintCustomDialogOpen(false);
+                const queryParams = new URLSearchParams();
+                
+                // Collect excluded fields
+                const fieldKeys = [
+                  'name', 'rank', 'police_number', 'excel_m', 'birth_date', 'age',
+                  'department', 'sub_department', 'assigned_work', 'hire_date', 'service', 'last_promotion_date', 'last_decision_number', 'batch_number', 'insurance_number', 'seniority_graduation_year', 'seniority_order', 'job_notes',
+                  'national_id', 'mother_name', 'birth_place', 'governorate', 'gender', 'religion', 'marital_status', 'children_count', 'blood_type', 'license_expiry_date',
+                  'phone1', 'phone2', 'detailed_address'
+                ];
+                const excludedFields = fieldKeys.filter(k => !printOptions[k]);
+                
+                if (excludedFields.length > 0) {
+                  queryParams.set('exclude_fields', excludedFields.join(','));
+                }
+                if (!printOptions.image) {
+                  queryParams.set('exclude_image', '1');
+                }
+                if (!printOptions.weapons_ban) {
+                  queryParams.set('exclude_weapons_ban', '1');
+                }
+                
+                window.open(route('personnel.profile-report', person.id) + '?' + queryParams.toString(), '_blank');
+              }}
+              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6"
+            >
+              تأكيد وطباعة
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => setPrintCustomDialogOpen(false)}
+              className="border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+            >
+              إلغاء
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </DashboardLayout>

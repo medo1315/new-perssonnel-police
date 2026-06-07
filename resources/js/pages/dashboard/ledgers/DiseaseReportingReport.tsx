@@ -75,7 +75,7 @@ export default function DiseaseReportingReport({ ledger }: Props) {
     const handleTabChange = useCallback((value: string) => {
         if (value === currentTab) return;
         setCurrentTab(value);
-        
+
         if (typeof window !== 'undefined') {
             const url = new URL(window.location.href);
             url.searchParams.set('tab', value);
@@ -133,11 +133,11 @@ export default function DiseaseReportingReport({ ledger }: Props) {
             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1), orderable: false,
         },
         {
-            title: 'الدرجة', data: 'rank', className: 'font-bold text-blue-800 dark:text-blue-300',
+            title: 'الدرجة', data: 'rank', className: 'text-center font-bold text-blue-800 dark:text-blue-300',
             render: (data: any) => data?.title || '-',
         },
         {
-            title: 'الاسم', data: 'name', className: 'font-bold min-w-[200px]',
+            title: 'الاسم', data: 'name', className: 'text-center font-bold min-w-[200px]',
             render: (data: string, _type: any, row: any) => `
                 <div class="flex flex-col">
                     <span class="text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.person_id_real}" data-action="view-name">${data}</span>
@@ -436,19 +436,17 @@ export default function DiseaseReportingReport({ ledger }: Props) {
 
     // Print
     const handlePrint = () => {
-        const headers = ['م', 'الدرجة', 'الاسم', 'رقم الشرطة', 'الجهة', 'عدد الإبلاغات', 'أحدث تشخيص', 'تاريخ العودة', 'تاريخ الإبلاغ الأخير'];
-        const headerRow = headers.map(h => `<th style="border:1px solid #ccc;padding:8px;background:#f0f0f0;font-weight:bold">${h}</th>`).join('');
         const bodyRows = personnel.map((p, idx) =>
             `<tr>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(idx + 1)}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.rank?.title || '-'}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.name || '-'}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(p.police_number || '-')}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.sub_department?.name || '-'}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(p.entries_count || 0)}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${p.medicalCommissionDiagnosis || '-'}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${formatDateArabic(p.returnToWorkDate)}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${formatDateArabic(p.diseaseReportingDate)}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${toArabicNumerals(idx + 1)}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${p.rank?.title || '-'}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:900; font-size:15px; padding-right:8px; white-space:nowrap">${p.name || '-'}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${toArabicNumerals(p.police_number || '-')}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${p.sub_department?.name || '-'}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${toArabicNumerals(p.entries_count || 0)}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${p.medicalCommissionDiagnosis || '-'}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${formatDateArabic(p.returnToWorkDate)}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px">${formatDateArabic(p.diseaseReportingDate)}</td>
             </tr>`
         ).join('');
         const printWindow = window.open('', '_blank');
@@ -458,12 +456,13 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                 <head>
                     <title>تقرير الإبلاغ بالمرضى</title>
                     <style>
+                        @page { size: A4 landscape; margin: 10mm; }
                         @media print { .no-print { display: none !important; } }
-                        body { font-family: Arial, sans-serif; padding: 20px; }
-                        table { width: 100%; border-collapse: collapse; margin-top: 16px; border: 2px solid #000; }
-                        th { border: 1px solid #000; background: #f0f0f0; padding: 8px; font-weight: bold; font-size: 14px; }
-                        td { border: 1px solid #000; padding: 6px; text-align: center; font-size: 13px; }
-                        h2 { text-align: center; margin-bottom: 20px; }
+                        body { font-family: 'Arial', sans-serif; margin: 0; padding: 10px; direction: rtl; }
+                        h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 900; }
+                        table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 14px; }
+                        th { border: 1px solid #000; background-color: #eeeeee !important; padding: 10px 4px; font-weight: bold; font-size: 14px; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+                        td { border: 1px solid #000; padding: 8px 4px; }
                         .no-print-btn {
                             position: fixed;
                             top: 20px;
@@ -481,11 +480,26 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                 </head>
                 <body>
                     <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
-                    <h2 style="text-align:center">تقرير الإبلاغ بالمرضى للأفراد</h2>
-                    <table>
-                        <thead><tr>${headerRow}</tr></thead>
+                    <h2>تقرير الإبلاغ بالمرضى للأفراد</h2>
+                    <table dir="rtl">
+                        <thead>
+                            <tr>
+                                <th style="width:4%">م</th>
+                                <th style="width:10%">الدرجة</th>
+                                <th style="width:20%">الاسم</th>
+                                <th style="width:10%">رقم الشرطة</th>
+                                <th style="width:12%">الجهة</th>
+                                <th style="width:8%">عدد البلاغات</th>
+                                <th style="width:14%">أحدث تشخيص</th>
+                                <th style="width:11%">تاريخ العودة</th>
+                                <th style="width:11%">تاريخ الإبلاغ</th>
+                            </tr>
+                        </thead>
                         <tbody>${bodyRows}</tbody>
                     </table>
+                    <div style="margin-top: 25px; text-align: right; font-size: 14px; font-weight: bold;">
+                        <p>تحريراً في: ${formatDateArabic(new Date())}</p>
+                    </div>
                 </body>
                 </html>
             `);
@@ -616,6 +630,7 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                                         options={{
                                             pageLength: 25,
                                             ordering: true,
+                                            scrollX: true,
                                             drawCallback: function (settings: any) {
                                                 const api = this.api();
                                                 api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
@@ -645,6 +660,7 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                                         options={{
                                             pageLength: 25,
                                             ordering: true,
+                                            scrollX: true,
                                             drawCallback: function (settings: any) {
                                                 const api = this.api();
                                                 api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
@@ -716,13 +732,13 @@ export default function DiseaseReportingReport({ ledger }: Props) {
                                             {
                                                 title: 'التشخيص / العرض على القومسيون',
                                                 data: 'medicalCommissionDiagnosis',
-                                                className: 'text-right min-w-[250px] font-semibold text-slate-800',
+                                                className: 'text-center min-w-[250px] font-semibold text-slate-800',
                                                 render: (data: string) => data || '-',
                                             },
                                             {
                                                 title: 'نتيجة المتابعة',
                                                 data: 'followUpResult',
-                                                className: 'text-right min-w-[200px] text-slate-600',
+                                                className: 'text-center min-w-[200px] text-slate-600',
                                                 render: (data: string) => data || '-',
                                             },
                                             {

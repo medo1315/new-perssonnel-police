@@ -228,6 +228,9 @@ export default function EvaluationSummary() {
                       ${tableRows}
                     </tbody>
                   </table>
+                  <div style="margin-top: 25px; text-align: right; font-size: 14px; font-weight: bold;">
+                    <p>تحريراً في: ${formatDateArabic(new Date())}</p>
+                  </div>
                 </body>
                 </html>
             `);

@@ -89,7 +89,7 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
                 toast.error(error.response?.data?.message || 'حدث خطأ أثناء حذف السجل');
                 setDeleteDialogOpen(false);
                 setSelectedEntryId(null);
-        });
+            });
     }, [selectedEntryId, ledgerId]);
 
     const handleSelectAllMatching = useCallback(() => {
@@ -140,7 +140,7 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
         }
 
         const todayDateFormatted = toArabicNumerals(formatDateArabic(new Date()));
-        
+
         // --- 1. Header Construction ---
         let headerHtml = `
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; border-bottom: 2px solid #000; padding-bottom: 10px;">
@@ -151,11 +151,9 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
                 </div>
                 <div style="text-align: center; flex: 1;">
                     <h1 style="font-size: 20pt; font-weight: bold; margin: 0; text-decoration: underline;">${ledgerName}</h1>
-                    <div style="font-size: 10pt; margin-top: 5px;">كشف مستخرج في: ${todayDateFormatted}</div>
                 </div>
                 <div style="width: 33%; text-align: left; font-size: 9pt;">
                     <p style="margin: 0;">يومية الأفراد</p>
-                    <p style="margin: 5px 0;">تاريخ: ${todayDateFormatted}</p>
                 </div>
             </div>
         `;
@@ -164,18 +162,17 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
             const leftPart = print_settings.header_left_type === 'text'
                 ? `<div style="font-weight:500;font-size:11pt">${print_settings.header_left_content || ''}</div>`
                 : (print_settings.header_left_content ? `<img src="/storage/${print_settings.header_left_content}" style="height:90px;object-fit:contain" />` : '');
-            
+
             const rightPart = print_settings.header_right_type === 'text'
                 ? `<div style="font-weight:500;font-size:11pt">${print_settings.header_right_content || ''}</div>`
                 : (print_settings.header_right_content ? `<img src="/storage/${print_settings.header_right_content}" style="height:80px;object-fit:contain" />` : '');
-            
+
             headerHtml = `
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid #000">
                     <div style="width:30%;text-align:right">${rightPart}</div>
                     <div style="flex:1;text-align:center">
                         <div style="font-size:14pt;font-weight:500;margin-bottom:10px">${print_settings.header_center_text || ''}</div>
                         <h2 style="font-size: 20pt; font-weight: bold; margin: 0; text-decoration: underline;">${ledgerName}</h2>
-                        <p style="font-size: 10pt; margin-top: 5px;">كشف مستخرج في: ${todayDateFormatted}</p>
                     </div>
                     <div style="width:30%;text-align:left">${leftPart}</div>
                 </div>
@@ -185,14 +182,14 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
         // --- 2. Table Construction ---
         const tableRows = data.map((row: any, index: number) => `
             <tr>
-                <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:13px">${toArabicNumerals(index + 1)}</td>
-                <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:13px">${row.person_rank_title || '-'}</td>
-                <td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold; font-size:14px; padding-right:8px; white-space:nowrap">${row.fullName}</td>
-                <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:12px">${row.workUnit || '-'}</td>
-                <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:12px">${type === 'minor' ? 'صغرى' : 'كبرى'}</td>
-                <td style="border:1px solid #000; padding:6px; text-align:center; font-weight:bold; font-size:13px">${row.penalty || '-'}</td>
-                <td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold; font-size:12px; line-height:1.3">${type === 'minor' ? (row.penaltySignature || '-') : (row.violationDescription || '-')}</td>
-                <td style="border:1px solid #000; padding:6px; text-align:right; font-weight:bold; font-size:12px; line-height:1.3">${row.notes || '-'}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:13px">${toArabicNumerals(index + 1)}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:13px">${row.person_rank_title || '-'}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:14px; padding-right:8px; white-space:nowrap">${row.fullName}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:12px">${row.workUnit || '-'}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:12px">${type === 'minor' ? 'صغرى' : 'كبرى'}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:13px">${row.penalty || '-'}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:12px; line-height:1.3">${type === 'minor' ? (row.penaltySignature || '-') : (row.violationDescription || '-')}</td>
+                <td style="border:1px solid #000; padding:8px 4px; text-align:center; font-weight:bold; font-size:12px; line-height:1.3">${row.notes || '-'}</td>
             </tr>
         `).join('');
 
@@ -249,20 +246,32 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
             <head>
                 <title>${ledgerName}</title>
                 <style>
-                    @page { size: landscape; margin: 8mm; }
+                    @page { size: A4 landscape; margin: 10mm; }
                     @media print {
-                        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                        table { border: 2px solid #000 !important; }
-                        th { background: #f8fafc !important; -webkit-print-color-adjust: exact; }
+                        .no-print { display: none !important; }
                     }
-                    body { font-family: 'Arial', 'Cairo', sans-serif; padding: 15px; background: white; color: black; }
-                    table { width: 100%; border-collapse: collapse; border: 2px solid #000; table-layout: fixed; }
-                    th { border: 1px solid #000; background: #f1f5f9; padding: 10px 4px; font-weight: 900; font-size: 14pt; text-align: center; }
-                    td { border: 1px solid #000; padding: 6px 4px; vertical-align: middle; word-wrap: break-word; overflow-wrap: break-word; }
+                    body { font-family: 'Arial', sans-serif; margin: 0; padding: 10px; direction: rtl; }
+                    table { width: 100%; border-collapse: collapse; border: 2px solid #000; table-layout: fixed; font-size: 14px; }
+                    th { border: 1px solid #000; background-color: #eeeeee !important; padding: 10px 4px; font-weight: bold; font-size: 14px; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+                    td { border: 1px solid #000; padding: 8px 4px; vertical-align: middle; word-wrap: break-word; overflow-wrap: break-word; }
                     p { margin: 0; }
+                    .no-print-btn {
+                        position: fixed;
+                        top: 20px;
+                        left: 20px;
+                        padding: 10px 20px;
+                        background: #ef4444;
+                        color: white;
+                        border: none;
+                        border-radius: 8px;
+                        cursor: pointer;
+                        font-weight: bold;
+                        z-index: 9999;
+                    }
                 </style>
             </head>
             <body>
+                <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
                 ${headerHtml}
                 <table>
                     <thead>
@@ -282,6 +291,9 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
                     </tbody>
                 </table>
                 ${footerHtml}
+                <div style="margin-top: 25px; text-align: right; font-size: 14px; font-weight: bold;">
+                    <p>تحريراً في: ${todayDateFormatted}</p>
+                </div>
             </body>
             </html>
         `);

@@ -105,59 +105,81 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
 
-    const sections = [
-        {
-            title: 'المعلومات الأساسية',
-            fields: [
-                { label: 'الاسم الرباعي', value: person.name, fullWidth: true },
-                { label: 'الدرجة الحالية', value: person.rank || '-' },
-                { label: 'رقم الشرطة', value: toArabicNumerals(person.police_number) || '-' },
-                { label: 'مسلسل الإدارة (م)', value: toArabicNumerals(person.excel_m) || '-' },
-                { label: 'تاريخ الميلاد', value: formatDateArabic(person.birth_date) || '-' },
-                { label: 'السن الحالي', value: person.age_text || calcAge(person.birth_date) },
-            ]
-        },
-        {
-            title: 'البيانات الوظيفية',
-            fields: [
-                { label: 'الجهة الأساسية', value: person.department || '-' },
-                { label: 'الجهة الفرعية', value: person.sub_department || '-' },
-                { label: 'العمل المكلف به', value: person.assigned_work || '-' },
-                { label: 'تاريخ التعيين', value: formatDateArabic(person.hire_date) || '-' },
-                { label: 'مدة الخدمة', value: person.service_text || calcService(person.hire_date) },
-                { label: 'تاريخ آخر ترقية', value: formatDateArabic(person.last_promotion_date) || '-' },
-                { label: 'رقم آخر قرار', value: person.last_decision_number || '-' },
-                { label: 'رقم الدفعة', value: toArabicNumerals(person.batch_number) || '-' },
-                { label: 'الرقم التأميني', value: toArabicNumerals(person.insurance_number) || '-' },
-                { label: 'سنة التخرج', value: toArabicNumerals(person.seniority_graduation_year) || '-' },
-                { label: 'ترتيب الأقدمية', value: toArabicNumerals(person.seniority_order) || '-' },
-                { label: 'ملاحظات وظيفية', value: person.job_notes || '-', fullWidth: true },
-            ]
-        },
-        {
-            title: 'البيانات الشخصية والاجتماعية',
-            fields: [
-                { label: 'الرقم القومي', value: toArabicNumerals(person.national_id) || '-' },
-                { label: 'اسم الأم', value: person.mother_name || '-' },
-                { label: 'محل الميلاد', value: person.birth_place || '-' },
-                { label: 'المحافظة', value: person.governorate || '-' },
-                { label: 'النوع', value: (person.gender as string) || '-' },
-                { label: 'الديانة', value: (person.religion as string) || '-' },
-                { label: 'الحالة الاجتماعية', value: (person.marital_status as string) || '-' },
-                { label: 'عدد الأبناء', value: toArabicNumerals(person.children_count) || '٠' },
-                { label: 'فصيلة الدم', value: person.blood_type || '-' },
-                { label: 'انتهاء الرخصة', value: formatDateArabic(person.license_expiry_date) || '-' },
-            ]
-        },
-        {
-            title: 'بيانات الاتصال والعنوان',
-            fields: [
-                { label: 'رقم الهاتف (١)', value: toArabicNumerals(person.phone1) || '-' },
-                { label: 'رقم الهاتف (٢)', value: toArabicNumerals(person.phone2) || '-' },
-                { label: 'العنوان التفصيلي', value: person.detailed_address || '-', fullWidth: true },
-            ]
+    const printOptions = useMemo(() => {
+        if (typeof window === 'undefined') {
+            return { excludeFields: new Set<string>(), image: true, weapons_ban: true };
         }
-    ];
+        const params = new URLSearchParams(window.location.search);
+        const excludeFields = new Set<string>(params.get('exclude_fields')?.split(',') || []);
+        const image = params.get('exclude_image') !== '1';
+        const weapons_ban = params.get('exclude_weapons_ban') !== '1';
+        return { excludeFields, image, weapons_ban };
+    }, []);
+
+    const sections = useMemo(() => {
+        const allSections = [
+            {
+                id: 'basic',
+                title: 'المعلومات الأساسية',
+                fields: [
+                    { id: 'name', label: 'الاسم الرباعي', value: person.name, fullWidth: true },
+                    { id: 'rank', label: 'الدرجة الحالية', value: person.rank || '-' },
+                    { id: 'police_number', label: 'رقم الشرطة', value: toArabicNumerals(person.police_number) || '-' },
+                    { id: 'excel_m', label: 'مسلسل الإدارة (م)', value: toArabicNumerals(person.excel_m) || '-' },
+                    { id: 'birth_date', label: 'تاريخ الميلاد', value: formatDateArabic(person.birth_date) || '-' },
+                    { id: 'age', label: 'السن الحالي', value: person.age_text || calcAge(person.birth_date) },
+                ]
+            },
+            {
+                id: 'job',
+                title: 'البيانات الوظيفية',
+                fields: [
+                    { id: 'department', label: 'الجهة الأساسية', value: person.department || '-' },
+                    { id: 'sub_department', label: 'الجهة الفرعية', value: person.sub_department || '-' },
+                    { id: 'assigned_work', label: 'العمل المكلف به', value: person.assigned_work || '-' },
+                    { id: 'hire_date', label: 'تاريخ التعيين', value: formatDateArabic(person.hire_date) || '-' },
+                    { id: 'service', label: 'مدة الخدمة', value: person.service_text || calcService(person.hire_date) },
+                    { id: 'last_promotion_date', label: 'تاريخ آخر ترقية', value: formatDateArabic(person.last_promotion_date) || '-' },
+                    { id: 'last_decision_number', label: 'رقم آخر قرار', value: person.last_decision_number || '-' },
+                    { id: 'batch_number', label: 'رقم الدفعة', value: toArabicNumerals(person.batch_number) || '-' },
+                    { id: 'insurance_number', label: 'الرقم التأميني', value: toArabicNumerals(person.insurance_number) || '-' },
+                    { id: 'seniority_graduation_year', label: 'سنة التخرج', value: toArabicNumerals(person.seniority_graduation_year) || '-' },
+                    { id: 'seniority_order', label: 'ترتيب الأقدمية', value: toArabicNumerals(person.seniority_order) || '-' },
+                    { id: 'job_notes', label: 'ملاحظات وظيفية', value: person.job_notes || '-', fullWidth: true },
+                ]
+            },
+            {
+                id: 'personal',
+                title: 'البيانات الشخصية والاجتماعية',
+                fields: [
+                    { id: 'national_id', label: 'الرقم القومي', value: toArabicNumerals(person.national_id) || '-' },
+                    { id: 'mother_name', label: 'اسم الأم', value: person.mother_name || '-' },
+                    { id: 'birth_place', label: 'محل الميلاد', value: person.birth_place || '-' },
+                    { id: 'governorate', label: 'المحافظة', value: person.governorate || '-' },
+                    { id: 'gender', label: 'النوع', value: (person.gender as string) || '-' },
+                    { id: 'religion', label: 'الديانة', value: (person.religion as string) || '-' },
+                    { id: 'marital_status', label: 'الحالة الاجتماعية', value: (person.marital_status as string) || '-' },
+                    { id: 'children_count', label: 'عدد الأبناء', value: toArabicNumerals(person.children_count) || '٠' },
+                    { id: 'blood_type', label: 'فصيلة الدم', value: person.blood_type || '-' },
+                    { id: 'license_expiry_date', label: 'انتهاء الرخصة', value: formatDateArabic(person.license_expiry_date) || '-' },
+                ]
+            },
+            {
+                id: 'contact',
+                title: 'بيانات الاتصال والعنوان',
+                fields: [
+                    { id: 'phone1', label: 'رقم الهاتف (١)', value: toArabicNumerals(person.phone1) || '-' },
+                    { id: 'phone2', label: 'رقم الهاتف (٢)', value: toArabicNumerals(person.phone2) || '-' },
+                    { id: 'detailed_address', label: 'العنوان التفصيلي', value: person.detailed_address || '-', fullWidth: true },
+                ]
+            }
+        ];
+
+        return allSections.map(section => ({
+            ...section,
+            fields: section.fields.filter(field => !printOptions.excludeFields.has(field.id))
+        })).filter(section => section.fields.length > 0);
+    }, [printOptions, person]);
 
     return (
         <div className="profile-report-page" dir="rtl">
@@ -190,29 +212,41 @@ export default function ProfileReport({ person, print_settings }: PageProps) {
                     {/* Header */}
                     <div className="report-header">
                         <h2 className="report-title ">بيان حالة فرد / {person.name}</h2>
-                        {person.is_weapons_banned && (
+                        {person.is_weapons_banned && printOptions.weapons_ban && (
                             <div className="weapons-ban-badge">ممنوع من حمل السلاح</div>
                         )}
                     </div>
 
                     {/* Sections */}
                     <div className="sections-container">
-                        {sections.map((section, idx) => (
-                            <div key={idx} className="section-block">
-                                <div className="section-title-row">
-                                    <h3 className="section-title">{section.title}</h3>
-                                    <div className="section-line" />
-                                </div>
-                                <div className="fields-grid">
-                                    {section.fields.map((field, fIdx) => (
-                                        <div key={fIdx} className={`field-row${field.fullWidth ? ' full-width' : ''}`}>
-                                            <span className="field-label">{field.label}:</span>
-                                            <span className="field-value">{field.value || '-'}</span>
+                        {sections.map((section, idx) => {
+                            const showImageOnThisSection = idx === 0 && printOptions.image && person.image;
+                            return (
+                                <div key={idx} className="section-block" style={showImageOnThisSection ? { position: 'relative', minHeight: '140px' } : {}}>
+                                    <div className="section-title-row">
+                                        <h3 className="section-title">{section.title}</h3>
+                                        <div className="section-line" />
+                                    </div>
+                                    <div className="fields-grid" style={showImageOnThisSection ? { width: 'calc(100% - 110px)' } : {}}>
+                                        {section.fields.map((field, fIdx) => (
+                                            <div key={fIdx} className={`field-row${field.fullWidth ? ' full-width' : ''}`}>
+                                                <span className="field-label">{field.label}:</span>
+                                                <span className="field-value">{field.value || '-'}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                    {showImageOnThisSection && (
+                                        <div style={{ position: 'absolute', left: '0', top: '40px' }}>
+                                            <img 
+                                                src={`/storage/${person.image}`} 
+                                                alt={person.name} 
+                                                style={{ width: '90px', height: '115px', objectFit: 'cover', border: '2px solid #94a3b8', borderRadius: '8px', padding: '2px', background: '#fff' }}
+                                            />
                                         </div>
-                                    ))}
+                                    )}
                                 </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
 
                     {/* Footer */}

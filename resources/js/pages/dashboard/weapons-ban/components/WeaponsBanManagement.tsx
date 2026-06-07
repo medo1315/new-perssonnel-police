@@ -337,12 +337,12 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
             'تاريخ تجديد القرار': 'width: 110px;'
         };
 
-        const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:6px;background:#f1f5f9;font-weight:bold;font-size:14px;text-align:center;${columnStyles[h] || ''}">${h}</th>`).join('');
+        const headerRow = headers.map(h => `<th style="border:1px solid #000;padding:10px 4px;background:#eeeeee !important;font-weight:bold;font-size:14px;text-align:center;print-color-adjust: exact;-webkit-print-color-adjust: exact;${columnStyles[h] || ''}">${h}</th>`).join('');
 
         const bodyRows = data.map((row: any, idx: number) => {
             const rank = row.rank || row.person_rank_title || '-';
             const name = row.fullName || row.person_name || '-';
-            const subDept = row.person_sub_department_name || '-';
+            const subDept = toArabicNumerals(row.person_sub_department_name || '-');
             const diagnosis = row.banReason || '-';
             const lastDecisionDate = formatDateArabic(row.banDate) || '-';
             const durationVal = parseInt(row.duration);
@@ -367,14 +367,14 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
             }
 
             return `<tr>
-                <td style="border:1px solid #000;padding:8px;text-align:center;font-weight:bold;width:40px;">${toArabicNumerals(idx + 1)}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;width:100px;">${rank}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:right;font-weight:bold;padding-right:10px;">${name}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;width:130px;">${subDept}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;padding-right:5px;padding-left:5px;">${diagnosis}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;width:110px;">${lastDecisionDate}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;width:100px;">${durationArr}</td>
-                <td style="border:1px solid #000;padding:8px;text-align:center;width:110px;${renewalDateStyle}">${renewalDate}</td>
+                <td style="border:1px solid #000;padding:8px 4px;text-align:center;font-weight:bold;width:40px;">${toArabicNumerals(idx + 1)}</td>
+                <td style="border:1px solid #000;padding:8px 4px;text-align:center;width:100px;">${rank}</td>
+                <td style="border:1px solid #000;padding:8px 4px;text-align:center;font-weight:bold;padding-right:10px;">${name}</td>
+                <td style="border:1px solid #000;padding:8px 4px;text-align:center;width:130px;">${subDept}</td>
+                <td style="border:1px solid #000;padding:8px 4px;text-align:center;padding-right:5px;padding-left:5px;">${diagnosis}</td>
+                <td style="border:1px solid #000;padding:8px 4px;text-align:center;width:110px;">${lastDecisionDate}</td>
+                <td style="border:1px solid #000;padding:8px 4px;text-align:center;width:100px;">${durationArr}</td>
+                <td style="border:1px solid #000;padding:8px 4px;text-align:center;width:110px;${renewalDateStyle}">${renewalDate}</td>
             </tr>`;
         }).join('');
 
@@ -385,46 +385,46 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
                     <head>
                         <title>${reportTitle}</title>
                         <style>
-                            @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&display=swap');
-                            body { font-family: 'Amiri', 'Traditional Arabic', serif; padding: 8mm; margin: 0; background-color: #fff; }
-                            .print-container { max-width: 100%; margin: 0 auto; }
-                            .header { text-align: center; margin-bottom: 20px; padding-bottom: 10px; }
-                            .header h2 { margin: 0; font-size: 18px; font-weight: bold; color: #000; margin-bottom: 5px; }
-                            .header h1 { margin: 0; font-size: 20px; font-weight: bold; color: #000; }
-                            table { width: 100%; border-collapse: collapse; margin-top: 15px; table-layout: auto; border: 2px solid #000; }
-                            th, td { border: 1px solid #000; font-size: 13px; word-wrap: break-word; font-weight: bold; padding: 6px 4px; }
-                            th { background-color: #f1f5f9 !important; -webkit-print-color-adjust: exact; font-size: 14px; }
-                            .date-footer { margin-top: 25px; text-align: right; font-size: 14px; font-weight: bold; }
+                            @page { size: A4 landscape; margin: 10mm; }
                             @media print {
-                                @page { size: landscape; margin: 5mm; }
-                                body { padding: 0; }
+                                .no-print { display: none !important; }
                             }
+                            body { font-family: 'Arial', sans-serif; margin: 0; padding: 10px; direction: rtl; }
+                            h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 900; }
+                            table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 14px; }
+                            th { border: 1px solid #000; background-color: #eeeeee !important; padding: 10px 4px; font-weight: bold; font-size: 14px; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+                            td { border: 1px solid #000; padding: 8px 4px; }
+                            .no-print-btn {
+                                position: fixed;
+                                top: 20px;
+                                left: 20px;
+                                padding: 10px 20px;
+                                background: #ef4444;
+                                color: white;
+                                border: none;
+                                border-radius: 8px;
+                                cursor: pointer;
+                                font-weight: bold;
+                                z-index: 9999;
+                            }
+                            .date-footer { margin-top: 25px; text-align: right; font-size: 14px; font-weight: bold; }
                         </style>
                     </head>
                     <body>
-                        <div class="print-container">
-                            <div class="header">
-                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; direction: rtl;">
-                                   
-                                    <div style="text-align: center; flex: 1;">
-                                        ${print_settings?.header_center_text ? `<h3 style="font-size: 16px; margin: 0 0 5px 0;">${print_settings.header_center_text}</h3>` : ''}
-                                        <h1 style="font-size: 22px; margin: 0;">${reportTitle}</h1>
-                                    </div>
-                                   
-                                </div>
-                            </div>
-                            <table>
-                                <thead><tr>${headerRow}</tr></thead>
-                                <tbody>${bodyRows}</tbody>
-                            </table>
-                            
-                            ${print_settings?.footer_text ? `<div style="margin-top: 20px; text-align: center; color: #555;">${print_settings.footer_text}</div>` : ''}
+                        <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
+                        <h2>
+                            ${print_settings?.header_center_text ? `${print_settings.header_center_text}<br/>` : ''}
+                            ${reportTitle}
+                        </h2>
+                        <table>
+                            <thead><tr>${headerRow}</tr></thead>
+                            <tbody>${bodyRows}</tbody>
+                        </table>
+                        
+                        ${print_settings?.footer_text ? `<div style="margin-top: 20px; text-align: center; color: #555;">${print_settings.footer_text}</div>` : ''}
 
-                            <div class="date-footer">
-                                <p>تحريراً في: ${formatDateArabic(new Date())}</p>
-                            </div>
-                            
-                            
+                        <div class="date-footer">
+                            <p>تحريراً في: ${formatDateArabic(new Date())}</p>
                         </div>
                     </body>
                 </html>
@@ -449,7 +449,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
             searchable: false,
             render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors whitespace-nowrap" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
         },
-        { title: 'الجهة', data: 'person_sub_department_name', className: 'text-center font-semibold', searchable: false, render: (d: any) => d || '-' },
+        { title: 'الجهة', data: 'person_sub_department_name', className: 'text-center font-semibold', searchable: false, render: (d: any) => toArabicNumerals(d || '-') },
         { title: 'تاريخ المنع', data: 'banDate', className: 'text-center', searchable: false, render: (d: any) => formatDateArabic(d) },
         {
             title: 'السبب',
@@ -540,7 +540,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
                                 >
                                     <CheckCircle2 className="w-4 h-4" />
                                     المنع الساري
-                                    <span style={{fontSize: '12px !important'}} className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg text-md mr-1">
+                                    <span style={{ fontSize: '12px !important' }} className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded-lg text-md mr-1">
                                         {toArabicNumerals(counts.active)}
                                     </span>
                                 </TabsTrigger>
@@ -553,7 +553,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
                                 >
                                     <History className="w-4 h-4" />
                                     الأرشيف
-                                    <span style={{fontSize: '12px !important'}} className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-lg text-md mr-1">
+                                    <span style={{ fontSize: '12px !important' }} className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-lg text-md mr-1">
                                         {toArabicNumerals(counts.archive)}
                                     </span>
                                 </TabsTrigger>

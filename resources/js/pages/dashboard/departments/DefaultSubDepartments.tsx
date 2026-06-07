@@ -74,7 +74,7 @@ export default function DefaultSubDepartments() {
                                             <Building2 className="w-7 h-7" />
                                         </div>
                                         <h3 className="text-base font-bold text-slate-800 dark:text-slate-100">
-                                            {sub.name}
+                                            {toArabicNumerals(sub.name)}
                                         </h3>
                                         <div className="flex items-center gap-2">
                                             <Users className="w-4 h-4 text-slate-500 dark:text-slate-400" />

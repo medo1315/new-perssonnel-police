@@ -5,8 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { CustomDataTable } from '@/components/ui/data-table';
-import { BulkActionsBar } from '@/components/bulk-actions/BulkActionsBar';
-import { BulkConfirmDialog } from '@/components/bulk-actions/BulkConfirmDialog';
+
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -19,7 +18,7 @@ import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import axios from 'axios';
 import { LedgerRegisterDialog } from './components/LedgerRegisterDialog';
 import { usePermissions } from '@/hooks/usePermissions';
-import { useBulkSelection } from '@/hooks/useBulkSelection';
+
 import {
     AlertDialog,
     AlertDialogAction,
@@ -39,7 +38,6 @@ type BulkActionType = 'archive' | 'restore';
 
 export default function MedicalActiveReport({ ledger }: Props) {
     const { can } = usePermissions();
-    const canBulkEdit = can('edit-ledger-entries');
     const [data, setData] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [currentTab, setCurrentTab] = useState(() => {
@@ -63,7 +61,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
     const handleTabChange = useCallback((value: string) => {
         if (value === currentTab) return;
         setCurrentTab(value);
-        
+
         if (typeof window !== 'undefined') {
             const url = new URL(window.location.href);
             url.searchParams.set('tab', value);
@@ -102,15 +100,8 @@ export default function MedicalActiveReport({ ledger }: Props) {
     // Search states
     const [searchTerm, setSearchTerm] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
-    const [bulkDialogOpen, setBulkDialogOpen] = useState(false);
-    const [pendingBulkAction, setPendingBulkAction] = useState<BulkActionType | null>(null);
-    const [bulkProcessing, setBulkProcessing] = useState(false);
     const [reasonOpen, setReasonOpen] = useState(false);
     const [currentReason, setCurrentReason] = useState('');
-    const bulkSelection = useBulkSelection<any>({
-        rowId: (row) => row.latest_entry_id,
-        resetDeps: [currentTab, searchQuery],
-    });
 
     const fetchData = async (status = currentTab, search = searchQuery) => {
         setLoading(true);
@@ -183,42 +174,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
         }
     };
 
-    const openBulkDialog = (action: BulkActionType) => {
-        if (bulkSelection.selectedCount === 0) {
-            toast.error('اختر سجلاً واحداً على الأقل');
-            return;
-        }
 
-        setPendingBulkAction(action);
-        setBulkDialogOpen(true);
-    };
-
-    const handleBulkArchiveToggle = async () => {
-        if (!pendingBulkAction) return;
-        const entryIds = bulkSelection.selectedNumberIds;
-        if (entryIds.length === 0) return;
-
-        setBulkProcessing(true);
-        try {
-            const response = await axios.post(route('ledgers.entries.bulk-archive', { id: 'medical-decisions-ledger' }), {
-                entry_ids: entryIds,
-                archive: pendingBulkAction === 'archive',
-            });
-
-            if (response.data?.success) {
-                toast.success(response.data?.message || 'تم تنفيذ العملية بنجاح');
-                bulkSelection.clearSelection();
-                setBulkDialogOpen(false);
-                await fetchData();
-            } else {
-                toast.error(response.data?.message || 'فشل تنفيذ العملية');
-            }
-        } catch (error: any) {
-            toast.error(error.response?.data?.message || 'حدث خطأ أثناء تنفيذ العملية');
-        } finally {
-            setBulkProcessing(false);
-        }
-    };
 
     const handlePrint = useCallback(() => {
         if (!data || data.length === 0) {
@@ -343,7 +299,6 @@ export default function MedicalActiveReport({ ledger }: Props) {
     }, [data]);
 
     const tableColumns = [
-        ...(canBulkEdit ? [bulkSelection.selectionColumn] : []),
         {
             title: 'م', data: null, className: 'text-center font-bold w-12',
             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1), orderable: false,
@@ -365,7 +320,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
             render: (val: any) => val?.name || '-'
         },
         {
-            title: 'التشخيص', data: 'commissionResult', className: 'text-right min-w-[150px]',
+            title: 'التشخيص', data: 'commissionResult', className: 'text-center min-w-[150px]',
         },
         {
             title: 'القرار', data: 'decision', className: 'text-center',
@@ -393,10 +348,10 @@ export default function MedicalActiveReport({ ledger }: Props) {
             title: 'تجديد القرار', data: 'renewalDate', className: 'text-center font-bold',
             render: (val: any) => {
                 if (!val) return '<span class="text-green-600">قرار ساري</span>';
-                
+
                 const date = new Date(val);
                 let colorClass = 'text-blue-600';
-                
+
                 if (!isNaN(date.getTime())) {
                     const now = new Date();
                     now.setHours(0, 0, 0, 0);
@@ -407,7 +362,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
                         colorClass = 'text-red-600';
                     }
                 }
-                
+
                 return `<span class="${colorClass} inline-block font-bold">${formatDateArabic(val)}</span>`;
             }
         },
@@ -646,34 +601,16 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                 </div>
                             </div>
 
-                            {canBulkEdit && (
-                                <BulkActionsBar
-                                    selectedCount={bulkSelection.selectedCount}
-                                    onClear={bulkSelection.clearSelection}
-                                    onSelectAll={() => bulkSelection.selectIds(data.map((row) => row.latest_entry_id))}
-                                    selectAllLabel="تحديد كل نتائج الفلترة"
-                                    actions={[
-                                        {
-                                            key: currentTab === 'active' ? 'archive' : 'restore',
-                                            label: currentTab === 'active' ? 'أرشفة المحدد' : 'استعادة المحدد',
-                                            icon: currentTab === 'active' ? <Archive className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />,
-                                            variant: 'secondary',
-                                            onClick: () => openBulkDialog(currentTab === 'active' ? 'archive' : 'restore'),
-                                        },
-                                    ]}
-                                />
-                            )}
-
                             <TabsContent value="active" className="mt-0">
                                 <div className="rounded-xl overflow-hidden border border-slate-100 dark:border-slate-800">
                                     <CustomDataTable
                                         columns={tableColumns}
                                         data={data}
-                                        onDraw={bulkSelection.syncSelectionControls}
                                         options={{
                                             pageLength: 25,
                                             searching: false,
-                                            order: [[canBulkEdit ? 8 : 7, 'asc']], // Order by renewal date
+                                            scrollX: true,
+                                            order: [[7, 'asc']], // Order by renewal date
                                             drawCallback: function (settings: any) {
                                                 const api = this.api();
                                                 api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
@@ -690,11 +627,11 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                     <CustomDataTable
                                         columns={tableColumns}
                                         data={data}
-                                        onDraw={bulkSelection.syncSelectionControls}
                                         options={{
                                             pageLength: 25,
                                             searching: false,
-                                            order: [[canBulkEdit ? 8 : 7, 'desc']], // Order by renewal date
+                                            scrollX: true,
+                                            order: [[7, 'desc']], // Order by renewal date
                                             drawCallback: function (settings: any) {
                                                 const api = this.api();
                                                 api.column(0, { search: 'applied', order: 'applied' }).nodes().each(function (cell: HTMLElement, i: number) {
@@ -768,7 +705,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(selectedPerson.entries_count - meta.row),
                                         },
                                         {
-                                            title: 'التشخيص / نتيجة القومسيون', data: 'commissionResult', className: 'text-right min-w-[150px]',
+                                            title: 'التشخيص / نتيجة القومسيون', data: 'commissionResult', className: 'text-center min-w-[150px]',
                                         },
                                         {
                                             title: 'القرار', data: 'decision', className: 'text-center',
@@ -800,10 +737,10 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                             title: 'تجديد القرار', data: 'renewalDate', className: 'text-center font-bold',
                                             render: (val: any) => {
                                                 if (!val) return '<span class="text-green-600">قرار ساري</span>';
-                                                
+
                                                 const date = new Date(val);
                                                 let colorClass = 'text-blue-600';
-                                                
+
                                                 if (!isNaN(date.getTime())) {
                                                     const now = new Date();
                                                     now.setHours(0, 0, 0, 0);
@@ -814,7 +751,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
                                                         colorClass = 'text-red-600';
                                                     }
                                                 }
-                                                
+
                                                 return `<span class="${colorClass}">${formatDateArabic(val)}</span>`;
                                             }
                                         },
@@ -904,16 +841,7 @@ export default function MedicalActiveReport({ ledger }: Props) {
                 />
             )}
 
-            {/* Delete Confirmation */}
-            <BulkConfirmDialog
-                open={bulkDialogOpen}
-                onOpenChange={setBulkDialogOpen}
-                title={pendingBulkAction === 'archive' ? 'تأكيد أرشفة القرارات المحددة' : 'تأكيد استعادة القرارات المحددة'}
-                description={`سيتم ${pendingBulkAction === 'archive' ? 'أرشفة' : 'استعادة'} ${toArabicNumerals(bulkSelection.selectedCount)} قرار طبي.`}
-                confirmLabel={pendingBulkAction === 'archive' ? 'أرشفة المحدد' : 'استعادة المحدد'}
-                processing={bulkProcessing}
-                onConfirm={handleBulkArchiveToggle}
-            />
+
 
             <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
                 <AlertDialogContent dir="rtl">

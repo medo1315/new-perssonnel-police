@@ -134,7 +134,7 @@ export default function PeriodicTrainingReport({
             { title: 'الدرجة', getValue: (row: any) => row.rank?.title || '-' },
             { title: 'الاسم', getValue: (row: any) => row.name || '-' },
             { title: 'رقم الشرطة', getValue: (row: any) => String(row.police_number || '-') },
-            { title: 'الجهة', getValue: (row: any) => row.sub_department?.name || '-' },
+            { title: 'الجهة', getValue: (row: any) => toArabicNumerals(row.sub_department?.name || '-') },
         ];
 
         return [
@@ -204,7 +204,7 @@ export default function PeriodicTrainingReport({
                 title: 'الجهة',
                 data: 'sub_department',
                 className: 'text-center font-semibold',
-                render: (data: any) => data?.name || '-',
+                render: (data: any) => toArabicNumerals(data?.name || '-'),
             },
             ...ledgers.flatMap((ledger) => [
                 {

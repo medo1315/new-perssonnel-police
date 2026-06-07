@@ -394,7 +394,7 @@ export default function SubDepartmentDetail({
                         <div className="text-right flex-1">
                             <h1 className="text-3xl text-white">قوة {toArabicNumerals(subDepartment.name)}</h1>
                             <p className="text-lg text-blue-100 dark:text-blue-200">
-                                {subDepartment.department?.name}
+                                {toArabicNumerals(subDepartment.department?.name)}
                             </p>
                         </div>
                         <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/15 backdrop-blur-sm">
@@ -723,7 +723,7 @@ export default function SubDepartmentDetail({
                                             title: 'الجهة',
                                             data: 'sub_department',
                                             className: ' text-center min-w-[120px]',
-                                            render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${d || '-'}</span>`,
+                                            render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(d || '-')}</span>`,
                                             orderable: true,
                                             searchable: true,
                                         },

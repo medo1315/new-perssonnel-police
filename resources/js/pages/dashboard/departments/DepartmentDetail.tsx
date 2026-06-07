@@ -405,7 +405,7 @@ export default function DepartmentDetail({
                                     <div className="p-4 flex items-center justify-between gap-3">
                                         <div className="text-right flex-1 truncate">
                                             <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100 group-hover:text-blue-600 transition-colors truncate">
-                                                {sub.name}
+                                                {toArabicNumerals(sub.name)}
                                             </h3>
                                         </div>
                                         <div className="bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 px-3 py-1 rounded-full text-sm font-mono font-bold">
@@ -761,7 +761,7 @@ export default function DepartmentDetail({
                                             title: 'الجهة',
                                             data: 'sub_department',
                                             className: 'min-w-[120px]',
-                                            render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${d || '-'}</span>`,
+                                            render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(d || '-')}</span>`,
                                             orderable: true,
                                             searchable: false,
                                         },

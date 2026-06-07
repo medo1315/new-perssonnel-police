@@ -409,11 +409,11 @@ export default function DriversOverview({
                     const leftPart = print_settings.header_left_type === 'text'
                         ? `<div style="font-weight:bold;font-size:14px">${print_settings.header_left_content}</div>`
                         : (print_settings.header_left_content ? `<img src="/storage/${print_settings.header_left_content}" style="height:80px;object-fit:contain" />` : '');
-                    
+
                     const rightPart = print_settings.header_right_type === 'text'
                         ? `<div style="font-weight:bold;font-size:14px">${print_settings.header_right_content}</div>`
                         : (print_settings.header_right_content ? `<img src="/storage/${print_settings.header_right_content}" style="height:80px;object-fit:contain" />` : '');
-                    
+
                     headerContent = `
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;padding-bottom:10px;border-bottom:2px solid #000">
                             <div style="width:30%;text-align:right">${rightPart}</div>
@@ -646,7 +646,7 @@ export default function DriversOverview({
 
 
                         <div className="overflow-x-auto">
-                             {activeLedgerId ? (
+                            {activeLedgerId ? (
                                 <div className="bg-white dark:bg-slate-800 p-6 animate-in slide-in-from-bottom-2 duration-300">
                                     <div className="flex items-center justify-between mb-8">
                                         <div className="flex items-center gap-4">
@@ -670,14 +670,14 @@ export default function DriversOverview({
                                     </div>
 
                                     {activeLedgerId === 'missions' && (
-                                        <MissionsManagement 
+                                        <MissionsManagement
                                             type={
-                                                activeLedgerLabel?.includes('خارجية') ? 'external_mission' : 
-                                                (activeLedgerLabel?.includes('حفظ') || activeLedgerLabel?.includes('peace')) ? 'un_mission' : 
-                                                activeLedgerLabel?.includes('يومية') ? 'daily_mission' : 
-                                                'internal_mission'
-                                            } 
-                                            countMode="active" 
+                                                activeLedgerLabel?.includes('خارجية') ? 'external_mission' :
+                                                    (activeLedgerLabel?.includes('حفظ') || activeLedgerLabel?.includes('peace')) ? 'un_mission' :
+                                                        activeLedgerLabel?.includes('يومية') ? 'daily_mission' :
+                                                            'internal_mission'
+                                            }
+                                            countMode="active"
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             departmentId={DepartmentFilter}
@@ -700,7 +700,7 @@ export default function DriversOverview({
                                     )}
 
                                     {activeLedgerId === 'absences' && (
-                                        <AbsencesManagement 
+                                        <AbsencesManagement
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             departmentId={DepartmentFilter}
@@ -710,7 +710,7 @@ export default function DriversOverview({
                                     )}
 
                                     {activeLedgerId === 'rests' && (
-                                        <RestsManagement 
+                                        <RestsManagement
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             departmentId={DepartmentFilter}
@@ -757,9 +757,9 @@ export default function DriversOverview({
                                             )}
                                         </>
                                     )}
-                                    
+
                                     {activeLedgerId === 'vacations' && (
-                                        <VacationsManagement 
+                                        <VacationsManagement
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             departmentId={DepartmentFilter}
@@ -769,7 +769,7 @@ export default function DriversOverview({
                                     )}
 
                                     {activeLedgerId === 'teams' && (
-                                        <TeamPersonnelManagement 
+                                        <TeamPersonnelManagement
                                             rankId={rankFilter}
                                             governorateId={governorateFilter}
                                             departmentId={DepartmentFilter}
@@ -778,120 +778,120 @@ export default function DriversOverview({
                                         />
                                     )}
                                 </div>
-                             ) : (
-                            <CustomDataTable
-                                ref={tableRef}
-                                search={search}
-                                columns={[
-                                    {
-                                        title: 'م', // تغيير العنوان للتأكد من أن الكود الجديد هو الذي يعمل
-                                        data: 'DT_RowIndex', // استخدام المؤشر القادم من السيرفر مباشرة
-                                        name: 'serial_index',
-                                        className: 'text-center font-bold w-12 bg-blue-50/50', // إضافة لون تمييزي للتأكد من التحديث
-                                        render: function (data: any, type: any, row: any, meta: any) {
-                                            // حساب الترقيم التسلسلي برمجياً لضمان الدقة
-                                            const index = meta.row + meta.settings._iDisplayStart + 1;
-                                            return toArabicNumerals(index);
+                            ) : (
+                                <CustomDataTable
+                                    ref={tableRef}
+                                    search={search}
+                                    columns={[
+                                        {
+                                            title: 'م', // تغيير العنوان للتأكد من أن الكود الجديد هو الذي يعمل
+                                            data: 'DT_RowIndex', // استخدام المؤشر القادم من السيرفر مباشرة
+                                            name: 'serial_index',
+                                            className: 'text-center font-bold w-12 bg-blue-50/50', // إضافة لون تمييزي للتأكد من التحديث
+                                            render: function (data: any, type: any, row: any, meta: any) {
+                                                // حساب الترقيم التسلسلي برمجياً لضمان الدقة
+                                                const index = meta.row + meta.settings._iDisplayStart + 1;
+                                                return toArabicNumerals(index);
+                                            },
+                                            orderable: false,
+                                            searchable: false,
                                         },
-                                        orderable: false,
-                                        searchable: false,
-                                    },
-                                    {
-                                        title: 'الاسم',
-                                        data: 'name',
-                                        className: 'min-w-[140px]',
-                                        render: (_d: any, _t: any, row: any) => `
+                                        {
+                                            title: 'الاسم',
+                                            data: 'name',
+                                            className: 'text-center  min-w-[140px]',
+                                            render: (_d: any, _t: any, row: any) => `
                                             <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">
                                                 ${row.name}
                                             </span>
                                         `,
-                                        orderable: true,
-                                        searchable: false,
-                                    },
-                                    {
-                                        title: 'الدرجة',
-                                        data: 'rank',
-                                        className: 'min-w-[90px]',
-                                        render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>`,
-                                        orderable: true,
-                                        searchable: false,
-                                    },
-                                    {
-                                        title: 'رقم الشرطة',
-                                        data: 'police_number',
-                                        className: 'min-w-[80px] font-semibold',
-                                        render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(d)}</span>`,
-                                        orderable: true,
-                                        searchable: false,
-                                    },
-                                    {
-                                        title: 'الجهة',
-                                        data: 'sub_department',
-                                        className: 'min-w-[120px]',
-                                        render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${d || '-'}</span>`,
-                                        orderable: true,
-                                        searchable: false,
-                                    },
-                                    {
-                                        title: 'المحافظة',
-                                        data: 'governorate',
-                                        className: 'min-w-[90px]',
-                                        render: (d: any) => `<span class="text-slate-600 dark:text-white font-bold">${d || '-'}</span>`,
-                                        orderable: true,
-                                        searchable: false,
-                                    },
-                                    {
-                                        title: 'بدء الرخصة',
-                                        data: 'license_start_date',
-                                        className: 'text-center min-w-[100px]',
-                                        render: (d: any) => d ? `<span class="text-emerald-700 dark:text-emerald-400 font-bold">${formatDateArabic(d)}</span>` : '-',
-                                        orderable: true,
-                                        searchable: false,
-                                    },
-                                    {
-                                        title: 'انتهاء الرخصة',
-                                        data: 'license_expiry_date',
-                                        className: 'text-center min-w-[100px]',
-                                        render: (d: any) => {
-                                            if (!d) return '-';
-                                            const expiryDate = new Date(d);
-                                            const today = new Date();
-                                            today.setHours(0, 0, 0, 0);
-                                            const diffTime = expiryDate.getTime() - today.getTime();
-                                            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-                                            const colorClass = (diffDays <= 5) ? 'text-red-600 dark:text-red-400 font-bold' : 'text-slate-900 dark:text-white';
-                                            return `<span class="${colorClass}">${formatDateArabic(d)}</span>`;
+                                            orderable: true,
+                                            searchable: false,
                                         },
-                                        orderable: true,
-                                        searchable: false,
-                                    },
-                                    {
-                                        title: 'الحالة',
-                                        data: 'status',
-                                        className: 'text-center min-w-[90px]',
-                                        render: (data: any, _type: any, row: any) => {
-                                            if (!data || !data.label) return '-';
-                                            const colorMap: Record<string, string> = {
-                                                red: 'bg-red-600 text-white border-red-700 dark:bg-red-800 dark:text-red-100 dark:border-red-900',
-                                                amber: 'bg-amber-600 text-white border-amber-700 dark:bg-amber-800 dark:text-amber-100 dark:border-amber-900',
-                                                orange: 'bg-orange-600 text-white border-orange-700 dark:bg-orange-800 dark:text-orange-100 dark:border-orange-900',
-                                                blue: 'bg-blue-600 text-white border-blue-700 dark:bg-blue-800 dark:text-blue-100 dark:border-blue-900',
-                                                emerald: 'bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-800 dark:text-emerald-100 dark:border-emerald-900',
-                                                teal: 'bg-teal-600 text-white border-teal-700 dark:bg-teal-800 dark:text-teal-100 dark:border-teal-900',
-                                                cyan: 'bg-cyan-600 text-white border-cyan-700 dark:bg-cyan-800 dark:text-cyan-100 dark:border-cyan-900',
-                                                indigo: 'bg-indigo-600 text-white border-indigo-700 dark:bg-indigo-800 dark:text-indigo-100 dark:border-indigo-900',
-                                                violet: 'bg-violet-600 text-white border-violet-700 dark:bg-violet-800 dark:text-violet-100 dark:border-violet-900',
-                                                fuchsia: 'bg-fuchsia-600 text-white border-fuchsia-700 dark:bg-fuchsia-800 dark:text-fuchsia-100 dark:border-fuchsia-900',
-                                                purple: 'bg-purple-600 text-white border-purple-700 dark:bg-purple-800 dark:text-purple-100 dark:border-purple-900',
-                                                rose: 'bg-rose-600 text-white border-rose-700 dark:bg-rose-800 dark:text-rose-100 dark:border-rose-900',
-                                                slate: 'bg-slate-600 text-white border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-900',
-                                            };
-                                            const classes = colorMap[data.color] || colorMap.slate;
-                                            const untilText = data.until ? ` <span class="mr-1 text-[0.85em]" dir="rtl">(حتى ${formatDateArabic(data.until)})</span>` : '';
-                                            const cursorClass = (data.ledger_id || row.status_target_url) ? 'cursor-pointer hover:opacity-80 transition-opacity' : '';
+                                        {
+                                            title: 'الدرجة',
+                                            data: 'rank',
+                                            className: 'text-center min-w-[90px]',
+                                            render: (d: any) => `<span class="text-blue-800 dark:text-blue-300 font-bold">${d}</span>`,
+                                            orderable: true,
+                                            searchable: false,
+                                        },
+                                        {
+                                            title: 'رقم الشرطة',
+                                            data: 'police_number',
+                                            className: 'text-center min-w-[80px] font-semibold',
+                                            render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(d)}</span>`,
+                                            orderable: true,
+                                            searchable: false,
+                                        },
+                                        {
+                                            title: 'الجهة',
+                                            data: 'sub_department',
+                                            className: 'text-center min-w-[120px]',
+                                            render: (d: any) => `<span class="text-slate-700 dark:text-white font-bold">${d || '-'}</span>`,
+                                            orderable: true,
+                                            searchable: false,
+                                        },
+                                        {
+                                            title: 'المحافظة',
+                                            data: 'governorate',
+                                            className: 'text-center min-w-[90px]',
+                                            render: (d: any) => `<span class="text-slate-600 dark:text-white font-bold">${d || '-'}</span>`,
+                                            orderable: true,
+                                            searchable: false,
+                                        },
+                                        {
+                                            title: 'بدء الرخصة',
+                                            data: 'license_start_date',
+                                            className: 'text-center min-w-[100px]',
+                                            render: (d: any) => d ? `<span class="text-emerald-700 dark:text-emerald-400 font-bold">${formatDateArabic(d)}</span>` : '-',
+                                            orderable: true,
+                                            searchable: false,
+                                        },
+                                        {
+                                            title: 'انتهاء الرخصة',
+                                            data: 'license_expiry_date',
+                                            className: 'text-center min-w-[100px]',
+                                            render: (d: any) => {
+                                                if (!d) return '-';
+                                                const expiryDate = new Date(d);
+                                                const today = new Date();
+                                                today.setHours(0, 0, 0, 0);
+                                                const diffTime = expiryDate.getTime() - today.getTime();
+                                                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
 
-                                            return `
+                                                const colorClass = (diffDays <= 5) ? 'text-red-600 dark:text-red-400 font-bold' : 'text-slate-900 dark:text-white';
+                                                return `<span class="${colorClass}">${formatDateArabic(d)}</span>`;
+                                            },
+                                            orderable: true,
+                                            searchable: false,
+                                        },
+                                        {
+                                            title: 'الحالة',
+                                            data: 'status',
+                                            className: 'text-center min-w-[90px]',
+                                            render: (data: any, _type: any, row: any) => {
+                                                if (!data || !data.label) return '-';
+                                                const colorMap: Record<string, string> = {
+                                                    red: 'bg-red-600 text-white border-red-700 dark:bg-red-800 dark:text-red-100 dark:border-red-900',
+                                                    amber: 'bg-amber-600 text-white border-amber-700 dark:bg-amber-800 dark:text-amber-100 dark:border-amber-900',
+                                                    orange: 'bg-orange-600 text-white border-orange-700 dark:bg-orange-800 dark:text-orange-100 dark:border-orange-900',
+                                                    blue: 'bg-blue-600 text-white border-blue-700 dark:bg-blue-800 dark:text-blue-100 dark:border-blue-900',
+                                                    emerald: 'bg-emerald-600 text-white border-emerald-700 dark:bg-emerald-800 dark:text-emerald-100 dark:border-emerald-900',
+                                                    teal: 'bg-teal-600 text-white border-teal-700 dark:bg-teal-800 dark:text-teal-100 dark:border-teal-900',
+                                                    cyan: 'bg-cyan-600 text-white border-cyan-700 dark:bg-cyan-800 dark:text-cyan-100 dark:border-cyan-900',
+                                                    indigo: 'bg-indigo-600 text-white border-indigo-700 dark:bg-indigo-800 dark:text-indigo-100 dark:border-indigo-900',
+                                                    violet: 'bg-violet-600 text-white border-violet-700 dark:bg-violet-800 dark:text-violet-100 dark:border-violet-900',
+                                                    fuchsia: 'bg-fuchsia-600 text-white border-fuchsia-700 dark:bg-fuchsia-800 dark:text-fuchsia-100 dark:border-fuchsia-900',
+                                                    purple: 'bg-purple-600 text-white border-purple-700 dark:bg-purple-800 dark:text-purple-100 dark:border-purple-900',
+                                                    rose: 'bg-rose-600 text-white border-rose-700 dark:bg-rose-800 dark:text-rose-100 dark:border-rose-900',
+                                                    slate: 'bg-slate-600 text-white border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-900',
+                                                };
+                                                const classes = colorMap[data.color] || colorMap.slate;
+                                                const untilText = data.until ? ` <span class="mr-1 text-[0.85em]" dir="rtl">(حتى ${formatDateArabic(data.until)})</span>` : '';
+                                                const cursorClass = (data.ledger_id || row.status_target_url) ? 'cursor-pointer hover:opacity-80 transition-opacity' : '';
+
+                                                return `
                                                 <span 
                                                     class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold border ${classes} shadow-sm whitespace-nowrap ${cursorClass}"
                                                     ${(data.ledger_id || row.status_target_url) ? `data-action="view-status-ledger" data-ledger-id="${data.ledger_id || ''}" data-person-id="${row.id}" data-person-name="${row.name}" data-target-url="${row.status_target_url || ''}"` : ''}
@@ -900,20 +900,20 @@ export default function DriversOverview({
                                                     ${data.label}${untilText}
                                                 </span>
                                             `;
+                                            },
+                                            orderable: true,
+                                            searchable: false,
                                         },
-                                        orderable: true,
-                                        searchable: false,
-                                    },
-                                    {
-                                        title: 'الإجراءات',
-                                        data: 'id' as any,
-                                        className: 'min-w-[130px] text-center',
-                                        render: (_d: any, _t: any, row: any) => {
-                                            const canView = can('view-personnel-details');
-                                            const canEdit = can('edit-personnel');
-                                            const canDelete = can('delete-personnel');
-                                            if (!canView && !canEdit && !canDelete) return '';
-                                            return `
+                                        {
+                                            title: 'الإجراءات',
+                                            data: 'id' as any,
+                                            className: 'min-w-[130px] text-center',
+                                            render: (_d: any, _t: any, row: any) => {
+                                                const canView = can('view-personnel-details');
+                                                const canEdit = can('edit-personnel');
+                                                const canDelete = can('delete-personnel');
+                                                if (!canView && !canEdit && !canDelete) return '';
+                                                return `
                                                 <div class="flex items-center justify-center gap-1" data-person-id="${row.id}">
                                                     ${canView ? `
                                                     <button class="action-btn view-person-btn px-2 py-1.5 rounded-lg hover:bg-blue-50 text-blue-600 hover:text-blue-700 border border-blue-200 hover:border-blue-300 transition-all shadow-sm hover:shadow-md" title="عرض">
@@ -936,55 +936,55 @@ export default function DriversOverview({
                                                     </button>` : ''}
                                                 </div>
                                             `;
+                                            },
+                                            orderable: false,
+                                            searchable: false,
+                                            visible: can('view-personnel-details') || can('edit-personnel') || can('delete-personnel'),
+                                        }
+                                    ]}
+                                    ajax={{
+                                        url: route('persons.all'),
+                                        type: 'GET',
+                                        data: (d: any) => {
+                                            d.has_license = 1;
+                                            d.rank_id = filtersRef.current.rank;
+                                            d.sub_department_id = filtersRef.current.sub_department;
+                                            d.department_id = filtersRef.current.department;
+                                            d.governorate_id = filtersRef.current.governorate;
+                                            d.search = { value: filtersRef.current.search, regex: false };
+                                            if (filtersRef.current.status) d.status = filtersRef.current.status;
+                                            d.has_license = '1';
+                                            return d;
                                         },
-                                        orderable: false,
-                                        searchable: false,
-                                        visible: can('view-personnel-details') || can('edit-personnel') || can('delete-personnel'),
-                                    }
-                                ]}
-                                ajax={{
-                                    url: route('persons.all'),
-                                    type: 'GET',
-                                    data: (d: any) => {
-                                        d.has_license = 1;
-                                        d.rank_id = filtersRef.current.rank;
-                                        d.sub_department_id = filtersRef.current.sub_department;
-                                        d.department_id = filtersRef.current.department;
-                                        d.governorate_id = filtersRef.current.governorate;
-                                        d.search = { value: filtersRef.current.search, regex: false };
-                                        if (filtersRef.current.status) d.status = filtersRef.current.status;
-                                        d.has_license = '1';
-                                        return d;
-                                    },
-                                } as any}
-                                options={{
-                                    processing: true,
-                                    serverSide: true,
-                                    scrollX: true,
-                                    searching: true,
-                                    ordering: true,
-                                    layout: {
-                                        topStart: 'buttons',
-                                    },
-                                    buttons: [
-                                        'copy',
-                                        'csv',
-                                        'excel',
-                                        'pdf',
-                                        'print',
-                                        'colvis',
-                                    ],
-                                } as any}
-                                onDraw={() => {
-                                    // هذا هو المصدر الوحيد والصحيح للعدد المعروض
-                                    const api = tableRef.current?.getApi?.();
-                                    if (api) {
-                                        const count = api.page.info().recordsTotal;
-                                        setPersonnelCount(count);
-                                    }
-                                }}
-                            />
-                        )}
+                                    } as any}
+                                    options={{
+                                        processing: true,
+                                        serverSide: true,
+                                        scrollX: true,
+                                        searching: true,
+                                        ordering: true,
+                                        layout: {
+                                            topStart: 'buttons',
+                                        },
+                                        buttons: [
+                                            'copy',
+                                            'csv',
+                                            'excel',
+                                            'pdf',
+                                            'print',
+                                            'colvis',
+                                        ],
+                                    } as any}
+                                    onDraw={() => {
+                                        // هذا هو المصدر الوحيد والصحيح للعدد المعروض
+                                        const api = tableRef.current?.getApi?.();
+                                        if (api) {
+                                            const count = api.page.info().recordsTotal;
+                                            setPersonnelCount(count);
+                                        }
+                                    }}
+                                />
+                            )}
                         </div>
                     </CardContent>
                 </Card>

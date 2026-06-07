@@ -73,11 +73,11 @@ export default function AlimonyReport({ ledger }: Props) {
             render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1), orderable: false,
         },
         {
-            title: 'الدرجة', data: 'rank', className: 'font-bold text-blue-800 dark:text-blue-300',
+            title: 'الدرجة', data: 'rank', className: 'text-center font-bold text-blue-800 dark:text-blue-300',
             render: (data: any) => data?.title || '-',
         },
         {
-            title: 'الاسم', data: 'name', className: 'font-bold min-w-[200px]',
+            title: 'الاسم', data: 'name', className: 'text-center font-bold min-w-[200px]',
             render: (data: string, _type: any, row: any) => `
                 <div class="flex flex-col">
                     <span class="text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">${data}</span>

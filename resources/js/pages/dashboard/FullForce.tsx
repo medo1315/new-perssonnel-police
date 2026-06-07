@@ -860,10 +860,11 @@ export default function FullForce({
                                     columns={[
                                         {
                                             title: 'م',
-                                            data: 'excel_m',
+                                            data: null,
                                             className: 'text-center font-bold w-12',
-                                            render: (d: any) => toArabicNumerals(d),
+                                            render: (_d: any, _t: any, _r: any, meta: any) => toArabicNumerals(meta.row + meta.settings._iDisplayStart + 1),
                                             searchable: false,
+                                            orderable: false,
                                         },
                                         {
                                             title: 'الاسم',

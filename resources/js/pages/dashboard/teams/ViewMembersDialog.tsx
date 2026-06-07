@@ -79,7 +79,7 @@ export function ViewMembersDialog({
             'م': index + 1,
             'الدرجة': member.rank?.title || '',
             'الاسم': member.name,
-            'الجهة': member.sub_department?.name || 'غير محدد',
+            'الجهة': toArabicNumerals(member.sub_department?.name || 'غير محدد'),
             'النتيجة': member.result || 'لم ترصد النتيجة',
             'تاريخ الابتداء': member.pivot?.start_date || team?.start_date || '',
             'تاريخ الانتهاء': member.pivot?.end_date || team?.end_date || ''
@@ -108,7 +108,7 @@ export function ViewMembersDialog({
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(idx + 1)}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${member.rank?.title || '-'}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:right">${member.name || '-'}</td>
-                <td style="border:1px solid #ccc;padding:6px;text-align:center">${member.sub_department?.name || 'غير محدد'}</td>
+                <td style="border:1px solid #ccc;padding:6px;text-align:center">${toArabicNumerals(member.sub_department?.name || 'غير محدد')}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center">${member.result || 'لم ترصد النتيجة'}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center;font-size:14px;font-weight:bold">${formatDateArabic(member.pivot?.start_date || team?.start_date || '')}</td>
                 <td style="border:1px solid #ccc;padding:6px;text-align:center;font-size:14px;font-weight:bold">${formatDateArabic(member.pivot?.end_date || team?.end_date || '')}</td>
@@ -216,7 +216,7 @@ export function ViewMembersDialog({
                                             isRtl={true}
                                             options={[
                                                 { value: 'all', label: 'كل الجهات' },
-                                                ...uniqueDepartments.map(dept => ({ value: dept as string, label: dept as string }))
+                                                ...uniqueDepartments.map(dept => ({ value: dept as string, label: toArabicNumerals(dept as string) }))
                                             ]}
                                             value={departmentFilter}
                                             onChange={(val: any) => setDepartmentFilter(val || 'all')}
@@ -274,21 +274,18 @@ export function ViewMembersDialog({
                                         </td>
                                         <td className="">
                                             <a href={route('personnel.view', member.id)} className="font-bold text-slate-800 dark:text-slate-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors flex items-center">
-                                                {/* <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-800 dark:to-slate-900 border border-slate-200/50 dark:border-slate-700/50 flex items-center justify-center text-slate-600 dark:text-slate-400 text-[15px] shrink-0 shadow-sm group-hover:scale-105 transition-transform duration-300">
-                                                    {member.rank?.title?.charAt(0) || 'ف'}
-                                                </div> */}
                                                 <span className="text-[17px] leading-tight flex-1 font-black">{member.rank?.title || ''} / {member.name}</span>
                                             </a>
                                         </td>
                                         <td className=" text-center-im font-bold text-[15px]">
-                                            {formatDateArabic(member.pivot?.start_date || team?.start_date || '-')}
+                                            {toArabicNumerals(formatDateArabic(member.pivot?.start_date || team?.start_date || '-'))}
                                         </td>
                                         <td className=" text-center-im font-bold text-[15px]">
-                                            {formatDateArabic(member.pivot?.end_date || team?.end_date || '-')}
+                                            {toArabicNumerals(formatDateArabic(member.pivot?.end_date || team?.end_date || '-'))}
                                         </td>
                                         <td className=" text-center-im">
                                             <span className="text-[15px] text-slate-700 dark:text-slate-300 font-bold">
-                                                {member.sub_department?.name || 'غير محدد'}
+                                                {toArabicNumerals(member.sub_department?.name || 'غير محدد')}
                                             </span>
                                         </td>
                                         <td className=" text-center-im">

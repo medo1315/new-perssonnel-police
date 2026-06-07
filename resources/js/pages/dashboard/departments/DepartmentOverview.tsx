@@ -473,8 +473,8 @@ export default function DepartmentOverview() {
                         <form onSubmit={handleSubmitSub}>
                           <DialogHeader className="text-right">
                             <DialogTitle className="mr-4 text-right text-xl">
-                              {selectedParentSubDepartment 
-                                ? `إضافة قسم فرعي لـ (${selectedParentSubDepartment.name})` 
+                            {selectedParentSubDepartment 
+                                ? `إضافة قسم فرعي لـ (${toArabicNumerals(selectedParentSubDepartment.name)})` 
                                 : 'إضافة قسم فرعي'}
                             </DialogTitle>
                             <DialogDescription className="mr-4 text-right">
@@ -525,7 +525,7 @@ export default function DepartmentOverview() {
 
                             {selectedParentSubDepartment && (
                                 <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg text-blue-800 dark:text-blue-200 text-sm">
-                                    سيتم إضافة هذا القسم تحت: <strong>{selectedParentSubDepartment.name}</strong>
+                                    سيتم إضافة هذا القسم تحت: <strong>{toArabicNumerals(selectedParentSubDepartment.name)}</strong>
                                 </div>
                             )}
                           </div>
@@ -744,7 +744,7 @@ export default function DepartmentOverview() {
                                                 </div>
                                               )}
                                               <p className="text-sm font-bold text-slate-700 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                                                {sub.name}
+                                                {toArabicNumerals(sub.name)}
                                               </p>
                                             </div>
 
@@ -807,7 +807,7 @@ export default function DepartmentOverview() {
                                                 >
                                                   <div className="flex-1 text-right">
                                                     <p className="text-xs font-medium text-slate-600 dark:text-slate-300 group-hover:text-blue-600 transition-colors">
-                                                      {child.name}
+                                                      {toArabicNumerals(child.name)}
                                                     </p>
                                                   </div>
                                                   
@@ -930,7 +930,7 @@ export default function DepartmentOverview() {
             <DialogHeader className="text-right">
               <DialogTitle className="mr-4 text-right text-xl">تأكيد الحذف</DialogTitle>
               <DialogDescription className="mr-4 text-right">
-                هل أنت متأكد من حذف قسم "{selectedSubDepartment?.name}"؟
+                هل أنت متأكد من حذف قسم "{toArabicNumerals(selectedSubDepartment?.name || '')}"؟
                 <br />
                 <span className="text-red-600 font-semibold">هذا الإجراء لا يمكن التراجع عنه.</span>
               </DialogDescription>
@@ -1030,7 +1030,7 @@ export default function DepartmentOverview() {
             <DialogHeader className="text-right">
               <DialogTitle className="mr-4 text-right text-xl">تأكيد الحذف</DialogTitle>
               <DialogDescription className="mr-4 text-right">
-                هل أنت متأكد من حذف جهة "{selectedDepartment?.name}"؟
+                هل أنت متأكد من حذف جهة "{toArabicNumerals(selectedDepartment?.name || '')}"؟
                 <br />
                 <span className="text-red-600 font-semibold">هذا الإجراء لا يمكن التراجع عنه.</span>
               </DialogDescription>

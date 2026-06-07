@@ -189,7 +189,7 @@ export default function HospitalIndex({
         if (!subDepartmentFilter) return null;
         const filterId = Number(subDepartmentFilter);
         const ids = [filterId];
-        
+
         const findChildren = (parentId: number) => {
             defaultSubDepartments.forEach(sd => {
                 if (sd.parent_id === parentId) {
@@ -198,7 +198,7 @@ export default function HospitalIndex({
                 }
             });
         };
-        
+
         findChildren(filterId);
         return ids;
     }, [subDepartmentFilter, defaultSubDepartments]);
@@ -210,9 +210,9 @@ export default function HospitalIndex({
                 String(record.police_number).includes(search) ||
                 (record.sub_department_name?.toLowerCase().includes(search.toLowerCase()) ?? false);
 
-            const matchesSubDept = !subDepartmentFilter || 
+            const matchesSubDept = !subDepartmentFilter ||
                 (record.sub_department_id && getFamilyIds?.includes(Number(record.sub_department_id)));
-            
+
             const matchesDates = matchesDateRange(record, fromDateFilter, toDateFilter);
 
             return matchesSearch && matchesSubDept && matchesDates;
@@ -226,7 +226,7 @@ export default function HospitalIndex({
                 String(record.police_number).includes(search) ||
                 (record.sub_department_name?.toLowerCase().includes(search.toLowerCase()) ?? false);
 
-            const matchesSubDept = !subDepartmentFilter || 
+            const matchesSubDept = !subDepartmentFilter ||
                 (record.sub_department_id && getFamilyIds?.includes(Number(record.sub_department_id)));
 
             const matchesDates = matchesDateRange(record, fromDateFilter, toDateFilter);
@@ -254,17 +254,17 @@ export default function HospitalIndex({
 
     const tableColumns = useMemo(() => {
         const baseColumns = [
-            { 
-                title: 'م', 
-                data: null, 
+            {
+                title: 'م',
+                data: null,
                 width: '50px',
                 className: 'text-center font-bold',
                 render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1)
             },
-            { 
-                title: 'الفرد', 
-                data: 'personnel_name', 
-                className: 'min-w-[200px] text-right',
+            {
+                title: 'الفرد',
+                data: 'personnel_name',
+                className: 'min-w-[200px] text-center',
                 render: (_: any, __: any, row: HospitalRecord) => `
                     <div class="flex flex-col text-right">
                         <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-action="view-person" data-person-id="${row.personnel_id}">
@@ -276,23 +276,23 @@ export default function HospitalIndex({
             },
             { title: 'رقم الشرطة', data: 'police_number', render: (data: any) => toArabicNumerals(data || '-'), width: '120px', className: 'text-center font-bold' },
             { title: 'الجهة الفرعية', data: 'sub_department_name', className: 'text-slate-500 font-bold text-center' },
-            { 
-                title: 'من', 
-                data: 'start_date', 
+            {
+                title: 'من',
+                data: 'start_date',
                 width: '100px',
                 className: 'text-center font-bold whitespace-nowrap',
                 render: (data: any) => formatDateArabic(data)
             },
-            { 
-                title: 'إلى', 
-                data: 'end_date', 
+            {
+                title: 'إلى',
+                data: 'end_date',
                 width: '100px',
                 className: 'text-center font-bold whitespace-nowrap',
                 render: (data: any) => formatDateArabic(data)
             },
-            { 
-                title: 'التشخيص / الحالة', 
-                data: null, 
+            {
+                title: 'التشخيص / الحالة',
+                data: null,
                 width: '120px',
                 className: 'text-center',
                 render: (_data: any, _type: any, row: any) => {

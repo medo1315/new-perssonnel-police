@@ -170,7 +170,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
       const tableRows = personnel.map((p, index) => `
         <tr>
           <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(index + 1)}</td>
-          <td style="border:1px solid #000; padding:6px 4px; text-align:right; font-weight:900; font-size:13px; padding-right:8px; white-space:nowrap">${p.name}</td>
+          <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:900; font-size:13px; padding-right:8px; white-space:nowrap">${p.name}</td>
           <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${p.rank || '-'}</td>
           <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(p.police_number || '-')}</td>
           <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${p.sub_department || '-'}</td>
@@ -364,7 +364,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                   {
                     title: 'رقم الشرطة',
                     data: 'police_number',
-                    className: 'min-w-[120px] font-semibold',
+                    className: 'text-center min-w-[120px] font-semibold',
                     searchable: false,
                     render: (data: any) => {
                       return `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(data)}</span>`;
@@ -374,7 +374,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                   {
                     title: 'الدرجة',
                     data: 'rank',
-                    className: 'min-w-[150px]',
+                    className: 'text-center min-w-[150px]',
                     searchable: false,
                     render: (data: any) => {
                       return `<span class="text-blue-800 dark:text-blue-300 font-bold">${data}</span>`;
@@ -384,7 +384,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                   {
                     title: 'الاسم',
                     data: 'name',
-                    className: 'min-w-[220px]',
+                    className: 'text-center min-w-[220px]',
                     render: (_data: any, _type: any, row: any) => {
                       return `
                       <span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.id}" data-action="view-name">
@@ -402,7 +402,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                       return `<span class="text-slate-700 dark:text-white font-bold">${data || '-'}</span>`;
                     },
                     orderable: true,
-                    className: 'min-w-[200px]',
+                    className: 'text-center min-w-[200px]',
                   },
                   {
                     title: 'تاريخ الميلاد',
@@ -468,7 +468,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                   {
                     title: 'ملاحظات',
                     data: 'notes',
-                    className: 'min-w-[200px]',
+                    className: 'text-center min-w-[200px]',
                     searchable: false,
                     render: (data: any) => {
                       return `<span class="text-slate-700 dark:text-white font-bold">${data || '-'}</span>`;
