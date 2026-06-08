@@ -1253,6 +1253,9 @@ class PersonController extends Controller
             // Search query from datatable or basic search
             if ($request->filled('search.value') || $request->filled('search_value') || $request->filled('search')) {
                 $searchTerm = $request->input('search.value') ?? $request->input('search_value') ?? $request->input('search');
+                if (is_array($searchTerm)) {
+                    $searchTerm = $searchTerm['value'] ?? '';
+                }
                 $pattern = \App\Helpers\ArabicHelper::getRegexPattern($searchTerm);
 
                 $q->where(function ($sub) use ($searchTerm, $pattern) {
@@ -2338,19 +2341,24 @@ class PersonController extends Controller
         }
         if ($request->filled('search')) {
             $searchTerm = $request->input('search');
-            $query->where(function ($q) use ($searchTerm) {
-                $q->where('name', 'like', '%' . $searchTerm . '%')
-                    ->orWhere('police_number', 'like', '%' . $searchTerm . '%')
-                    ->orWhereHas('rank', function ($query) use ($searchTerm) {
-                        $query->where('title', 'like', '%' . $searchTerm . '%');
-                    })
-                    ->orWhereHas('subDepartment', function ($query) use ($searchTerm) {
-                        $query->where('name', 'like', '%' . $searchTerm . '%');
-                    })
-                    ->orWhereHas('governorate', function ($query) use ($searchTerm) {
-                        $query->where('governate_name', 'like', '%' . $searchTerm . '%');
-                    });
-            });
+            if (is_array($searchTerm)) {
+                $searchTerm = $searchTerm['value'] ?? '';
+            }
+            if (!empty($searchTerm)) {
+                $query->where(function ($q) use ($searchTerm) {
+                    $q->where('name', 'like', '%' . $searchTerm . '%')
+                        ->orWhere('police_number', 'like', '%' . $searchTerm . '%')
+                        ->orWhereHas('rank', function ($query) use ($searchTerm) {
+                            $query->where('title', 'like', '%' . $searchTerm . '%');
+                        })
+                        ->orWhereHas('subDepartment', function ($query) use ($searchTerm) {
+                            $query->where('name', 'like', '%' . $searchTerm . '%');
+                        })
+                        ->orWhereHas('governorate', function ($query) use ($searchTerm) {
+                            $query->where('governate_name', 'like', '%' . $searchTerm . '%');
+                        });
+                });
+            }
         }
 
         if ($request->filled('order_by_rank') && $request->input('order_by_rank') == 'true') {

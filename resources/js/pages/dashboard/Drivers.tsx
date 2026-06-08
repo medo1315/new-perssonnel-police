@@ -57,7 +57,7 @@ export default function DriversOverview({
 }: Props) {
     const { can } = usePermissions();
     const tableRef = useRef<any>(null);
-    const [search, setSearch] = useState(initialSearch);
+    const [search, setSearch] = useState(initialSearch || '');
     const [showFilter, setShowFilter] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [selectedPersonnelId, setSelectedPersonnelId] = useState<string | null>(null);
@@ -105,7 +105,7 @@ export default function DriversOverview({
         sub_department: '',
         department: '',
         governorate: '',
-        search: initialSearch,
+        search: initialSearch || '',
         status: '',
     });
 
@@ -607,7 +607,7 @@ export default function DriversOverview({
                                 <Input
                                     type="text"
                                     placeholder="ابحث بالاسم، برقم م، الدرجة، رقم الشرطة، المحافظة..."
-                                    value={search}
+                                    value={search || ''}
                                     onChange={(e) => setSearch(e.target.value)}
                                     className="h-11 sm:h-11 md:h-12 text-sm sm:text-base"
                                 />

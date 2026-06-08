@@ -7,6 +7,10 @@ return [
     'category'    => 'دفاتر الجزاءات ومحوها',
 
     'fields' => [
+        ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
+        ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
+        ['id' => 'policeNumber', 'label' => 'رقم الشرطة', 'type' => 'text'],
+        ['id' => 'fullName', 'label' => 'الاســــــم رباعيـــــاً', 'type' => 'text'],
         ['id' => 'workUnit', 'label' => 'الجهة', 'type' => 'searchable-select'],
         ['id' => 'violationDescription', 'label' => 'وصف المخالفة', 'type' => 'textarea'],
         ['id' => 'absenceClause', 'label' => 'بند الغياب', 'type' => 'text'],

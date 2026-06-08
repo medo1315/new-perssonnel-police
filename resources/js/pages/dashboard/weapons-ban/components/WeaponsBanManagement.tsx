@@ -329,7 +329,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
         const columnStyles: Record<string, string> = {
             'م': 'width: 40px;',
             'الدرجة': 'width: 100px;',
-            'الاسم': 'min-width: 180px;',
+            'الاسم': ' min-width: 180px;',
             'جهة العمل الفرعية': 'width: 130px;',
             'التشخيص': 'min-width: 180px;',
             'تاريخ اخر قرار': 'width: 110px;',
@@ -445,7 +445,7 @@ export function WeaponsBanManagement({ type, onRefreshCounts, print_settings }: 
         {
             title: 'الاسم',
             data: 'fullName',
-            className: 'text-right whitespace-nowrap w-fit',
+            className: 'text-center whitespace-nowrap w-fit',
             searchable: false,
             render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors whitespace-nowrap" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
         },

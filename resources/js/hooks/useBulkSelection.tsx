@@ -42,7 +42,7 @@ export function createSelectionColumn<T = any>({
         data: null,
         orderable: false,
         searchable: false,
-        className: 'text-center w-10',
+        className: 'text-center w-10 checkbox-column no-print no-export select-col',
         render: (_data: unknown, _type: unknown, row: T) => {
             const id = normalizeId(rowId(row));
             if (!id) return '';

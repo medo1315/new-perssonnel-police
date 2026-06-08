@@ -36,6 +36,9 @@ class PersonnelHelper
             'disciplinary-cases-register-ledger',
             'judicial-follow-up-ledger',
             'memorandum-census-ledger',
+            'evaluations-ledger',
+            'secret-reports-ledger',
+            'service-termination-evaluation-ledger',
         ];
         if ($ledgerId && in_array($ledgerId, $exemptLedgers, true)) {
             return null;
@@ -147,6 +150,9 @@ class PersonnelHelper
             'disciplinary-cases-register-ledger',
             'judicial-follow-up-ledger',
             'memorandum-census-ledger',
+            'evaluations-ledger',
+            'secret-reports-ledger',
+            'service-termination-evaluation-ledger',
         ];
         if ($ledgerId && in_array($ledgerId, $exemptLedgers, true)) {
             return null;
@@ -214,6 +220,15 @@ class PersonnelHelper
     public static function validateDateConflict($personnelId, $targetDate, $ledgerId = null, $ignoreEntryId = null)
     {
         if (!$personnelId || !$targetDate) {
+            return null;
+        }
+
+        $exemptLedgers = [
+            'evaluations-ledger',
+            'secret-reports-ledger',
+            'service-termination-evaluation-ledger',
+        ];
+        if ($ledgerId && in_array($ledgerId, $exemptLedgers, true)) {
             return null;
         }
 

@@ -125,9 +125,28 @@ export default function EvaluationReport({ personnel, lastThreeYears, print_sett
                                         <td>{formatDateArabic(person.hire_date)}</td>
                                         <td>{toArabicNumerals(person.actual_years_of_service || '-')}</td>
                                         <td>{toArabicNumerals(person.years_of_service_30_6 || '-')}</td>
-                                        {lastThreeYears.map(year => (
-                                            <td key={year}>{toArabicNumerals(person['eval_' + year] || '-')}</td>
-                                        ))}
+                                        {lastThreeYears.map(year => {
+                                            const val = person['eval_' + year] || '';
+                                            if (!val || val === '-') {
+                                                return <td key={year}>-</td>;
+                                            }
+                                            const parts = val.split('|');
+                                            let score = '-';
+                                            if (parts[0]) {
+                                                const num = parseFloat(parts[0]);
+                                                const formatted = isNaN(num) ? parts[0] : (num % 1 === 0 ? num.toString() : num.toFixed(2));
+                                                score = toArabicNumerals(formatted);
+                                            }
+                                            const evaluation = parts[1] || '';
+                                            return (
+                                                <td key={year} style={{ textAlign: 'center' }}>
+                                                    <div className="flex flex-col items-center justify-center gap-0.5">
+                                                        <span className="font-black text-sm">{score}</span>
+                                                        {evaluation && <span className="text-[10px] text-gray-600 font-bold block">{evaluation}</span>}
+                                                    </div>
+                                                </td>
+                                            );
+                                        })}
                                         <td className="font-bold">{person.decision || '-'}</td>
                                         <td className="text-xs">{person.notes || '-'}</td>
                                     </tr>

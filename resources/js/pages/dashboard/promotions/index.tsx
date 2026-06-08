@@ -247,7 +247,7 @@ export default function PromotionsPage() {
                 data: null,
                 orderable: false,
                 searchable: false,
-                className: 'text-center w-[40px]',
+                className: 'text-center w-[40px] checkbox-column no-print no-export select-col',
                 width: '40px',
                 render: (data: any, type: any, row: any) => {
                     return `<input type="checkbox" class="history-row-checkbox rounded border-slate-300 cursor-pointer" data-entry-id="${row.id}" />`;
@@ -264,7 +264,7 @@ export default function PromotionsPage() {
                 data: null,
                 orderable: false,
                 searchable: false,
-                className: 'text-center whitespace-nowrap min-w-[150px]',
+                className: 'text-center whitespace-nowrap min-w-[150px] no-print no-export',
                 render: (_data: unknown, _type: unknown, _row: LedgerEntry, meta: { row: number }) => `
           <div class="flex items-center justify-center gap-2" data-entry-index="${meta.row}">
             ${canEdit ? `
@@ -295,7 +295,7 @@ export default function PromotionsPage() {
             data: null,
             orderable: false,
             searchable: false,
-            className: 'text-center w-[40px]',
+            className: 'text-center w-[40px] checkbox-column no-print no-export select-col',
             width: '40px',
             render: (data: any, type: any, row: any) => {
                 return `<input type="checkbox" class="eligible-row-checkbox rounded border-slate-300 cursor-pointer" data-person-id="${row.id}" data-due-date="${row.due_date || ''}" />`;
@@ -450,7 +450,7 @@ export default function PromotionsPage() {
             data: null,
             orderable: false,
             searchable: false,
-            className: 'text-center w-[1%] whitespace-nowrap',
+            className: 'text-center w-[1%] whitespace-nowrap no-print no-export',
             width: '175px',
             render: (data: any, type: any, row: any) => {
                 const nextRankId = row.next_rank?.id || '';

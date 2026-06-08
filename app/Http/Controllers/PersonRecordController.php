@@ -304,6 +304,9 @@ class PersonRecordController extends Controller
     {
         ini_set('memory_limit', '1024M');
         $search = $request->input('search');
+        if (is_array($search)) {
+            $search = $search['value'] ?? '';
+        }
         $recordType = $request->input('record_type');
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;

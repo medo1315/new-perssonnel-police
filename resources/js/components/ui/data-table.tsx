@@ -219,29 +219,35 @@ const ReusableDataTable = forwardRef<any, ReusableDataTableProps>(
     const buttonsArray = Array.isArray(rawButtons) ? rawButtons : (rawButtons ? [rawButtons] : []);
 
     const processedButtons = buttonsArray.map((btn: any) => {
-      // Check if it's a colvis button (either string or object)
-      const isColvis = btn === 'colvis' || (typeof btn === 'object' && btn.extend === 'colvis');
+      if (!btn) return btn;
+      const btnObj = typeof btn === 'string' ? { extend: btn } : { ...btn };
 
-      if (isColvis) {
-        const baseBtn = typeof btn === 'string' ? { extend: btn } : btn;
-        return {
-          ...baseBtn,
-          columnText: (dt: any, idx: number, title: any) => {
-            // If title is a string, scrub HTML tags
-            if (typeof title === 'string') {
-              return title.replace(/<.*?>/g, '');
-            }
-            // If title is null/undefined or something else, try to get it from the column definition
-            if (!title) {
-              const col = dt.column(idx).settings()[0].aoColumns[idx];
-              title = col.sTitle || col.data || `Column ${idx + 1}`;
-            }
-            // Return cleaned string version
-            return String(title).replace(/<.*?>/g, '');
-          }
+      // Handle export buttons (copy, csv, excel, pdf, print)
+      if (['copy', 'csv', 'excel', 'pdf', 'print'].includes(btnObj.extend)) {
+        const currentExportOptions = btnObj.exportOptions || {};
+        btnObj.exportOptions = {
+          columns: ':visible:not(.no-print):not(.checkbox-column):not(.no-export):not(.select-col)',
+          ...currentExportOptions
         };
       }
-      return btn;
+
+      // Check if it's a colvis button
+      if (btnObj.extend === 'colvis') {
+        btnObj.columnText = (dt: any, idx: number, title: any) => {
+          // If title is a string, scrub HTML tags
+          if (typeof title === 'string') {
+            return title.replace(/<.*?>/g, '');
+          }
+          // If title is null/undefined or something else, try to get it from the column definition
+          if (!title) {
+            const col = dt.column(idx).settings()[0].aoColumns[idx];
+            title = col.sTitle || col.data || `Column ${idx + 1}`;
+          }
+          // Return cleaned string version
+          return String(title).replace(/<.*?>/g, '');
+        };
+      }
+      return btnObj;
     });
 
     // إذا تم توفير ajax، قم بتفعيل معالجة من جانب الخادم بشكل افتراضي ما لم يتم تجاوزها بشكل صريح

@@ -757,8 +757,10 @@ table.dataTable.cell-bordered tbody tr:hover td {
 .dataTables_scrollBody table.dataTable thead tr,
 .dataTables_scrollBody table.dataTable thead th {
   height: 0 !important;
-  padding: 0 !important;
-  border: none !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  border-top: none !important;
+  border-bottom: none !important;
   line-height: 0 !important;
   visibility: hidden !important;
 }

@@ -167,30 +167,19 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
     const handleDailyPreview = async () => {
         setDailyLoading(true);
         try {
-            // Default to tomorrow for daily summary
             const tomorrow = new Date();
             tomorrow.setDate(tomorrow.getDate() + 1);
-            const todayDate = tomorrow.toISOString().split('T')[0];
-            const response = await fetch(route('reports.ledger43.daily-summary') + '?date=' + todayDate, {
+            const initialDate = tomorrow.toISOString().split('T')[0];
+
+            const response = await fetch(route('reports.ledger43.daily-summary') + '?date=' + initialDate, {
                 headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
                 credentials: 'include'
             });
             const result = await response.json();
             if (!result.success) throw new Error(result.message);
 
-            let { sub_departments, stats, date } = result;
-            // Exclude unwanted departments
-            sub_departments = sub_departments.filter((sd: any) => sd.name !== 'ش.إدارية' && sd.name !== 'الوكلاء');
-            const printDate = new Date(date);
-            const dateStr = toArabicNumerals(printDate.getDate()) + ' / ' + toArabicNumerals(printDate.getMonth() + 1) + ' / ' + toArabicNumerals(printDate.getFullYear());
-            const dayName = new Intl.DateTimeFormat('ar-EG', { weekday: 'long' }).format(printDate);
-
             const printWindow = window.open('', '_blank');
             if (!printWindow) return;
-
-            // Ordering and Grouping: force specific departments under headers
-            const presidentialIds = [38, 29, 4, 21, 41, 42, 22, 28, 11, 43, 44, 45, 9, 13, 10, 23];
-            const centersIds = [20, 8, 12, 14, 15, 16, 17, 18, 19, 7, 3, 24, 5, 6, 25];
 
             const nameMapping: Record<string, string> = {
                 '2م': '٢م',
@@ -207,205 +196,11 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                 'إ.\u0627\u0644\u062a\u062f\u0631\u064a\u0628': 'إدارة التدريب'
             };
 
-            const groups: Record<number, any[]> = {};
-            const roots: any[] = [];
-
-            const getDisplayName = (sd: any) => nameMapping[sd.name] || sd.name;
-
-            // 1. Initialize 'الرئاسة' root
-            const riasRoot = { id: -1, name: 'الرئــــــــــــــــــــــــــــــــاســـــــــــــــــــــــــة', parent_id: null };
-            roots.push(riasRoot);
-            groups[-1] = sub_departments
-                .filter((sd: any) => presidentialIds.includes(sd.id))
-                .sort((a: any, b: any) => presidentialIds.indexOf(a.id) - presidentialIds.indexOf(b.id))
-                .map((sd: any) => ({ ...sd, name: getDisplayName(sd) }));
-
-            // 2. Initialize 'المراكــــــــــــــــــــز والخدمـــــــــــــــــــــــــــــات' root
-            const centersRoot = { id: -2, name: '', parent_id: null };
-            roots.push(centersRoot);
-            groups[-2] = sub_departments
-                .filter((sd: any) => centersIds.includes(sd.id))
-                .sort((a: any, b: any) => centersIds.indexOf(a.id) - centersIds.indexOf(b.id))
-                .map((sd: any) => ({ ...sd, name: getDisplayName(sd) }));
-
-            const processedIds = new Set([...presidentialIds, ...centersIds, 29, 38]);
-
-            // 3. Process other sub-departments
-            sub_departments.forEach((sd: any) => {
-                if (processedIds.has(sd.id)) return;
-                const mappedSd = { ...sd, name: getDisplayName(sd) };
-
-                if (mappedSd.parent_id && !processedIds.has(mappedSd.parent_id)) {
-                    if (!groups[mappedSd.parent_id]) groups[mappedSd.parent_id] = [];
-                    groups[mappedSd.parent_id].push(mappedSd);
-                } else {
-                    roots.push(mappedSd);
-                }
-            });
-
-            let tableRows = '';
-            let grandTotal = {
-                force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0,
-                intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0
-            };
-
-            const renderRow = (sd: any, indent = false, isChild = false, useColspan = false) => {
-                const s = stats[sd.id] || {
-                    force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0,
-                    intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0
-                };
-
-                if (!groups[sd.id]) {
-                    Object.keys(grandTotal).forEach(key => {
-                        (grandTotal as any)[key] += (s as any)[key];
-                    });
-                }
-
-                const formatCell = (val: number) => val === 0 ? '-' : toArabicNumerals(val);
-
-                return `
-                    <tr>
-                        ${useColspan ? `<td colspan="2" style="border:1px solid #000; padding:4px; text-align:right; padding-right:10px; font-weight:bold; white-space:nowrap">${sd.name}</td>` : ''}
-                        ${!isChild && !useColspan ? `<td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold;">-</td>` : ''}
-                        ${!useColspan ? `<td style="border:1px solid #000; padding:4px; text-align:${indent ? 'right' : 'center'}; font-weight:${indent ? 'normal' : 'bold'}; padding-right:${indent ? '10px' : '4px'}; white-space:nowrap">${sd.name}</td>` : ''}
-
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.force)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.annual)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.emergency)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.sick)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.rest)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.absent)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.suspended)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.hospital)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.intMis)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.extMis)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.pkMis)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.intDeg)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.extDeg)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.forMin)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(s.team)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(s.outside)}</td>
-                        <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(s.net)}</td>
-                    </tr>
-                `;
-            };
-
-            const formatCell = (val: number) => val === 0 ? '-' : toArabicNumerals(val);
-
-            roots.forEach(root => {
-                const children = groups[root.id] || [];
-                if (children.length > 0 && root.name !== '') {
-                    const subTotal = children.reduce((acc: any, child: any) => {
-                        const s = stats[child.id] || {};
-                        Object.keys(acc).forEach(key => {
-                            acc[key] += (s as any)[key] || 0;
-                        });
-                        return acc;
-                    }, {
-                        force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0,
-                        intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0
-                    });
-
-                    // First child row with the spanned parent cell
-                    const firstChild = children[0];
-                    const fs = stats[firstChild.id] || { force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0, intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0 };
-
-                    if (!groups[firstChild.id]) {
-                        Object.keys(grandTotal).forEach(key => {
-                            (grandTotal as any)[key] += (fs as any)[key];
-                        });
-                    }
-
-                    tableRows += `
-                        <tr>
-                            <td rowspan="${children.length + 1}" style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; writing-mode: vertical-rl; transform: rotate(180deg); background:#fef3c7">${root.name}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:right; padding-right:10px">${firstChild.name}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.force)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.annual)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.emergency)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.sick)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.rest)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.absent)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.suspended)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.hospital)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.intMis)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.extMis)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.pkMis)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.intDeg)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.extDeg)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.forMin)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center;">${formatCell(fs.team)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(fs.outside)}</td>
-                            <td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(fs.net)}</td>
-                        </tr>
-                    `;
-
-                    children.slice(1).forEach(child => {
-                        tableRows += renderRow(child, true, true);
-                    });
-
-                    tableRows += `
-                        <tr style="background:#e5e7eb; font-weight:bold">
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">إجمالي</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.force)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.annual)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.emergency)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.sick)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.rest)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.absent)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.suspended)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.hospital)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.intMis)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.extMis)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.pkMis)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.intDeg)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.extDeg)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.forMin)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center;">${formatCell(subTotal.team)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(subTotal.outside)}</td>
-                            <td style="border:2px solid #000; padding:4px; text-align:center; font-weight:bold">${formatCell(subTotal.net)}</td>
-                        </tr>
-                    `;
-                } else if (children.length > 0 && root.name === '') {
-                    // Flattened group
-                    children.forEach((child: any) => {
-                        tableRows += renderRow(child, false, false, true);
-                    });
-                } else {
-                    // Solo row
-                    tableRows += renderRow(root, false, false, true);
-                }
-            });
-
-            // Grand Total Row
-            tableRows += `
-                <tr style="background:#cccccc; font-weight:900; font-size:14px">
-                    <td colspan="2" style="border:2px solid #000; padding:6px; text-align:center;">الإجمالي</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.force)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.annual)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.emergency)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.sick)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.rest)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.absent)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.suspended)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.hospital)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.intMis)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.extMis)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.pkMis)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.intDeg)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.extDeg)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.forMin)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.team)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.outside)}</td>
-                    <td style="border:2px solid #000; padding:6px; text-align:center;">${toArabicNumerals(grandTotal.net)}</td>
-                </tr>
-            `;
-
             printWindow.document.write(`
                 <html dir="rtl">
                 <head>
                     <meta charset="UTF-8">
-                    <title>يومية أفراد قوة الإدارة - ${date}</title>
+                    <title>يومية أفراد قوة الإدارة</title>
                     <style>
                         * { margin: 0; padding: 0; box-sizing: border-box; }
                         body {
@@ -433,16 +228,137 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                             body { padding-top: 30mm; }
                             #wrapper { margin: 0 auto; }
                         }
+
+                        /* Custom Date Picker Styles */
+                        .custom-datepicker-popover {
+                            position: absolute;
+                            top: calc(100% + 8px);
+                            right: 0;
+                            background: #ffffff;
+                            border: 2px solid #cbd5e1;
+                            border-radius: 12px;
+                            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+                            padding: 12px;
+                            z-index: 1000;
+                            display: none;
+                            width: 250px;
+                            direction: rtl;
+                            user-select: none;
+                            font-family: Arial, sans-serif;
+                        }
+                        .custom-datepicker-popover.open {
+                            display: block;
+                        }
+                        .calendar-header {
+                            display: flex;
+                            justify-content: space-between;
+                            align-items: center;
+                            margin-bottom: 8px;
+                            gap: 4px;
+                        }
+                        .calendar-header select {
+                            padding: 3px 6px;
+                            border: 1px solid #cbd5e1;
+                            border-radius: 6px;
+                            font-size: 12px;
+                            font-weight: bold;
+                            color: #1e293b;
+                            outline: none;
+                            cursor: pointer;
+                            background: #f8fafc;
+                        }
+                        .calendar-header button {
+                            background: none;
+                            border: none;
+                            cursor: pointer;
+                            color: #64748b;
+                            padding: 4px;
+                            border-radius: 6px;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                        }
+                        .calendar-header button:hover {
+                            background: #f1f5f9;
+                            color: #1e293b;
+                        }
+                        .calendar-grid {
+                            display: grid;
+                            grid-template-columns: repeat(7, 1fr);
+                            gap: 2px;
+                            text-align: center;
+                        }
+                        .weekday-label {
+                            font-size: 10px;
+                            font-weight: bold;
+                            color: #64748b;
+                            padding: 4px 0;
+                        }
+                        .calendar-day {
+                            font-size: 11px;
+                            font-weight: bold;
+                            color: #1e293b;
+                            padding: 5px 0;
+                            border-radius: 6px;
+                            cursor: pointer;
+                            transition: all 0.1s;
+                        }
+                        .calendar-day:hover {
+                            background: #eff6ff;
+                            color: #2563eb;
+                        }
+                        .calendar-day.selected {
+                            background: #2563eb !important;
+                            color: #ffffff !important;
+                        }
+                        .calendar-day.empty {
+                            cursor: default;
+                            background: none !important;
+                        }
                     </style>
                 </head>
                 <body>
-                    <div class="no-print" style="position:fixed;top:8px;left:8px;display:flex;gap:8px;z-index:999">
-                        <button onclick="window.print()" style="padding:8px 16px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px">طباعة</button>
-                        <button onclick="window.close()" style="padding:8px 16px;background:#64748b;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px">إغلاق</button>
+                    <div class="no-print" style="position:fixed;top:8px;left:8px;display:flex;align-items:center;gap:12px;z-index:999;background:#ffffff;padding:8px 16px;border-radius:10px;box-shadow:0 4px 12px rgba(0,0,0,0.15);border:1px solid #e2e8f0;direction:rtl;">
+                        <div style="display:flex;align-items:center;gap:6px;position:relative;">
+                            <span style="font-size:13px;font-weight:bold;color:#1e293b;font-family:Arial, sans-serif;">تاريخ اليومية:</span>
+                            <div class="custom-datepicker-container" style="position:relative;display:inline-block;">
+                                <input type="text" id="daily-date-input" readonly style="padding:6px 32px 6px 12px;border:2px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:bold;outline:none;cursor:pointer;font-family:Arial, sans-serif;width:140px;text-align:right;" />
+                                <span style="position:absolute;right:8px;top:50%;transform:translateY(-50%);color:#94a3b8;pointer-events:none;display:flex;align-items:center;">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                                </span>
+                                
+                                <div id="custom-datepicker-popover" class="custom-datepicker-popover">
+                                    <div class="calendar-header">
+                                        <button id="prev-month-btn" type="button" title="الشهر السابق">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                                        </button>
+                                        <div style="display:flex;gap:4px;flex:1;justify-content:center;">
+                                            <select id="calendar-month-select"></select>
+                                            <select id="calendar-year-select"></select>
+                                        </div>
+                                        <button id="next-month-btn" type="button" title="الشهر التالي">
+                                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                                        </button>
+                                    </div>
+                                    <div class="calendar-grid">
+                                        <div class="weekday-label">سبت</div>
+                                        <div class="weekday-label">أحد</div>
+                                        <div class="weekday-label">إثنين</div>
+                                        <div class="weekday-label">ثلاثاء</div>
+                                        <div class="weekday-label">أربعاء</div>
+                                        <div class="weekday-label">خميس</div>
+                                        <div class="weekday-label">جمعة</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <button onclick="window.print()" style="padding:8px 16px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px;transition:background 0.2s;">طباعة</button>
+                        <button onclick="window.close()" style="padding:8px 16px;background:#64748b;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:bold;font-size:13px;transition:background 0.2s;">إغلاق</button>
+                        <span id="loading-indicator" style="display:none;font-size:13px;color:#2563eb;font-weight:bold;margin-right:8px;">جاري التحميل...</span>
                     </div>
 
                     <div id="wrapper">
-                        <h2>يومية أفراد قوة الإدارة عن يوم ( ${dayName} ) الموافق ${dateStr} م</h2>
+                        <h2>يومية أفراد قوة الإدارة</h2>
                         <table>
                             <thead>
                                 <tr>
@@ -471,11 +387,370 @@ export default function Ledger43({ defaultDepartment, subDepartments, initialSub
                                     <th>الخارجية</th>
                                 </tr>
                             </thead>
-                            <tbody>${tableRows}</tbody>
+                            <tbody></tbody>
                         </table>
                     </div>
 
                     <script>
+                        var presidentialIds = [38, 29, 4, 21, 41, 42, 22, 28, 11, 43, 44, 45, 9, 13, 10, 23];
+                        var centersIds = [20, 8, 12, 14, 15, 16, 17, 18, 19, 7, 3, 24, 5, 6, 25];
+                        var nameMapping = ${JSON.stringify(nameMapping)};
+
+                        function toArabicNumerals(num) {
+                            if (num === null || num === undefined) return '';
+                            var numStr = String(num);
+                            var arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+                            return numStr.replace(/[0-9]/g, function(w) { return arabic[+w]; });
+                        }
+
+                        function formatCell(val) {
+                            return val === 0 ? '-' : toArabicNumerals(val);
+                        }
+
+                        function getDisplayName(sd) {
+                            return nameMapping[sd.name] || sd.name;
+                        }
+
+                        function renderTable(result) {
+                            var sub_departments = result.sub_departments.filter(function(sd) {
+                                return sd.name !== 'ش.إدارية' && sd.name !== 'الوكلاء';
+                            });
+                            var stats = result.stats;
+                            var dateVal = result.date;
+                            
+                            // Format Header Date
+                            var printDate = new Date(dateVal);
+                            var dateStr = toArabicNumerals(printDate.getDate()) + ' / ' + toArabicNumerals(printDate.getMonth() + 1) + ' / ' + toArabicNumerals(printDate.getFullYear());
+                            var dayName = new Intl.DateTimeFormat('ar-EG', { weekday: 'long' }).format(printDate);
+                            
+                            document.querySelector('h2').innerText = 'يومية أفراد قوة الإدارة عن يوم ( ' + dayName + ' ) الموافق ' + dateStr + ' م';
+                            
+                            // Grouping
+                            var groups = {};
+                            var roots = [];
+                            
+                            var riasRoot = { id: -1, name: 'الرئــــــــــــــــــــــــــــــــاســـــــــــــــــــــــــة', parent_id: null };
+                            roots.push(riasRoot);
+                            groups[-1] = sub_departments
+                                .filter(function(sd) { return presidentialIds.includes(sd.id); })
+                                .sort(function(a, b) { return presidentialIds.indexOf(a.id) - presidentialIds.indexOf(b.id); })
+                                .map(function(sd) { return Object.assign({}, sd, { name: getDisplayName(sd) }); });
+                                
+                            var centersRoot = { id: -2, name: '', parent_id: null };
+                            roots.push(centersRoot);
+                            groups[-2] = sub_departments
+                                .filter(function(sd) { return centersIds.includes(sd.id); })
+                                .sort(function(a, b) { return centersIds.indexOf(a.id) - centersIds.indexOf(b.id); })
+                                .map(function(sd) { return Object.assign({}, sd, { name: getDisplayName(sd) }); });
+                                
+                            var processedIds = new Set(presidentialIds.concat(centersIds).concat([29, 38]));
+                            
+                            sub_departments.forEach(function(sd) {
+                                if (processedIds.has(sd.id)) return;
+                                var mappedSd = Object.assign({}, sd, { name: getDisplayName(sd) });
+                                if (mappedSd.parent_id && !processedIds.has(mappedSd.parent_id)) {
+                                    if (!groups[mappedSd.parent_id]) groups[mappedSd.parent_id] = [];
+                                    groups[mappedSd.parent_id].push(mappedSd);
+                                } else {
+                                    roots.push(mappedSd);
+                                }
+                            });
+                            
+                            var tableRows = '';
+                            var grandTotal = {
+                                force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0,
+                                intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0
+                            };
+                            
+                            function renderRow(sd, indent, isChild, useColspan) {
+                                var s = stats[sd.id] || {
+                                    force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0,
+                                    intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0
+                                };
+                                if (!groups[sd.id]) {
+                                    Object.keys(grandTotal).forEach(function(key) {
+                                        grandTotal[key] += s[key] || 0;
+                                    });
+                                }
+                                
+                                return '<tr>' +
+                                    (useColspan ? '<td colspan="2" style="border:1px solid #000; padding:4px; text-align:right; padding-right:10px; font-weight:bold; white-space:nowrap">' + sd.name + '</td>' : '') +
+                                    (!isChild && !useColspan ? '<td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold;">-</td>' : '') +
+                                    (!useColspan ? '<td style="border:1px solid #000; padding:4px; text-align:' + (indent ? 'right' : 'center') + '; font-weight:' + (indent ? 'normal' : 'bold') + '; padding-right:' + (indent ? '10px' : '4px') + '; white-space:nowrap">' + sd.name + '</td>' : '') +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.force) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.annual) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.emergency) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.sick) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.rest) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.absent) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.suspended) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.hospital) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.intMis) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.extMis) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.pkMis) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.intDeg) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.extDeg) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.forMin) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(s.team) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">' + formatCell(s.outside) + '</td>' +
+                                    '<td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">' + formatCell(s.net) + '</td>' +
+                                    '</tr>';
+                            }
+                            
+                            roots.forEach(function(root) {
+                                var children = groups[root.id] || [];
+                                if (children.length > 0 && root.name !== '') {
+                                    var subTotal = children.reduce(function(acc, child) {
+                                        var s = stats[child.id] || {};
+                                        Object.keys(acc).forEach(function(key) {
+                                            acc[key] += s[key] || 0;
+                                        });
+                                        return acc;
+                                    }, {
+                                        force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0,
+                                        intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0
+                                    });
+                                    
+                                    var firstChild = children[0];
+                                    var fs = stats[firstChild.id] || { force: 0, annual: 0, emergency: 0, sick: 0, rest: 0, absent: 0, suspended: 0, hospital: 0, intMis: 0, extMis: 0, pkMis: 0, intDeg: 0, extDeg: 0, forMin: 0, team: 0, outside: 0, net: 0 };
+                                    
+                                    if (!groups[firstChild.id]) {
+                                        Object.keys(grandTotal).forEach(function(key) {
+                                            grandTotal[key] += fs[key] || 0;
+                                        });
+                                    }
+                                    
+                                    tableRows += '<tr>' +
+                                        '<td rowspan="' + (children.length + 1) + '" style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold; writing-mode: vertical-rl; transform: rotate(180deg); background:#fef3c7">' + root.name + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:right; padding-right:10px">' + firstChild.name + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.force) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.annual) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.emergency) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.sick) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.rest) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.absent) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.suspended) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.hospital) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.intMis) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.extMis) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.pkMis) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.intDeg) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.extDeg) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.forMin) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center;">' + formatCell(fs.team) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">' + formatCell(fs.outside) + '</td>' +
+                                        '<td style="border:1px solid #000; padding:4px; text-align:center; font-weight:bold">' + formatCell(fs.net) + '</td>' +
+                                        '</tr>';
+                                        
+                                    children.slice(1).forEach(function(child) {
+                                        tableRows += renderRow(child, true, true);
+                                    });
+                                    
+                                    tableRows += '<tr style="background:#e5e7eb; font-weight:bold">' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">إجمالي</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.force) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.annual) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.emergency) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.sick) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.rest) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.absent) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.suspended) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.hospital) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.intMis) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.extMis) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.pkMis) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.intDeg) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.extDeg) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.forMin) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center;">' + formatCell(subTotal.team) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center; font-weight:bold">' + formatCell(subTotal.outside) + '</td>' +
+                                        '<td style="border:2px solid #000; padding:4px; text-align:center; font-weight:bold">' + formatCell(subTotal.net) + '</td>' +
+                                        '</tr>';
+                                } else if (children.length > 0 && root.name === '') {
+                                    children.forEach(function(child) {
+                                        tableRows += renderRow(child, false, false, true);
+                                    });
+                                } else {
+                                    tableRows += renderRow(root, false, false, true);
+                                }
+                            });
+                            
+                            tableRows += '<tr style="background:#cccccc; font-weight:900; font-size:14px">' +
+                                '<td colspan="2" style="border:2px solid #000; padding:6px; text-align:center;">الإجمالي</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.force) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.annual) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.emergency) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.sick) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.rest) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.absent) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.suspended) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.hospital) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.intMis) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.extMis) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.pkMis) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.intDeg) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.extDeg) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.forMin) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.team) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.outside) + '</td>' +
+                                '<td style="border:2px solid #000; padding:6px; text-align:center;">' + toArabicNumerals(grandTotal.net) + '</td>' +
+                                '</tr>';
+                                
+                            document.querySelector('tbody').innerHTML = tableRows;
+                        }
+
+                        function updateData(targetDate) {
+                            var loader = document.getElementById('loading-indicator');
+                            loader.style.display = 'inline-block';
+                            
+                            var fetchUrl = '${route('reports.ledger43.daily-summary')}?date=' + targetDate;
+                            fetch(fetchUrl, {
+                                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                credentials: 'include'
+                            })
+                            .then(function(res) { return res.json(); })
+                            .then(function(result) {
+                                loader.style.display = 'none';
+                                if (!result.success) {
+                                    alert('فشل في تحميل بيانات اليومية');
+                                    return;
+                                }
+                                renderTable(result);
+                                fitToPage();
+                            })
+                            .catch(function(err) {
+                                loader.style.display = 'none';
+                                console.error(err);
+                                alert('حدث خطأ أثناء تحميل بيانات اليومية');
+                            });
+                        }
+
+                        var initialData = ${JSON.stringify(result)};
+                        renderTable(initialData);
+
+                        // Custom Date Picker Logic
+                        var selectedDate = new Date('${initialDate}');
+                        var currentShownDate = new Date(selectedDate);
+                        var dateInput = document.getElementById('daily-date-input');
+                        var popover = document.getElementById('custom-datepicker-popover');
+                        var monthSelect = document.getElementById('calendar-month-select');
+                        var yearSelect = document.getElementById('calendar-year-select');
+
+                        var monthsArabic = [
+                            'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+                            'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+                        ];
+
+                        // Populate month select
+                        monthsArabic.forEach(function(m, idx) {
+                            var opt = document.createElement('option');
+                            opt.value = idx;
+                            opt.innerText = m;
+                            monthSelect.appendChild(opt);
+                        });
+
+                        // Populate year select
+                        var startYear = 1990;
+                        var endYear = 2050;
+                        for (var y = startYear; y <= endYear; y++) {
+                            var opt = document.createElement('option');
+                            opt.value = y;
+                            opt.innerText = toArabicNumerals(y);
+                            yearSelect.appendChild(opt);
+                        }
+
+                        function renderCalendar() {
+                            var year = currentShownDate.getFullYear();
+                            var month = currentShownDate.getMonth();
+                            
+                            monthSelect.value = month;
+                            yearSelect.value = year;
+                            
+                            var dayCells = popover.querySelectorAll('.calendar-day');
+                            dayCells.forEach(function(c) { c.remove(); });
+                            
+                            var firstDay = new Date(year, month, 1);
+                            // Sunday is 0, Monday is 1, ..., Saturday is 6
+                            // We want Saturday to be index 0:
+                            // Sat=0, Sun=1, Mon=2, Tue=3, Wed=4, Thu=5, Fri=6
+                            var startDayIndex = (firstDay.getDay() + 1) % 7; 
+                            
+                            var daysInM = new Date(year, month + 1, 0).getDate();
+                            
+                            var grid = popover.querySelector('.calendar-grid');
+                            for (var i = 0; i < startDayIndex; i++) {
+                                var emptyCell = document.createElement('div');
+                                emptyCell.className = 'calendar-day empty';
+                                grid.appendChild(emptyCell);
+                            }
+                            
+                            for (var d = 1; d <= daysInM; d++) {
+                                var dayCell = document.createElement('div');
+                                dayCell.className = 'calendar-day';
+                                dayCell.innerText = toArabicNumerals(d);
+                                dayCell.dataset.day = d;
+                                
+                                if (year === selectedDate.getFullYear() && month === selectedDate.getMonth() && d === selectedDate.getDate()) {
+                                    dayCell.classList.add('selected');
+                                }
+                                
+                                dayCell.addEventListener('click', function(e) {
+                                    var clickedDay = parseInt(this.dataset.day);
+                                    selectedDate = new Date(year, month, clickedDay);
+                                    
+                                    var y = selectedDate.getFullYear();
+                                    var m = String(selectedDate.getMonth() + 1).padStart(2, '0');
+                                    var dayStr = String(selectedDate.getDate()).padStart(2, '0');
+                                    var isoDate = y + '-' + m + '-' + dayStr;
+                                    
+                                    var displayStr = toArabicNumerals(selectedDate.getDate()) + ' / ' + toArabicNumerals(selectedDate.getMonth() + 1) + ' / ' + toArabicNumerals(selectedDate.getFullYear());
+                                    dateInput.value = displayStr;
+                                    
+                                    popover.classList.remove('open');
+                                    updateData(isoDate);
+                                });
+                                
+                                grid.appendChild(dayCell);
+                            }
+                        }
+
+                        // Set initial display value
+                        var initDisplayStr = toArabicNumerals(selectedDate.getDate()) + ' / ' + toArabicNumerals(selectedDate.getMonth() + 1) + ' / ' + toArabicNumerals(selectedDate.getFullYear());
+                        dateInput.value = initDisplayStr;
+
+                        renderCalendar();
+
+                        dateInput.addEventListener('click', function(e) {
+                            popover.classList.toggle('open');
+                        });
+
+                        monthSelect.addEventListener('change', function() {
+                            currentShownDate.setMonth(parseInt(this.value));
+                            renderCalendar();
+                        });
+
+                        yearSelect.addEventListener('change', function() {
+                            currentShownDate.setFullYear(parseInt(this.value));
+                            renderCalendar();
+                        });
+
+                        document.getElementById('prev-month-btn').addEventListener('click', function() {
+                            currentShownDate.setMonth(currentShownDate.getMonth() - 1);
+                            renderCalendar();
+                        });
+
+                        document.getElementById('next-month-btn').addEventListener('click', function() {
+                            currentShownDate.setMonth(currentShownDate.getMonth() + 1);
+                            renderCalendar();
+                        });
+
+                        document.addEventListener('click', function(e) {
+                            var container = document.querySelector('.custom-datepicker-container');
+                            if (!container.contains(e.target)) {
+                                popover.classList.remove('open');
+                            }
+                        });
+
                         function fitToPage() {
                             var wrapper = document.getElementById('wrapper');
                             var vw = document.documentElement.clientWidth;

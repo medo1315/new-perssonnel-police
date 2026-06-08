@@ -473,7 +473,7 @@ export function PenaltiesManagement({ type, print_settings }: PenaltiesManagemen
                                 {
                                     title: 'الاسم',
                                     data: 'fullName',
-                                    className: 'min-w-[200px] text-right',
+                                    className: 'min-w-[200px] text-center',
                                     render: (d: any, _type: any, row: any) => `<span class="font-bold text-blue-700 hover:text-blue-900 cursor-pointer transition-colors" data-person-id="${row.personId}" data-action="view-name">${d}</span>`
                                 },
                                 { title: 'الجهة', data: 'workUnit', className: 'text-center', render: (d: any) => d || '-' },

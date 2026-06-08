@@ -951,7 +951,7 @@ export default function FullForce({
                                         {
                                             title: 'الإجراءات',
                                             data: 'id' as any,
-                                            className: 'min-w-[130px] text-center',
+                                            className: 'min-w-[130px] text-center no-print no-export',
                                             render: (_d: any, _t: any, row: any) => {
                                                 const canView = can('view-personnel-details');
                                                 const canEdit = can('edit-personnel');

@@ -292,9 +292,15 @@ export function LedgerRegisterDialog({
 
       const isEditing = entryIndex !== null && entry;
 
-      const missingRequired = ledger?.fields?.filter(
-        (field: LedgerField) => field.required && !String(formValues[field.key] ?? '').trim(),
-      );
+      const missingRequired = ledger?.fields?.filter((field: LedgerField) => {
+        if (!field.required) return false;
+        // If a person is selected, skip validation for personnel-specific autofilled fields because the server handles them
+        const isPersonSelected = !!selectedPersonnelId || selectedPersonnelOptions.length > 0;
+        if (isPersonSelected && PERSONNEL_AUTOFILL_FIELDS.has(field.key)) {
+          return false;
+        }
+        return !String(formValues[field.key] ?? '').trim();
+      });
 
       if (missingRequired.length > 0) {
         toast.error(

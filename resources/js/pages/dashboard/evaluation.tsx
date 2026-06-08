@@ -13,14 +13,36 @@ import { route } from 'ziggy-js';
 import { toArabicNumerals, formatDateArabic } from '@/lib/utils';
 import FilterBuilder, { FilterConfig } from '@/components/ui/filterBuilder';
 import { type SelectOption } from '@/components/ui/react-select-wrapper';
+import axios from 'axios';
+import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
 
 export default function Evaluation({ initialSearch = '' }: { initialSearch?: string }) {
   const { can } = usePermissions();
   const { evaluation_due_count, ranks = [], departments = [], subdepartments = [] } = usePage<SharedData>().props;
-  const eligibleForEvaluation = evaluation_due_count || 0;
+  const [totalCount, setTotalCount] = useState<number | null>(null);
+  const eligibleForEvaluation = totalCount !== null ? totalCount : (evaluation_due_count || 0);
   const tableRef = useRef<any>(null);
-  const [search, setSearch] = useState(initialSearch);
+  const [search, setSearch] = useState(initialSearch || '');
   const [showFilter, setShowFilter] = useState(false);
+
+  // Bulk selection states
+  const [selectedPersonIds, setSelectedPersonIds] = useState<string[]>([]);
+  const [isBulkDialogOpen, setIsBulkDialogOpen] = useState(false);
+  const [bulkDecision, setBulkDecision] = useState<string>('مد');
+  const [bulkDecisionDate, setBulkDecisionDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [bulkNotes, setBulkNotes] = useState<string>('');
+  const [isSubmittingBulk, setIsSubmittingBulk] = useState(false);
+
+  // Additional service-termination fields
+  const [terminationDecisionNumber, setTerminationDecisionNumber] = useState<string>('');
+  const [pensionFileNumber, setPensionFileNumber] = useState<string>('');
+  const [pensionFileDate, setPensionFileDate] = useState<string>('');
+  const [availableLeaveFileNumber, setAvailableLeaveFileNumber] = useState<string>('');
+  const [availableLeaveFileDate, setAvailableLeaveFileDate] = useState<string>('');
 
   // Filter states
   const [rankFilter, setRankFilter] = useState<string>('');
@@ -37,7 +59,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
     rank: '',
     department: '',
     sub_department: '',
-    search: initialSearch,
+    search: initialSearch || '',
   });
 
   // Update ref whenever filters change
@@ -54,6 +76,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
   const rankOptions: SelectOption[] = useMemo(() => ranks.map(r => ({ value: String(r.id), label: r.title })), [ranks]);
   const departmentOptions: SelectOption[] = useMemo(() => departments.map(d => ({ value: String(d.id), label: d.name })), [departments]);
   const subDepartmentOptions: SelectOption[] = useMemo(() => subdepartments.map(s => ({ value: String(s.id), label: s.full_name })), [subdepartments]);
+
 
   const filters: FilterConfig[] = useMemo(() => [
     {
@@ -111,6 +134,32 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
       const button = target.closest('.action-btn');
       const nameSpan = target.closest('[data-action="view-name"]');
 
+      // Click on checkboxes
+      if (target.id === 'select-all-evaluations') {
+        const checked = (target as HTMLInputElement).checked;
+        const checkboxes = document.querySelectorAll('.evaluation-row-checkbox') as NodeListOf<HTMLInputElement>;
+        checkboxes.forEach(cb => {
+          cb.checked = checked;
+        });
+        const checkedBoxes = document.querySelectorAll('.evaluation-row-checkbox:checked') as NodeListOf<HTMLInputElement>;
+        const ids = Array.from(checkedBoxes).map(cb => cb.getAttribute('data-person-id') || '').filter(Boolean);
+        setSelectedPersonIds(ids);
+        return;
+      }
+
+      if (target.classList.contains('evaluation-row-checkbox')) {
+        const selectAll = document.getElementById('select-all-evaluations') as HTMLInputElement;
+        const checkboxes = document.querySelectorAll('.evaluation-row-checkbox') as NodeListOf<HTMLInputElement>;
+        const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+        if (selectAll) {
+          selectAll.checked = allChecked;
+        }
+        const checkedBoxes = document.querySelectorAll('.evaluation-row-checkbox:checked') as NodeListOf<HTMLInputElement>;
+        const ids = Array.from(checkedBoxes).map(cb => cb.getAttribute('data-person-id') || '').filter(Boolean);
+        setSelectedPersonIds(ids);
+        return;
+      }
+
       // النقر على الاسم
       if (nameSpan) {
         const personId = nameSpan.getAttribute('data-person-id');
@@ -129,7 +178,12 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
       const personId = row.getAttribute('data-person-id');
       if (!personId) return;
 
-      if (button.classList.contains('view-person-btn')) {
+      if (button.classList.contains('edit-person-btn')) {
+        setSelectedPersonIds([personId]);
+        setIsBulkDialogOpen(true);
+      }
+
+      if (button.classList.contains('view-ledger-btn')) {
         router.visit(`/ledgers/evaluations-ledger?person_id=${personId}`);
       }
     };
@@ -177,7 +231,28 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
           <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:11px">${p.hire_date ? formatDateArabic(p.hire_date) : '-'}</td>
           <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:11px">${toArabicNumerals(p.actual_years_of_service || '-')}</td>
           <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:11px">${toArabicNumerals(p.years_of_service_30_6 || '-')}</td>
-          ${fetchedYears.map(year => `<td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${toArabicNumerals(p['eval_' + year] || '-')}</td>`).join('')}
+          ${fetchedYears.map(year => {
+            const val = p['eval_' + year] || '';
+            if (!val || val === '-') {
+              return `<td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">-</td>`;
+            }
+            const parts = val.split('|');
+            let score = '-';
+            if (parts[0]) {
+              const num = parseFloat(parts[0]);
+              const formatted = isNaN(num) ? parts[0] : (num % 1 === 0 ? num.toString() : num.toFixed(2));
+              score = toArabicNumerals(formatted);
+            }
+            const evaluation = parts[1] || '';
+            return `
+              <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">
+                <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
+                  <span style="font-weight:900; font-size:12px;">${score}</span>
+                  ${evaluation ? `<span style="font-size:10px; font-weight:bold; color:#555;">${evaluation}</span>` : ''}
+                </div>
+              </td>
+            `;
+          }).join('')}
           <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-weight:bold; font-size:12px">${p.decision || '-'}</td>
           <td style="border:1px solid #000; padding:6px 4px; text-align:center; font-size:11px">${p.notes || '-'}</td>
         </tr>
@@ -252,6 +327,71 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
     }
   };
 
+  const handleBulkSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (selectedPersonIds.length === 0) return;
+
+    if (!bulkDecision.trim()) {
+      toast.error('الرجاء تحديد القرار');
+      return;
+    }
+
+    if (!bulkDecisionDate.trim()) {
+      toast.error('الرجاء تحديد تاريخ القرار');
+      return;
+    }
+
+    setIsSubmittingBulk(true);
+    try {
+      const response = await axios.post('/api/ledgers/evaluations-ledger/entries', {
+        personIds: selectedPersonIds,
+        decision: bulkDecision,
+        decisionDate: bulkDecisionDate,
+        notes: bulkNotes,
+        terminationDecisionNumber,
+        terminationDecisionDate: bulkDecisionDate,
+        pensionFileNumber,
+        pensionFileDate,
+        availableLeaveFileNumber,
+        availableLeaveFileDate,
+      });
+
+      if (response.data?.success) {
+        toast.success(response.data?.message || 'تم حفظ القرار بنجاح');
+        setIsBulkDialogOpen(false);
+        // Clear selection
+        setSelectedPersonIds([]);
+        const selectAll = document.getElementById('select-all-evaluations') as HTMLInputElement;
+        if (selectAll) selectAll.checked = false;
+
+        // Reload table to update list (since evaluated/terminated individuals may disappear)
+        const api = tableRef.current?.getApi?.() ||
+          tableRef.current?.dt?.() ||
+          tableRef.current?.api?.();
+        if (api) {
+          api.ajax.reload(null, false);
+        }
+
+        // Reset form values
+        setBulkDecision('مد');
+        setBulkDecisionDate(new Date().toISOString().split('T')[0]);
+        setBulkNotes('');
+        setTerminationDecisionNumber('');
+        setPensionFileNumber('');
+        setPensionFileDate('');
+        setAvailableLeaveFileNumber('');
+        setAvailableLeaveFileDate('');
+      } else {
+        toast.error(response.data?.message || 'فشل حفظ القرار');
+      }
+    } catch (error: any) {
+      const msg = error.response?.data?.message || 'حدث خطأ أثناء حفظ القرار';
+      toast.error(msg);
+      console.error(error);
+    } finally {
+      setIsSubmittingBulk(false);
+    }
+  };
 
   if (!can('view-ledgers')) {
     return (
@@ -297,7 +437,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4 sm:space-y-5 pt-4 sm:pt-6">
-            {/* شريط البحث + إستخراج */}
+            {/* شريط البحث + إستخراج + الإجراءات الجماعية */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
               <div className="flex gap-4 w-full">
                 <div className="relative flex-1">
@@ -305,7 +445,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                   <Input
                     type="text"
                     placeholder="ابحث باسم أو الدرجة أو الجهة....."
-                    value={search}
+                    value={search || ''}
                     onChange={(e) => setSearch(e.target.value)}
                     className="h-11 sm:h-11 md:h-12 text-sm sm:text-base pr-10"
                   />
@@ -317,6 +457,25 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                   <Filter className="w-4 h-4" />
                 </Button>
               </div>
+
+              {selectedPersonIds.length > 0 && (
+                <Button
+                  className="bg-gradient-to-r from-purple-700 to-purple-600 hover:from-purple-800 hover:to-purple-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base shadow-sm shadow-purple-500/20 hover:shadow-md hover:shadow-purple-500/30 transition-all duration-200 animate-in fade-in zoom-in-95 duration-150"
+                  onClick={() => setIsBulkDialogOpen(true)}
+                >
+                  <ClipboardList className="w-4 h-4" />
+                  <span>تقييم جماعي ({toArabicNumerals(selectedPersonIds.length)})</span>
+                </Button>
+              )}
+
+              <Button
+                className="bg-indigo-600 hover:bg-indigo-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base font-bold"
+                onClick={() => router.visit('/ledgers/evaluations-ledger')}
+              >
+                <ClipboardList className="w-4 h-4" />
+                <span>عرض الدفتر</span>
+              </Button>
+
               <Button
                 className="bg-green-600 hover:bg-green-700 gap-2 h-10 sm:h-11 md:h-12 text-sm sm:text-base"
                 onClick={() => {
@@ -353,13 +512,25 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                 ref={tableRef}
                 columns={[
                   {
+                    title: '<input type="checkbox" id="select-all-evaluations" class="h-4 w-4 cursor-pointer rounded border-slate-300 text-purple-600 accent-purple-600 focus:ring-purple-500" />',
+                    data: null,
+                    className: 'text-center align-middle w-12 min-w-[48px] checkbox-column no-print no-export select-col',
+                    orderable: false,
+                    searchable: false,
+                    width: '48px',
+                    render: (_data: any, _type: any, row: any) => `
+                      <input type="checkbox" data-person-id="${row.id}" class="evaluation-row-checkbox h-4 w-4 cursor-pointer rounded border-slate-300 text-purple-600 accent-purple-600 focus:ring-purple-500" />
+                    `,
+                  },
+                  {
                     title: 'م',
                     data: 'DT_RowIndex',
                     name: 'DT_RowIndex',
-                    className: 'text-center font-bold w-12',
+                    className: 'text-center font-bold w-12 min-w-[48px]',
                     render: (data: any) => toArabicNumerals(data),
                     orderable: false,
                     searchable: false,
+                    width: '48px',
                   },
                   {
                     title: 'رقم الشرطة',
@@ -398,7 +569,14 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                     title: 'الجهة',
                     data: 'sub_department',
                     searchable: false,
-                    render: (data: any) => {
+                    render: (data: any, _type: any, row: any) => {
+                      if (row.parent_sub_department) {
+                        return `
+                          <div class="flex flex-col items-center gap-0.5">
+                            <span class="text-slate-500 dark:text-slate-400 text-xs font-bold">${row.parent_sub_department}</span>
+                            <span class="text-slate-700 dark:text-white font-bold text-sm">${data || '-'}</span>
+                          </div>`;
+                      }
                       return `<span class="text-slate-700 dark:text-white font-bold">${data || '-'}</span>`;
                     },
                     orderable: true,
@@ -447,13 +625,26 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                   ...lastThreeYears.map((year) => ({
                     title: `${toArabicNumerals(year)}`,
                     data: `eval_${year}`,
-                    className: 'text-center min-w-[80px]',
+                    className: 'text-center min-w-[100px]',
                     searchable: false,
                     render: (data: any) => {
-                      if (!data) return '<span class="text-slate-700 dark:text-white">-</span>';
-                      return `<span class="text-slate-700 dark:text-white font-bold">${toArabicNumerals(data)}</span>`;
+                      if (!data || data === '-') return '<span class="text-slate-700 dark:text-white">-</span>';
+                      const parts = data.split('|');
+                      let score = '-';
+                      if (parts[0]) {
+                        const num = parseFloat(parts[0]);
+                        const formatted = isNaN(num) ? parts[0] : (num % 1 === 0 ? num.toString() : num.toFixed(2));
+                        score = toArabicNumerals(formatted);
+                      }
+                      const evaluation = parts[1] || '';
+                      return `
+                        <div class="flex flex-col items-center justify-center gap-0.5">
+                          <span class="text-slate-900 dark:text-white font-bold text-[14px]">${score}</span>
+                          ${evaluation ? `<span class="text-slate-500 dark:text-slate-400 text-[10px] font-bold bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-200/50 dark:border-slate-700/50">${evaluation}</span>` : ''}
+                        </div>
+                      `;
                     },
-                    orderable: false,
+                    orderable: true,
                   })),
                   {
                     title: 'القرار',
@@ -478,13 +669,13 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                   {
                     title: 'الإجراءات',
                     data: 'id' as any,
-                    className: 'min-w-[120px] text-center',
+                    className: 'min-w-[120px] text-center no-print no-export',
                     render: (_data: any, _type: any, row: any) => {
                       return `
-                      <div class="flex items-center justify-center gap-1" data-person-id="${row.id}">
-                        <button class="action-btn view-person-btn px-2 py-1.5 rounded-lg hover:bg-blue-50 text-blue-600 hover:text-blue-700 border border-blue-200 hover:border-blue-300 transition-all shadow-sm hover:shadow-md" title="عرض التقييم">
-                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                      <div class="flex items-center justify-center" data-person-id="${row.id}">
+                        <button class="action-btn edit-person-btn px-2.5 py-1.5 rounded-lg hover:bg-purple-50 text-purple-600 hover:text-purple-700 border border-purple-200 hover:border-purple-300 transition-all shadow-sm hover:shadow-md" title="تسجيل إجراء">
+                          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path>
                           </svg>
                         </button>
                       </div>
@@ -513,6 +704,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                   scrollX: true,
                   searching: true,
                   ordering: true,
+                  order: [[2, 'asc']], // Default sort on Column 2 (Police Number)
                   layout: {
                     topStart: 'buttons',
                   },
@@ -526,12 +718,173 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                   ],
                 } as any}
                 search={search}
+                onDraw={() => {
+                  const selectAll = document.getElementById('select-all-evaluations') as HTMLInputElement;
+                  if (selectAll) {
+                    selectAll.checked = false;
+                  }
+                  const checkboxes = document.querySelectorAll('.evaluation-row-checkbox') as NodeListOf<HTMLInputElement>;
+                  checkboxes.forEach(cb => {
+                    cb.checked = false;
+                  });
+                  setSelectedPersonIds([]);
+
+                  // Update totalCount state dynamically from the DataTable API
+                  const api = tableRef.current?.getApi?.() || tableRef.current?.dt?.() || tableRef.current?.api?.();
+                  if (api) {
+                    setTotalCount(api.page.info().recordsTotal);
+                  }
+                }}
               />
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {/* Dialog لقرار جماعي */}
+      <Dialog open={isBulkDialogOpen} onOpenChange={(open) => {
+        setIsBulkDialogOpen(open);
+        if (!open) {
+          const checkedBoxes = document.querySelectorAll('.evaluation-row-checkbox:checked') as NodeListOf<HTMLInputElement>;
+          const ids = Array.from(checkedBoxes).map(cb => cb.getAttribute('data-person-id') || '').filter(Boolean);
+          setSelectedPersonIds(ids);
+        }
+      }}>
+        <DialogContent className={`${bulkDecision === 'إنهاء' ? 'w-[500px]' : 'w-[400px]'} max-w-[95vw] border-0 shadow-2xl bg-white dark:bg-slate-800 rounded-3xl max-h-[90vh] overflow-y-auto`} dir="rtl">
+          <DialogHeader className="text-right pb-4 border-b border-slate-100 dark:border-slate-700">
+            <DialogTitle className="text-xl font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
+              <ClipboardList className="w-5 h-5 text-purple-600" />
+              <span>تسجيل إجراء جماعي</span>
+            </DialogTitle>
+            <DialogDescription className="text-slate-500 dark:text-slate-400 mt-2 text-sm leading-relaxed">
+              سيتم تطبيق هذا القرار على عدد <span className="font-bold text-purple-600 dark:text-purple-400">{toArabicNumerals(selectedPersonIds.length)}</span> من الأفراد المحددين في الكشف.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleBulkSubmit} className="space-y-5 pt-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="bulk-decision" className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                  القرار <span className="text-red-500">*</span>
+                </Label>
+                <select
+                  id="bulk-decision"
+                  value={bulkDecision}
+                  onChange={(e) => setBulkDecision(e.target.value)}
+                  className="flex h-11 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-right"
+                >
+                  <option value="مد">مد الخدمة</option>
+                  <option value="إنهاء">إنهاء الخدمة</option>
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="bulk-decision-date" className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                  تاريخ القرار <span className="text-red-500">*</span>
+                </Label>
+                <MyDatePicker
+                  value={bulkDecisionDate}
+                  onChange={(date) => setBulkDecisionDate(date || '')}
+                />
+              </div>
+            </div>
+
+            {bulkDecision === 'إنهاء' && (
+              <div className="space-y-4 border-t border-slate-100 dark:border-slate-700 pt-4">
+                <div className="space-y-2">
+                  <Label htmlFor="termination-decision-number" className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    رقم قرار إنهاء الخدمة للتقييم
+                  </Label>
+                  <Input
+                    id="termination-decision-number"
+                    value={terminationDecisionNumber || ''}
+                    onChange={(e) => setTerminationDecisionNumber(e.target.value)}
+                    className="h-11 rounded-xl text-right border-slate-200 dark:border-slate-700 focus:ring-purple-500 focus:border-purple-500"
+                    placeholder="مثال: 123 / 2026"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="pension-file-number" className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      رقم إرسال ملف المعاش
+                    </Label>
+                    <Input
+                      id="pension-file-number"
+                      value={pensionFileNumber || ''}
+                      onChange={(e) => setPensionFileNumber(e.target.value)}
+                      className="h-11 rounded-xl text-right border-slate-200 dark:border-slate-700 focus:ring-purple-500 focus:border-purple-500"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="pension-file-date" className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      تاريخ إرسال ملف المعاش
+                    </Label>
+                    <MyDatePicker
+                      value={pensionFileDate}
+                      onChange={(date) => setPensionFileDate(date || '')}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="available-leave-file-number" className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      رقم إرسال متوفر الإجازات
+                    </Label>
+                    <Input
+                      id="available-leave-file-number"
+                      value={availableLeaveFileNumber || ''}
+                      onChange={(e) => setAvailableLeaveFileNumber(e.target.value)}
+                      className="h-11 rounded-xl text-right border-slate-200 dark:border-slate-700 focus:ring-purple-500 focus:border-purple-500"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="available-leave-file-date" className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                      تاريخ إرسال متوفر الإجازات
+                    </Label>
+                    <MyDatePicker
+                      value={availableLeaveFileDate}
+                      onChange={(date) => setAvailableLeaveFileDate(date || '')}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <Label htmlFor="bulk-notes" className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                ملاحظات
+              </Label>
+              <Textarea
+                id="bulk-notes"
+                placeholder="أدخل أي ملاحظات إضافية هنا..."
+                value={bulkNotes || ''}
+                onChange={(e) => setBulkNotes(e.target.value)}
+                className="h-24 rounded-xl text-right border-slate-200 dark:border-slate-700 focus:ring-purple-500 focus:border-purple-500 resize-none"
+              />
+            </div>
+
+            <DialogFooter className="mt-8 flex gap-3 justify-end border-t border-slate-100 dark:border-slate-700 pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsBulkDialogOpen(false)}
+                disabled={isSubmittingBulk}
+                className="h-11 px-6 rounded-xl border-slate-200 hover:bg-slate-50"
+              >
+                إلغاء
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmittingBulk}
+                className="bg-purple-600 hover:bg-purple-700 text-white h-11 px-6 rounded-xl font-bold transition-all duration-200 shadow-md shadow-purple-500/10 hover:shadow-lg hover:shadow-purple-500/20"
+              >
+                {isSubmittingBulk ? 'جاري الحفظ...' : 'حفظ القرار'}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 }
-

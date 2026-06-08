@@ -413,7 +413,7 @@ export default function Inquiry({ ranks, rankCategories, governates }: InquiryPr
         {
             title: '<span class="select-col-header">☑</span>',
             data: 'id',
-            className: 'text-center w-10 select-col',
+            className: 'text-center w-10 select-col checkbox-column no-print no-export',
             render: (id: any, _t: any, row: any) => {
                 const isSelected = selectedRowsRef.current.has(String(id));
                 const rowJson = JSON.stringify(row).replace(/"/g, '&quot;');

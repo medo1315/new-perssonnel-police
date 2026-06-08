@@ -18,8 +18,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { toast } from 'sonner';
 import axios from 'axios';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { cn, toArabicNumerals, formatDateArabic, formatDateForInput } from '@/lib/utils';
-import { ArrowLeft, ArrowRight, FileDown, Table as TableIcon, CheckCircle2, History, ShieldAlert, TrendingUp, Pencil, Trash2, Archive, RotateCw, Calendar, CalendarRange, ListFilter, Loader2 } from 'lucide-react';
+import { cn, toArabicNumerals, formatDateArabic, formatDateForInput, formatDateTimeArabic } from '@/lib/utils';
+import { ArrowLeft, ArrowRight, FileDown, Table as TableIcon, CheckCircle2, History, ShieldAlert, TrendingUp, Pencil, Trash2, Archive, RotateCw, Calendar, CalendarRange, ListFilter, Loader2, Printer } from 'lucide-react';
 import CreatableSelect from 'react-select/creatable';
 import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
 import type { LedgerDefinition, LedgerEntry, LedgerField } from '../../../types';
@@ -129,10 +129,10 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     }),
     option: (base: any, state: any) => ({
       ...base,
-      backgroundColor: state.isSelected 
-        ? '#2563eb' 
-        : state.isFocused 
-          ? '#eff6ff' 
+      backgroundColor: state.isSelected
+        ? '#2563eb'
+        : state.isFocused
+          ? '#eff6ff'
           : 'white',
       color: state.isSelected ? 'white' : '#334155',
       cursor: 'pointer',
@@ -217,7 +217,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   const handleTabChange = useCallback((value: string) => {
     if (value === currentTab) return;
     setCurrentTab(value);
-    
+
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('tab', value);
@@ -255,6 +255,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
 
   const [counts, setCounts] = useState({ active: 0, archive: 0 });
   const [countsLoading, setCountsLoading] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
 
   const endDateField = useMemo(() => {
     if (!ledger || !ledger.fields) return null;
@@ -317,16 +318,16 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   const fetchCounts = useCallback(() => {
     if (!ledger) return;
     setCountsLoading(true);
-    
+
     const params = new URLSearchParams();
     if (Object.keys(fieldFilters).length > 0) {
       params.append('field_filters', JSON.stringify(fieldFilters));
     }
-    
+
     const urlParams = new URLSearchParams(window.location.search);
     const personId = urlParams.get('person_id');
     if (personId) params.append('person_id', personId);
-    
+
     const rankCategoryId = urlParams.get('rank_category_id');
     if (rankCategoryId) params.append('rank_category_id', rankCategoryId);
 
@@ -389,7 +390,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     reloadTable();
   }, [fieldFilters, reloadTable]);
 
-    // Sync search and filters with URL
+  // Sync search and filters with URL
   useEffect(() => {
     const url = new URL(window.location.href);
     if (searchQuery) {
@@ -435,7 +436,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     reloadTable();
   }, [currentTab, reloadTable]);
 
-    // Ajax options for DataTables
+  // Ajax options for DataTables
   const ajaxOptions = useMemo(() => {
     if (!ledger) return {};
 
@@ -505,17 +506,12 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     if (!canBulkSelect) return baseColumns;
 
     const selectionColumn = {
-      title: (
-        <input
-          type="checkbox"
-          className="ledger-entry-select-all h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-500"
-          aria-label="تحديد كل السجلات المعروضة"
-        />
-      ),
+      title: `<input type="checkbox" class="ledger-entry-select-all h-4 w-4 cursor-pointer rounded border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-500" aria-label="تحديد كل السجلات المعروضة" />`,
       data: null,
       orderable: false,
       searchable: false,
-      className: 'text-center align-middle w-12 min-w-[48px]',
+      width: '48px',
+      className: 'text-center align-middle w-12 min-w-[48px] checkbox-column no-print no-export select-col',
       render: (_data: any, _type: any, row: any) => `
         <div class="flex items-center justify-center">
           <input
@@ -536,7 +532,8 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
         data: null,
         orderable: false,
         searchable: false,
-        className: 'text-center whitespace-nowrap min-w-[150px]',
+        width: '150px',
+        className: 'text-center whitespace-nowrap min-w-[150px] no-print no-export',
         render: (_data: any, _type: any, _row: any) => `
           <div class="flex items-center justify-center gap-2">
             ${canEdit ? `
@@ -671,6 +668,233 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
       })
       .catch(err => toast.error('فشل تصدير البيانات'));
 
+  }, [ledger, buildEntriesQueryParams]);
+
+  const handlePrint = useCallback(async () => {
+    if (!ledger || !ledger.fields) return;
+    setIsPrinting(true);
+
+    try {
+      const params = buildEntriesQueryParams({ includeSearch: true });
+      const response = await fetch(`/api/ledgers/${ledger.id}/entries?${params.toString()}`, {
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'include'
+      });
+      if (!response.ok) throw new Error('Failed to fetch data');
+      const result = await response.json();
+      const allEntries = result.data || [];
+
+      // Helper function to format cell values cleanly for printing
+      const getPrintableValue = (entry: any, key: string, type: string) => {
+        let val = entry[key];
+
+        // Handle names/person relation
+        if (key === 'fullName' || key === 'name') {
+          return val || entry.person?.name || entry.person_name || '';
+        }
+        if (key === 'workUnit') {
+          return val || entry.sub_department?.name || entry.person_sub_dept || '-';
+        }
+        if (key === 'rank') {
+          return val || entry.rank?.title || entry.person_rank || '-';
+        }
+
+        // Handle virtual duration for absent personnel ledger
+        if (ledger.id === 'absent-personnel-ledger' && key === 'duration') {
+          if (entry.absenceDate && entry.returnDate) {
+            const start = new Date(entry.absenceDate);
+            const end = new Date(entry.returnDate);
+            if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+              const diffTime = end.getTime() - start.getTime();
+              const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+              return toArabicNumerals(diffDays >= 0 ? diffDays : 0);
+            }
+          }
+          return '-';
+        }
+
+        // Handle virtual duration for leave ledgers
+        const leaveLedgers = [
+          'special-leave-ledger',
+          'annual-leave-ledger',
+          'emergency-leave-ledger',
+          'sick-leave-ledger'
+        ];
+        if (leaveLedgers.includes(ledger.id) && key === 'duration') {
+          if (entry.fromDate && entry.toDate) {
+            const start = new Date(entry.fromDate);
+            const end = new Date(entry.toDate);
+            if (!isNaN(start.getTime()) && !isNaN(end.getTime())) {
+              const diffTime = end.getTime() - start.getTime();
+              const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+              return toArabicNumerals(diffDays >= 0 ? diffDays : 0);
+            }
+          }
+          return '-';
+        }
+
+        // Handle virtual expiry date for secret observation ledger
+        if (ledger.id === 'secret-observation-ledger' && key === 'expiryDate') {
+          if (entry.desertionDate) {
+            const date = new Date(entry.desertionDate);
+            if (!isNaN(date.getTime())) {
+              const expiryDate = new Date(date);
+              expiryDate.setDate(expiryDate.getDate() + 90);
+              return formatDateArabic(expiryDate.toISOString().split('T')[0]);
+            }
+          }
+          return '-';
+        }
+
+        if (type === 'attachment') {
+          if (!val) return '-';
+          try {
+            const parsed = typeof val === 'string' ? JSON.parse(val) : val;
+            return parsed?.original_name || '-';
+          } catch {
+            return '-';
+          }
+        }
+
+        if (type === 'date') {
+          if (key === 'decisionDate' && !val && [
+            'internal-delegation-ledger',
+            'external-delegation-ledger',
+            'foreign-ministry-secondment-ledger'
+          ].includes(ledger.id)) {
+            val = entry.delegationFrom || entry.secondmentStartDate;
+          }
+          return val ? formatDateArabic(val) : '-';
+        }
+
+        if (type === 'datetime') {
+          return val ? formatDateTimeArabic(val) : '-';
+        }
+
+        if (type === 'boolean') {
+          return (val === true || val === 1 || val === '1' || val === 'true') ? 'نعم' : 'لا';
+        }
+
+        if (type === 'number' || key.endsWith('Number')) {
+          if (val === null || val === undefined || val === '') return '-';
+          let displayVal = val;
+          const parsed = parseFloat(String(val));
+          if (!isNaN(parsed) && String(val).includes('.')) {
+            displayVal = parsed.toString();
+          }
+          return toArabicNumerals(displayVal);
+        }
+
+        if (type === 'personnel-multi-select') {
+          if (Array.isArray(val)) {
+            return val.map((p: any) => p.name || p.fullName).join('، ');
+          }
+          return '-';
+        }
+
+        return val ? toArabicNumerals(val) : '-';
+      };
+
+      const printColumns = generateTableColumns(ledger, '', false).filter(col => col.data !== 'serialNumber');
+
+      const headerRow = `
+        <th style="width: 5%">م</th>
+        ${printColumns.map(col => `<th>${col.title || ''}</th>`).join('')}
+      `;
+
+      const bodyRows = allEntries.map((entry: any, index: number) => {
+        const rowCells = printColumns.map(col => {
+          let cellValue = '-';
+
+          if (col.data) {
+            const fieldDef = ledger.fields.find((f: any) => f.key === col.data);
+            const fieldType = fieldDef ? fieldDef.type : 'text';
+            cellValue = getPrintableValue(entry, col.data, fieldType);
+          } else {
+            if (col.title === 'المدة (يوم)') {
+              cellValue = getPrintableValue(entry, 'duration', 'text');
+            } else if (col.title === 'تاريخ انتهاء اخر قرار') {
+              cellValue = getPrintableValue(entry, 'expiryDate', 'text');
+            } else if (col.title === 'السجل') {
+              const count = entry.bonus_count || 1;
+              const historyText = entry.bonus_history ? entry.bonus_history.split(' - ').map((y: string) => toArabicNumerals(y)).join(' | ') : '';
+              cellValue = historyText ? `${toArabicNumerals(count)} مرات (${historyText})` : `${toArabicNumerals(count)} مرات`;
+            }
+          }
+
+          return `<td>${cellValue}</td>`;
+        }).join('');
+
+        return `
+          <tr>
+            <td>${toArabicNumerals(index + 1)}</td>
+            ${rowCells}
+          </tr>
+        `;
+      }).join('');
+
+      const printWindow = window.open('', '_blank');
+      if (!printWindow) return;
+
+      printWindow.document.write(`
+        <html dir="rtl">
+        <head>
+          <title>${ledger.name}</title>
+          <style>
+            @page { size: A4 landscape; margin: 10mm; }
+            @media print {
+              .no-print { display: none !important; }
+            }
+            body { font-family: 'Arial', sans-serif; margin: 0; padding: 10px; direction: rtl; }
+            h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 900; }
+            table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 12px; }
+            th { border: 1px solid #000; background-color: #eeeeee !important; padding: 6px 4px; font-weight: bold; font-size: 12px; text-align: center; }
+            td { border: 1px solid #000; padding: 6px 4px; text-align: center; }
+            .no-print-btn {
+              position: fixed;
+              top: 20px;
+              left: 20px;
+              padding: 10px 20px;
+              background: #ef4444;
+              color: white;
+              border: none;
+              border-radius: 8px;
+              cursor: pointer;
+              font-weight: bold;
+              z-index: 9999;
+            }
+          </style>
+        </head>
+        <body>
+          <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
+          <h2>${ledger.name}</h2>
+          <table dir="rtl">
+            <thead>
+              <tr>${headerRow}</tr>
+            </thead>
+            <tbody>
+              ${bodyRows}
+            </tbody>
+          </table>
+          <div style="margin-top: 25px; text-align: right; font-size: 12px; font-weight: bold;">
+            <p>تحريراً في: ${formatDateArabic(new Date().toISOString().split('T')[0])}</p>
+          </div>
+        </body>
+        </html>
+      `);
+
+      printWindow.document.close();
+      printWindow.focus();
+      window.setTimeout(() => {
+        printWindow.print();
+      }, 500);
+
+    } catch (error) {
+      console.error('Print ledger error:', error);
+      toast.error('حدث خطأ أثناء تجهيز الطباعة');
+    } finally {
+      setIsPrinting(false);
+    }
   }, [ledger, buildEntriesQueryParams]);
 
   const handleClearRankCategoryFilter = useCallback(() => {
@@ -1107,519 +1331,86 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
       <div className="space-y-6" dir="rtl">
 
 
-          <Card className="border-0 shadow-lg bg-white dark:bg-slate-900/80 rounded-3xl overflow-hidden">
-            {true && (
-              <CardHeader className="space-y-4 text-right border-b border-slate-100 dark:border-slate-800 bg-gradient-to-l from-slate-50 to-white dark:from-slate-900 dark:to-slate-900">
-                <div className="space-y-1">
-                  <CardTitle className="text-2xl text-slate-800 dark:text-slate-100">
-                    {ledger.name}
-                  </CardTitle>
-                  <CardDescription className="leading-relaxed">
-                    {ledger.description}
-                  </CardDescription>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline" className="px-3 py-1">
-                      {ledger.category}
-                    </Badge>
-                    <Badge variant="secondary" className="px-3 py-1">
-                      السجلات
-                    </Badge>
-                    {activeRankCategoryId && (
-                      <div className="flex items-center gap-1.5">
-                        <Badge variant="default" className="px-3 py-1 bg-blue-600 hover:bg-blue-700 border-0 flex items-center gap-1.5">
-                          <ShieldAlert className="w-3.5 h-3.5" />
-                          فئة الدرجة: {activeRankCategoryTitle}
-                        </Badge>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 px-2 text-xs text-slate-500 hover:text-blue-600"
-                          onClick={handleClearRankCategoryFilter}
-                        >
-                          عرض الكل
-                        </Button>
-                      </div>
-                    )}
-                    {currentUrlParams.get('highlight') && (
-                      <div className="flex items-center gap-1.5">
-                        <Badge variant="default" className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 border-0 flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          عرض سجل محدد
-                        </Badge>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 px-2 text-xs text-slate-500 hover:text-indigo-600"
-                          onClick={() => {
-                            const url = new URL(window.location.href);
-                            url.searchParams.delete('highlight');
-                            router.visit(url.pathname + '?' + url.searchParams.toString());
-                          }}
-                        >
-                          عرض الكل
-                        </Button>
-                      </div>
-                    )}
-                    {activeTodayView && (
-                      <div className="flex items-center gap-1.5">
-                        <Badge variant="default" className="px-3 py-1 bg-amber-500 hover:bg-amber-600 border-0 flex items-center gap-1.5 animate-pulse">
-                          <TrendingUp className="w-3.5 h-3.5" />
-                          الخارجين اليوم فقط
-                        </Badge>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 px-2 text-xs text-slate-500 hover:text-blue-600"
-                          onClick={() => {
-                            const url = new URL(window.location.href);
-                            url.searchParams.delete('view');
-                            router.visit(url.pathname + '?' + url.searchParams.toString());
-                          }}
-                        >
-                          عرض الكل
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {canAdd && (
-                      <Button
-                        className="gap-1 h-9 px-3 rounded bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
-                        onClick={handleOpenNewEntry}
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                        </svg>
-                        <span>تسجيل</span>
-                      </Button>
-                    )}
-                    <Button
-                      className="gap-2 bg-green-600 hover:bg-green-700 text-white"
-                      onClick={handleExportCsv}
-                    >
-                      <FileDown className="w-4 h-4" />
-                      استخراج Excel
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="gap-2"
-                      onClick={() => window.history.length > 1 ? window.history.back() : router.visit('/ledgers')}
-                    >
-                      عودة
-                      <ArrowRight className="w-4 h-4 rotate-180" />
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-            )}
-
-            <CardContent className="space-y-6 pt-6">
-                <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
-                  <TabsList className="grid w-full grid-cols-2 lg:w-[400px] bg-slate-100 dark:bg-slate-800 p-1 h-12 rounded-2xl mb-6">
-                    <TabsTrigger 
-                      value="active" 
-                      className="rounded-xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-blue-600 data-[state=active]:shadow-sm font-bold transition-all h-full gap-2 relative"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      السارية
-                      {(countsLoading || counts.active > 0) && (
-                        <span className={cn(
-                          "px-2 py-0.5 rounded-full text-[15px] ml-1 transition-all min-w-[24px] text-center",
-                          countsLoading ? "bg-slate-200 text-slate-400 animate-pulse" : "bg-blue-100 text-blue-600"
-                        )}>
-                          {countsLoading ? '...' : toArabicNumerals(counts.active)}
-                        </span>
-                      )}
-                    </TabsTrigger>
-                    <TabsTrigger 
-                      value="archive" 
-                      className="rounded-xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm font-bold transition-all h-full gap-2 relative"
-                    >
-                      <Archive className="w-4 h-4" />
-                      الأرشيف
-                      {(countsLoading || counts.archive > 0) && (
-                        <span className={cn(
-                          "px-2 py-0.5 rounded-full text-[15px] ml-1 transition-all min-w-[24px] text-center",
-                          countsLoading ? "bg-slate-200 text-slate-400 animate-pulse" : "bg-amber-100 text-amber-600"
-                        )}>
-                          {countsLoading ? '...' : toArabicNumerals(counts.archive)}
-                        </span>
-                      )}
-                    </TabsTrigger>
-                  </TabsList>
-                </Tabs>
-
-              {/* شريط فلترة السنوات والمدد */}
-              <div className="bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 mb-6">
-                <div className="flex items-center gap-3 flex-wrap">
-                  {/* Mode Buttons */}
-                  <div className="flex items-center bg-slate-100 dark:bg-slate-900 rounded-lg p-1 gap-1">
-                    <button
-                      onClick={() => { setFilterMode('year'); applyFilter('year', selectedYear); }}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'year' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
-                    >
-                      <Calendar className="w-4 h-4" />
-                      <span>سنة</span>
-                    </button>
-                    <button
-                      onClick={() => { setFilterMode('year_range'); }}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'year_range' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
-                    >
-                      <CalendarRange className="w-4 h-4" />
-                      <span>من سنة لسنة</span>
-                    </button>
-                    <button
-                      onClick={() => { setFilterMode('range'); }}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'range' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
-                    >
-                      <CalendarRange className="w-4 h-4" />
-                      <span>مدة</span>
-                    </button>
-                    <button
-                      onClick={() => { setFilterMode('all'); applyFilter('all'); }}
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'all' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
-                    >
-                      <ListFilter className="w-4 h-4" />
-                      <span>عرض الكل</span>
-                    </button>
-                  </div>
-
-                  {/* Year Selector */}
-                  {filterMode === 'year' && (
-                    <div className="flex items-center gap-2">
-                      <CreatableSelect
-                        value={selectedOption}
-                        onChange={(opt: any) => {
-                          if (opt) {
-                            const y = parseInt(opt.value);
-                            if (!isNaN(y)) {
-                              setSelectedYear(y);
-                              applyFilter('year', y);
-                            }
-                          }
-                        }}
-                        options={yearOptions}
-                        placeholder="اختر السنة"
-                        className="w-40 text-sm font-bold text-slate-700"
-                        classNamePrefix="react-select"
-                        formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
-                        styles={selectStyles}
-                      />
-                    </div>
-                  )}
-
-                  {/* Year Range Selector */}
-                  {filterMode === 'year_range' && (
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm font-bold text-slate-600 dark:text-slate-300">من:</label>
-                      <CreatableSelect
-                        value={yearOptions.find((opt: any) => opt.value === fromYear) || (fromYear ? { value: fromYear, label: toArabicNumerals(fromYear) } : null)}
-                        onChange={(opt: any) => {
-                          if (opt) {
-                            const y = parseInt(opt.value);
-                            if (!isNaN(y)) setFromYear(y);
-                          }
-                        }}
-                        options={yearOptions}
-                        placeholder="من سنة"
-                        className="w-36 text-sm font-bold text-slate-700"
-                        classNamePrefix="react-select"
-                        formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
-                        styles={selectStyles}
-                      />
-                      <label className="text-sm font-bold text-slate-600 dark:text-slate-300">إلى:</label>
-                      <CreatableSelect
-                        value={yearOptions.find((opt: any) => opt.value === toYear) || (toYear ? { value: toYear, label: toArabicNumerals(toYear) } : null)}
-                        onChange={(opt: any) => {
-                          if (opt) {
-                            const y = parseInt(opt.value);
-                            if (!isNaN(y)) setToYear(y);
-                          }
-                        }}
-                        options={yearOptions}
-                        placeholder="إلى سنة"
-                        className="w-36 text-sm font-bold text-slate-700"
-                        classNamePrefix="react-select"
-                        formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
-                        styles={selectStyles}
-                      />
-                      <button
-                        onClick={() => applyFilter('year_range', undefined, undefined, undefined, fromYear, toYear)}
-                        className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors"
-                      >
-                        تطبيق
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Date Range */}
-                  {filterMode === 'range' && (
-                    <div className="flex items-center gap-2">
-                      <label className="text-sm font-bold text-slate-600 dark:text-slate-300">من:</label>
-                      <MyDatePicker
-                        value={dateFrom}
-                        onChange={(val) => setDateFrom(val)}
-                        className="w-44"
-                      />
-                      <label className="text-sm font-bold text-slate-600 dark:text-slate-300">إلى:</label>
-                      <MyDatePicker
-                        value={dateTo}
-                        onChange={(val) => setDateTo(val)}
-                        className="w-44"
-                      />
-                      <button
-                        onClick={() => applyFilter('range')}
-                        disabled={!dateFrom || !dateTo}
-                        className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        تطبيق
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Loader and Filter info */}
-                  <div className="mr-auto flex items-center gap-2 text-sm font-bold text-slate-500">
-                    {isFiltering && <Loader2 className="w-4 h-4 animate-spin text-blue-500" />}
-                  </div>
-                </div>
+        <Card className="border-0 shadow-lg bg-white dark:bg-slate-900/80 rounded-3xl overflow-hidden">
+          {true && (
+            <CardHeader className="space-y-4 text-right border-b border-slate-100 dark:border-slate-800 bg-gradient-to-l from-slate-50 to-white dark:from-slate-900 dark:to-slate-900">
+              <div className="space-y-1">
+                <CardTitle className="text-2xl text-slate-800 dark:text-slate-100">
+                  {ledger.name}
+                </CardTitle>
+                <CardDescription className="leading-relaxed">
+                  {ledger.description}
+                </CardDescription>
               </div>
-
-              {/* شريط البحث */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 mb-6">
-                <div className="flex-1">
-                  <Input
-                    type="text"
-                    placeholder="ابحث في جميع حقول الدفتر..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="h-10 sm:h-11 md:h-12 text-sm sm:text-base"
-                  />
-                </div>
-                {searchQuery && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setSearchQuery('');
-                      const url = new URL(window.location.href);
-                      url.searchParams.delete('q');
-                      url.searchParams.delete('search');
-                      window.history.replaceState({}, '', url.toString());
-                    }}
-                    className="h-10 sm:h-11 md:h-12 text-sm sm:text-base text-slate-500 hover:text-red-500"
-                  >
-                    إلغاء الفلتر
-                  </Button>
-                )}
-              </div>
-
-              {canBulkSelect && (
-                <div
-                  className={cn(
-                    "mb-6 flex flex-col gap-3 rounded-xl border p-3 text-right shadow-sm sm:flex-row sm:items-center sm:justify-between",
-                    selectedCount > 0
-                      ? "border-blue-100 bg-blue-50/80 dark:border-blue-900/40 dark:bg-blue-950/20"
-                      : "border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/40"
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "text-sm font-bold",
-                      selectedCount > 0
-                        ? "text-blue-800 dark:text-blue-200"
-                        : "text-slate-600 dark:text-slate-300"
-                    )}
-                  >
-                    {selectedCount > 0
-                      ? `تم تحديد ${toArabicNumerals(selectedCount)} قيد`
-                      : 'حدد من الصفحة الحالية أو اختر كل النتائج المطابقة للفلاتر'}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={bulkProcessing || selectAllLoading}
-                      className="gap-2 border-blue-100 bg-white text-blue-700 hover:bg-blue-600 hover:text-white dark:bg-slate-900"
-                      onClick={handleSelectAllMatchingEntries}
-                    >
-                      <CheckCircle2 className="h-4 w-4" />
-                      {selectAllLoading ? 'جاري التحديد...' : 'تحديد كل النتائج'}
-                    </Button>
-                    {canEdit && selectedCount > 0 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={bulkProcessing || selectAllLoading}
-                        className={cn(
-                          "gap-2 border-slate-200 bg-white hover:text-white dark:bg-slate-900",
-                          isArchiveTab
-                            ? "text-amber-700 hover:bg-amber-600"
-                            : "text-slate-700 hover:bg-slate-700"
-                        )}
-                        onClick={() => openBulkActionDialog(isArchiveTab ? 'restore' : 'archive')}
-                      >
-                        {isArchiveTab ? <RotateCw className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
-                        {isArchiveTab ? 'استعادة المحدد' : 'أرشفة المحدد'}
-                      </Button>
-                    )}
-                    {canDelete && selectedCount > 0 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={bulkProcessing || selectAllLoading}
-                        className="gap-2 border-red-100 bg-white text-red-600 hover:bg-red-600 hover:text-white dark:bg-slate-900"
-                        onClick={() => openBulkActionDialog('delete')}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        حذف المحدد
-                      </Button>
-                    )}
-                    {selectedCount > 0 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        disabled={bulkProcessing || selectAllLoading}
-                        className="text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
-                        onClick={() => setSelectedEntryIds(new Set())}
-                      >
-                        إلغاء التحديد
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {showAdvancedFilters && ledger?.fields && (
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 animate-in fade-in slide-in-from-top-2">
-                  <div className="flex flex-wrap gap-2">
-                    {ledger.fields
-                      .filter(f => {
-                        const isDateField = f.type === 'date' || f.key.toLowerCase().includes('date') || f.label.includes('تاريخ');
-                        if (ledger.id === 'absent-personnel-ledger' && f.key === 'absenceDate') return false;
-                        return isDateField;
-                      })
-                      .map(field => {
-                        const isActive = fieldFilters[field.key] === 'IS_EMPTY';
-                        const label = (
-                          (ledger.id === 'absent-personnel-ledger' && field.key === 'returnDate') ||
-                          (ledger.id === 'disease-reporting-ledger' && field.key === 'returnToWorkDate')
-                        )
-                          ? 'الأرشيف'
-                          : `${field.label} (غير مسجل)`;
-
-                        return (
-                          <Button
-                            key={field.key}
-                            variant={isActive ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => {
-                              const newFilters = { ...fieldFilters };
-                              if (isActive) {
-                                delete newFilters[field.key];
-                              } else {
-                                newFilters[field.key] = 'IS_EMPTY';
-                              }
-                              setFieldFilters(newFilters);
-                            }}
-                            className="rounded-full gap-2 transition-all"
-                          >
-                            {label}
-                            {isActive && <Badge className="bg-white text-blue-600 hover:bg-white px-1 h-4 min-w-[1rem] flex items-center justify-center">✓</Badge>}
-                          </Button>
-                        );
-                      })}
-                    {Object.keys(fieldFilters).length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant="outline" className="px-3 py-1">
+                    {ledger.category}
+                  </Badge>
+                  <Badge variant="secondary" className="px-3 py-1">
+                    السجلات
+                  </Badge>
+                  {activeRankCategoryId && (
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="default" className="px-3 py-1 bg-blue-600 hover:bg-blue-700 border-0 flex items-center gap-1.5">
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        فئة الدرجة: {activeRankCategoryTitle}
+                      </Badge>
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => setFieldFilters({})}
-                        className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                        className="h-8 px-2 text-xs text-slate-500 hover:text-blue-600"
+                        onClick={handleClearRankCategoryFilter}
                       >
-                        إلغاء الكل
+                        عرض الكل
                       </Button>
-                    )}
-                  </div>
-                  <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-                    * انقر على اسم الحقل لعرض السجلات التي "لم يتم تسجيل قيمة لها" بعد (مثل: من لم يعد من الإجازة بعد).
-                  </p>
+                    </div>
+                  )}
+                  {currentUrlParams.get('highlight') && (
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="default" className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 border-0 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        عرض سجل محدد
+                      </Badge>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs text-slate-500 hover:text-indigo-600"
+                        onClick={() => {
+                          const url = new URL(window.location.href);
+                          url.searchParams.delete('highlight');
+                          router.visit(url.pathname + '?' + url.searchParams.toString());
+                        }}
+                      >
+                        عرض الكل
+                      </Button>
+                    </div>
+                  )}
+                  {activeTodayView && (
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="default" className="px-3 py-1 bg-amber-500 hover:bg-amber-600 border-0 flex items-center gap-1.5 animate-pulse">
+                        <TrendingUp className="w-3.5 h-3.5" />
+                        الخارجين اليوم فقط
+                      </Badge>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs text-slate-500 hover:text-blue-600"
+                        onClick={() => {
+                          const url = new URL(window.location.href);
+                          url.searchParams.delete('view');
+                          router.visit(url.pathname + '?' + url.searchParams.toString());
+                        }}
+                      >
+                        عرض الكل
+                      </Button>
+                    </div>
+                  )}
                 </div>
-              )}
-
-              {true ? (
-                <div className="w-full rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-800" key={`${ledger?.id}-${currentTab}`}>
-                  <CustomDataTable
-                    ref={tableRef}
-                    columns={tableColumns}
-                    ajax={ajaxOptions}
-                      options={{
-                        processing: true,
-                        serverSide: true,
-                      order: ledger?.id === 'incentive-bonuses-ledger' ? [[canBulkSelect ? 1 : 0, 'asc']] : [[canBulkSelect ? 1 : 0, 'desc']],
-                      createdRow: (row: HTMLTableRowElement, data: any) => {
-                        const urlParams = new URLSearchParams(window.location.search);
-                        const highlightPersonId = urlParams.get('highlight_person_id');
-                        if (highlightPersonId && String(data.person_id) === String(highlightPersonId)) {
-                          row.classList.add('bg-blue-50/80', 'dark:bg-blue-900/30', 'ring-2', 'ring-blue-500', 'ring-inset');
-                          setTimeout(() => {
-                            row.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                          }, 500);
-                        }
-                      },
-                      drawCallback: function () {
-                        const searchTerm = searchRef.current;
-                        const wrapper = (this as any).api?.().table?.().container?.();
-                        const tbody = wrapper
-                          ? (wrapper as HTMLElement).querySelector('tbody')
-                          : document.querySelector('.dataTables_wrapper tbody');
-                        if (!tbody || !searchTerm || searchTerm.trim().length === 0) {
-                          syncSelectionControls();
-                          return;
-                        }
-
-                        const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                        const regex = new RegExp(`(${escaped})`, 'gi');
-
-                        tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
-                          if (td.querySelector('.ledger-entry-edit, .ledger-entry-delete')) return;
-
-                          const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
-                          const textNodes: Text[] = [];
-                          while (walker.nextNode()) {
-                            textNodes.push(walker.currentNode as Text);
-                          }
-
-                          textNodes.forEach((node) => {
-                            const text = node.textContent || '';
-                            if (!regex.test(text)) return;
-                            regex.lastIndex = 0;
-
-                            const span = document.createElement('span');
-                            span.innerHTML = text.replace(
-                              regex,
-                              '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
-                            );
-                            node.parentNode?.replaceChild(span, node);
-                          });
-                        });
-
-                        syncSelectionControls();
-                      },
-                    }}
-                    className={`ledger-table${(ledger?.id === 'medical-decisions-ledger' || ledger?.id === 'disease-reporting-ledger') ? ' medical-ledger-compact' : ''}`}
-                  />
-                </div>
-              ) : (
-                <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-300">
-                  <TableIcon className="w-10 h-10 text-blue-500" />
-                  <p className="text-sm">لا توجد قيود مسجلة لهذا الدفتر بعد.</p>
+                <div className="flex flex-wrap items-center gap-2">
                   {canAdd && (
                     <Button
-                      className="mt-2 gap-1 h-9 px-3 rounded bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
+                      className="gap-1 h-9 px-3 rounded bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
                       onClick={handleOpenNewEntry}
                     >
                       <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -1628,287 +1419,728 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                       <span>تسجيل</span>
                     </Button>
                   )}
+                  <Button
+                    className="gap-2 bg-green-600 hover:bg-green-700 text-white"
+                    onClick={handleExportCsv}
+                  >
+                    <FileDown className="w-4 h-4" />
+                    استخراج Excel
+                  </Button>
+                  <Button
+                    className="gap-2 bg-gradient-to-r from-blue-700 to-blue-600 text-sm shadow-sm shadow-blue-500/20 transition-all duration-200 hover:from-blue-800 hover:to-blue-700 hover:shadow-md hover:shadow-blue-500/30 disabled:opacity-60 h-9 px-3 rounded text-white"
+                    onClick={handlePrint}
+                    disabled={isPrinting}
+                  >
+                    <Printer className="w-4 h-4" />
+                    <span>{isPrinting ? 'جاري التجهيز...' : 'طباعة الدفتر'}</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="gap-2"
+                    onClick={() => window.history.length > 1 ? window.history.back() : router.visit('/ledgers')}
+                  >
+                    عودة
+                    <ArrowRight className="w-4 h-4 rotate-180" />
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+          )}
+
+          <CardContent className="space-y-6 pt-6">
+            <Tabs value={currentTab} onValueChange={handleTabChange} className="w-full">
+              <TabsList className="grid w-full grid-cols-2 lg:w-[400px] bg-slate-100 dark:bg-slate-800 p-1 h-12 rounded-2xl mb-6">
+                <TabsTrigger
+                  value="active"
+                  className="rounded-xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-blue-600 data-[state=active]:shadow-sm font-bold transition-all h-full gap-2 relative"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  السارية
+                  {(countsLoading || counts.active > 0) && (
+                    <span className={cn(
+                      "px-2 py-0.5 rounded-full text-[15px] ml-1 transition-all min-w-[24px] text-center",
+                      countsLoading ? "bg-slate-200 text-slate-400 animate-pulse" : "bg-blue-100 text-blue-600"
+                    )}>
+                      {countsLoading ? '...' : toArabicNumerals(counts.active)}
+                    </span>
+                  )}
+                </TabsTrigger>
+                <TabsTrigger
+                  value="archive"
+                  className="rounded-xl data-[state=active]:bg-white dark:data-[state=active]:bg-slate-700 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm font-bold transition-all h-full gap-2 relative"
+                >
+                  <Archive className="w-4 h-4" />
+                  الأرشيف
+                  {(countsLoading || counts.archive > 0) && (
+                    <span className={cn(
+                      "px-2 py-0.5 rounded-full text-[15px] ml-1 transition-all min-w-[24px] text-center",
+                      countsLoading ? "bg-slate-200 text-slate-400 animate-pulse" : "bg-amber-100 text-amber-600"
+                    )}>
+                      {countsLoading ? '...' : toArabicNumerals(counts.archive)}
+                    </span>
+                  )}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+
+            {/* شريط فلترة السنوات والمدد */}
+            <div className="bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 mb-6">
+              <div className="flex items-center gap-3 flex-wrap">
+                {/* Mode Buttons */}
+                <div className="flex items-center bg-slate-100 dark:bg-slate-900 rounded-lg p-1 gap-1">
+                  <button
+                    onClick={() => { setFilterMode('year'); applyFilter('year', selectedYear); }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'year' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                  >
+                    <Calendar className="w-4 h-4" />
+                    <span>سنة</span>
+                  </button>
+                  <button
+                    onClick={() => { setFilterMode('year_range'); }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'year_range' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                  >
+                    <CalendarRange className="w-4 h-4" />
+                    <span>من سنة لسنة</span>
+                  </button>
+                  <button
+                    onClick={() => { setFilterMode('range'); }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'range' ? 'bg-blue-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                  >
+                    <CalendarRange className="w-4 h-4" />
+                    <span>مدة</span>
+                  </button>
+                  <button
+                    onClick={() => { setFilterMode('all'); applyFilter('all'); }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-bold transition-all ${filterMode === 'all' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800'}`}
+                  >
+                    <ListFilter className="w-4 h-4" />
+                    <span>عرض الكل</span>
+                  </button>
+                </div>
+
+                {/* Year Selector */}
+                {filterMode === 'year' && (
+                  <div className="flex items-center gap-2">
+                    <CreatableSelect
+                      value={selectedOption}
+                      onChange={(opt: any) => {
+                        if (opt) {
+                          const y = parseInt(opt.value);
+                          if (!isNaN(y)) {
+                            setSelectedYear(y);
+                            applyFilter('year', y);
+                          }
+                        }
+                      }}
+                      options={yearOptions}
+                      placeholder="اختر السنة"
+                      className="w-40 text-sm font-bold text-slate-700"
+                      classNamePrefix="react-select"
+                      formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                      styles={selectStyles}
+                    />
+                  </div>
+                )}
+
+                {/* Year Range Selector */}
+                {filterMode === 'year_range' && (
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm font-bold text-slate-600 dark:text-slate-300">من:</label>
+                    <CreatableSelect
+                      value={yearOptions.find((opt: any) => opt.value === fromYear) || (fromYear ? { value: fromYear, label: toArabicNumerals(fromYear) } : null)}
+                      onChange={(opt: any) => {
+                        if (opt) {
+                          const y = parseInt(opt.value);
+                          if (!isNaN(y)) setFromYear(y);
+                        }
+                      }}
+                      options={yearOptions}
+                      placeholder="من سنة"
+                      className="w-36 text-sm font-bold text-slate-700"
+                      classNamePrefix="react-select"
+                      formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                      styles={selectStyles}
+                    />
+                    <label className="text-sm font-bold text-slate-600 dark:text-slate-300">إلى:</label>
+                    <CreatableSelect
+                      value={yearOptions.find((opt: any) => opt.value === toYear) || (toYear ? { value: toYear, label: toArabicNumerals(toYear) } : null)}
+                      onChange={(opt: any) => {
+                        if (opt) {
+                          const y = parseInt(opt.value);
+                          if (!isNaN(y)) setToYear(y);
+                        }
+                      }}
+                      options={yearOptions}
+                      placeholder="إلى سنة"
+                      className="w-36 text-sm font-bold text-slate-700"
+                      classNamePrefix="react-select"
+                      formatCreateLabel={(inputValue) => `سنة ${inputValue}`}
+                      styles={selectStyles}
+                    />
+                    <button
+                      onClick={() => applyFilter('year_range', undefined, undefined, undefined, fromYear, toYear)}
+                      className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors"
+                    >
+                      تطبيق
+                    </button>
+                  </div>
+                )}
+
+                {/* Date Range */}
+                {filterMode === 'range' && (
+                  <div className="flex items-center gap-2">
+                    <label className="text-sm font-bold text-slate-600 dark:text-slate-300">من:</label>
+                    <MyDatePicker
+                      value={dateFrom}
+                      onChange={(val) => setDateFrom(val)}
+                      className="w-44"
+                    />
+                    <label className="text-sm font-bold text-slate-600 dark:text-slate-300">إلى:</label>
+                    <MyDatePicker
+                      value={dateTo}
+                      onChange={(val) => setDateTo(val)}
+                      className="w-44"
+                    />
+                    <button
+                      onClick={() => applyFilter('range')}
+                      disabled={!dateFrom || !dateTo}
+                      className="flex items-center gap-1.5 bg-blue-600 text-white px-4 py-1.5 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      تطبيق
+                    </button>
+                  </div>
+                )}
+
+                {/* Loader and Filter info */}
+                <div className="mr-auto flex items-center gap-2 text-sm font-bold text-slate-500">
+                  {isFiltering && <Loader2 className="w-4 h-4 animate-spin text-blue-500" />}
+                </div>
+              </div>
+            </div>
+
+            {/* شريط البحث */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 mb-6">
+              <div className="flex-1">
+                <Input
+                  type="text"
+                  placeholder="ابحث في جميع حقول الدفتر..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-10 sm:h-11 md:h-12 text-sm sm:text-base"
+                />
+              </div>
+              {searchQuery && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setSearchQuery('');
+                    const url = new URL(window.location.href);
+                    url.searchParams.delete('q');
+                    url.searchParams.delete('search');
+                    window.history.replaceState({}, '', url.toString());
+                  }}
+                  className="h-10 sm:h-11 md:h-12 text-sm sm:text-base text-slate-500 hover:text-red-500"
+                >
+                  إلغاء الفلتر
+                </Button>
+              )}
+            </div>
+
+            {canBulkSelect && (
+              <div
+                className={cn(
+                  "mb-6 flex flex-col gap-3 rounded-xl border p-3 text-right shadow-sm sm:flex-row sm:items-center sm:justify-between",
+                  selectedCount > 0
+                    ? "border-blue-100 bg-blue-50/80 dark:border-blue-900/40 dark:bg-blue-950/20"
+                    : "border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-900/40"
+                )}
+              >
+                <div
+                  className={cn(
+                    "text-sm font-bold",
+                    selectedCount > 0
+                      ? "text-blue-800 dark:text-blue-200"
+                      : "text-slate-600 dark:text-slate-300"
+                  )}
+                >
+                  {selectedCount > 0
+                    ? `تم تحديد ${toArabicNumerals(selectedCount)} قيد`
+                    : 'حدد من الصفحة الحالية أو اختر كل النتائج المطابقة للفلاتر'}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={bulkProcessing || selectAllLoading}
+                    className="gap-2 border-blue-100 bg-white text-blue-700 hover:bg-blue-600 hover:text-white dark:bg-slate-900"
+                    onClick={handleSelectAllMatchingEntries}
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {selectAllLoading ? 'جاري التحديد...' : 'تحديد كل النتائج'}
+                  </Button>
+                  {canEdit && selectedCount > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={bulkProcessing || selectAllLoading}
+                      className={cn(
+                        "gap-2 border-slate-200 bg-white hover:text-white dark:bg-slate-900",
+                        isArchiveTab
+                          ? "text-amber-700 hover:bg-amber-600"
+                          : "text-slate-700 hover:bg-slate-700"
+                      )}
+                      onClick={() => openBulkActionDialog(isArchiveTab ? 'restore' : 'archive')}
+                    >
+                      {isArchiveTab ? <RotateCw className="h-4 w-4" /> : <Archive className="h-4 w-4" />}
+                      {isArchiveTab ? 'استعادة المحدد' : 'أرشفة المحدد'}
+                    </Button>
+                  )}
+                  {canDelete && selectedCount > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={bulkProcessing || selectAllLoading}
+                      className="gap-2 border-red-100 bg-white text-red-600 hover:bg-red-600 hover:text-white dark:bg-slate-900"
+                      onClick={() => openBulkActionDialog('delete')}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      حذف المحدد
+                    </Button>
+                  )}
+                  {selectedCount > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={bulkProcessing || selectAllLoading}
+                      className="text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
+                      onClick={() => setSelectedEntryIds(new Set())}
+                    >
+                      إلغاء التحديد
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {showAdvancedFilters && ledger?.fields && (
+              <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700 animate-in fade-in slide-in-from-top-2">
+                <div className="flex flex-wrap gap-2">
+                  {ledger.fields
+                    .filter(f => {
+                      const isDateField = f.type === 'date' || f.key.toLowerCase().includes('date') || f.label.includes('تاريخ');
+                      if (ledger.id === 'absent-personnel-ledger' && f.key === 'absenceDate') return false;
+                      return isDateField;
+                    })
+                    .map(field => {
+                      const isActive = fieldFilters[field.key] === 'IS_EMPTY';
+                      const label = (
+                        (ledger.id === 'absent-personnel-ledger' && field.key === 'returnDate') ||
+                        (ledger.id === 'disease-reporting-ledger' && field.key === 'returnToWorkDate')
+                      )
+                        ? 'الأرشيف'
+                        : `${field.label} (غير مسجل)`;
+
+                      return (
+                        <Button
+                          key={field.key}
+                          variant={isActive ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => {
+                            const newFilters = { ...fieldFilters };
+                            if (isActive) {
+                              delete newFilters[field.key];
+                            } else {
+                              newFilters[field.key] = 'IS_EMPTY';
+                            }
+                            setFieldFilters(newFilters);
+                          }}
+                          className="rounded-full gap-2 transition-all"
+                        >
+                          {label}
+                          {isActive && <Badge className="bg-white text-blue-600 hover:bg-white px-1 h-4 min-w-[1rem] flex items-center justify-center">✓</Badge>}
+                        </Button>
+                      );
+                    })}
+                  {Object.keys(fieldFilters).length > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setFieldFilters({})}
+                      className="text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20"
+                    >
+                      إلغاء الكل
+                    </Button>
+                  )}
+                </div>
+                <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                  * انقر على اسم الحقل لعرض السجلات التي "لم يتم تسجيل قيمة لها" بعد (مثل: من لم يعد من الإجازة بعد).
+                </p>
+              </div>
+            )}
+
+            {true ? (
+              <div className="w-full rounded-xl overflow-hidden shadow-lg border border-slate-200 dark:border-slate-800" key={`${ledger?.id}-${currentTab}`}>
+                <CustomDataTable
+                  ref={tableRef}
+                  columns={tableColumns}
+                  ajax={ajaxOptions}
+                  options={{
+                    processing: true,
+                    serverSide: true,
+                    order: ledger?.id === 'incentive-bonuses-ledger' ? [[canBulkSelect ? 1 : 0, 'asc']] : [[canBulkSelect ? 1 : 0, 'desc']],
+                    createdRow: (row: HTMLTableRowElement, data: any) => {
+                      const urlParams = new URLSearchParams(window.location.search);
+                      const highlightPersonId = urlParams.get('highlight_person_id');
+                      if (highlightPersonId && String(data.person_id) === String(highlightPersonId)) {
+                        row.classList.add('bg-blue-50/80', 'dark:bg-blue-900/30', 'ring-2', 'ring-blue-500', 'ring-inset');
+                        setTimeout(() => {
+                          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }, 500);
+                      }
+                    },
+                    drawCallback: function () {
+                      const searchTerm = searchRef.current;
+                      const wrapper = (this as any).api?.().table?.().container?.();
+                      const tbody = wrapper
+                        ? (wrapper as HTMLElement).querySelector('tbody')
+                        : document.querySelector('.dataTables_wrapper tbody');
+                      if (!tbody || !searchTerm || searchTerm.trim().length === 0) {
+                        syncSelectionControls();
+                        return;
+                      }
+
+                      const escaped = searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                      const regex = new RegExp(`(${escaped})`, 'gi');
+
+                      tbody.querySelectorAll('td').forEach((td: HTMLElement) => {
+                        if (td.querySelector('.ledger-entry-edit, .ledger-entry-delete')) return;
+
+                        const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT, null);
+                        const textNodes: Text[] = [];
+                        while (walker.nextNode()) {
+                          textNodes.push(walker.currentNode as Text);
+                        }
+
+                        textNodes.forEach((node) => {
+                          const text = node.textContent || '';
+                          if (!regex.test(text)) return;
+                          regex.lastIndex = 0;
+
+                          const span = document.createElement('span');
+                          span.innerHTML = text.replace(
+                            regex,
+                            '<mark class="bg-yellow-200 dark:bg-yellow-500/40 text-slate-900 dark:text-slate-100 rounded-sm px-0.5 font-bold shadow-sm">$1</mark>'
+                          );
+                          node.parentNode?.replaceChild(span, node);
+                        });
+                      });
+
+                      syncSelectionControls();
+                    },
+                  }}
+                  className={`ledger-table${(ledger?.id === 'medical-decisions-ledger' || ledger?.id === 'disease-reporting-ledger') ? ' medical-ledger-compact' : ''}`}
+                />
+              </div>
+            ) : (
+              <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-300">
+                <TableIcon className="w-10 h-10 text-blue-500" />
+                <p className="text-sm">لا توجد قيود مسجلة لهذا الدفتر بعد.</p>
+                {canAdd && (
+                  <Button
+                    className="mt-2 gap-1 h-9 px-3 rounded bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors"
+                    onClick={handleOpenNewEntry}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span>تسجيل</span>
+                  </Button>
+                )}
+              </div>
+            )}
+
+          </CardContent>
+        </Card>
+
+        {/* Dialog for adding/editing entries */}
+        <LedgerRegisterDialog
+          open={registerDialogOpen}
+          ledger={registerDialogOpen ? (alternateLedger || ledger) : null}
+          entry={editingEntry}
+          entryIndex={editingIndex}
+          onClose={handleCloseDialog}
+          onRefresh={reloadTable}
+          initialPersonId={new URLSearchParams(window.location.search).get('person_id') || undefined}
+        />
+
+        {/* Delete Confirmation Dialog */}
+        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <AlertDialogContent dir="rtl" className="bg-white dark:bg-slate-800 border-0 shadow-xl">
+            <AlertDialogHeader className="text-right">
+              <AlertDialogTitle className="text-xl text-slate-800 dark:text-slate-100">
+                هل أنت متأكد من الحذف؟
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">
+                {bannedLedgerIds.includes(ledger?.id || '')
+                  ? 'اختر نوع الحذف الذي تريده:'
+                  : 'سيتم حذف القيد نهائياً من الدفتر. هذا الإجراء لا يمكن التراجع عنه.'}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="flex-row-reverse gap-3">
+              {bannedLedgerIds.includes(ledger?.id || '') ? (
+                <>
+                  <AlertDialogAction
+                    onClick={handleDelete}
+                    className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30"
+                  >
+                    حذف من الدفتر فقط
+                  </AlertDialogAction>
+                  <AlertDialogAction
+                    onClick={handleDeletePerson}
+                    className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white shadow-lg shadow-red-500/30"
+                  >
+                    حذف القيد وحذف الفرد
+                  </AlertDialogAction>
+                </>
+              ) : (
+                <AlertDialogAction
+                  onClick={handleDelete}
+                  className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white shadow-lg shadow-red-500/30"
+                >
+                  حذف
+                </AlertDialogAction>
+              )}
+              <AlertDialogCancel className="hover:bg-slate-100 dark:hover:bg-slate-700">
+                إلغاء
+
+              </AlertDialogCancel>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        {/* Bulk Action Confirmation Dialog */}
+        <AlertDialog open={bulkActionDialogOpen} onOpenChange={setBulkActionDialogOpen}>
+          <AlertDialogContent dir="rtl" className="bg-white dark:bg-slate-800 border-0 shadow-xl">
+            <AlertDialogHeader className="text-right">
+              <AlertDialogTitle className="text-xl text-slate-800 dark:text-slate-100">
+                {pendingBulkAction === 'delete'
+                  ? 'هل أنت متأكد من حذف القيود المحددة؟'
+                  : pendingBulkAction === 'restore'
+                    ? 'هل تريد استعادة القيود المحددة؟'
+                    : 'هل تريد أرشفة القيود المحددة؟'}
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">
+                {pendingBulkAction === 'delete'
+                  ? `سيتم حذف ${toArabicNumerals(selectedCount)} قيد نهائياً من الدفتر. هذا الإجراء لا يمكن التراجع عنه.`
+                  : pendingBulkAction === 'restore'
+                    ? `سيتم نقل ${toArabicNumerals(selectedCount)} قيد من الأرشيف إلى السارية.`
+                    : `سيتم نقل ${toArabicNumerals(selectedCount)} قيد إلى الأرشيف.`}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="flex-row-reverse gap-3">
+              <AlertDialogAction
+                onClick={handleConfirmBulkAction}
+                disabled={bulkProcessing}
+                className={cn(
+                  "text-white shadow-lg",
+                  pendingBulkAction === 'delete'
+                    ? "bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 shadow-red-500/30"
+                    : "bg-blue-600 hover:bg-blue-700 shadow-blue-500/30"
+                )}
+              >
+                {bulkProcessing ? 'جاري التنفيذ...' : 'تأكيد'}
+              </AlertDialogAction>
+              <AlertDialogCancel disabled={bulkProcessing} className="hover:bg-slate-100 dark:hover:bg-slate-700">
+                إلغاء
+              </AlertDialogCancel>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+
+
+        {/* Participants List Dialog */}
+        <Dialog open={participantsDialogOpen} onOpenChange={setParticipantsDialogOpen}>
+          <DialogContent className="max-w-md" dir="rtl">
+            <DialogHeader>
+              <DialogTitle className="text-right text-xl font-bold text-slate-800 dark:text-slate-100">
+                الأفراد المشاركين ({currentParticipants.length})
+              </DialogTitle>
+            </DialogHeader>
+            <div className="max-h-[60vh] overflow-y-auto mt-4 px-1 custom-scrollbar">
+              {currentParticipants && currentParticipants.length > 0 ? (
+                <ul className="space-y-2">
+                  {currentParticipants.map((p: any, idx: number) => (
+                    <li key={idx} className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-100 dark:border-slate-800 group hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
+                      <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs ring-2 ring-white dark:ring-slate-900 shadow-sm">
+                        {idx + 1}
+                      </div>
+                      <span
+                        className="text-sm font-semibold text-slate-700 dark:text-slate-200 text-right flex-1 cursor-pointer hover:text-blue-600 hover:underline transition-colors"
+                        onClick={() => {
+                          const id = p.value || p.id;
+                          if (id) router.visit(`/personnel/view/${id}`);
+                        }}
+                      >
+                        {p.label || p.name || 'غير معرف'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="text-center py-8 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
+                  <p>لا يوجد مشاركين مسجلين</p>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Notes View Dialog */}
+        <Dialog open={notesDialogOpen} onOpenChange={setNotesDialogOpen}>
+          <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
+            <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+              <DialogTitle className="text-right text-xl font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-file-text">
+                  <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />
+                </svg>
+                الملاحظات التفصيلية
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-6 p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 min-h-[200px] max-h-[60vh] overflow-y-auto">
+              <p className="text-slate-700 dark:text-slate-200 text-lg leading-relaxed whitespace-pre-wrap text-right break-words">
+                {currentNotes || 'لا توجد ملاحظات مسجلة.'}
+              </p>
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button
+                variant="outline"
+                onClick={() => setNotesDialogOpen(false)}
+                className="rounded-xl px-8"
+              >
+                إغلاق
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Reason View Dialog */}
+        <Dialog open={reasonDialogOpen} onOpenChange={setReasonDialogOpen}>
+          <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
+            <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+              <DialogTitle className="text-right text-xl font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-file-text">
+                  <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />
+                </svg>
+                السبب بالتفصيل
+              </DialogTitle>
+            </DialogHeader>
+            <div className="mt-6 p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 min-h-[200px] max-h-[60vh] overflow-y-auto">
+              <p className="text-slate-700 dark:text-slate-200 text-lg leading-relaxed whitespace-pre-wrap text-right break-words">
+                {currentReason || 'لا يوجد سبب مسجل.'}
+              </p>
+            </div>
+            <div className="flex justify-end mt-4">
+              <Button
+                variant="outline"
+                onClick={() => setReasonDialogOpen(false)}
+                className="rounded-xl px-8"
+              >
+                إغلاق
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Bonus History Dialog */}
+        <Dialog open={bonusHistoryDialogOpen} onOpenChange={setBonusHistoryDialogOpen}>
+          <DialogContent className="w-full max-h-[96vh] overflow-hidden flex flex-col p-0 rounded-3xl shadow-2xl border-none" style={{ maxWidth: '80vw', width: '80vw' }} dir="rtl">
+            <DialogHeader className="p-8 pb-5 border-b bg-white/50 backdrop-blur-xl sticky top-0 z-20">
+              <DialogTitle className="text-xl font-bold flex items-center gap-3 text-blue-800">
+                <History className="w-6 h-6" />
+                سجل العلاوات التشجيعية: {historyEntries[0]?.person_rank_title || '...'} / {currentPersonName}
+              </DialogTitle>
+            </DialogHeader>
+
+            <div className="flex-1 overflow-y-auto p-4 pt-2 space-y-8 bg-slate-50/10">
+              {/* Person info bar */}
+              {historyEntries.length > 0 && (
+                <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm mx-2 mt-4">
+                  <div className="flex flex-col gap-1 justify-center border-l border-slate-100 dark:border-slate-700">
+                    <span className="text-xs text-slate-400 font-bold uppercase">الجهة</span>
+                    <span className="text-base font-bold text-blue-800">{historyEntries[0]?.person_sub_department_name || historyEntries[0]?.person_department_name || '-'}</span>
+                  </div>
+                  <div className="flex flex-col gap-1 justify-center border-l border-slate-100 dark:border-slate-700">
+                    <span className="text-xs text-slate-400 font-bold uppercase">رقم الشرطة</span>
+                    <span className="text-base font-bold text-amber-700">
+                      {toArabicNumerals(historyEntries[0]?.person_police_number || '')}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1 justify-center">
+                    <span className="text-xs text-slate-400 font-bold uppercase">إجمالي الحالات</span>
+                    <span className="text-base font-bold text-purple-700">{toArabicNumerals(historyEntries.length)} حالة مسجلة</span>
+                  </div>
                 </div>
               )}
 
-            </CardContent>
-          </Card>
+              {historyLoading ? (
+                <div className="flex flex-col items-center justify-center py-20">
+                  <div className="animate-spin w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full mb-4"></div>
+                  <p className="text-slate-500 font-bold">جاري تحميل سجل العلاوات...</p>
+                </div>
+              ) : historyEntries.length > 0 ? (
+                <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-3xl shadow-xl p-8 mx-2 overflow-hidden">
+                  <CustomDataTable
+                    data={historyEntries}
+                    columns={[
+                      {
+                        title: 'م',
+                        data: null,
+                        className: 'text-center font-bold w-12 bg-slate-50/50',
+                        render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1),
+                        orderable: false,
+                      },
 
-          {/* Dialog for adding/editing entries */}
-          <LedgerRegisterDialog
-            open={registerDialogOpen}
-            ledger={registerDialogOpen ? (alternateLedger || ledger) : null}
-            entry={editingEntry}
-            entryIndex={editingIndex}
-            onClose={handleCloseDialog}
-            onRefresh={reloadTable}
-            initialPersonId={new URLSearchParams(window.location.search).get('person_id') || undefined}
-          />
-
-          {/* Delete Confirmation Dialog */}
-          <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-            <AlertDialogContent dir="rtl" className="bg-white dark:bg-slate-800 border-0 shadow-xl">
-              <AlertDialogHeader className="text-right">
-                <AlertDialogTitle className="text-xl text-slate-800 dark:text-slate-100">
-                  هل أنت متأكد من الحذف؟
-                </AlertDialogTitle>
-                <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">
-                  {bannedLedgerIds.includes(ledger?.id || '')
-                    ? 'اختر نوع الحذف الذي تريده:'
-                    : 'سيتم حذف القيد نهائياً من الدفتر. هذا الإجراء لا يمكن التراجع عنه.'}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter className="flex-row-reverse gap-3">
-                {bannedLedgerIds.includes(ledger?.id || '') ? (
-                  <>
-                    <AlertDialogAction
-                      onClick={handleDelete}
-                      className="bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30"
-                    >
-                      حذف من الدفتر فقط
-                    </AlertDialogAction>
-                    <AlertDialogAction
-                      onClick={handleDeletePerson}
-                      className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white shadow-lg shadow-red-500/30"
-                    >
-                      حذف القيد وحذف الفرد
-                    </AlertDialogAction>
-                  </>
-                ) : (
-                  <AlertDialogAction
-                    onClick={handleDelete}
-                    className="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 text-white shadow-lg shadow-red-500/30"
-                  >
-                    حذف
-                  </AlertDialogAction>
-                )}
-                <AlertDialogCancel className="hover:bg-slate-100 dark:hover:bg-slate-700">
-                  إلغاء
-
-                </AlertDialogCancel>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-
-          {/* Bulk Action Confirmation Dialog */}
-          <AlertDialog open={bulkActionDialogOpen} onOpenChange={setBulkActionDialogOpen}>
-            <AlertDialogContent dir="rtl" className="bg-white dark:bg-slate-800 border-0 shadow-xl">
-              <AlertDialogHeader className="text-right">
-                <AlertDialogTitle className="text-xl text-slate-800 dark:text-slate-100">
-                  {pendingBulkAction === 'delete'
-                    ? 'هل أنت متأكد من حذف القيود المحددة؟'
-                    : pendingBulkAction === 'restore'
-                      ? 'هل تريد استعادة القيود المحددة؟'
-                      : 'هل تريد أرشفة القيود المحددة؟'}
-                </AlertDialogTitle>
-                <AlertDialogDescription className="text-slate-600 dark:text-slate-400 text-base">
-                  {pendingBulkAction === 'delete'
-                    ? `سيتم حذف ${toArabicNumerals(selectedCount)} قيد نهائياً من الدفتر. هذا الإجراء لا يمكن التراجع عنه.`
-                    : pendingBulkAction === 'restore'
-                      ? `سيتم نقل ${toArabicNumerals(selectedCount)} قيد من الأرشيف إلى السارية.`
-                      : `سيتم نقل ${toArabicNumerals(selectedCount)} قيد إلى الأرشيف.`}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter className="flex-row-reverse gap-3">
-                <AlertDialogAction
-                  onClick={handleConfirmBulkAction}
-                  disabled={bulkProcessing}
-                  className={cn(
-                    "text-white shadow-lg",
-                    pendingBulkAction === 'delete'
-                      ? "bg-gradient-to-r from-red-600 to-red-500 hover:from-red-700 hover:to-red-600 shadow-red-500/30"
-                      : "bg-blue-600 hover:bg-blue-700 shadow-blue-500/30"
-                  )}
-                >
-                  {bulkProcessing ? 'جاري التنفيذ...' : 'تأكيد'}
-                </AlertDialogAction>
-                <AlertDialogCancel disabled={bulkProcessing} className="hover:bg-slate-100 dark:hover:bg-slate-700">
-                  إلغاء
-                </AlertDialogCancel>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
-
-
-
-          {/* Participants List Dialog */}
-          <Dialog open={participantsDialogOpen} onOpenChange={setParticipantsDialogOpen}>
-            <DialogContent className="max-w-md" dir="rtl">
-              <DialogHeader>
-                <DialogTitle className="text-right text-xl font-bold text-slate-800 dark:text-slate-100">
-                  الأفراد المشاركين ({currentParticipants.length})
-                </DialogTitle>
-              </DialogHeader>
-              <div className="max-h-[60vh] overflow-y-auto mt-4 px-1 custom-scrollbar">
-                {currentParticipants && currentParticipants.length > 0 ? (
-                  <ul className="space-y-2">
-                    {currentParticipants.map((p: any, idx: number) => (
-                      <li key={idx} className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-100 dark:border-slate-800 group hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
-                        <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs ring-2 ring-white dark:ring-slate-900 shadow-sm">
-                          {idx + 1}
-                        </div>
-                        <span
-                          className="text-sm font-semibold text-slate-700 dark:text-slate-200 text-right flex-1 cursor-pointer hover:text-blue-600 hover:underline transition-colors"
-                          onClick={() => {
-                            const id = p.value || p.id;
-                            if (id) router.visit(`/personnel/view/${id}`);
-                          }}
-                        >
-                          {p.label || p.name || 'غير معرف'}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="text-center py-8 text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
-                    <p>لا يوجد مشاركين مسجلين</p>
-                  </div>
-                )}
-              </div>
-            </DialogContent>
-          </Dialog>
-
-          {/* Notes View Dialog */}
-          <Dialog open={notesDialogOpen} onOpenChange={setNotesDialogOpen}>
-            <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
-              <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
-                <DialogTitle className="text-right text-xl font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-file-text">
-                    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />
-                  </svg>
-                  الملاحظات التفصيلية
-                </DialogTitle>
-              </DialogHeader>
-              <div className="mt-6 p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 min-h-[200px] max-h-[60vh] overflow-y-auto">
-                <p className="text-slate-700 dark:text-slate-200 text-lg leading-relaxed whitespace-pre-wrap text-right break-words">
-                  {currentNotes || 'لا توجد ملاحظات مسجلة.'}
-                </p>
-              </div>
-              <div className="flex justify-end mt-4">
-                <Button
-                  variant="outline"
-                  onClick={() => setNotesDialogOpen(false)}
-                  className="rounded-xl px-8"
-                >
-                  إغلاق
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
-
-          {/* Reason View Dialog */}
-          <Dialog open={reasonDialogOpen} onOpenChange={setReasonDialogOpen}>
-            <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-0 shadow-2xl rounded-3xl" dir="rtl">
-              <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
-                <DialogTitle className="text-right text-xl font-bold flex items-center gap-2 text-blue-600 dark:text-blue-400">
-                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="lucide lucide-file-text">
-                    <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /><path d="M14 2v4a2 2 0 0 0 2 2h4" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" />
-                  </svg>
-                  السبب بالتفصيل
-                </DialogTitle>
-              </DialogHeader>
-              <div className="mt-6 p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-100 dark:border-slate-800 min-h-[200px] max-h-[60vh] overflow-y-auto">
-                <p className="text-slate-700 dark:text-slate-200 text-lg leading-relaxed whitespace-pre-wrap text-right break-words">
-                  {currentReason || 'لا يوجد سبب مسجل.'}
-                </p>
-              </div>
-              <div className="flex justify-end mt-4">
-                <Button
-                  variant="outline"
-                  onClick={() => setReasonDialogOpen(false)}
-                  className="rounded-xl px-8"
-                >
-                  إغلاق
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
-
-          {/* Bonus History Dialog */}
-          <Dialog open={bonusHistoryDialogOpen} onOpenChange={setBonusHistoryDialogOpen}>
-            <DialogContent className="w-full max-h-[96vh] overflow-hidden flex flex-col p-0 rounded-3xl shadow-2xl border-none" style={{ maxWidth: '80vw', width: '80vw' }} dir="rtl">
-              <DialogHeader className="p-8 pb-5 border-b bg-white/50 backdrop-blur-xl sticky top-0 z-20">
-                <DialogTitle className="text-xl font-bold flex items-center gap-3 text-blue-800">
-                  <History className="w-6 h-6" />
-                  سجل العلاوات التشجيعية: {historyEntries[0]?.person_rank_title || '...'} / {currentPersonName}
-                </DialogTitle>
-              </DialogHeader>
-
-              <div className="flex-1 overflow-y-auto p-4 pt-2 space-y-8 bg-slate-50/10">
-                {/* Person info bar */}
-                {historyEntries.length > 0 && (
-                  <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm mx-2 mt-4">
-                    <div className="flex flex-col gap-1 justify-center border-l border-slate-100 dark:border-slate-700">
-                      <span className="text-xs text-slate-400 font-bold uppercase">الجهة</span>
-                      <span className="text-base font-bold text-blue-800">{historyEntries[0]?.person_sub_department_name || historyEntries[0]?.person_department_name || '-'}</span>
-                    </div>
-                    <div className="flex flex-col gap-1 justify-center border-l border-slate-100 dark:border-slate-700">
-                      <span className="text-xs text-slate-400 font-bold uppercase">رقم الشرطة</span>
-                      <span className="text-base font-bold text-amber-700">
-                        {toArabicNumerals(historyEntries[0]?.person_police_number || '')}
-                      </span>
-                    </div>
-                    <div className="flex flex-col gap-1 justify-center">
-                      <span className="text-xs text-slate-400 font-bold uppercase">إجمالي الحالات</span>
-                      <span className="text-base font-bold text-purple-700">{toArabicNumerals(historyEntries.length)} حالة مسجلة</span>
-                    </div>
-                  </div>
-                )}
-
-                {historyLoading ? (
-                  <div className="flex flex-col items-center justify-center py-20">
-                    <div className="animate-spin w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full mb-4"></div>
-                    <p className="text-slate-500 font-bold">جاري تحميل سجل العلاوات...</p>
-                  </div>
-                ) : historyEntries.length > 0 ? (
-                  <div className="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-3xl shadow-xl p-8 mx-2 overflow-hidden">
-                    <CustomDataTable
-                      data={historyEntries}
-                      columns={[
-                        {
-                          title: 'م',
-                          data: null,
-                          className: 'text-center font-bold w-12 bg-slate-50/50',
-                          render: (_: any, __: any, ___: any, meta: any) => toArabicNumerals(meta.row + 1),
-                          orderable: false,
-                        },
-
-                        {
-                          title: 'تاريخ المنح',
-                          data: 'f_bonusGrantDate',
-                          className: 'text-center font-bold text-blue-700',
-                          render: (data: any) => formatDateArabic(data)
-                        },
-                        {
-                          title: 'قيمة العلاوة',
-                          data: 'f_bonusAmount',
-                          className: 'text-center font-bold text-emerald-700',
-                          render: (data: any) => data ? toArabicNumerals(data) : '-'
-                        },
-                        {
-                          title: 'جهة العمل',
-                          data: 'f_workUnit',
-                          className: 'text-center font-semibold'
-                        },
-                        {
-                          title: 'ملاحظات',
-                          data: 'notes',
-                          className: 'text-center w-24',
-                          render: (data: any) => {
-                            if (!data) return '-';
-                            return `
+                      {
+                        title: 'تاريخ المنح',
+                        data: 'f_bonusGrantDate',
+                        className: 'text-center font-bold text-blue-700',
+                        render: (data: any) => formatDateArabic(data)
+                      },
+                      {
+                        title: 'قيمة العلاوة',
+                        data: 'f_bonusAmount',
+                        className: 'text-center font-bold text-emerald-700',
+                        render: (data: any) => data ? toArabicNumerals(data) : '-'
+                      },
+                      {
+                        title: 'جهة العمل',
+                        data: 'f_workUnit',
+                        className: 'text-center font-semibold'
+                      },
+                      {
+                        title: 'ملاحظات',
+                        data: 'notes',
+                        className: 'text-center w-24',
+                        render: (data: any) => {
+                          if (!data) return '-';
+                          return `
                             <button type="button" class="view-notes-btn p-2 text-amber-600 hover:bg-amber-50 rounded-xl transition-all" data-notes="${encodeURIComponent(data)}">
                               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
                             </button>
                           `;
-                          }
-                        },
-                        {
-                          title: 'الإجراءات',
-                          data: 'id',
-                          className: 'text-center w-32',
-                          orderable: false,
-                          render: (data: any) => `
+                        }
+                      },
+                      {
+                        title: 'الإجراءات',
+                        data: 'id',
+                        className: 'text-center w-32',
+                        orderable: false,
+                        render: (data: any) => `
                           <div class="flex items-center justify-center gap-2">
                             <button class="ledger-entry-edit p-2 text-blue-600 hover:bg-blue-50 rounded-xl transition-all" data-entry-id="${data}">
                               <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
@@ -1918,28 +2150,28 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                             </button>
                           </div>
                         `
-                        }
-                      ]}
-                      options={{
-                        pageLength: 5,
-                        lengthMenu: [5, 10, 25],
-                        searching: false,
-                        info: true,
-                        ordering: false
-                      } as any}
-                    />
-                  </div>
-                ) : (
-                  <div className="text-center py-20 bg-slate-50 dark:bg-slate-800/50 rounded-3xl border border-dashed border-slate-200 mx-2">
-                    <p className="text-slate-400 font-bold">لا يوجد سجلات لهذه العلاوة لهذا الشخص</p>
-                  </div>
-                )}
-              </div>
+                      }
+                    ]}
+                    options={{
+                      pageLength: 5,
+                      lengthMenu: [5, 10, 25],
+                      searching: false,
+                      info: true,
+                      ordering: false
+                    } as any}
+                  />
+                </div>
+              ) : (
+                <div className="text-center py-20 bg-slate-50 dark:bg-slate-800/50 rounded-3xl border border-dashed border-slate-200 mx-2">
+                  <p className="text-slate-400 font-bold">لا يوجد سجلات لهذه العلاوة لهذا الشخص</p>
+                </div>
+              )}
+            </div>
 
 
-            </DialogContent>
-          </Dialog>
-        </div>
-      </DashboardLayout>
-    );
-  }
+          </DialogContent>
+        </Dialog>
+      </div>
+    </DashboardLayout>
+  );
+}

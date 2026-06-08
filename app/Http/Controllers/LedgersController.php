@@ -2885,6 +2885,10 @@ class LedgersController extends Controller
                         if (isset($fieldMap['workUnit']) && empty($individualData['workUnit'])) {
                             $individualData['workUnit'] = $person->subDepartment?->name ?? $person->department?->name ?? $person->assigned_work ?? '';
                         }
+                        // Workplace autofill
+                        if (isset($fieldMap['workplace']) && empty($individualData['workplace'])) {
+                            $individualData['workplace'] = $person->subDepartment?->name ?? $person->department?->name ?? $person->assigned_work ?? '';
+                        }
                         // Rank autofill
                         if (isset($fieldMap['rank']) && empty($individualData['rank'])) {
                             $individualData['rank'] = $person->rank?->title ?? '';
@@ -2892,6 +2896,18 @@ class LedgersController extends Controller
                         // Police Number autofill
                         if (isset($fieldMap['policeNumber']) && empty($individualData['policeNumber'])) {
                             $individualData['policeNumber'] = $person->police_number ?? '';
+                        }
+                        // Appointment Date autofill
+                        if (isset($fieldMap['appointmentDate']) && empty($individualData['appointmentDate'])) {
+                            $individualData['appointmentDate'] = $person->hire_date ? (\Illuminate\Support\Carbon::parse($person->hire_date)->format('Y-m-d')) : null;
+                        }
+                        // Birth Date autofill
+                        if (isset($fieldMap['birthDate']) && empty($individualData['birthDate'])) {
+                            $individualData['birthDate'] = $person->birth_date ? (\Illuminate\Support\Carbon::parse($person->birth_date)->format('Y-m-d')) : null;
+                        }
+                        // Actual Service Years autofill
+                        if (isset($fieldMap['actualServiceYears']) && empty($individualData['actualServiceYears']) && $person->hire_date) {
+                            $individualData['actualServiceYears'] = \Illuminate\Support\Carbon::parse($person->hire_date)->diffInYears($targetDate ?? now());
                         }
                     }
                 }
@@ -2952,6 +2968,76 @@ class LedgersController extends Controller
                         }
 
                         LedgerEntryValue::create($entryValue);
+                    }
+                }
+
+                // If this is evaluations-ledger and the decision is termination, also record in service-termination-evaluation-ledger
+                if ($id === 'evaluations-ledger' && (trim($individualData['decision'] ?? '') === 'إنهاء' || trim($individualData['decision'] ?? '') === 'انهاء')) {
+                    $termLedger = LedgerDefinition::with('fields')->find('service-termination-evaluation-ledger');
+                    if ($termLedger) {
+                        $termLastSerial = LedgerEntry::where('ledger_id', 'service-termination-evaluation-ledger')->lockForUpdate()->max('serial_number');
+                        $termSerial = ($termLastSerial ?? 0) + 1;
+                        
+                        $termEntry = LedgerEntry::create([
+                            'ledger_id' => 'service-termination-evaluation-ledger',
+                            'person_id' => $pId,
+                            'serial_number' => $termSerial,
+                            'notes' => $individualData['notes'] ?? null,
+                        ]);
+                        
+                        $termFieldMap = $termLedger->fields->keyBy('key')->toArray();
+                        
+                        $termData = [
+                            'rank' => $individualData['rank'] ?? '',
+                            'fullName' => $individualData['fullName'] ?? '',
+                            'policeNumber' => $individualData['policeNumber'] ?? '',
+                            'workplace' => $individualData['workplace'] ?? $individualData['workUnit'] ?? '',
+                            'birthDate' => $individualData['birthDate'] ?? null,
+                            'appointmentDate' => $individualData['appointmentDate'] ?? null,
+                            'terminationDecisionNumber' => $request->input('terminationDecisionNumber') ?? '',
+                            'terminationDecisionDate' => $request->input('terminationDecisionDate') ?? $individualData['decisionDate'] ?? null,
+                            'pensionFileNumber' => $request->input('pensionFileNumber') ?? '',
+                            'pensionFileDate' => $request->input('pensionFileDate') ?? null,
+                            'availableLeaveFileNumber' => $request->input('availableLeaveFileNumber') ?? '',
+                            'availableLeaveFileDate' => $request->input('availableLeaveFileDate') ?? null,
+                            'actualServiceYears' => $individualData['actualServiceYears'] ?? null,
+                        ];
+
+                        if ($person) {
+                            if (empty($termData['rank'])) $termData['rank'] = $person->rank?->title ?? $person->rank ?? '';
+                            if (empty($termData['fullName'])) $termData['fullName'] = $person->name ?? '';
+                            if (empty($termData['policeNumber'])) $termData['policeNumber'] = $person->police_number ?? '';
+                            if (empty($termData['workplace'])) $termData['workplace'] = $person->subDepartment?->name ?? $person->department?->name ?? $person->assigned_work ?? '';
+                            if (empty($termData['birthDate'])) $termData['birthDate'] = $person->birth_date ? (\Illuminate\Support\Carbon::parse($person->birth_date)->format('Y-m-d')) : null;
+                            if (empty($termData['appointmentDate'])) $termData['appointmentDate'] = $person->hire_date ? (\Illuminate\Support\Carbon::parse($person->hire_date)->format('Y-m-d')) : null;
+                            if (empty($termData['actualServiceYears']) && $person->hire_date) {
+                                $termData['actualServiceYears'] = \Illuminate\Support\Carbon::parse($person->hire_date)->diffInYears($targetDate ?? now());
+                            }
+                        }
+
+                        foreach ($termData as $tKey => $tVal) {
+                            if (isset($termFieldMap[$tKey])) {
+                                $tField = $termFieldMap[$tKey];
+                                $entryValue = [
+                                    'entry_id' => $termEntry->id,
+                                    'field_id' => $tField['id'],
+                                ];
+
+                                $trimmedVal = is_string($tVal) ? trim($tVal) : $tVal;
+
+                                if ($tField['type'] === 'number') {
+                                    $entryValue['value_number'] = ($trimmedVal !== null && $trimmedVal !== '') ? (float) $trimmedVal : null;
+                                } elseif ($tField['type'] === 'date') {
+                                    $entryValue['value_date'] = ($trimmedVal !== null && $trimmedVal !== '') ? $trimmedVal : null;
+                                } elseif ($tField['type'] === 'boolean') {
+                                    $entryValue['value_boolean'] = ($trimmedVal !== null && $trimmedVal !== '') ? filter_var($trimmedVal, FILTER_VALIDATE_BOOLEAN) : null;
+                                } else {
+                                    $entryValue['value_string'] = $tVal ?? '';
+                                }
+
+                                LedgerEntryValue::create($entryValue);
+                            }
+                        }
                     }
                 }
 
@@ -3228,11 +3314,28 @@ class LedgersController extends Controller
             // Create a map of field keys to field IDs
             $fieldMap = $ledger->fields->keyBy('key')->toArray();
 
-            // Auto-populate workUnit from person data if not provided by frontend
-            if (isset($fieldMap['workUnit']) && empty($data['workUnit']) && !empty($data['personId'])) {
-                $person = Personnel::with(['subDepartment', 'department'])->find($data['personId']);
+            // Auto-populate person-specific fields from person data if not provided by frontend
+            if (!empty($personId)) {
+                $person = Personnel::with(['subDepartment', 'department', 'rank'])->find($personId);
                 if ($person) {
-                    $data['workUnit'] = $person->subDepartment?->name ?? $person->department?->name ?? $person->assigned_work ?? '';
+                    if (isset($fieldMap['fullName']) && (empty($data['fullName']) || is_array($data['fullName']) || strpos($data['fullName'], '[object') !== false)) {
+                        $data['fullName'] = $person->name ?? '';
+                    }
+                    if (isset($fieldMap['workUnit']) && empty($data['workUnit'])) {
+                        $data['workUnit'] = $person->subDepartment?->name ?? $person->department?->name ?? $person->assigned_work ?? '';
+                    }
+                    if (isset($fieldMap['rank']) && empty($data['rank'])) {
+                        $data['rank'] = $person->rank?->title ?? '';
+                    }
+                    if (isset($fieldMap['policeNumber']) && empty($data['policeNumber'])) {
+                        $data['policeNumber'] = $person->police_number ?? '';
+                    }
+                    if (isset($fieldMap['appointmentDate']) && empty($data['appointmentDate'])) {
+                        $data['appointmentDate'] = $person->hire_date ? (\Illuminate\Support\Carbon::parse($person->hire_date)->format('Y-m-d')) : null;
+                    }
+                    if (isset($fieldMap['birthDate']) && empty($data['birthDate'])) {
+                        $data['birthDate'] = $person->birth_date ? (\Illuminate\Support\Carbon::parse($person->birth_date)->format('Y-m-d')) : null;
+                    }
                 }
             }
 
@@ -4346,6 +4449,9 @@ class LedgersController extends Controller
 
             $status = $request->input('status', 'active');
             $search = $request->input('search');
+            if (is_array($search)) {
+                $search = $search['value'] ?? '';
+            }
             $today = date('Y-m-d');
 
             $defaultDept = Department::where('default', true)->first();
@@ -4649,6 +4755,18 @@ class LedgersController extends Controller
                 'extTrF' => $f('external-departments-transfers-ledger', 'transferDate'),
             ];
 
+            $bannedFieldIds = [
+                $f('service-termination-ledger', 'terminationDate'),
+                $f('service-termination-retirement-ledger', 'serviceTerminationDate'),
+                $f('service-termination-death-ledger', 'serviceTerminationDate'),
+                $f('service-termination-resignation-ledger', 'resignationResponseDate'),
+                $f('service-termination-evaluation-ledger', 'terminationDecisionDate'),
+                $f('service-termination-absence-ledger', 'terminationDecisionDate'),
+                $f('external-departments-transfers-ledger', 'transferDate'),
+                $f('pensions-register-ledger', 'serviceTerminationDate'),
+            ];
+            $bannedFieldIds = array_filter($bannedFieldIds);
+
             // Get personnel
             $query = Personnel::with(['rank', 'subDepartment'])
                 ->where('department_id', $defaultDept->id)
@@ -4656,13 +4774,13 @@ class LedgersController extends Controller
                     $q->whereNull('hire_date')
                       ->orWhere('hire_date', '<=', $monthEnd);
                 })
-                ->whereNotExists(function ($q) use ($fieldIds, $monthStart) {
+                ->whereNotExists(function ($q) use ($bannedFieldIds, $monthStart) {
                     $q->select(DB::raw(1))
                         ->from('ledger_entries as le_tr')
                         ->join('ledger_entry_values as lev_tr', 'le_tr.id', '=', 'lev_tr.entry_id')
                         ->whereColumn('le_tr.person_id', 'personnel.id')
                         ->whereIn('le_tr.ledger_id', Personnel::BANNED_LEDGER_IDS)
-                        ->where('lev_tr.field_id', $fieldIds['extTrF'])
+                        ->whereIn('lev_tr.field_id', $bannedFieldIds)
                         ->where('lev_tr.value_date', '<', $monthStart);
                 });
 
@@ -4697,6 +4815,12 @@ class LedgersController extends Controller
                 'peacekeeping-mission-ledger',
                 'disease-reporting-ledger',
                 'external-departments-transfers-ledger',
+                'service-termination-ledger',
+                'service-termination-retirement-ledger',
+                'service-termination-death-ledger',
+                'service-termination-resignation-ledger',
+                'service-termination-evaluation-ledger',
+                'pensions-register-ledger',
             ];
 
             // Get all entries matching these personnel in these ledgers
@@ -4768,24 +4892,32 @@ class LedgersController extends Controller
 
             $today = \Carbon\Carbon::now()->format('Y-m-d');
 
-            $data = $personnel->map(function ($person) use ($entries, $rests, $absences, $hospitals, $teamAssignments, $fieldIds, $checkDateRange, $daysInMonth, $startDate, $today, $monthStart) {
+            $data = $personnel->map(function ($person) use ($entries, $rests, $absences, $hospitals, $teamAssignments, $fieldIds, $checkDateRange, $daysInMonth, $startDate, $today, $monthStart, $bannedFieldIds) {
                 $personEntries = $entries->get($person->id) ?: collect();
 
-                // Check for external transfer date
-                $transferDate = null;
+                // Check for banned ledger entries (termination, retirement, death, resignation, external transfer)
+                $terminationDate = null;
+                $terminationLedgerId = null;
                 foreach ($personEntries as $entry) {
-                    if ($entry->ledger_id === 'external-departments-transfers-ledger') {
-                        $trVal = $entry->values->where('field_id', $fieldIds['extTrF'])->first();
-                        $dateStr = $trVal ? ($trVal->value_date ? $trVal->value_date->format('Y-m-d') : $trVal->value_string) : null;
+                    if (in_array($entry->ledger_id, Personnel::BANNED_LEDGER_IDS)) {
+                        $dateVal = null;
+                        foreach ($entry->values as $val) {
+                            if ($val->field && in_array($val->field_id, $bannedFieldIds)) {
+                                $dateVal = $val;
+                                break;
+                            }
+                        }
+                        $dateStr = $dateVal ? ($dateVal->value_date ? $dateVal->value_date->format('Y-m-d') : $dateVal->value_string) : null;
                         if ($dateStr) {
-                            $transferDate = $dateStr;
+                            $terminationDate = $dateStr;
+                            $terminationLedgerId = $entry->ledger_id;
                             break;
                         }
                     }
                 }
 
-                // If transferred before this month, skip them entirely
-                if ($transferDate && $transferDate < $monthStart) {
+                // If terminated or transferred before this month, skip them entirely
+                if ($terminationDate && $terminationDate < $monthStart) {
                     return null;
                 }
                 $personRests = $rests->get($person->id) ?: collect();
@@ -4817,19 +4949,13 @@ class LedgersController extends Controller
                         }
                     }
 
-                    // Check for external transfer date
-                    if ($transferDate && $date >= $transferDate) {
-                        $status = 'منقول';
-                    } elseif (
-                        // الإجازة لها أولوية على المأمورية والندب والفرقة
-                        // (إذا خد الفرد إجازة أثناء مأمورية/ندب/فرقة يُظهر الإجازة)
-                        $checkDateRange($personEntries, 'annual-leave-ledger', $fieldIds['annF'], $fieldIds['annT'], $date)
-                        || $checkDateRange($personEntries, 'emergency-leave-ledger', $fieldIds['emgF'], $fieldIds['emgT'], $date)
-                        || $checkDateRange($personEntries, 'sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], $date)
-                        || $checkDateRange($personEntries, 'special-leave-ledger', $fieldIds['spcF'], $fieldIds['spcT'], $date)
-                        || $checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date)
-                    ) {
-                        $status = ($checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date) || $checkDateRange($personEntries, 'sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], $date)) ? 'اجازه مرضي' : 'ج';
+                    // Check if person's service was terminated / transferred before this date
+                    if ($terminationDate && $date >= $terminationDate) {
+                        if ($terminationLedgerId === 'external-departments-transfers-ledger') {
+                            $status = 'منقول';
+                        } else {
+                            $status = ''; // Empty status for terminated/dead personnel
+                        }
                     } elseif (
                         $checkDateRange($personEntries, 'internal-mission-ledger', $fieldIds['intMisF'], $fieldIds['intMisT'], $date)
                         || $checkDateRange($personEntries, 'external-mission-ledger', $fieldIds['extMisF'], $fieldIds['extMisT'], $date)
@@ -4843,6 +4969,15 @@ class LedgersController extends Controller
                         $status = 'ندب';
                     } elseif ($isInActiveTeam) {
                         $status = 'فرق';
+                    } elseif (
+                        // المأمورية والانتداب والفرقة لها أولوية على الإجازة
+                        $checkDateRange($personEntries, 'annual-leave-ledger', $fieldIds['annF'], $fieldIds['annT'], $date)
+                        || $checkDateRange($personEntries, 'emergency-leave-ledger', $fieldIds['emgF'], $fieldIds['emgT'], $date)
+                        || $checkDateRange($personEntries, 'sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], $date)
+                        || $checkDateRange($personEntries, 'special-leave-ledger', $fieldIds['spcF'], $fieldIds['spcT'], $date)
+                        || $checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date)
+                    ) {
+                        $status = ($checkDateRange($personEntries, 'disease-reporting-ledger', $fieldIds['disF'], $fieldIds['disT'], $date) || $checkDateRange($personEntries, 'sick-leave-ledger', $fieldIds['sckF'], $fieldIds['sckT'], $date)) ? 'اجازه مرضي' : 'ج';
                     } elseif ($checkDateRange($personEntries, 'absent-personnel-ledger', $fieldIds['absF'], $fieldIds['absT'], $date)) {
                         $status = 'منقطع';
                     } else {
@@ -5002,6 +5137,18 @@ class LedgersController extends Controller
                 'extTrF' => $f('external-departments-transfers-ledger', 'transferDate'),
             ];
 
+            $bannedFieldIds = [
+                $f('service-termination-ledger', 'terminationDate'),
+                $f('service-termination-retirement-ledger', 'serviceTerminationDate'),
+                $f('service-termination-death-ledger', 'serviceTerminationDate'),
+                $f('service-termination-resignation-ledger', 'resignationResponseDate'),
+                $f('service-termination-evaluation-ledger', 'terminationDecisionDate'),
+                $f('service-termination-absence-ledger', 'terminationDecisionDate'),
+                $f('external-departments-transfers-ledger', 'transferDate'),
+                $f('pensions-register-ledger', 'serviceTerminationDate'),
+            ];
+            $bannedFieldIds = array_filter($bannedFieldIds);
+
             // 1. Get all sub-departments for hierarchy
             $subDepartments = SubDepartment::where('department_id', $defaultDept->id)
                 ->orderBy('parent_id')
@@ -5014,13 +5161,13 @@ class LedgersController extends Controller
                     $q->whereNull('hire_date')
                       ->orWhere('hire_date', '<=', $date);
                 })
-                ->whereNotExists(function ($q) use ($fieldIds, $date) {
+                ->whereNotExists(function ($q) use ($bannedFieldIds, $date) {
                     $q->select(DB::raw(1))
                         ->from('ledger_entries as le_tr')
                         ->join('ledger_entry_values as lev_tr', 'le_tr.id', '=', 'lev_tr.entry_id')
                         ->whereColumn('le_tr.person_id', 'personnel.id')
                         ->whereIn('le_tr.ledger_id', Personnel::BANNED_LEDGER_IDS)
-                        ->where('lev_tr.field_id', $fieldIds['extTrF'])
+                        ->whereIn('lev_tr.field_id', $bannedFieldIds)
                         ->where('lev_tr.value_date', '<', $date);
                 })
                 ->get(['id', 'name', 'sub_department_id', 'hire_date']);
@@ -5041,7 +5188,13 @@ class LedgersController extends Controller
                 'internal-delegation-ledger',
                 'external-delegation-ledger',
                 'foreign-ministry-secondment-ledger',
-                'external-departments-transfers-ledger'
+                'external-departments-transfers-ledger',
+                'service-termination-ledger',
+                'service-termination-retirement-ledger',
+                'service-termination-death-ledger',
+                'service-termination-resignation-ledger',
+                'service-termination-evaluation-ledger',
+                'pensions-register-ledger'
             ];
 
             // Get all entries matching these personnel in these ledgers
@@ -5133,21 +5286,34 @@ class LedgersController extends Controller
 
                 $pEntries = $entries->get($person->id) ?: collect();
 
-                // Check for external transfer date
-                $transferDate = null;
+                // Check for banned ledger entries
+                $terminationDate = null;
+                $terminationLedgerId = null;
                 foreach ($pEntries as $entry) {
-                    if ($entry->ledger_id === 'external-departments-transfers-ledger') {
-                        $trVal = $entry->values->where('field_id', $fieldIds['extTrF'])->first();
-                        $dateStr = $trVal ? ($trVal->value_date ? $trVal->value_date->format('Y-m-d') : $trVal->value_string) : null;
+                    if (in_array($entry->ledger_id, Personnel::BANNED_LEDGER_IDS)) {
+                        $dateVal = null;
+                        foreach ($entry->values as $val) {
+                            if ($val->field && in_array($val->field_id, $bannedFieldIds)) {
+                                $dateVal = $val;
+                                break;
+                            }
+                        }
+                        $dateStr = $dateVal ? ($dateVal->value_date ? $dateVal->value_date->format('Y-m-d') : $dateVal->value_string) : null;
                         if ($dateStr) {
-                            $transferDate = $dateStr;
+                            $terminationDate = $dateStr;
+                            $terminationLedgerId = $entry->ledger_id;
                             break;
                         }
                     }
                 }
 
-                // If transferred before this date, they are no longer part of the force
-                if ($transferDate && $transferDate < $date) {
+                // If terminated or transferred before this date, they are no longer part of the force
+                if ($terminationDate && $terminationDate < $date) {
+                    continue;
+                }
+
+                // If terminated (not transferred) ON this date, they are also no longer part of the force
+                if ($terminationDate && $terminationDate === $date && $terminationLedgerId !== 'external-departments-transfers-ledger') {
                     continue;
                 }
 
@@ -5155,7 +5321,7 @@ class LedgersController extends Controller
                 $isOutside = false;
 
                 // Mark as outside if transferred today
-                if ($transferDate && $transferDate === $date) {
+                if ($terminationDate && $terminationDate === $date && $terminationLedgerId === 'external-departments-transfers-ledger') {
                     $isOutside = true;
                 }
 

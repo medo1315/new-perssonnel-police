@@ -7186,3 +7186,24 @@ button {
 .max-1200 {
   max-width: 1200px !important;
 }
+
+@media print {
+  .no-print,
+  .no-print *,
+  .no-export,
+  .no-export *,
+  .checkbox-column,
+  .checkbox-column *,
+  .select-col,
+  .select-col *,
+  .select-col-header,
+  th:has(.select-col-header),
+  td:has(.inquiry-row-checkbox),
+  th:has(.ledger-entry-select-all),
+  td:has(.ledger-entry-select) {
+    display: none !important;
+    width: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+  }
+}
