@@ -29,7 +29,7 @@ class PersonRecordController extends Controller
         $defaultDept = \App\Models\Department::where('default', true)->first();
         $defaultDeptId = $defaultDept ? $defaultDept->id : null;
 
-        $query = Personnel::with('rank', 'department', 'subDepartment', 'governorate');
+        $query = Personnel::with('rank', 'department', 'subDepartment.parent', 'governorate');
         
         if (!$request->has('include_transferred') || $request->input('include_transferred') != '1') {
             $query->doesntHaveExternalTransfers();
@@ -69,7 +69,7 @@ class PersonRecordController extends Controller
                 return $row->rank ? $row->rank->title : '-';
             })
             ->addColumn('sub_department', function($row) {
-                return $row->subDepartment ? $row->subDepartment->name : '-';
+                return $row->subDepartment ? $row->subDepartment->full_name : '-';
             })
             ->addColumn('governorate', function($row) {
                 return $row->governorate ? $row->governorate->governate_name : '-';

@@ -1436,10 +1436,10 @@ class HomeController extends Controller
             })
             ->orderColumn('department', 'departments.name $1')
             ->addColumn('sub_department', function ($row) {
+                if (!empty($row->parent_sub_dept_name)) {
+                    return $row->parent_sub_dept_name . ' - ' . $row->sub_dept_name;
+                }
                 return $row->sub_dept_name ?: 'غير محدد';
-            })
-            ->addColumn('parent_sub_department', function ($row) {
-                return $row->parent_sub_dept_name ?: null;
             })
             ->orderColumn('sub_department', 'sub_departments.name $1')
             ->orderColumn('name', 'personnel.name $1')

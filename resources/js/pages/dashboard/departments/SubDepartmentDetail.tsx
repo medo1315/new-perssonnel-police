@@ -816,10 +816,10 @@ export default function SubDepartmentDetail({
                                         type: 'GET',
                                         data: (d: any) => {
                                             d.rank_id = filtersRef.current.rank;
-                                            d.sub_department_id = subDepartmentFilter || filtersRef.current.sub_department;
+                                            d.sub_department_id = filtersRef.current.sub_department;
                                             d.department_id = filtersRef.current.department;
-                                            d.governorate_id = governorateFilter || filtersRef.current.governorate;
-                                            d.search = { value: search, regex: false };
+                                            d.governorate_id = filtersRef.current.governorate;
+                                            d.search = { value: filtersRef.current.search, regex: false };
                                             if (filtersRef.current.status) d.status = filtersRef.current.status;
                                             return d;
                                         },

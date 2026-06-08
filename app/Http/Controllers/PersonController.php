@@ -583,12 +583,14 @@ class PersonController extends Controller
         $query = Personnel::query()
             ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
             ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
+            ->leftJoin('sub_departments as parent_sub_departments', 'sub_departments.parent_id', '=', 'parent_sub_departments.id')
             ->leftJoin('departments', 'personnel.department_id', '=', 'departments.id')
             ->leftJoin('governates', 'personnel.governorate_id', '=', 'governates.id')
             ->select(
                 'personnel.*',
                 'ranks.title as rank_title',
                 'sub_departments.name as sub_department_name',
+                'parent_sub_departments.name as parent_sub_department_name',
                 'departments.name as department_name',
                 'governates.governate_name',
                 DB::raw("TIMESTAMPDIFF(YEAR, personnel.birth_date, CURDATE()) as age")
@@ -772,6 +774,9 @@ class PersonController extends Controller
                 $query->orderByRaw('CAST(excel_m AS UNSIGNED) ' . $order);
             })
             ->addColumn('sub_department', function ($row) {
+                if (!empty($row->parent_sub_department_name)) {
+                    return $row->parent_sub_department_name . ' - ' . $row->sub_department_name;
+                }
                 return $row->sub_department_name ?? ($row->subDepartment ? $row->subDepartment->name : '-');
             })
             ->orderColumn('sub_department', function ($query, $order) {
