@@ -164,7 +164,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
       if (nameSpan) {
         const personId = nameSpan.getAttribute('data-person-id');
         if (personId) {
-          router.visit(`/ledgers/evaluations-ledger?person_id=${personId}`);
+          router.visit(`/dashboard/evaluation/person/${personId}`);
         }
         return;
       }
@@ -633,7 +633,7 @@ export default function Evaluation({ initialSearch = '' }: { initialSearch?: str
                       let score = '-';
                       if (parts[0]) {
                         const num = parseFloat(parts[0]);
-                        const formatted = isNaN(num) ? parts[0] : (num % 1 === 0 ? num.toString() : num.toFixed(2));
+                        const formatted = isNaN(num) ? parts[0] : Math.round(num).toString();
                         score = toArabicNumerals(formatted);
                       }
                       const evaluation = parts[1] || '';

@@ -58,6 +58,12 @@ Route::middleware(['auth'])->group(function () {
                 DashboardTestPermissions::permission('appointment-evaluations', 'dashboard.evaluation'),
             ),
         );
+        Route::get('dashboard/evaluation/person/{id}', 'personEvaluationDetails')->name('dashboard.evaluation.person')->middleware(
+            DashboardTestPermissions::compatMiddleware(
+                'view-dashboard',
+                DashboardTestPermissions::permission('appointment-evaluations', 'dashboard.evaluation'),
+            ),
+        );
         Route::get('api/dashboard/evaluation', 'evaluationData')->name('dashboard.evaluation.data')->middleware(
             DashboardTestPermissions::compatMiddleware(
                 'view-dashboard',

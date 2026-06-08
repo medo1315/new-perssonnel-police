@@ -134,7 +134,7 @@ export default function EvaluationReport({ personnel, lastThreeYears, print_sett
                                             let score = '-';
                                             if (parts[0]) {
                                                 const num = parseFloat(parts[0]);
-                                                const formatted = isNaN(num) ? parts[0] : (num % 1 === 0 ? num.toString() : num.toFixed(2));
+                                                const formatted = isNaN(num) ? parts[0] : Math.round(num).toString();
                                                 score = toArabicNumerals(formatted);
                                             }
                                             const evaluation = parts[1] || '';
@@ -170,8 +170,9 @@ export default function EvaluationReport({ personnel, lastThreeYears, print_sett
             <style dangerouslySetInnerHTML={{
                 __html: `
                 @media print {
-                    @page { size: A4 landscape; margin: 10mm; }
+                    @page { size: A4 landscape; margin: 0 !important; }
                     .printable-wrapper { box-shadow: none !important; margin: 0 !important; width: 100% !important; }
+                    .report-content { padding: 15mm 20mm !important; }
                     .no-print { display: none !important; }
                 }
             ` }} />

@@ -48,7 +48,7 @@ class HomeController extends Controller
             );
 
             if ($isLedgerEntry && $r->related_model_id) {
-                $entry = \App\Models\LedgerEntry::find($r->related_model_id);
+                $entry = LedgerEntry::find($r->related_model_id);
                 if ($entry) {
                     $meta['ledger_id'] = $entry->ledger_id;
                     $meta['person_id'] = $entry->person_id;
@@ -1654,6 +1654,76 @@ class HomeController extends Controller
         ]);
     }
 
+    public function personEvaluationDetails($id)
+    {
+        $person = Personnel::with(['rank', 'department', 'subDepartment', 'governorate'])->findOrFail($id);
+
+        // Fetch all non-archived ledger entries with their values and fields
+        $entries = LedgerEntry::where('person_id', $id)
+            ->where('is_archived', false)
+            ->with(['values.field'])
+            ->get();
+
+        // Parse and group by ledger_id
+        $ledgerData = $entries->groupBy('ledger_id')->map(function ($ledgerEntries) {
+            return $ledgerEntries->map(function ($entry) {
+                $data = [
+                    'id' => $entry->id,
+                    'notes' => $entry->notes,
+                    'created_at' => $entry->created_at ? $entry->created_at->format('Y-m-d') : null,
+                ];
+                foreach ($entry->values as $val) {
+                    if ($val->field) {
+                        $type = $val->field->type;
+                        $key = $val->field->key;
+                        
+                        if ($type === 'date') {
+                            $data[$key] = $val->value_date ? $val->value_date->format('Y-m-d') : null;
+                        } elseif ($type === 'number') {
+                            if ($val->value_number !== null) {
+                                $num = (float)$val->value_number;
+                                $data[$key] = $num == (int)$num ? (int)$num : $num;
+                            } else {
+                                $data[$key] = null;
+                            }
+                        } elseif ($type === 'boolean') {
+                            $data[$key] = (bool)$val->value_boolean;
+                        } else {
+                            $data[$key] = $val->value_string;
+                        }
+                    }
+                }
+                return $data;
+            });
+        });
+
+        // Calculate service duration as of 2026/06/30
+        $serviceDuration = [
+            'years' => 0,
+            'months' => 0,
+            'days' => 0,
+        ];
+
+        if ($person->hire_date) {
+            $hireDate = \Carbon\Carbon::parse($person->hire_date);
+            $targetDate = \Carbon\Carbon::create(2026, 6, 30);
+            if ($hireDate->lessThan($targetDate)) {
+                $diff = $hireDate->diff($targetDate);
+                $serviceDuration = [
+                    'years' => $diff->y,
+                    'months' => $diff->m,
+                    'days' => $diff->d,
+                ];
+            }
+        }
+
+        return Inertia::render('dashboard/PersonEvaluationDetails', [
+            'person' => $person,
+            'ledgerData' => $ledgerData,
+            'serviceDuration' => $serviceDuration,
+        ]);
+    }
+
     private function getEvaluationForYear($personId, $ledgerId, $year)
     {
         if ($ledgerId === 'evaluations-ledger') {
@@ -1710,7 +1780,8 @@ class HomeController extends Controller
             if ($val) {
                 $rawNum = $val->value_number;
                 if (is_numeric($rawNum)) {
-                    $score = $rawNum == (int) $rawNum ? (int) $rawNum : (float) $rawNum;
+                    $num = (float)$rawNum;
+                    $score = $num == (int)$num ? (int)$num : $num;
                 } else {
                     $score = $val->value_string;
                 }
