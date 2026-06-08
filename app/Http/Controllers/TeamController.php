@@ -633,10 +633,12 @@ class TeamController extends Controller
         $pQuery = \DB::table('personnel as p')
             ->join('ranks as r', 'r.id', '=', 'p.rank_id')
             ->leftJoin('sub_departments as sd', 'sd.id', '=', 'p.sub_department_id')
+            ->leftJoin('sub_departments as psd', 'sd.parent_id', '=', 'psd.id')
             ->whereIn('p.id', $participantIdsQuery)
             ->select('p.id', 'p.name', 'p.police_number',
                      'r.id as rank_id', 'r.title as rank_title', 'r.order as rank_order',
-                     'sd.name as sub_department_name');
+                     'sd.name as sub_department_name',
+                     'psd.name as parent_sub_department_name');
 
         if ($defaultDeptId) $pQuery->where('p.department_id', $defaultDeptId);
         if (!empty($rankId)) $pQuery->where('p.rank_id', $rankId);
@@ -666,12 +668,16 @@ class TeamController extends Controller
                 fn($t) => !empty($t->result)
             );
 
+            $subDeptFormatted = !empty($person->parent_sub_department_name)
+                ? $person->parent_sub_department_name . ' - ' . $person->sub_department_name
+                : ($person->sub_department_name ?? '-');
+
             $record = [
                 'id'             => $person->id,
                 'name'           => $person->name,
                 'police_number'  => $person->police_number,
                 'rank'           => ['title' => $person->rank_title],
-                'sub_department' => ['name' => $person->sub_department_name],
+                'sub_department' => ['name' => $subDeptFormatted],
                 'teams'          => $personTeams,
             ];
 
@@ -686,6 +692,7 @@ class TeamController extends Controller
         $absentQuery = \DB::table('personnel as p')
             ->join('ranks as r', 'r.id', '=', 'p.rank_id')
             ->leftJoin('sub_departments as sd', 'sd.id', '=', 'p.sub_department_id')
+            ->leftJoin('sub_departments as psd', 'sd.parent_id', '=', 'psd.id')
             ->whereNotExists(function ($sub) use ($typeNames) {
                 $sub->from('team_personnel as tp2')
                     ->join('teams as t2', 't2.id', '=', 'tp2.team_id')
@@ -694,7 +701,8 @@ class TeamController extends Controller
             })
             ->select('p.id', 'p.name', 'p.police_number',
                      'r.title as rank_title', 'r.order as rank_order',
-                     'sd.name as sub_department_name');
+                     'sd.name as sub_department_name',
+                     'psd.name as parent_sub_department_name');
 
         if ($defaultDeptId) $absentQuery->where('p.department_id', $defaultDeptId);
         if (!empty($rankId)) $absentQuery->where('p.rank_id', $rankId);
@@ -705,13 +713,18 @@ class TeamController extends Controller
             ->orderBy('r.order')
             ->orderBy('p.name')
             ->get()
-            ->map(fn($p) => [
-                'id'             => $p->id,
-                'name'           => $p->name,
-                'police_number'  => $p->police_number,
-                'rank'           => ['title' => $p->rank_title],
-                'sub_department' => ['name' => $p->sub_department_name],
-            ]);
+            ->map(function ($p) {
+                $subDeptFormatted = !empty($p->parent_sub_department_name)
+                    ? $p->parent_sub_department_name . ' - ' . $p->sub_department_name
+                    : ($p->sub_department_name ?? '-');
+                return [
+                    'id'             => $p->id,
+                    'name'           => $p->name,
+                    'police_number'  => $p->police_number,
+                    'rank'           => ['title' => $p->rank_title],
+                    'sub_department' => ['name' => $subDeptFormatted],
+                ];
+            });
 
         return response()->json([
             'teams'                 => $courseTypes,
@@ -748,7 +761,7 @@ class TeamController extends Controller
             $query = Personnel::query()
                 ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
                 ->select('personnel.*')
-                ->with(['rank', 'subDepartment'])
+                ->with(['rank', 'subDepartment.parent'])
                 ->orderBy('ranks.order')
                 ->orderBy('personnel.name');
 
@@ -802,7 +815,7 @@ class TeamController extends Controller
                 'name' => $person->name,
                 'police_number' => $person->police_number,
                 'rank' => $person->rank ? ['title' => $person->rank->title] : null,
-                'sub_department' => $person->subDepartment ? ['name' => $person->subDepartment->name] : null,
+                'sub_department' => $person->subDepartment ? ['name' => $person->subDepartment->full_name] : null,
                 'training_ledgers' => $trainingLedgers,
             ];
         })->values();
