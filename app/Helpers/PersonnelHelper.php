@@ -224,6 +224,14 @@ class PersonnelHelper
         }
 
         $exemptLedgers = [
+            'external-departments-transfers-ledger',
+            'external_departments_transfers_ledger',
+            'penalties-clearance-ledger',
+            'minor-penalties-ledger',
+            'major-penalties-ledger',
+            'disciplinary-cases-register-ledger',
+            'judicial-follow-up-ledger',
+            'memorandum-census-ledger',
             'evaluations-ledger',
             'secret-reports-ledger',
             'service-termination-evaluation-ledger',
@@ -422,7 +430,6 @@ class PersonnelHelper
                 WHEN {$foreignMinistrySql} THEN 'ندب وزارة الخارجية'
                 WHEN {$trainingSql} THEN {$trainingLabelSql}
                 WHEN {$activeTeamExistsSql} THEN 'فرقة'
-                WHEN {$penaltyTodaySql} THEN 'جزاء اليوم'
                 WHEN {$vacationSql} THEN (SELECT CASE 
                     WHEN le2.ledger_id = 'annual-leave-ledger' THEN 'أجازة دورية' 
                     WHEN le2.ledger_id = 'emergency-leave-ledger' THEN 'أجازة طارئة' 
@@ -448,7 +455,6 @@ class PersonnelHelper
                 WHEN {$foreignMinistrySql} THEN 'foreign-ministry-secondment-ledger'
                 WHEN {$trainingSql} THEN {$trainingLedgerSql}
                 WHEN {$activeTeamExistsSql} THEN 'team'
-                WHEN {$penaltyTodaySql} THEN {$penaltyLedgerSql}
                 WHEN {$vacationSql} THEN (SELECT le2.ledger_id FROM ledger_entries le2 JOIN ledger_entry_values v1b ON le2.id = v1b.entry_id JOIN ledger_entry_values v2b ON le2.id = v2b.entry_id WHERE le2.person_id = personnel.id AND ((le2.ledger_id = 'annual-leave-ledger' AND v1b.field_id = {$fields['annF']} AND v2b.field_id = {$fields['annT']}) OR (le2.ledger_id = 'emergency-leave-ledger' AND v1b.field_id = {$fields['emgF']} AND v2b.field_id = {$fields['emgT']}) OR (le2.ledger_id = 'sick-leave-ledger' AND v1b.field_id = {$fields['sckF']} AND v2b.field_id = {$fields['sckT']}) OR (le2.ledger_id = 'special-leave-ledger' AND v1b.field_id = {$fields['spcF']} AND v2b.field_id = {$fields['spcT']}) OR (le2.ledger_id = 'hajj-umrah-ledger' AND v1b.field_id = {$fields['hajjF']} AND v2b.field_id = {$fields['hajjT']})) AND DATE(v1b.value_date) <= '{$today}' AND (v2b.value_date IS NULL OR DATE(v2b.value_date) >= '{$today}') LIMIT 1)
                 WHEN {$absenceSql} THEN 'absence'
                 WHEN {$restSql} THEN 'rest'

@@ -119,7 +119,7 @@ export default function EvaluationSummary() {
 
             const personId = nameSpan.getAttribute('data-person-id');
             if (personId) {
-                router.visit(route('personnel.view', { id: personId }));
+                router.visit(route('dashboard.evaluation.person', { id: personId }));
             }
         };
 
