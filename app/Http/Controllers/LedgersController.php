@@ -1058,11 +1058,55 @@ class LedgersController extends Controller
             }
             $maxSerial = $maxSerialQuery->max('serial_number') ?? 0;
 
-            return response()->json([
+            $evaluationStats = null;
+            if ($id === 'secret-reports-ledger' && $request->has('person_id') && !empty($request->input('person_id'))) {
+                $pid = $request->input('person_id');
+                $evaluationField = DB::table('ledger_fields')->where('ledger_id', 'secret-reports-ledger')->where('key', 'evaluation')->first();
+                if ($evaluationField) {
+                    $evalVals = DB::table('ledger_entries')
+                        ->join('ledger_entry_values', 'ledger_entries.id', '=', 'ledger_entry_values.entry_id')
+                        ->where('ledger_entries.ledger_id', 'secret-reports-ledger')
+                        ->where('ledger_entries.person_id', $pid)
+                        ->where('ledger_entry_values.field_id', $evaluationField->id)
+                        ->pluck('ledger_entry_values.value_string');
+
+                    $stats = [
+                        'excellent' => 0,
+                        'good' => 0,
+                        'average' => 0,
+                        'belowAverage' => 0,
+                        'weak' => 0,
+                        'total' => 0
+                    ];
+                    foreach ($evalVals as $val) {
+                        $val = (string)$val;
+                        if (str_contains($val, 'ممتاز')) {
+                            $stats['excellent']++;
+                        } elseif (str_contains($val, 'جيد جداً') || str_contains($val, 'جيد')) {
+                            $stats['good']++;
+                        } elseif (str_contains($val, 'دون المتوسط')) {
+                            $stats['belowAverage']++;
+                        } elseif (str_contains($val, 'متوسط')) {
+                            $stats['average']++;
+                        } elseif (str_contains($val, 'ضعيف')) {
+                            $stats['weak']++;
+                        }
+                    }
+                    $stats['total'] = count($evalVals);
+                    $evaluationStats = $stats;
+                }
+            }
+
+            $response = [
                 'success' => true,
                 'count' => $count,
                 'nextSerialNumber' => $maxSerial + 1,
-            ]);
+            ];
+            if ($evaluationStats !== null) {
+                $response['evaluation_stats'] = $evaluationStats;
+            }
+
+            return response()->json($response);
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,

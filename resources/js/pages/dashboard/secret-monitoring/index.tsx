@@ -105,12 +105,16 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
             title: 'م',
             data: null,
             render: (_data: any, _type: any, _row: any, meta: any) => toArabicNumerals(meta.row + 1),
-            className: 'text-center w-12',
+            className: 'text-center',
+            width: '50px',
+            orderable: false,
+            searchable: false,
         },
         {
             title: 'الاسم',
             data: 'name',
-            className: 'text-right min-w-[200px] whitespace-nowrap',
+            className: 'text-right whitespace-nowrap',
+            width: '220px',
             render: (data: any, _type: any, row: any) => `
                 <div class="cursor-pointer group text-right" data-action="view-person" data-person-id="${row.person_id}">
                     <span class="font-black text-slate-900 dark:text-slate-100 group-hover:text-blue-600 transition-colors">${data}</span>
@@ -120,24 +124,28 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
         {
             title: 'الدرجة',
             data: 'rank',
-            className: 'text-center font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap min-w-[140px]',
+            className: 'text-center font-bold text-slate-700 dark:text-slate-300 whitespace-nowrap',
+            width: '140px',
         },
         {
             title: 'الجهة',
             data: 'work_unit',
-            className: 'text-center font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap min-w-[140px]',
+            className: 'text-center font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap',
+            width: '140px',
         },
         {
             title: 'تاريخ القرار',
             data: 'decision_date',
             render: (data: any) => `<span class="text-sm font-medium text-blue-600 dark:text-blue-400">${data ? formatDateArabic(data) : '-'}</span>`,
-            className: 'text-center whitespace-nowrap min-w-[120px]',
+            className: 'text-center whitespace-nowrap',
+            width: '120px',
         },
         {
             title: 'رقم القرار',
             data: 'decision_number',
             render: (data: any) => `<span class="text-sm font-bold text-slate-700 dark:text-slate-300 px-3 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg">${data ? toArabicNumerals(data) : '-'}</span>`,
-            className: 'text-center whitespace-nowrap min-w-[100px]',
+            className: 'text-center whitespace-nowrap',
+            width: '100px',
         },
         {
             title: 'تاريخ آخر قرار',
@@ -146,7 +154,8 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                 if (!data) return '-';
                 return `<span class="text-sm font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg shadow-sm border border-transparent">${formatDateArabic(data)}</span>`;
             },
-            className: 'text-center whitespace-nowrap min-w-[120px]',
+            className: 'text-center whitespace-nowrap',
+            width: '120px',
         },
         {
             title: 'تاريخ انتهاء اخر قرار',
@@ -170,50 +179,22 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
 
                 return `<span class="text-sm font-bold ${colorClass} px-3 py-1 rounded-lg shadow-sm border ${isWarning ? 'border-red-200 dark:border-red-800' : 'border-blue-100 dark:border-blue-800'}">${formatDateArabic(expiryDate.toISOString().split('T')[0])}</span>`;
             },
-            className: 'text-center whitespace-nowrap min-w-[160px]',
+            className: 'text-center whitespace-nowrap',
+            width: '160px',
         },
         {
             title: 'أسباب الملاحظة',
             data: 'reasons',
-            className: 'text-center whitespace-nowrap min-w-[100px]',
-            render: (data: any) => {
-                if (!data) return '-';
-                return `
-                    <button 
-                        class="view-reason-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm"
-                        data-reason="${encodeURIComponent(data)}"
-                        title="عرض أسباب الملاحظة"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text">
-                            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
-                        </svg>
-                    </button>
-                `;
-            },
-        },
-        {
-            title: 'ملاحظات',
-            data: 'notes',
-            className: 'text-center whitespace-nowrap min-w-[100px]',
-            render: (data: any) => {
-                if (!data) return '-';
-                return `
-                    <button 
-                        class="view-notes-btn p-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-400 transition-colors shadow-sm"
-                        data-notes="${encodeURIComponent(data)}"
-                        title="عرض الملاحظات"
-                    >
-                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text">
-                            <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>
-                        </svg>
-                    </button>
-                `;
-            },
+            className: 'text-center whitespace-normal min-w-[200px] font-bold text-slate-700 dark:text-slate-300',
+            render: (data: any) => data ? data : '-',
         },
         {
             title: 'إجراءات',
             data: null,
-            className: 'text-center whitespace-nowrap min-w-[140px]',
+            className: 'text-center whitespace-nowrap',
+            width: '140px',
+            orderable: false,
+            searchable: false,
             render: (_data: any, _type: any, row: any) => {
                 const count = row.entries_count || 1;
                 return `
@@ -324,7 +305,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
     return (
         <DashboardLayout>
             <Head title="الملاحظة السرية" />
-            <div className="flex flex-col gap-8 p-6" dir="rtl">
+            <div className="space-y-6" dir="rtl">
                 <PageGradientHeader
                     title={ledgerName}
                     description="إدارة ومتابعة الأفراد الموضوعين تحت المتابعة الأمنية والرقابة السرية"
@@ -378,7 +359,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
 
                     <CardContent className="space-y-4 pt-6">
                         {/* شريط البحث */}
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 px-6 md:px-8">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
                             <div className="flex gap-4 w-full">
                                 <Input
                                     type="text"
@@ -390,17 +371,18 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                             </div>
                         </div>
 
-                        <div className="p-0">
+                        <div className="w-full rounded-xl overflow-x-auto shadow-lg border border-slate-200 dark:border-slate-800">
                             <CustomDataTable
-                                className="display cell-bordered medical-ledger-compact"
+                                className="ledger-table display cell-bordered"
                                 columns={columns}
                                 data={entries}
                                 search={search}
                                 options={{
                                     processing: true,
+                                    disableScrollY: true,
                                     order: [],
                                     dom: 'Brtip',
-                                    scrollX: true,
+                                    scrollX: false,
                                     buttons: [
                                         {
                                             extend: 'pdf',
@@ -442,7 +424,7 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                                             });
                                         });
                                     },
-                                }}
+                                } as any}
                             />
                         </div>
                     </CardContent>
@@ -710,43 +692,6 @@ export default function SecretMonitoringIndex({ entries, ledgerName, totalCount 
                     </AlertDialogContent>
                 </AlertDialog>
             </div>
-
-            <style dangerouslySetInnerHTML={{
-                __html: `
-                .dataTables_wrapper .dt-buttons {
-                    padding: 1.5rem 2rem;
-                    display: flex;
-                    justify-content: flex-end;
-                }
-                .dataTables_info {
-                    padding: 1.5rem 2rem;
-                    text-align: right !important;
-                    font-weight: 600;
-                    color: #64748b;
-                }
-                .dataTables_paginate {
-                    padding: 1.5rem 2rem;
-                }
-                table.dataTable thead th {
-                                    background: #f8fafc;
-                                    color: #475569;
-                                    font-weight: 800;
-                                    text-transform: uppercase;
-                                    letter-spacing: 0.025em;
-                                    border-bottom: 2px solid #f1f5f9;
-                                }
-                .dark table.dataTable thead th {
-                    background: #1e293b;
-                    color: #94a3b8;
-                    border-bottom-color: #334155;
-                }
-                table.dataTable tbody td {
-                    border-bottom: 1px solid #f1f5f9;
-                }
-                .dark table.dataTable tbody td {
-                    border-bottom-color: #334155;
-                }
-            `}} />
         </DashboardLayout>
     );
 }

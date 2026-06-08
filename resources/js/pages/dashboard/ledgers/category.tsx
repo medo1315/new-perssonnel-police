@@ -25,7 +25,13 @@ export default function LedgerCategoryPage() {
     const { ledgers = [], category, categories = [], filters = {}, available_years = [] } = usePage<any>().props as Props;
     const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
     const [selectedLedger, setSelectedLedger] = useState<LedgerDefinition | null>(null);
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('q') || '';
+        }
+        return '';
+    });
 
     const [filterMode, setFilterMode] = useState<'year' | 'range' | 'all' | 'year_range'>(filters.mode || 'year');
     const [selectedYear, setSelectedYear] = useState<number>(filters.year || new Date().getFullYear());
@@ -134,6 +140,17 @@ export default function LedgerCategoryPage() {
     useEffect(() => {
         router.reload({ only: ['ledgers', 'categories'] });
     }, []);
+
+    // Sync search with URL query parameter q
+    useEffect(() => {
+        const url = new URL(window.location.href);
+        if (search) {
+            url.searchParams.set('q', search);
+        } else {
+            url.searchParams.delete('q');
+        }
+        window.history.replaceState({}, '', url.toString());
+    }, [search]);
 
     const handleOpenRegister = (e: React.MouseEvent, ledger: LedgerDefinition) => {
         e.stopPropagation();
@@ -345,10 +362,13 @@ export default function LedgerCategoryPage() {
                                 key={ledger.id}
                                 className="group border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm hover:shadow-xl hover:border-blue-400 transition-all duration-300 rounded-xl overflow-hidden cursor-pointer"
                                 onClick={() => {
+                                    const params = new URLSearchParams(window.location.search);
+                                    params.delete('q');
+                                    const qs = params.toString() ? '?' + params.toString() : '';
                                     if (ledger.id === 'cultural-parade-ledger') {
-                                        router.visit('/cultural-parade' + window.location.search);
+                                        router.visit('/cultural-parade' + qs);
                                     } else {
-                                        router.visit(`/ledgers/${ledger.id}` + window.location.search);
+                                        router.visit(`/ledgers/${ledger.id}` + qs);
                                     }
                                 }}
                             >
@@ -376,10 +396,13 @@ export default function LedgerCategoryPage() {
                                         <Button
                                             onClick={(e) => {
                                                 e.stopPropagation();
+                                                const params = new URLSearchParams(window.location.search);
+                                                params.delete('q');
+                                                const qs = params.toString() ? '?' + params.toString() : '';
                                                 if (ledger.id === 'cultural-parade-ledger') {
-                                                    router.visit('/cultural-parade' + window.location.search);
+                                                    router.visit('/cultural-parade' + qs);
                                                 } else {
-                                                    router.visit(`/ledgers/${ledger.id}` + window.location.search);
+                                                    router.visit(`/ledgers/${ledger.id}` + qs);
                                                 }
                                             }}
                                             size="sm"

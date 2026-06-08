@@ -20,7 +20,13 @@ export default function LedgerListPage() {
   const [registerDialogOpen, setRegisterDialogOpen] = useState(false);
   const [selectedLedger, setSelectedLedger] = useState<LedgerDefinition | null>(null);
   const [dialogMode, setDialogMode] = useState<'create' | 'view'>('create');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('q') || '';
+    }
+    return '';
+  });
   const tableRef = useRef<any>(null);
   const searchRef = useRef<string>('');
 
@@ -43,9 +49,16 @@ export default function LedgerListPage() {
     }
   }, []);
 
-  // Update search ref whenever search changes
+  // Update search ref and URL whenever search changes
   useEffect(() => {
     searchRef.current = search;
+    const url = new URL(window.location.href);
+    if (search) {
+      url.searchParams.set('q', search);
+    } else {
+      url.searchParams.delete('q');
+    }
+    window.history.replaceState({}, '', url.toString());
   }, [search]);
 
   // Reload table when search changes
@@ -172,10 +185,13 @@ export default function LedgerListPage() {
       if (viewButton) {
         const ledgerId = viewButton.getAttribute('data-ledger-id');
         if (ledgerId) {
+          const params = new URLSearchParams(window.location.search);
+          params.delete('q');
+          const qs = params.toString() ? '?' + params.toString() : '';
           if (ledgerId === 'cultural-parade-ledger') {
-            router.visit('/cultural-parade');
+            router.visit('/cultural-parade' + qs);
           } else {
-            router.visit(`/ledgers/${ledgerId}`);
+            router.visit(`/ledgers/${ledgerId}` + qs);
           }
         }
       }

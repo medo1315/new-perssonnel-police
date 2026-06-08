@@ -22,7 +22,7 @@ interface Entry {
 }
 
 interface Ledger {
-    id: number;
+    id: number | string;
     name: string;
     category: string;
     description?: string;
@@ -61,6 +61,44 @@ interface PageProps {
     filters: Filters;
     available_years: number[];
 }
+
+const getSortedEntries = (ledger: Ledger) => {
+    return [...ledger.entries].sort((a, b) => {
+        // 1. Try sorting by 'year' field descending
+        const yearA = parseInt(String(a.values['year'] || ''));
+        const yearB = parseInt(String(b.values['year'] || ''));
+        if (!isNaN(yearA) && !isNaN(yearB) && yearA !== yearB) {
+            return yearB - yearA;
+        }
+
+        // 2. Try sorting by any date field descending
+        const dateFields = ledger.fields.filter((f) => f.type === 'date' || f.key.toLowerCase().includes('date'));
+        for (const field of dateFields) {
+            const valA = a.values[field.key];
+            const valB = b.values[field.key];
+            if (valA && valB && valA !== '-' && valB !== '-') {
+                const timeA = new Date(valA).getTime();
+                const timeB = new Date(valB).getTime();
+                if (!isNaN(timeA) && !isNaN(timeB) && timeA !== timeB) {
+                    return timeB - timeA;
+                }
+            }
+        }
+
+        // 3. Try sorting by 'score' or numeric fields descending
+        const numFields = ledger.fields.filter((f) => f.type === 'number' || f.key === 'score');
+        for (const field of numFields) {
+            const valA = parseFloat(String(a.values[field.key] || ''));
+            const valB = parseFloat(String(b.values[field.key] || ''));
+            if (!isNaN(valA) && !isNaN(valB) && valA !== valB) {
+                return valB - valA;
+            }
+        }
+
+        // 4. Fallback to entry ID descending
+        return b.id - a.id;
+    });
+};
 
 export default function LedgersReport({ person, ledgers, print_settings, filters, available_years }: PageProps) {
     const reportTitle = "بيان الحالة الوظيفية";
@@ -354,13 +392,9 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
     };
 
     const handlePrint = () => {
-        const iframe = document.createElement('iframe');
-        iframe.style.position = 'fixed';
-        iframe.style.right = '100%';
-        iframe.style.bottom = '100%';
-        document.body.appendChild(iframe);
-        const doc = iframe.contentWindow?.document;
-        if (!doc) return;
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) return;
+        const doc = printWindow.document;
 
         const imagesHtml = placedImages.map(img =>
             `<img src="${img.src}" style="position: absolute; left: ${img.x}%; top: ${img.y}%; width: ${img.w}%; height: ${img.h}%; object-fit: fill;">`
@@ -370,34 +404,45 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
             <html dir="rtl">
             <head>
                 <title>بيان الحالة الوظيفية - ${person.name}</title>
-                <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
                 <style>
                     @page { 
                         size: A4 landscape; 
-                        margin-top: 10mm; 
-                        margin-bottom: 10mm; 
-                        margin-left: 0; 
-                        margin-right: 0; 
+                        margin: 10mm; 
                     }
-                    @page:first { 
-                        margin-top: 0; 
+                    @media print {
+                      .no-print { display: none !important; }
                     }
-                    body { font-family: 'Cairo', 'Arial', sans-serif; margin: 0; padding: 0; background: white; -webkit-print-color-adjust: exact; print-color-adjust: exact; width: 297mm; }
-                    .report-content { width: 297mm; min-height: 210mm; position: relative; padding: 35mm 15mm 15mm; box-sizing: border-box; }
-                    table { width: 100%; border-collapse: collapse; border: 2.5px solid #000; table-layout: fixed; word-wrap: break-word; }
-                    th { border: 1.2px solid #000; background: #edf2f7 !important; padding: 10px 4px; font-weight: bold; font-size: 14px; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-                    td { border: 1.2px solid #000; padding: 10px 4px; text-align: center; font-weight: bold; font-size: 13px; color: #000; word-wrap: break-word; }
+                    body { font-family: 'Arial', sans-serif; margin: 0; padding: 10px; direction: rtl; }
+                    .report-content { position: relative; width: 100%; }
+                    h2 { text-align: center; margin-bottom: 15px; font-size: 18px; font-weight: 900; }
+                    table { width: 100%; border-collapse: collapse; border: 2px solid #000; font-size: 14px; table-layout: fixed; word-wrap: break-word; }
+                    th { border: 1px solid #000; background-color: #eeeeee !important; padding: 10px 4px; font-weight: bold; font-size: 14px; text-align: center; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+                    td { border: 1px solid #000; padding: 8px 4px; text-align: center; font-weight: bold; font-size: 14px; word-wrap: break-word; }
                     img { max-width: none !important; }
-                    .header-box { text-align: center; margin-bottom: 30px; border-bottom: 2px solid #000; padding-bottom: 15px; }
-                    .info-box { border: 2px solid #000; padding: 15px; margin-bottom: 30px; background: #f8fafc; border-radius: 8px; }
+                    .header-box { text-align: center; margin-bottom: 25px; border-bottom: 2px solid #000; padding-bottom: 15px; }
+                    .info-box { border: 2px solid #000; padding: 15px; margin-bottom: 25px; background-color: #eeeeee !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
                     .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
                     .info-item { display: flex; gap: 10px; font-size: 18px; font-weight: bold; }
                     .ledger-section { margin-bottom: 20px; }
-                    .ledger-title { background: #f1f5f9; border-bottom: 2px solid #000; padding: 6px; text-align: center; font-size: 18px; font-weight: 900; margin-bottom: 10px; }
+                    .ledger-title { background-color: #eeeeee !important; border-bottom: 2px solid #000; padding: 6px; text-align: center; font-size: 18px; font-weight: 900; margin-bottom: 10px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
                     .footer-section { margin-top: 40px; padding-top: 20px; border-top: 2.5px solid #000; font-weight: bold; }
+                    .no-print-btn {
+                      position: fixed;
+                      top: 20px;
+                      left: 20px;
+                      padding: 10px 20px;
+                      background: #ef4444;
+                      color: white;
+                      border: none;
+                      border-radius: 8px;
+                      cursor: pointer;
+                      font-weight: bold;
+                      z-index: 9999;
+                    }
                 </style>
             </head>
             <body>
+                <button class="no-print no-print-btn" onclick="window.close()">إغلاق النافذة</button>
                 <div class="report-content">
                     <div class="header-box">
                         <h2 style="display: inline-block; border-bottom: 2.5px solid #000; padding: 5px 20px; margin-top: 10px;">بيان الحالة الوظيفية <span style="font-size: 18px; font-weight: 700;">( ${filterLabel} )</span></h2>
@@ -418,8 +463,17 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
                 const label = field.label.trim();
                 const normalizedLabel = normalizeArabic(label);
                 if (normalizedLabel === 'م' || label === 'م' || label === 'م.') return false;
-                const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات", "تاريخ التعيين"];
-                if (forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)))) return false;
+                
+                if (field.key === 'score') {
+                    // Do not filter out evaluation score column
+                } else {
+                    if (ledger.id === 'secret-reports-ledger' && (field.key === 'fullName' || field.key === 'rank')) {
+                        return false;
+                    }
+                    const forbiddenKeywords = ["الاسم", "اسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات", "تاريخ التعيين"];
+                    if (forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)))) return false;
+                }
+                
                 // Hide column if ALL entries have empty value
                 const hasAnyValue = ledger.entries.some(entry => {
                     const v = entry.values[field.key];
@@ -438,7 +492,7 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            ${ledger.entries.map(entry => `
+                                            ${getSortedEntries(ledger).map(entry => `
                                                 <tr>
                                                     ${filteredFields.map(field => {
                 let val = entry.values[field.key];
@@ -449,6 +503,10 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
                 if (isDuration && val !== null && val !== undefined && val !== '-' && val !== '') {
                     const parsed = parseInt(String(val), 10);
                     if (!isNaN(parsed)) val = parsed;
+                }
+                if (field.key === 'score' && val !== null && val !== undefined && val !== '-' && val !== '') {
+                    const parsedVal = parseFloat(String(val));
+                    if (!isNaN(parsedVal)) val = Math.round(parsedVal);
                 }
                 return `<td style="${isDate ? 'white-space: nowrap;' : ''}">${toArabicNumerals(val) || '-'}</td>`;
             }).join('')}
@@ -470,11 +528,10 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
             </html>
         `);
         doc.close();
+        printWindow.focus();
 
         setTimeout(() => {
-            iframe.contentWindow?.focus();
-            iframe.contentWindow?.print();
-            setTimeout(() => document.body.removeChild(iframe), 1000);
+            printWindow.print();
         }, 600);
     };
 
@@ -711,8 +768,17 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
                                             const label = field.label.trim();
                                             const normalizedLabel = normalizeArabic(label);
                                             if (normalizedLabel === 'م' || label === 'م' || label === 'م.') return false;
-                                            const forbiddenKeywords = ["الاسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات", "تاريخ التعيين"];
-                                            if (forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)))) return false;
+                                            
+                                            if (field.key === 'score') {
+                                                // Do not filter out evaluation score column
+                                            } else {
+                                                if (ledger.id === 'secret-reports-ledger' && (field.key === 'fullName' || field.key === 'rank')) {
+                                                    return false;
+                                                }
+                                                const forbiddenKeywords = ["الاسم", "اسم", "جهة العمل", "رقم الشرطة", "الدرجة", "رقم القيد", "الدرجات", "تاريخ التعيين"];
+                                                if (forbiddenKeywords.some(key => normalizeArabic(label).includes(normalizeArabic(key)))) return false;
+                                            }
+                                            
                                             // Hide column if ALL entries have empty value
                                             const hasAnyValue = ledger.entries.some(entry => {
                                                 const v = entry.values[field.key];
@@ -735,7 +801,7 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
                                                         </tr>
                                                     </thead>
                                                     <tbody>
-                                                        {ledger.entries.map((entry, idx) => (
+                                                        {getSortedEntries(ledger).map((entry, idx) => (
                                                             <tr key={entry.id}>
                                                                 {filteredFields.map((field) => {
                                                                     let val = entry.values[field.key];
@@ -746,6 +812,10 @@ export default function LedgersReport({ person, ledgers, print_settings, filters
                                                                     if (isDuration && val !== null && val !== undefined && val !== '-' && val !== '') {
                                                                         const parsed = parseInt(String(val), 10);
                                                                         if (!isNaN(parsed)) val = parsed;
+                                                                    }
+                                                                    if (field.key === 'score' && val !== null && val !== undefined && val !== '-' && val !== '') {
+                                                                        const parsedVal = parseFloat(String(val));
+                                                                        if (!isNaN(parsedVal)) val = Math.round(parsedVal);
                                                                     }
                                                                     return <td key={field.key} style={{ whiteSpace: isDate ? 'nowrap' : 'normal' }}>{toArabicNumerals(val) || '-'}</td>;
                                                                 })}

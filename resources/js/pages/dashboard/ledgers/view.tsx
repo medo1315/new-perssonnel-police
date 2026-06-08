@@ -183,6 +183,10 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
   const [bulkProcessing, setBulkProcessing] = useState(false);
   const [selectAllLoading, setSelectAllLoading] = useState(false);
 
+  const [evaluationStats, setEvaluationStats] = useState<any>(null);
+  const [personFilterName, setPersonFilterName] = useState<string | null>(null);
+  const [personFilterRank, setPersonFilterRank] = useState<string | null>(null);
+
   const [currentTab, setCurrentTab] = useState(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -252,6 +256,23 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
         .catch(err => console.error("Could not fetch entry for auto-search", err));
     }
   }, [ledger?.id]);
+
+  useEffect(() => {
+    const pId = currentUrlParams.get('person_id');
+    if (pId) {
+      axios.get(`/api/personnel/${pId}`)
+        .then(res => {
+          if (res.data && res.data.data) {
+            setPersonFilterName(res.data.data.name);
+            setPersonFilterRank(res.data.data.rank?.title || res.data.data.rank || '');
+          }
+        })
+        .catch(err => console.error("Error fetching person info for header", err));
+    } else {
+      setPersonFilterName(null);
+      setPersonFilterRank(null);
+    }
+  }, [currentUrlParams, pageUrl]);
 
   const [counts, setCounts] = useState({ active: 0, archive: 0 });
   const [countsLoading, setCountsLoading] = useState(false);
@@ -362,6 +383,14 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
           active: activeRes.data.count || 0,
           archive: archiveRes.data.count || 0
         });
+
+        if (activeRes.data.evaluation_stats) {
+          setEvaluationStats(activeRes.data.evaluation_stats);
+        } else if (archiveRes.data.evaluation_stats) {
+          setEvaluationStats(archiveRes.data.evaluation_stats);
+        } else {
+          setEvaluationStats(null);
+        }
       })
       .catch(err => console.error("Error fetching counts", err))
       .finally(() => setCountsLoading(false));
@@ -1336,7 +1365,7 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
             <CardHeader className="space-y-4 text-right border-b border-slate-100 dark:border-slate-800 bg-gradient-to-l from-slate-50 to-white dark:from-slate-900 dark:to-slate-900">
               <div className="space-y-1">
                 <CardTitle className="text-2xl text-slate-800 dark:text-slate-100">
-                  {ledger.name}
+                  {personFilterName ? `${ledger.name} - ${personFilterRank ? personFilterRank + ' / ' : ''}${personFilterName}` : ledger.name}
                 </CardTitle>
                 <CardDescription className="leading-relaxed">
                   {ledger.description}
@@ -1482,6 +1511,45 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                 </TabsTrigger>
               </TabsList>
             </Tabs>
+
+            {/* Secret Reports Evaluation Counters */}
+            {ledger?.id === 'secret-reports-ledger' && currentUrlParams.get('person_id') && evaluationStats && (
+              <div className="flex flex-wrap items-center gap-4 mb-6 bg-slate-50 dark:bg-slate-900/30 p-4 rounded-2xl border border-slate-200 dark:border-slate-800/80">
+                <span className="text-base font-extrabold text-slate-700 dark:text-slate-200">إحصائيات التقديرات:</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30">
+                    <span className="text-emerald-600 dark:text-emerald-400 text-sm font-bold">ممتاز:</span>
+                    <span className="text-base font-black text-emerald-800 dark:text-emerald-200">
+                      {toArabicNumerals(evaluationStats.excellent)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/30">
+                    <span className="text-blue-600 dark:text-blue-400 text-sm font-bold">جيد:</span>
+                    <span className="text-base font-black text-blue-800 dark:text-blue-200">
+                      {toArabicNumerals(evaluationStats.good)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-100 dark:border-amber-900/30">
+                    <span className="text-amber-600 dark:text-amber-400 text-sm font-bold">متوسط:</span>
+                    <span className="text-base font-black text-amber-800 dark:text-amber-200">
+                      {toArabicNumerals(evaluationStats.average)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-orange-50 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/30">
+                    <span className="text-orange-600 dark:text-orange-400 text-sm font-bold">دون المتوسط:</span>
+                    <span className="text-base font-black text-orange-800 dark:text-orange-200">
+                      {toArabicNumerals(evaluationStats.belowAverage)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30">
+                    <span className="text-red-600 dark:text-red-400 text-sm font-bold">ضعيف:</span>
+                    <span className="text-base font-black text-red-800 dark:text-red-200">
+                      {toArabicNumerals(evaluationStats.weak)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* شريط فلترة السنوات والمدد */}
             <div className="bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-slate-200 dark:border-slate-800 p-3 mb-6">
@@ -1791,7 +1859,13 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
                   options={{
                     processing: true,
                     serverSide: true,
-                    order: ledger?.id === 'incentive-bonuses-ledger' ? [[canBulkSelect ? 1 : 0, 'asc']] : [[canBulkSelect ? 1 : 0, 'desc']],
+                    order: (() => {
+                      if (ledger?.id === 'secret-reports-ledger') {
+                        const yearIdx = tableColumns.findIndex(col => col.data === 'year');
+                        if (yearIdx !== -1) return [[yearIdx, 'desc']];
+                      }
+                      return ledger?.id === 'incentive-bonuses-ledger' ? [[canBulkSelect ? 1 : 0, 'asc']] : [[canBulkSelect ? 1 : 0, 'desc']];
+                    })(),
                     createdRow: (row: HTMLTableRowElement, data: any) => {
                       const urlParams = new URLSearchParams(window.location.search);
                       const highlightPersonId = urlParams.get('highlight_person_id');
