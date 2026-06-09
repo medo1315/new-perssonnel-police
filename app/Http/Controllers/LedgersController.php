@@ -1756,7 +1756,15 @@ class LedgersController extends Controller
                 ->addColumn('policeNumber', function($entry) {
                     return $entry->person_police_number ?? '-';
                 })
-                ->addColumn('workUnit', function($entry) {
+                ->addColumn('workUnit', function($entry) use ($id) {
+                    $isExternal = $id === 'external-delegation-ledger' 
+                        || $id === 'foreign-ministry-secondment-ledger'
+                        || $id === 'external-departments-transfers-ledger';
+
+                    if ($isExternal) {
+                        return $entry->person_department_name ? \App\Helpers\ArabicHelper::arabicDigits($entry->person_department_name) : '-';
+                    }
+
                     $subDeptName = $entry->person_sub_department_name;
                     $parentSubDeptName = $entry->person_parent_sub_department_name;
                     if (!empty($subDeptName)) {
@@ -1968,6 +1976,16 @@ class LedgersController extends Controller
                         $entry[$field->key] = $label;
                     } else {
                         $entry[$field->key] = $rawVal;
+                    }
+
+                    // Force workUnit to be the main department for external ledgers, regardless of what is stored in the database
+                    if ($field->key === 'workUnit') {
+                        $isExternal = $id === 'external-delegation-ledger' 
+                            || $id === 'foreign-ministry-secondment-ledger'
+                            || $id === 'external-departments-transfers-ledger';
+                        if ($isExternal && !empty($entry['person_department_name'])) {
+                            $entry[$field->key] = \App\Helpers\ArabicHelper::arabicDigits($entry['person_department_name']);
+                        }
                     }
                 }
             }
@@ -3959,7 +3977,7 @@ class LedgersController extends Controller
                     $q->orderBy('sort_order');
                 },
                 'entries' => function ($q) {
-                    $q->with('values');
+                    $q->with(['values', 'person.department']);
                 }
             ])->findOrFail($id);
 
@@ -3988,6 +4006,16 @@ class LedgersController extends Controller
                 ];
 
                 foreach ($ledger->fields as $field) {
+                    if ($field->key === 'workUnit') {
+                        $isExternal = $ledger->id === 'external-delegation-ledger' 
+                            || $ledger->id === 'foreign-ministry-secondment-ledger'
+                            || $ledger->id === 'external-departments-transfers-ledger';
+                        if ($isExternal && $entry->person && $entry->person->department) {
+                            $row[$field->key] = \App\Helpers\ArabicHelper::arabicDigits($entry->person->department->name);
+                            continue;
+                        }
+                    }
+
                     $value = $entry->values->firstWhere('field_id', $field->id);
                     $row[$field->key] = $value ? $this->getFieldValue($value, $field) : null;
                 }

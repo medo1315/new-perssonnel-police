@@ -599,23 +599,31 @@ export function LedgerRegisterDialog({
             const next = { ...previous };
             next.fullName = person.name ?? '';
 
-             // Map all personnel fields to form fields
-             const fieldMappings: Record<string, string | undefined> = {
-               'rank': person.rank,
-               'policeNumber': String(person.police_number ?? person.policeNumber ?? ''),
-               'unit': person.subDepartment ?? person.department ?? person.assignedWork,
-               'workUnit': person.subDepartment ?? person.department ?? person.assignedWork,
-               'workplace': person.subDepartment ?? person.department ?? person.assignedWork,
-               'destinationEntity': person.subDepartment ?? person.department ?? person.assignedWork,
-               'workLocation': person.subDepartment,
-               'birthDate': formatDateForInput(person.birthDate),
-               'hireDate': formatDateForInput(person.hireDate),
-               'appointmentDate': formatDateForInput(person.hireDate),
-               'department': person.department,
-               'current_rank': person.rank?.title ?? person.rank,
-               'subDepartment': person.subDepartment,
-               'assignedWork': person.assignedWork,
-             };
+            const isExternal = ledger?.id === 'external-delegation-ledger' 
+              || ledger?.id === 'foreign-ministry-secondment-ledger'
+              || ledger?.id === 'external-departments-transfers-ledger';
+
+            const defaultWorkUnit = isExternal 
+              ? (person.department ?? person.subDepartment ?? person.assignedWork)
+              : (person.subDepartment ?? person.department ?? person.assignedWork);
+
+            // Map all personnel fields to form fields
+            const fieldMappings: Record<string, string | undefined> = {
+              'rank': person.rank,
+              'policeNumber': String(person.police_number ?? person.policeNumber ?? ''),
+              'unit': defaultWorkUnit,
+              'workUnit': defaultWorkUnit,
+              'workplace': defaultWorkUnit,
+              'destinationEntity': defaultWorkUnit,
+              'workLocation': person.subDepartment,
+              'birthDate': formatDateForInput(person.birthDate),
+              'hireDate': formatDateForInput(person.hireDate),
+              'appointmentDate': formatDateForInput(person.hireDate),
+              'department': person.department,
+              'current_rank': person.rank?.title ?? person.rank,
+              'subDepartment': person.subDepartment,
+              'assignedWork': person.assignedWork,
+            };
 
             // Fill all available fields
             Object.entries(fieldMappings).forEach(([fieldKey, fieldValue]) => {

@@ -1671,13 +1671,13 @@ class HomeController extends Controller
         // Fetch active (non-archived) entries for regular ledgers
         $activeEntries = LedgerEntry::where('person_id', $id)
             ->where('is_archived', false)
-            ->with(['values.field'])
+            ->with(['values.field', 'person.department'])
             ->get();
 
         // Fetch ALL entries (including archived) for history ledgers so history is complete
         $historyEntries = LedgerEntry::where('person_id', $id)
             ->whereIn('ledger_id', $historyLedgerIds)
-            ->with(['values.field'])
+            ->with(['values.field', 'person.department'])
             ->get();
 
         // Merge: use history entries (all) + active entries for non-history ledgers
@@ -1711,6 +1711,15 @@ class HomeController extends Controller
                             $data[$key] = (bool)$val->value_boolean;
                         } else {
                             $data[$key] = $val->value_string;
+                        }
+
+                        if ($key === 'workUnit') {
+                            $isExternal = $entry->ledger_id === 'external-delegation-ledger' 
+                                || $entry->ledger_id === 'foreign-ministry-secondment-ledger'
+                                || $entry->ledger_id === 'external-departments-transfers-ledger';
+                            if ($isExternal && $entry->person && $entry->person->department) {
+                                $data[$key] = \App\Helpers\ArabicHelper::arabicDigits($entry->person->department->name);
+                            }
                         }
                     }
                 }
