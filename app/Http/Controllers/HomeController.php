@@ -1658,17 +1658,38 @@ class HomeController extends Controller
     {
         $person = Personnel::with(['rank', 'department', 'subDepartment', 'governorate'])->findOrFail($id);
 
-        // Fetch all non-archived ledger entries with their values and fields
-        $entries = LedgerEntry::where('person_id', $id)
+        $historyLedgerIds = [
+            'service-termination-ledger',
+            'service-termination-retirement-ledger',
+            'service-termination-death-ledger',
+            'service-termination-resignation-ledger',
+            'service-termination-evaluation-ledger',
+            'service-termination-absence-ledger',
+            'external-departments-transfers-ledger',
+        ];
+
+        // Fetch active (non-archived) entries for regular ledgers
+        $activeEntries = LedgerEntry::where('person_id', $id)
             ->where('is_archived', false)
             ->with(['values.field'])
             ->get();
 
+        // Fetch ALL entries (including archived) for history ledgers so history is complete
+        $historyEntries = LedgerEntry::where('person_id', $id)
+            ->whereIn('ledger_id', $historyLedgerIds)
+            ->with(['values.field'])
+            ->get();
+
+        // Merge: use history entries (all) + active entries for non-history ledgers
+        $allEntries = $activeEntries->filter(fn($e) => !in_array($e->ledger_id, $historyLedgerIds))
+            ->merge($historyEntries);
+
         // Parse and group by ledger_id
-        $ledgerData = $entries->groupBy('ledger_id')->map(function ($ledgerEntries) {
+        $ledgerData = $allEntries->groupBy('ledger_id')->map(function ($ledgerEntries) {
             return $ledgerEntries->map(function ($entry) {
                 $data = [
                     'id' => $entry->id,
+                    'is_archived' => (bool) $entry->is_archived,
                     'notes' => $entry->notes,
                     'created_at' => $entry->created_at ? $entry->created_at->format('Y-m-d') : null,
                 ];

@@ -47,7 +47,11 @@ class UpdateLedgerEntriesStatus extends Command
             'special-leave-ledger', 'absent-personnel-ledger', 'suspended-personnel-ledger',
             'disease-reporting-ledger', 'internal-mission-ledger', 'external-mission-ledger',
             'peacekeeping-mission-ledger', 'internal-delegation-ledger', 'external-delegation-ledger',
-            'foreign-ministry-secondment-ledger'
+            'foreign-ministry-secondment-ledger',
+            'external-departments-transfers-ledger',
+            'service-termination-ledger', 'service-termination-retirement-ledger',
+            'service-termination-death-ledger', 'service-termination-resignation-ledger',
+            'service-termination-evaluation-ledger', 'service-termination-absence-ledger'
         ]);
 
         if ($isDateDriven) {

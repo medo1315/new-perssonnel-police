@@ -47,6 +47,16 @@ class PersonnelHelper
         $status = self::getCurrentStatus($personnelId, $targetDate, $ignoreRestId);
         $label = $status['label'];
 
+        // If registering a vacation, rest, or absence, allow bypassing if current status is team, mission, or delegation
+        $isTargetVacationRestOrAbsence = self::isVacationLedger($ledgerId) || request()->is('*rests*') || request()->is('*absences*') || request()->is('*vacations*');
+        if ($isTargetVacationRestOrAbsence) {
+            foreach (['فرقة', 'مأمورية', 'ندب', 'إنتداب'] as $bStatus) {
+                if (str_contains($label, $bStatus)) {
+                    return null; // Bypass!
+                }
+            }
+        }
+
         // If we are registering anything in other ledgers (not vacation ledgers),
         // and the person is on vacation, mission, rest, delegation, team, or hospital,
         // we explicitly allow it as per the user's request.
@@ -158,11 +168,26 @@ class PersonnelHelper
             return null;
         }
 
+        $isTargetVacationRestOrAbsence = self::isVacationLedger($ledgerId) || request()->is('*rests*') || request()->is('*absences*') || request()->is('*vacations*');
+
         $invalidMembers = [];
         foreach ($personnelIds as $pid) {
             $status = self::getCurrentStatus($pid, $targetDate, $ignoreRestId);
             $label = $status['label'];
             
+            if ($isTargetVacationRestOrAbsence) {
+                $isBypassed = false;
+                foreach (['فرقة', 'مأمورية', 'ندب', 'إنتداب'] as $bStatus) {
+                    if (str_contains($label, $bStatus)) {
+                        $isBypassed = true;
+                        break;
+                    }
+                }
+                if ($isBypassed) {
+                    continue; // Bypass!
+                }
+            }
+
             $isCompatible = false;
             foreach (self::WORK_COMPATIBLE_STATUSES as $compatible) {
                 if (str_contains($label, $compatible)) {
@@ -289,30 +314,33 @@ class PersonnelHelper
         }
 
         // 4. Check active Teams (فرقة)
-        $team = DB::table('team_personnel as tp')
-            ->join('teams as t', 'tp.team_id', '=', 't.id')
-            ->where('tp.personnel_id', $personnelId)
-            ->where('t.status', 'active')
-            ->where(function ($q) use ($date) {
-                $q->where(function ($sq) use ($date) {
-                    $sq->whereDate('tp.start_date', '<=', $date)
-                        ->where(function ($sqq) use ($date) {
-                            $sqq->whereNull('tp.end_date')->orWhereDate('tp.end_date', '>=', $date);
-                        });
-                })->orWhere(function ($sq) use ($date) {
-                    $sq->whereDate('t.start_date', '<=', $date)
-                        ->where(function ($sqq) use ($date) {
-                            $sqq->whereNull('t.end_date')->orWhereDate('t.end_date', '>=', $date);
-                        });
-                });
-            })
-            ->first();
+        $isTargetVacationRestOrAbsence = self::isVacationLedger($ledgerId) || request()->is('*rests*') || request()->is('*absences*') || request()->is('*vacations*');
+        if (!$isTargetVacationRestOrAbsence) {
+            $team = DB::table('team_personnel as tp')
+                ->join('teams as t', 'tp.team_id', '=', 't.id')
+                ->where('tp.personnel_id', $personnelId)
+                ->where('t.status', 'active')
+                ->where(function ($q) use ($date) {
+                    $q->where(function ($sq) use ($date) {
+                        $sq->whereDate('tp.start_date', '<=', $date)
+                            ->where(function ($sqq) use ($date) {
+                                $sqq->whereNull('tp.end_date')->orWhereDate('tp.end_date', '>=', $date);
+                            });
+                    })->orWhere(function ($sq) use ($date) {
+                        $sq->whereDate('t.start_date', '<=', $date)
+                            ->where(function ($sqq) use ($date) {
+                                $sqq->whereNull('t.end_date')->orWhereDate('t.end_date', '>=', $date);
+                            });
+                    });
+                })
+                ->first();
 
-        if ($team) {
-            return response()->json([
-                'success' => false,
-                'message' => "عفواً، لا يمكن التسجيل في تاريخ {$dateLabel} لالتحاق الفرد بـ (فرقة نشطة) بالفعل !"
-            ], 422);
+            if ($team) {
+                return response()->json([
+                    'success' => false,
+                    'message' => "عفواً، لا يمكن التسجيل في تاريخ {$dateLabel} لالتحاق الفرد بـ (فرقة نشطة) بالفعل !"
+                ], 422);
+            }
         }
 
         // 5. Check ALL non-archived ledger entries (including delegations/secondments)
@@ -331,6 +359,16 @@ class PersonnelHelper
                     return $val->field && $val->field->key === 'result' && !empty($val->value_string);
                 });
                 if ($hasResult) {
+                    continue;
+                }
+            }
+
+            // Skip conflicts with missions and delegations/secondments if registering a vacation/rest/absence
+            if ($isTargetVacationRestOrAbsence) {
+                $isMissionOrDelegation = str_contains($entry->ledger_id, 'mission') || 
+                                        str_contains($entry->ledger_id, 'delegation') || 
+                                        str_contains($entry->ledger_id, 'secondment');
+                if ($isMissionOrDelegation) {
                     continue;
                 }
             }
@@ -393,8 +431,8 @@ class PersonnelHelper
         
         $restIgnoreSql = $ignoreRestId ? " AND rests.id != {$ignoreRestId}" : "";
         $restSql = "EXISTS (SELECT 1 FROM rests WHERE rests.personnel_id = personnel.id AND DATE(rests.from_date) <= '{$today}' AND (rests.to_date IS NULL OR DATE(rests.to_date) >= '{$today}'){$restIgnoreSql})";
-        $transferredSql = "EXISTS (SELECT 1 FROM ledger_entries WHERE person_id = personnel.id AND ledger_id = 'external-departments-transfers-ledger' AND is_archived = false)";
-        $transferDateValueSql = "(SELECT DATE_FORMAT(v.value_date, '%Y/%m/%d') FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'external-departments-transfers-ledger' AND v.field_id = {$fields['extTrF']} AND le.is_archived = false LIMIT 1)";
+        $transferredSql = "EXISTS (SELECT 1 FROM ledger_entries le JOIN ledger_entry_values v1 ON le.id = v1.entry_id WHERE le.person_id = personnel.id AND le.ledger_id = 'external-departments-transfers-ledger' AND le.is_archived = false AND v1.field_id = " . ($fields['extTrF'] ?: 0) . " AND DATE(v1.value_date) <= '{$today}' AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = " . ($fields['extTrT'] ?: 0) . " AND v2.value_date IS NOT NULL AND DATE(v2.value_date) <= '{$today}'))";
+        $transferDateValueSql = "(SELECT DATE_FORMAT(v.value_date, '%Y/%m/%d') FROM ledger_entry_values v JOIN ledger_entries le ON v.entry_id = le.id WHERE le.person_id = personnel.id AND le.ledger_id = 'external-departments-transfers-ledger' AND v.field_id = {$fields['extTrF']} AND le.is_archived = false AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v2 WHERE v2.entry_id = le.id AND v2.field_id = " . ($fields['extTrT'] ?: 0) . " AND v2.value_date IS NOT NULL AND DATE(v2.value_date) <= '{$today}') LIMIT 1)";
 
         $trainingLabelSql = "(SELECT ld.name FROM ledger_entries le2 JOIN ledger_definitions ld ON le2.ledger_id = ld.id INNER JOIN ledger_entry_values v_from ON le2.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom')) LEFT JOIN ledger_entry_values v_to ON le2.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo')) WHERE le2.person_id = personnel.id AND (le2.ledger_id LIKE '%training%' OR le2.ledger_id LIKE '%teams%') AND DATE(v_from.value_date) <= '{$today}' AND ((v_to.value_date IS NULL AND le2.ledger_id NOT LIKE '%teams%') OR DATE(v_to.value_date) >= '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le2.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '') LIMIT 1)";
         $trainingLedgerSql = "(SELECT le2.ledger_id FROM ledger_entries le2 INNER JOIN ledger_entry_values v_from ON le2.id = v_from.entry_id AND v_from.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('startDate', 'durationFrom', 'basicTrainingFrom')) LEFT JOIN ledger_entry_values v_to ON le2.id = v_to.entry_id AND v_to.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('endDate', 'durationTo', 'basicTrainingTo')) WHERE le2.person_id = personnel.id AND (le2.ledger_id LIKE '%training%' OR le2.ledger_id LIKE '%teams%') AND DATE(v_from.value_date) <= '{$today}' AND ((v_to.value_date IS NULL AND le2.ledger_id NOT LIKE '%teams%') OR DATE(v_to.value_date) >= '{$today}') AND NOT EXISTS (SELECT 1 FROM ledger_entry_values v_res WHERE v_res.entry_id = le2.id AND v_res.field_id IN (SELECT id FROM ledger_fields WHERE ledger_id = le2.ledger_id AND `key` IN ('result')) AND v_res.value_string IS NOT NULL AND v_res.value_string != '') LIMIT 1)";
@@ -683,6 +721,7 @@ class PersonnelHelper
             'hajjT' => $f('hajj-umrah-ledger', 'returnDate'),
             'hajjType' => $f('hajj-umrah-ledger', 'type'),
             'extTrF' => $f('external-departments-transfers-ledger', 'transferDate'),
+            'extTrT' => $f('external-departments-transfers-ledger', 'returnDate'),
         ];
 
         return self::$statusFieldIds;
@@ -997,14 +1036,9 @@ class PersonnelHelper
             ->get();
 
         foreach ($entries as $entry) {
-            // Check if mission has a result (which means it is finished)
+            // Bypass conflict with missions when registering a vacation
             if (str_contains($entry->ledger_id, 'mission')) {
-                $hasResult = $entry->values->contains(function ($val) {
-                    return $val->field && $val->field->key === 'result' && !empty($val->value_string);
-                });
-                if ($hasResult) {
-                    continue;
-                }
+                continue;
             }
 
             list($tStart, $tEnd) = self::getLedgerEntryDates($entry);
@@ -1081,30 +1115,7 @@ class PersonnelHelper
             }
         }
 
-        // 5. Check against active Teams (فرقة)
-        $teams = DB::table('team_personnel as tp')
-            ->join('teams as t', 'tp.team_id', '=', 't.id')
-            ->where('tp.personnel_id', $personnelId)
-            ->where('t.status', 'active')
-            ->select('tp.start_date as tp_start', 'tp.end_date as tp_end', 't.start_date as t_start', 't.end_date as t_end')
-            ->get();
-
-        foreach ($teams as $team) {
-            $tStart = $team->tp_start ?: $team->t_start;
-            $tEnd = $team->tp_end ?: $team->t_end;
-
-            if ($tStart) {
-                $tStartStr = Carbon::parse($tStart)->format('Y-m-d');
-                $tEndStr = $tEnd ? Carbon::parse($tEnd)->format('Y-m-d') : '9999-12-31';
-
-                if (self::checkOverlap($newStart, $newEnd, $tStartStr, $tEndStr)) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => "عفواً، لا يمكن تسجيل الأجازة لالتحاق الفرد بـ (فرقة نشطة) خلال هذه الفترة !"
-                    ], 422);
-                }
-            }
-        }
+        // 5. Check against active Teams (فرقة) - Bypassed for vacations as per user's request
 
         return null;
     }

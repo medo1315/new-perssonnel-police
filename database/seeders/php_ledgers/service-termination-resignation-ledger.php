@@ -40,5 +40,6 @@ return [
         
         ['id' => 'leaveBalancePayoutRefusalNotification', 'label' => 'إعلانه بعدم صرف متوفر الإجازات', 'type' => 'text'],
         ['id' => 'returnToWorkDate', 'label' => 'تاريخ حضوره لاستلام العمل', 'type' => 'date'],
+        ['id' => 'returnDate', 'label' => 'تاريخ العودة', 'type' => 'date'],
 ],
 ];

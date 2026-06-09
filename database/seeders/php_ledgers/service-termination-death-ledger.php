@@ -22,5 +22,6 @@ return [
             ['value' => 'martyrdom', 'label' => 'استشهاد'],
         ], 'required' => true],
         ['id' => 'terminationReason', 'label' => 'سبب الإنهـــــاء', 'type' => 'textarea'],
+        ['id' => 'returnDate', 'label' => 'تاريخ العودة', 'type' => 'date'],
     ],
 ];

@@ -17,5 +17,6 @@ return [
         ['id' => 'terminationDecisionNumber', 'label' => 'رقم قرار الإنهاء', 'type' => 'text'],
         ['id' => 'terminationDate', 'label' => 'تاريخ الإنهاء', 'type' => 'date'],
         ['id' => 'terminationReason', 'label' => 'سبب الانهاء', 'type' => 'textarea'],
+        ['id' => 'returnDate', 'label' => 'تاريخ العودة', 'type' => 'date'],
     ],
 ];

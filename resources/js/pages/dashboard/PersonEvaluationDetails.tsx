@@ -96,31 +96,70 @@ export default function PersonEvaluationDetails({ person, ledgerData = {}, servi
     return stats;
   }, [ledgerData]);
 
-  // 3. Service Terminations
+  // 3. Service Terminations — mapped from all 6 termination ledgers (including archived/returned)
   const terminations = useMemo(() => {
     const list: any[] = [];
-    const terminationLedgers = [
-      'service-termination-ledger',
-      'service-termination-retirement-ledger',
-      'service-termination-death-ledger',
-      'service-termination-resignation-ledger',
-      'service-termination-evaluation-ledger',
-      'service-termination-absence-ledger',
-    ];
-    terminationLedgers.forEach(ledgerId => {
+
+    // Per-ledger field mapping
+    const ledgerConfigs: Record<string, { label: string; dateKey: string; decisionKey?: string; reasonKey?: string }> = {
+      'service-termination-ledger': {
+        label: 'نقل لوظيفة مدنية / عدم لياقة طبية',
+        dateKey: 'terminationDate',
+        decisionKey: 'terminationDecisionNumber',
+        reasonKey: 'terminationReason',
+      },
+      'service-termination-retirement-ledger': {
+        label: 'بلوغ السن القانوني / أسباب أخرى',
+        dateKey: 'serviceTerminationDate',
+        decisionKey: 'decisionNumber',
+        reasonKey: 'terminationReason',
+      },
+      'service-termination-death-ledger': {
+        label: 'وفاة / وفاة إصابية / استشهاد',
+        dateKey: 'serviceTerminationDate',
+        decisionKey: 'decisionNumber',
+        reasonKey: 'terminationReason',
+      },
+      'service-termination-resignation-ledger': {
+        label: 'استقالة',
+        dateKey: 'resignationResponseDate',
+        decisionKey: 'papersToMinistryNumber',
+        reasonKey: undefined, // no specific reason field
+      },
+      'service-termination-evaluation-ledger': {
+        label: 'إنهاء للتقييم',
+        dateKey: 'terminationDecisionDate',
+        decisionKey: 'terminationDecisionNumber',
+        reasonKey: undefined,
+      },
+      'service-termination-absence-ledger': {
+        label: 'انقطاع عن العمل',
+        dateKey: 'terminationDecisionDate',
+        decisionKey: 'terminationDecisionNumber',
+        reasonKey: undefined,
+      },
+    };
+
+    Object.entries(ledgerConfigs).forEach(([ledgerId, config]) => {
       const entries = ledgerData[ledgerId] || [];
-      entries.forEach(e => {
+      entries.forEach((e: any) => {
         list.push({
-          date: e.terminationDate || e.date || e.created_at,
-          decisionNumber: e.decisionNumber || e.decision_number || '-',
-          reason: e.terminationReason || e.reason || '-',
-          returnDate: e.returnDate || e.returnToWorkDate || '-',
-          returnDecision: e.returnDecisionNumber || '-',
-          notes: e.notes || '-',
+          date: e[config.dateKey] || e.created_at,
+          decisionNumber: config.decisionKey ? (e[config.decisionKey] ?? '-') : '-',
+          reason: config.reasonKey ? (e[config.reasonKey] ?? config.label) : config.label,
+          returnDate: e.returnDate || null,
+          returnDecision: e.reappointmentApprovalNumber || e.returnDecisionNumber || null,
+          notes: e.notes || null,
+          isArchived: e.is_archived ?? false, // true = returned to service
         });
       });
     });
-    return list;
+
+    // Sort: active terminations first, then by date descending
+    return list.sort((a, b) => {
+      if (a.isArchived !== b.isArchived) return a.isArchived ? 1 : -1;
+      return new Date(b.date ?? 0).getTime() - new Date(a.date ?? 0).getTime();
+    });
   }, [ledgerData]);
 
   // 4. Transfers (External)
@@ -128,12 +167,14 @@ export default function PersonEvaluationDetails({ person, ledgerData = {}, servi
     const list: any[] = [];
     const external = ledgerData['external-departments-transfers-ledger'] || [];
 
-    external.forEach(e => {
+    external.forEach((e: any) => {
       list.push({
         date: e.transferDate || e.executionDate || e.created_at,
-        from: e.workUnit || '-',
+        from: e.fromUnit || e.workUnit || '-',
         to: e.toUnit || '-',
-        notes: e.decisionNumber ? `قرار رقم ${toArabicNumerals(e.decisionNumber)}` : (e.notes || '-'),
+        decisionNumber: e.decisionNumber || null,
+        returnDate: e.returnDate || null,
+        isArchived: e.is_archived ?? false,
       });
     });
 
@@ -605,7 +646,6 @@ export default function PersonEvaluationDetails({ person, ledgerData = {}, servi
                   <th className="border border-black">رقم القرار</th>
                   <th className="border border-black">سبب الإنهاء</th>
                   <th className="border border-black">تاريخ العودة</th>
-                  <th className="border border-black">رقم القرار</th>
                   <th className="border border-black">ملاحظات</th>
                 </tr>
                 {terminations.length === 0 ? (
@@ -613,15 +653,16 @@ export default function PersonEvaluationDetails({ person, ledgerData = {}, servi
                     <td className="border border-black py-4" colSpan={7}>لا يوجد سجلات إنهاء خدمة سابقة.</td>
                   </tr>
                 ) : (
-                  terminations.map((item, idx) => (
-                    <tr key={idx}>
+                  terminations.map((item: any, idx: number) => (
+                    <tr key={idx} style={{ background: item.isArchived ? '#f0fdf4' : '#fff5f5' }}>
                       <td className="border border-black font-bold">{toArabicNumerals(idx + 1)}</td>
-                      <td className="border border-black">{formatDateArabic(item.date)}</td>
-                      <td className="border border-black">{toArabicNumerals(item.decisionNumber)}</td>
-                      <td className="border border-black">{toArabicNumerals(item.reason)}</td>
-                      <td className="border border-black">{formatDateArabic(item.returnDate)}</td>
-                      <td className="border border-black">{toArabicNumerals(item.returnDecision)}</td>
-                      <td className="border border-black">{toArabicNumerals(item.notes)}</td>
+                      <td className="border border-black">{item.date ? formatDateArabic(item.date) : '-'}</td>
+                      <td className="border border-black">{item.decisionNumber && item.decisionNumber !== '-' ? toArabicNumerals(item.decisionNumber) : '-'}</td>
+                      <td className="border border-black text-right px-2">{item.reason || '-'}</td>
+                      <td className="border border-black">{item.returnDate ? formatDateArabic(item.returnDate) : '-'}</td>
+                      <td className="border border-black text-right px-2">
+                        {item.notes ? <span className="block text-xs text-gray-600 mt-0.5">{item.notes}</span> : null}
+                      </td>
                     </tr>
                   ))
                 )}
@@ -632,25 +673,28 @@ export default function PersonEvaluationDetails({ person, ledgerData = {}, servi
             <table className="w-full text-center border-collapse mb-6">
               <tbody>
                 <tr className="bg-slate-100 font-bold">
-                  <th className="border border-black" colSpan={4}>التنقلات</th>
+                  <th className="border border-black" colSpan={6}>التنقلات</th>
                 </tr>
                 <tr className="bg-slate-50 font-bold">
-                  <th className="border border-black">التاريخ</th>
+                  <th className="border border-black">تاريخ النقل</th>
                   <th className="border border-black">من</th>
                   <th className="border border-black">إلى</th>
-                  <th className="border border-black">ملاحظات</th>
+                  <th className="border border-black">رقم القرار</th>
+                  <th className="border border-black">تاريخ العودة</th>
                 </tr>
                 {transfers.length === 0 ? (
                   <tr>
-                    <td className="border border-black py-4" colSpan={4}>لا توجد تنقلات خارجية مسجلة للفرد.</td>
+                    <td className="border border-black py-4" colSpan={6}>لا توجد تنقلات خارجية مسجلة للفرد.</td>
                   </tr>
                 ) : (
-                  transfers.slice(0, 5).map((item, idx) => (
-                    <tr key={idx}>
-                      <td className="border border-black">{formatDateArabic(item.date)}</td>
+                  transfers.slice(0, 5).map((item: any, idx: number) => (
+                    <tr key={idx} style={{ background: item.isArchived ? '#f0fdf4' : '#fff5f5' }}>
+                      <td className="border border-black">{item.date ? formatDateArabic(item.date) : '-'}</td>
                       <td className="border border-black font-bold">{item.from}</td>
                       <td className="border border-black font-bold">{item.to}</td>
-                      <td className="border border-black">{toArabicNumerals(item.notes)}</td>
+                      <td className="border border-black">{item.decisionNumber ? toArabicNumerals(item.decisionNumber) : '-'}</td>
+                      <td className="border border-black">{item.returnDate ? formatDateArabic(item.returnDate) : '-'}</td>
+
                     </tr>
                   ))
                 )}
@@ -818,22 +862,22 @@ export default function PersonEvaluationDetails({ person, ledgerData = {}, servi
                 </tr>
                 <tr>
                   <td className="border border-black font-bold bg-slate-50 cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                      onClick={() => router.visit(`/ledgers/major-penalties-ledger?person_id=${person.id}&mode=all`)}
-                      title="اضغط لعرض جميع الجزاءات الكبرى للفرد"
+                    onClick={() => router.visit(`/ledgers/major-penalties-ledger?person_id=${person.id}&mode=all`)}
+                    title="اضغط لعرض جميع الجزاءات الكبرى للفرد"
                   >
                     عدد المخالفات والجزاءات
                   </td>
                   {violationsStats.map((item, idx) => (
                     <td key={idx} className="border border-black font-black cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-                        onClick={() => router.visit(`/ledgers/major-penalties-ledger?person_id=${person.id}&mode=year&year=${item.year}`)}
-                        title={`اضغط لعرض الجزاءات الكبرى لعام ${toArabicNumerals(item.year)}`}
+                      onClick={() => router.visit(`/ledgers/major-penalties-ledger?person_id=${person.id}&mode=year&year=${item.year}`)}
+                      title={`اضغط لعرض الجزاءات الكبرى لعام ${toArabicNumerals(item.year)}`}
                     >
                       {toArabicNumerals(item.behavioral)}
                     </td>
                   ))}
                   <td className="border border-black font-black bg-slate-100 cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"
-                      onClick={() => router.visit(`/ledgers/major-penalties-ledger?person_id=${person.id}&mode=all`)}
-                      title="اضغط لعرض جميع الجزاءات الكبرى للفرد"
+                    onClick={() => router.visit(`/ledgers/major-penalties-ledger?person_id=${person.id}&mode=all`)}
+                    title="اضغط لعرض جميع الجزاءات الكبرى للفرد"
                   >
                     {toArabicNumerals(violationsStats.reduce((sum, item) => sum + item.behavioral, 0))}
                   </td>
@@ -891,7 +935,10 @@ export default function PersonEvaluationDetails({ person, ledgerData = {}, servi
                 ) : (
                   disciplinaryBoards.map((item, idx) => (
                     <tr key={idx}>
-                      <td className="border border-black">{toArabicNumerals(item.referralDecision || '-')}</td>
+                      <td className="border border-black">
+                        {toArabicNumerals(item.referralDecisionNumber || item.referralDecision || '-')}
+                        {item.referralDecisionDate ? ` بتاريخ ${formatDateArabic(item.referralDecisionDate)}` : ''}
+                      </td>
                       <td className="border border-black">
                         {toArabicNumerals(item.caseNumber || '-')}
                         {item.registrationDate ? ` بتاريخ ${formatDateArabic(item.registrationDate)}` : ''}
@@ -991,7 +1038,7 @@ export default function PersonEvaluationDetails({ person, ledgerData = {}, servi
                   <th className="border border-black">تاريخ الوضع</th>
                   <th className="border border-black">قرار الوضع</th>
                   <th className="border border-black">سبب الوضع</th>
-                  <th className="border border-black">قرار الرفع وتاريخه</th>
+
                 </tr>
                 {secretObservations.length === 0 ? (
                   <tr>

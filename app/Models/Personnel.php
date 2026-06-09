@@ -12,7 +12,7 @@ class Personnel extends Model
     use LogsActivity;
 
     public const EXTERNAL_DEPARTMENT_TRANSFERS_LEDGER_ID = 'external-departments-transfers-ledger';
-    public const BANNED_LEDGER_IDS = ['service-termination-ledger', 'service-termination-retirement-ledger','service-termination-death-ledger','service-termination-resignation-ledger','service-termination-evaluation-ledger','external-departments-transfers-ledger','pensions-register-ledger'];
+    public const BANNED_LEDGER_IDS = ['service-termination-ledger', 'service-termination-retirement-ledger','service-termination-death-ledger','service-termination-resignation-ledger','service-termination-evaluation-ledger','external-departments-transfers-ledger','pensions-register-ledger','service-termination-absence-ledger'];
     protected $table = 'personnel';
 
     protected $fillable = [
@@ -142,7 +142,16 @@ class Personnel extends Model
                 ->from('ledger_entries as entries')
                 ->whereColumn('entries.person_id', $personnelKey)
                 ->whereIn('entries.ledger_id', self::BANNED_LEDGER_IDS)
-                ->where('entries.is_archived', false);
+                ->where('entries.is_archived', false)
+                ->whereNotExists(function ($sub) {
+                    $sub->selectRaw('1')
+                        ->from('ledger_entry_values as v')
+                        ->join('ledger_fields as f', 'v.field_id', '=', 'f.id')
+                        ->whereColumn('v.entry_id', 'entries.id')
+                        ->where('f.key', 'returnDate')
+                        ->whereNotNull('v.value_date')
+                        ->where('v.value_date', '<=', now()->format('Y-m-d'));
+                });
         });
     }
 

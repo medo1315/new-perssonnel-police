@@ -13,6 +13,7 @@ return [
         ['id' => 'fullName', 'label' => 'الأســـــم رباعيا', 'type' => 'text'],
         ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'toUnit', 'label' => 'الجهة المنقول إليها', 'type' => 'text'],
+        ['id' => 'fromUnit', 'label' => 'من', 'type' => 'text'],
         ['id' => 'decisionNumber', 'label' => 'رقم القرار', 'type' => 'text'],
         ['id' => 'year', 'label' => 'السنة', 'type' => 'text'],
         ['id' => 'transferReasons', 'label' => 'أسباب النقل', 'type' => 'textarea'],

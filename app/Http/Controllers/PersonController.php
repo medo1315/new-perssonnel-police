@@ -851,6 +851,9 @@ class PersonController extends Controller
     {
         $targetDate = $request->input('target_date', Carbon::now()->format('Y-m-d'));
 
+        $transferDateBinFieldId = DB::table('ledger_fields')->where('ledger_id', 'external-departments-transfers-ledger')->where('key', 'transferDate')->value('id') ?? 0;
+        $returnDateBinFieldId = DB::table('ledger_fields')->where('ledger_id', 'external-departments-transfers-ledger')->where('key', 'returnDate')->value('id') ?? 0;
+
         $query = Personnel::query()
             ->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id')
             ->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id')
@@ -868,7 +871,19 @@ class PersonController extends Controller
             ->selectRaw("TIMESTAMPDIFF(YEAR, personnel.hire_date, ?) as service_duration", [$targetDate])
             ->selectRaw("
                 EXISTS (
-                    SELECT 1 FROM ledger_entries WHERE person_id = personnel.id AND ledger_id = 'external-departments-transfers-ledger' AND is_archived = false
+                    SELECT 1 FROM ledger_entries le
+                    JOIN ledger_entry_values v1 ON le.id = v1.entry_id AND v1.field_id = {$transferDateBinFieldId}
+                    WHERE le.person_id = personnel.id 
+                    AND le.ledger_id = 'external-departments-transfers-ledger' 
+                    AND le.is_archived = false
+                    AND DATE(v1.value_date) <= '{$targetDate}'
+                    AND NOT EXISTS (
+                        SELECT 1 FROM ledger_entry_values v2 
+                        WHERE v2.entry_id = le.id 
+                        AND v2.field_id = {$returnDateBinFieldId}
+                        AND v2.value_date IS NOT NULL 
+                        AND DATE(v2.value_date) <= '{$targetDate}'
+                    )
                 ) as is_transferred
             ");
 

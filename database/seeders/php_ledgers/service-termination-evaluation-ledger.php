@@ -21,5 +21,6 @@ return [
         ['id' => 'availableLeaveFileNumber', 'label' => 'رقم إرسال متوفر الإجازات', 'type' => 'text'],
         ['id' => 'availableLeaveFileDate', 'label' => 'تاريخ إرسال متوفر الإجازات', 'type' => 'date'],
         ['id' => 'actualServiceYears', 'label' => 'عدد سنوات الخدمة الفعلية', 'type' => 'number'],
+        ['id' => 'returnDate', 'label' => 'تاريخ العودة', 'type' => 'date'],
     ],
 ];

@@ -2418,6 +2418,16 @@ class LedgersController extends Controller
                 'field_key' => 'returnDate',
                 'comparison' => 'lt',
             ],
+            'external-departments-transfers-ledger',
+            'service-termination-ledger',
+            'service-termination-retirement-ledger',
+            'service-termination-death-ledger',
+            'service-termination-resignation-ledger',
+            'service-termination-evaluation-ledger',
+            'service-termination-absence-ledger' => [
+                'field_key' => 'returnDate',
+                'comparison' => 'lte',
+            ],
             default => null,
         };
     }
@@ -4811,7 +4821,7 @@ class LedgersController extends Controller
             ];
             $bannedFieldIds = array_filter($bannedFieldIds);
 
-            // Get personnel
+            // Get personnel — exclude anyone fully terminated before this month starts
             $query = Personnel::with(['rank', 'subDepartment'])
                 ->where('department_id', $defaultDept->id)
                 ->where(function ($q) use ($monthEnd) {
@@ -4819,13 +4829,24 @@ class LedgersController extends Controller
                       ->orWhere('hire_date', '<=', $monthEnd);
                 })
                 ->whereNotExists(function ($q) use ($bannedFieldIds, $monthStart) {
+                    // Exclude personnel whose termination date falls before the month (fully outside)
                     $q->select(DB::raw(1))
                         ->from('ledger_entries as le_tr')
                         ->join('ledger_entry_values as lev_tr', 'le_tr.id', '=', 'lev_tr.entry_id')
                         ->whereColumn('le_tr.person_id', 'personnel.id')
                         ->whereIn('le_tr.ledger_id', Personnel::BANNED_LEDGER_IDS)
                         ->whereIn('lev_tr.field_id', $bannedFieldIds)
-                        ->where('lev_tr.value_date', '<', $monthStart);
+                        ->where('le_tr.is_archived', false)
+                        ->where('lev_tr.value_date', '<', $monthStart)
+                        ->whereNotExists(function ($sub) use ($monthStart) {
+                            $sub->select(DB::raw(1))
+                                ->from('ledger_entry_values as lev_ret')
+                                ->join('ledger_fields as lf_ret', 'lev_ret.field_id', '=', 'lf_ret.id')
+                                ->whereColumn('lev_ret.entry_id', 'le_tr.id')
+                                ->where('lf_ret.key', 'returnDate')
+                                ->whereNotNull('lev_ret.value_date')
+                                ->where('lev_ret.value_date', '<', $monthStart);
+                        });
                 });
 
             if ($subDeptId) {
@@ -4864,6 +4885,7 @@ class LedgersController extends Controller
                 'service-termination-death-ledger',
                 'service-termination-resignation-ledger',
                 'service-termination-evaluation-ledger',
+                'service-termination-absence-ledger',
                 'pensions-register-ledger',
             ];
 
@@ -4942,8 +4964,21 @@ class LedgersController extends Controller
                 // Check for banned ledger entries (termination, retirement, death, resignation, external transfer)
                 $terminationDate = null;
                 $terminationLedgerId = null;
+                $hasActiveBannedEntry = false;
                 foreach ($personEntries as $entry) {
-                    if (in_array($entry->ledger_id, Personnel::BANNED_LEDGER_IDS)) {
+                    if (in_array($entry->ledger_id, Personnel::BANNED_LEDGER_IDS) && !$entry->is_archived) {
+                        $returnDateVal = null;
+                        foreach ($entry->values as $val) {
+                            if ($val->field && $val->field->key === 'returnDate') {
+                                $returnDateVal = $val->value_date ? $val->value_date->format('Y-m-d') : $val->value_string;
+                                break;
+                            }
+                        }
+                        if ($returnDateVal && $returnDateVal < $monthStart) {
+                            continue;
+                        }
+
+                        $hasActiveBannedEntry = true;
                         $dateVal = null;
                         foreach ($entry->values as $val) {
                             if ($val->field && in_array($val->field_id, $bannedFieldIds)) {
@@ -4961,7 +4996,12 @@ class LedgersController extends Controller
                 }
 
                 // If terminated or transferred before this month, skip them entirely
-                if ($terminationDate && $terminationDate < $monthStart) {
+                if ($hasActiveBannedEntry && $terminationDate && $terminationDate < $monthStart) {
+                    return null;
+                }
+
+                // If they have an active banned entry but no date, skip them entirely
+                if ($hasActiveBannedEntry && !$terminationDate) {
                     return null;
                 }
                 $personRests = $rests->get($person->id) ?: collect();
@@ -4993,8 +5033,22 @@ class LedgersController extends Controller
                         }
                     }
 
+                    $bannedReturnDate = null;
+                    if ($hasActiveBannedEntry) {
+                        foreach ($personEntries as $entry) {
+                            if (in_array($entry->ledger_id, Personnel::BANNED_LEDGER_IDS) && !$entry->is_archived) {
+                                foreach ($entry->values as $val) {
+                                    if ($val->field && $val->field->key === 'returnDate') {
+                                        $bannedReturnDate = $val->value_date ? $val->value_date->format('Y-m-d') : $val->value_string;
+                                        break 2;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Check if person's service was terminated / transferred before this date
-                    if ($terminationDate && $date >= $terminationDate) {
+                    if ($hasActiveBannedEntry && ($terminationDate === null || $date >= $terminationDate) && ($bannedReturnDate === null || $date < $bannedReturnDate)) {
                         if ($terminationLedgerId === 'external-departments-transfers-ledger') {
                             $status = 'منقول';
                         } else {
@@ -5200,6 +5254,7 @@ class LedgersController extends Controller
                 ->get();
 
             // 2. Fetch all personnel with basic data
+            // Exclude anyone with an active (unarchived) termination entry whose date is on or before today
             $personnel = Personnel::where('department_id', $defaultDept->id)
                 ->where(function ($q) use ($date) {
                     $q->whereNull('hire_date')
@@ -5212,7 +5267,17 @@ class LedgersController extends Controller
                         ->whereColumn('le_tr.person_id', 'personnel.id')
                         ->whereIn('le_tr.ledger_id', Personnel::BANNED_LEDGER_IDS)
                         ->whereIn('lev_tr.field_id', $bannedFieldIds)
-                        ->where('lev_tr.value_date', '<', $date);
+                        ->where('le_tr.is_archived', false)
+                        ->where('lev_tr.value_date', '<=', $date) // <= so same-day terminations are excluded
+                        ->whereNotExists(function ($sub) use ($date) {
+                            $sub->select(DB::raw(1))
+                                ->from('ledger_entry_values as lev_ret')
+                                ->join('ledger_fields as lf_ret', 'lev_ret.field_id', '=', 'lf_ret.id')
+                                ->whereColumn('lev_ret.entry_id', 'le_tr.id')
+                                ->where('lf_ret.key', 'returnDate')
+                                ->whereNotNull('lev_ret.value_date')
+                                ->where('lev_ret.value_date', '<=', $date);
+                        });
                 })
                 ->get(['id', 'name', 'sub_department_id', 'hire_date']);
             $personnelIds = $personnel->pluck('id')->toArray();
@@ -5238,6 +5303,7 @@ class LedgersController extends Controller
                 'service-termination-death-ledger',
                 'service-termination-resignation-ledger',
                 'service-termination-evaluation-ledger',
+                'service-termination-absence-ledger',
                 'pensions-register-ledger'
             ];
 
@@ -5333,8 +5399,21 @@ class LedgersController extends Controller
                 // Check for banned ledger entries
                 $terminationDate = null;
                 $terminationLedgerId = null;
+                $hasActiveBannedEntry = false;
                 foreach ($pEntries as $entry) {
-                    if (in_array($entry->ledger_id, Personnel::BANNED_LEDGER_IDS)) {
+                    if (in_array($entry->ledger_id, Personnel::BANNED_LEDGER_IDS) && !$entry->is_archived) {
+                        $returnDateVal = null;
+                        foreach ($entry->values as $val) {
+                            if ($val->field && $val->field->key === 'returnDate') {
+                                $returnDateVal = $val->value_date ? $val->value_date->format('Y-m-d') : $val->value_string;
+                                break;
+                            }
+                        }
+                        if ($returnDateVal && $returnDateVal <= $date) {
+                            continue;
+                        }
+
+                        $hasActiveBannedEntry = true;
                         $dateVal = null;
                         foreach ($entry->values as $val) {
                             if ($val->field && in_array($val->field_id, $bannedFieldIds)) {
@@ -5351,14 +5430,20 @@ class LedgersController extends Controller
                     }
                 }
 
-                // If terminated or transferred before this date, they are no longer part of the force
-                if ($terminationDate && $terminationDate < $date) {
-                    continue;
-                }
-
-                // If terminated (not transferred) ON this date, they are also no longer part of the force
-                if ($terminationDate && $terminationDate === $date && $terminationLedgerId !== 'external-departments-transfers-ledger') {
-                    continue;
+                // If they have an active banned entry, check if they should be excluded from force
+                if ($hasActiveBannedEntry) {
+                    // If terminated or transferred before this date, they are no longer part of the force
+                    if ($terminationDate && $terminationDate < $date) {
+                        continue;
+                    }
+                    // If active banned entry but no date, they are immediately no longer part of the force
+                    if ($terminationDate === null) {
+                        continue;
+                    }
+                    // If terminated (not transferred) ON this date, they are also no longer part of the force
+                    if ($terminationDate === $date && $terminationLedgerId !== 'external-departments-transfers-ledger') {
+                        continue;
+                    }
                 }
 
                 $statsBySubDept[$subId]['force']++;

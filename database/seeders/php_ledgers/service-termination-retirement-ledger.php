@@ -17,5 +17,6 @@ return [
         ['id' => 'decisionNumber', 'label' => 'رقم القرار', 'type' => 'text'],
         ['id' => 'decisionDate', 'label' => 'تاريخ القرار', 'type' => 'date'],
         ['id' => 'terminationReason', 'label' => 'سبب الإنهـــــاء', 'type' => 'textarea'],
+        ['id' => 'returnDate', 'label' => 'تاريخ العودة', 'type' => 'date'],
     ],
 ];

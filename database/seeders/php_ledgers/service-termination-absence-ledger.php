@@ -29,5 +29,6 @@ return [
         ['id' => 'terminationDecisionDate', 'label' => 'تاريخ قرار إنهاء الخدمة', 'type' => 'date'],
         
         ['id' => 'executionDate', 'label' => 'تاريخ تنفيذ قرار الإنهاء', 'type' => 'date'],
+        ['id' => 'returnDate', 'label' => 'تاريخ العودة', 'type' => 'date'],
 ],
 ];

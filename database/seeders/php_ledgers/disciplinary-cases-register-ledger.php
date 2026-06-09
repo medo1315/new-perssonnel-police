@@ -9,9 +9,10 @@ return [
     'fields' => [
         ['id' => 'serialNumber', 'label' => 'م', 'type' => 'number', 'required' => true],
         ['id' => 'fullName', 'label' => 'الاســــــم', 'type' => 'text'],
+        ['id' => 'workUnit', 'label' => 'جهة العمل', 'type' => 'text'],
         ['id' => 'rank', 'label' => 'الدرجة', 'type' => 'text'],
-        ['id' => 'referralDecision', 'label' => 'رقم قرار الإحالة وتاريخ قرار الإحالة', 'type' => 'text'],
-        ['id' => 'entity', 'label' => 'الجهـــــة', 'type' => 'text'],
+        ['id' => 'referralDecisionNumber', 'label' => 'رقم قرار الإحالة', 'type' => 'text'],
+        ['id' => 'referralDecisionDate', 'label' => 'تاريخ قرار الإحالة', 'type' => 'date'],
         ['id' => 'caseNumber', 'label' => 'رقم الدعوي التأدبية الابتدائية', 'type' => 'text'],
         ['id' => 'registrationDate', 'label' => 'تاريخ قيد الدعوي التأدبية الابتدائية', 'type' => 'date'],
     ],

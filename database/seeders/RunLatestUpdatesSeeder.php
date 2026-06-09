@@ -18,6 +18,10 @@ class RunLatestUpdatesSeeder extends Seeder
             UpdateSecretReportsLedgerSeeder::class,
             AddIncomingMailLedgerSeeder::class,
             AddUnpaidLeaveLedgerSeeder::class,
+            AddReturnDateToServiceTerminationLedgersSeeder::class,
+            AddReturnDateToTransfersLedgerSeeder::class,
+            AddFromFieldToExternalTransfersLedgerSeeder::class,
+            UpdateDisciplinaryCasesLedgerFieldsSeeder::class,
         ]);
 
         $this->command->info('✅ All latest updates ran successfully!');
