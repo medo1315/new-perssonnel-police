@@ -16,6 +16,7 @@ import { route } from 'ziggy-js';
 import { RECORD_TYPES, PersonnelRecord, RecordAttachment } from '@/types/records.types';
 import { usePermissions } from '@/hooks/usePermissions';
 import { ShieldAlert } from 'lucide-react';
+import { PageGradientHeader } from '@/components/PageGradientHeader';
 
 // Utility function for Arabic text search
 const arabicIncludes = (text: string, query: string): boolean => {
@@ -322,18 +323,48 @@ export default function AllRecordsPage({ }: AllRecordsPageProps) {
     <DashboardLayout>
       <div className="mx-auto space-y-6 p-6" dir="ltr" style={{ textAlign: 'left' }}>
         {/* Header */}
-        <div className="flex items-center justify-between mb-6" style={{ flexDirection: 'row' }}>
-          <div className="flex items-center gap-3" style={{ flexDirection: 'row' }}>
-            <h1 className="text-3xl font-bold text-slate-800 dark:text-slate-100">
-              {urlPersonId ? 'سجلات الفرد' : 'إدارة السجلات'}
-            </h1>
-            {urlPersonId && (
-              <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                {decodeURIComponent(urlPersonName || '')}
-              </Badge>
-            )}
-          </div>
-        </div>
+        <PageGradientHeader
+            title={urlPersonId ? 'سجلات الفرد' : 'إدارة السجلات'}
+            description="إدارة وعرض جميع السجلات والدفاتر والمرفقات الخاصة بالأفراد"
+            className="mb-6"
+            pageInfo={{
+                title: 'إدارة السجلات والدفاتر',
+                description: 'تستخدم هذه الصفحة لإدارة واستعراض تمامی السجلات (مثل العلاوات، التنقلات، الأجازات) والمرفقات التابعة لكل فرد.',
+                sections: [
+                    {
+                        title: 'طريقة العرض والبحث',
+                        items: [
+                            'اختر نوع الملف: يجب اختيار نوع الدفتر أو السجل من القائمة المنسدلة أولاً لعرض الأفراد المندرجين تحته.',
+                            'البحث المخصص: يمكنك البحث بالاسم أو رقم الشرطة ضمن نوع السجل المحدد لتضييق النتائج.'
+                        ]
+                    },
+                    {
+                        title: 'التعامل مع المرفقات',
+                        items: [
+                            'عرض المرفقات: اضغط على زر "عرض" للاطلاع على جميع الملفات المرفقة (مثل الصور أو الـ PDF) للفرد في هذا السجل.',
+                            'إضافة مرفق: اضغط على "إضافة" لرفع ملفات جديدة للسجل المحدد، حيث يمكنك اختيار أكثر من ملف وإضافة وصف لكل منها.'
+                        ]
+                    },
+                    {
+                        title: 'التصدير والطباعة',
+                        items: [
+                            'إستخراج PDF: يقوم بتوليد ملف PDF مجمع يحتوي على جميع المرفقات لجميع الأفراد في السجل المحدد (حسب البحث الحالي).'
+                        ]
+                    }
+                ],
+                tips: [
+                    'يمكنك النقر على اسم أي فرد في الجدول للانتقال إلى صفحته الشخصية لمعاينة بياناته بشكل كامل.'
+                ]
+            }}
+        >
+          {urlPersonId && (
+              <div className="mt-3">
+                  <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 py-1.5 px-3 text-sm">
+                      {decodeURIComponent(urlPersonName || '')}
+                  </Badge>
+              </div>
+          )}
+        </PageGradientHeader>
 
         {/* Controls */}
         <div className="flex flex-col lg:flex-row gap-4 mb-6" style={{ flexDirection: 'column' }}>
