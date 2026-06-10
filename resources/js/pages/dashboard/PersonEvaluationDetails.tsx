@@ -1042,7 +1042,7 @@ export default function PersonEvaluationDetails({ person, ledgerData = {}, servi
                 </tr>
                 {secretObservations.length === 0 ? (
                   <tr>
-                    <td className="border border-black py-4" colSpan={4}>لا توجد ملاحظة سرية مسجلة للفرد.</td>
+                    <td className="border border-black py-4" colSpan={3}>لا توجد ملاحظة سرية مسجلة للفرد.</td>
                   </tr>
                 ) : (
                   secretObservations.map((item, idx) => {
@@ -1055,7 +1055,6 @@ export default function PersonEvaluationDetails({ person, ledgerData = {}, servi
                         <td className="border border-black">{placeDate ? formatDateArabic(placeDate) : '-'}</td>
                         <td className="border border-black font-bold">{toArabicNumerals(placeDecision)}</td>
                         <td className="border border-black font-bold">{toArabicNumerals(reason)}</td>
-                        <td className="border border-black">{toArabicNumerals(liftInfo)}</td>
                       </tr>
                     );
                   })

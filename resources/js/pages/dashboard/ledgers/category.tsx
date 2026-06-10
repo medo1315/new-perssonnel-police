@@ -184,6 +184,24 @@ export default function LedgerCategoryPage() {
                     title={category}
                     description={`تصفح الدفاتر في قسم ${category}`}
                     className="p-8 mb-4 sm:mb-8"
+                    pageInfo={{
+                        title: `دفاتر قسم ${category}`,
+                        description: "عرض كافة الدفاتر التابعة لهذا التصنيف محددة بسنوات معينة أو فترات زمنية.",
+                        sections: [
+                            {
+                                title: "تصفية السجلات",
+                                content: "يمكنك عرض القيود لـ (سنة محددة)، (من سنة إلى سنة)، (فترة زمنية محددة)، أو (عرض كافة القيود التاريخية)."
+                            },
+                            {
+                                title: "البحث والاستعراض",
+                                content: "يتيح النظام البحث بالاسم داخل تصنيف الدفاتر للوصول السريع لدفتر معين."
+                            }
+                        ],
+                        tips: [
+                            "استخدم الفلاتر الزمنية للحد من حجم البيانات المعروضة وتسهيل استخراج الإحصائيات لسنوات محددة.",
+                            "كل دفتر يعرض عدد القيود المسجلة بداخله حسب الفلتر الزمني المطبق."
+                        ]
+                    }}
                 >
                     <div className="flex w-full items-center justify-between gap-6 text-right">
                         <div className="text-right flex-1 space-y-2">

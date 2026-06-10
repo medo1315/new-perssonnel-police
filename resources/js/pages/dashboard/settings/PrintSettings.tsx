@@ -194,6 +194,33 @@ export default function PrintSettings({ departments, defaultDepartment, systemLo
                 <PageGradientHeader
                     title="إعدادات النظام"
                     description="تخصيص شعار النظام وإعدادات التقارير والطباعة لكل جهة."
+                    pageInfo={{
+                        title: 'إعدادات النظام',
+                        description: 'من هنا يمكن تخصيص النظام وتحميل البيانات بالجملة عبر ملفات Excel.',
+                        sections: [
+                            {
+                                title: 'شعار النظام',
+                                icon: '🎨',
+                                items: [
+                                    'يمكن تخصيص شعار مختلف لكل جهة في النظام.',
+                                    'سيظهر الشعار في صفحة الدخول والقائمة الجانبية لكل جهة.',
+                                ]
+                            },
+                            {
+                                title: 'استيراد بيانات',
+                                icon: '📂',
+                                items: [
+                                    'يمكن استيراد بيانات الأفراد من ملف Excel.',
+                                    'يمكن استيراد بيانات أي دفتر (أجازات، غياب، إلخ) من Excel.',
+                                    'حمل نموذج الاستيراد واملأه بالبيانات وارفعه.',
+                                ]
+                            },
+                        ],
+                        tips: [
+                            'تأكد من تطابق أسماء الأعمدة في ملف Excel مع الحقول المطلوبة.',
+                            'يمكن تحميل نموذج جاهز لكل دفتر من زر "تحميل نموذج الاستيراد".',
+                        ]
+                    }}
                 >
                     <div className="flex w-full items-center justify-between gap-6">
                         <div className="flex-1 text-right">

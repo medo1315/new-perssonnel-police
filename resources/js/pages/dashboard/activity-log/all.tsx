@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { Head } from '@inertiajs/react';
 import { DashboardLayout } from '@/layouts/dashboard-layout';
+import { PageGradientHeader } from '@/components/PageGradientHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -639,14 +640,36 @@ export default function ActivityLogPage() {
       <Head title="سجل النشاط" />
 
       <div className="p-6 space-y-6">
-        {/* Header */}
-        <div className="flex items-center gap-3">
-          <Activity className="w-8 h-8 text-blue-600" />
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">سجل النشاط</h1>
-            <p className="text-sm text-gray-500">مراقبة جميع الأنشطة والتغييرات في النظام</p>
-          </div>
-        </div>
+        <PageGradientHeader
+            title="سجل النشاط"
+            description="مراقبة جميع الأنشطة والتغييرات في النظام"
+            pageInfo={{
+                title: 'سجل نشاط النظام',
+                description: 'صفحة متخصصة لتتبع كل حركة وتغيير يحدث داخل النظام من قبل المستخدمين.',
+                sections: [
+                    {
+                        title: 'ماذا يعرض السجل؟',
+                        items: [
+                            'جميع عمليات الإضافة (إنشاء سجل جديد).',
+                            'جميع عمليات التعديل (تحديث بيانات موجودة).',
+                            'جميع عمليات الحذف مع توثيق اسم المستخدم الذي قام بالإجراء والوقت.'
+                        ]
+                    },
+                    {
+                        title: 'إمكانيات الفلترة والتتبع',
+                        items: [
+                            'يمكنك البحث عن أنشطة فرد معين لتتبع كل التغييرات التي طرأت على بياناته.',
+                            'تصفية النشاط بناءً على اسم المستخدم (المُدخل) لمعرفة ما قام به.',
+                            'تحديد فترة زمنية أو اسم دفتر بعينه لمعاينة كافة تحركاته.'
+                        ]
+                    }
+                ],
+                tips: [
+                    'الضغط على زر "تفاصيل" بجوار أي قيد سيعرض لك القيم القديمة والقيم الجديدة بشكل دقيق.',
+                    'تساعد هذه الصفحة في التدقيق والمراجعة الإدارية واكتشاف الأخطاء أو التلاعب.'
+                ]
+            }}
+        />
 
         {/* Main Card containing Filters and Table */}
         <Card className="border-none shadow-xl overflow-hidden">

@@ -287,6 +287,34 @@ export default function RankPersonnel({ rank, ranks, departments, subdepartments
                 <PageGradientHeader
                     title={`قوة ${rank.title}`}
                     description={`عرض كافة الأفراد برتبة ${rank.title}`}
+                    pageInfo={{
+                        title: `قوة ${rank.title}`,
+                        description: `هذه الصفحة تعرض كافة الأفراد برتبة ${rank.title}. يمكن البحث والفلترة والتصدير.`,
+                        sections: [
+                            {
+                                title: 'البحث والفلترة',
+                                icon: '🔍',
+                                items: [
+                                    'يمكن البحث بالاسم، رقم الشرطة، الدرجة، المحافظة.',
+                                    'زر "فلترة" لتصفية متقدمة حسب الجهة، المحافظة، الحالة.',
+                                    'العداد في الهيدر يتحدث تلقائياً مع كل فلتر.',
+                                ]
+                            },
+                            {
+                                title: 'التصدير',
+                                icon: '📄',
+                                items: [
+                                    'زر "إستخراج Excel" لتصدير البيانات بالفلتر الحالي.',
+                                    'زر "Excel بترتيب الدرجة" لتصدير مرتب بحسب الدرجة.',
+                                    'زر "تصدير PDF" لطباعة PDF.',
+                                ]
+                            },
+                        ],
+                        tips: [
+                            'انقر على اسم الفرد للانتقال لملفه الشخصي.',
+                            'الضغط على بادج الحالة يعرض قائمة مفلترة بهذه الحالة.',
+                        ]
+                    }}
                 >
                     <div className="flex w-full items-center justify-between gap-6 text-right">
                         <div className="flex-1 text-right space-y-2">

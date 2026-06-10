@@ -108,10 +108,10 @@ export default function LedgerGroupedListPage() {
     }),
     option: (base: any, state: any) => ({
       ...base,
-      backgroundColor: state.isSelected 
-        ? '#2563eb' 
-        : state.isFocused 
-          ? '#eff6ff' 
+      backgroundColor: state.isSelected
+        ? '#2563eb'
+        : state.isFocused
+          ? '#eff6ff'
           : 'white',
       color: state.isSelected ? 'white' : '#334155',
       cursor: 'pointer',
@@ -182,6 +182,24 @@ export default function LedgerGroupedListPage() {
           title="أرشيف الدفاتر"
           description="تصفح الدفاتر الرسمية مقسمة حسب النوع والجهة لتسهيل الوصول والتسجيل."
           className="p-8 mb-4 sm:mb-8"
+          pageInfo={{
+            title: "أرشيف وتصنيفات الدفاتر",
+            description: "توفر هذه الصفحة تجميعاً منظماً لكافة دفاتر النظام ضمن تصنيفات رئيسية (مثال: دفاتر أفراد، دفاتر عامة).",
+            sections: [
+              {
+                title: "التصنيفات",
+                content: "كل بطاقة تمثل تصنيفاً يندرج تحته مجموعة من الدفاتر المترابطة لتنظيم العمل الإداري."
+              },
+              {
+                title: "الفلترة المتقدمة",
+                content: "يمكنك تحديد نطاق زمني (سنة أو فترة) ليتم احتساب إحصائيات القيود المعروضة على البطاقات بناءً على تلك الفترة فقط."
+              }
+            ],
+            tips: [
+              "الضغط على تصنيف معين سيأخذك لصفحة تفصيلية تحتوي على جميع الدفاتر التابعة له.",
+              "استخدم (عرض الكل) إذا كنت ترغب في رؤية إجمالي القيود التاريخية دون تقييد بسنة معينة."
+            ]
+          }}
         >
           <div className="flex w-full items-center justify-between gap-6 text-right">
             <div className="text-right flex-1 space-y-2">

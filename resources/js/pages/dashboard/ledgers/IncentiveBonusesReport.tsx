@@ -247,7 +247,28 @@ export default function IncentiveBonusesReport({ ledger }: Props) {
         <DashboardLayout>
             <Head title="تقرير العلاوات التشجيعية" />
             <div className="space-y-6 p-2 md:p-6" dir="rtl">
-                <PageGradientHeader title="تقرير العلاوات التشجيعية" description="عرض شامل لسنوات المنح لجميع أفراد السيستم.">
+                <PageGradientHeader 
+                    title="تقرير العلاوات التشجيعية" 
+                    description="عرض شامل لسنوات المنح لجميع أفراد السيستم."
+                    pageInfo={{
+                        title: "تقرير العلاوات التشجيعية",
+                        description: "توفر هذه الصفحة حصراً مفصلاً لسنوات المنح والعلاوات التشجيعية التي حصل عليها الأفراد.",
+                        sections: [
+                            {
+                                title: "الهدف من الصفحة",
+                                content: "حصر الأفراد الحاصلين على علاوات تشجيعية وتتبع سنوات المنح لكل فرد لتجنب التكرار غير المستحق."
+                            },
+                            {
+                                title: "كيفية جمع البيانات",
+                                content: "يتم تجميع البيانات آلياً من دفتر 'العلاوات التشجيعية' وعرضها كسنوات مجمعة لكل فرد."
+                            }
+                        ],
+                        tips: [
+                            "استخدم شريط البحث للبحث السريع عن فرد معين أو رقم شرطة للتأكد من سنوات المنح الخاصة به.",
+                            "يمكنك تصفية البيانات حسب جهة العمل من خلال القائمة المنسدلة للجهات الفرعية."
+                        ]
+                    }}
+                >
                     <div className="flex w-full items-center justify-between gap-6">
                         <div className="flex-1 text-right space-y-2">
                             <h1 className="text-2xl text-white font-black">تقرير العلاوات التشجيعية الشامل</h1>

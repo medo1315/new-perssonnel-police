@@ -520,7 +520,28 @@ export default function DiseaseReportingReport({ ledger }: Props) {
         <DashboardLayout>
             <Head title="تقرير الإبلاغ بالمرضى للأفراد" />
             <div className="space-y-6 p-2 md:p-6" dir="rtl">
-                <PageGradientHeader title="تقرير الإبلاغ بالمرضى للأفراد" description="عرض متابعة الحالة الصحية للأفراد مع عداد لكل شخص.">
+                <PageGradientHeader 
+                    title="تقرير الإبلاغ بالمرضى للأفراد" 
+                    description="عرض متابعة الحالة الصحية للأفراد مع عداد لكل شخص."
+                    pageInfo={{
+                        title: "تقرير الإبلاغ بالمرضى",
+                        description: "توفر هذه الصفحة متابعة دقيقة للإجازات المرضية والإبلاغ بالمرضى لجميع الأفراد.",
+                        sections: [
+                            {
+                                title: "محتويات التقرير",
+                                content: "يتم عرض أسماء الأفراد مع تفاصيل آخر إبلاغ مرضي لهم وإجمالي عدد مرات الإبلاغ."
+                            },
+                            {
+                                title: "التصفية والفلاتر",
+                                content: "يمكنك فلترة التقرير حسب حالة الإبلاغ (الكل، أكثر من 3 إبلاغات، المريض حالياً، عاد للعمل)."
+                            }
+                        ],
+                        tips: [
+                            "الأفراد الذين تجاوزوا 3 إبلاغات مرضية سيتم إبرازهم في الفلتر المخصص للمتابعة والتدقيق.",
+                            "يمكنك النقر على اسم الفرد للذهاب إلى ملفه الشخصي ومراجعة كامل تفاصيل حالته الطبية."
+                        ]
+                    }}
+                >
                     <div className="flex w-full items-center justify-between gap-6">
                         <div className="flex-1 text-right space-y-2">
                             <h1 className="text-3xl text-white">تقرير الإبلاغ بالمرضى للأفراد</h1>

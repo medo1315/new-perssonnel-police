@@ -293,10 +293,36 @@ export default function RankOverview() {
   return (
     <DashboardLayout>
       <div className="p-6 max-w-7xl mx-auto" dir="rtl">
-        <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-l from-blue-700 via-blue-600 to-blue-500 p-1 md:p-1 shadow-2xl mb-10">
-          <div className="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4wNSI+PHBhdGggZD0iTTM2IDM0aC0xMnYxMmgxMnpNMzYgMjJoLTEydjEyaDEyeiIvPjwvZz48L2c+PC9zdmc+')] opacity-20" />
-
-          <div className="relative bg-white/5 backdrop-blur-sm rounded-[1.9rem] p-4 md:p-6 flex flex-row items-center justify-between gap-4 overflow-x-auto lg:overflow-x-visible">
+        <PageGradientHeader
+          title={selectedCategory ? currentCategory?.title || 'درجات الأفراد' : 'درجات الأفراد'}
+          description={selectedCategory ? 'عرض الدرجات التابعة للفئة' : 'عرض جميع فئات الدرجات'}
+          className="rounded-[2rem] p-1 md:p-1 mb-10"
+          pageInfo={{
+            title: 'إدارة الرتب والدرجات',
+            description: 'هذه الصفحة مخصصة لعرض وإدارة التسلسل الهرمي للرتب وفئات الدرجات العسكرية والمدنية.',
+            sections: [
+              {
+                title: 'التصنيفات والدرجات',
+                items: [
+                  'عرض الفئات: تعرض الصفحة فئات الرتب الأساسية. بالضغط على أي فئة يمكنك رؤية كافة الدرجات المندرجة تحتها.',
+                  'إحصائيات القوة: تشاهد بجوار كل فئة أو درجة عدد الأفراد المنتمين إليها لسهولة حصر وتوزيع القوة.',
+                  'إضافة درجات: من خلال زر "إضافة درجة" تستطيع تعريف درجات جديدة وتحديد ألوانها لتسهيل تمييزها بصرياً.'
+                ]
+              },
+              {
+                title: 'التعديل والعودة',
+                items: [
+                  'بإمكانك ربط كل درجة بفئة معينة للتحكم في عرضها وتعديل ألوانها.',
+                  'العودة السهلة: زر "عودة لفئات الدرجات" يعيدك فوراً للقائمة الرئيسية للفئات.'
+                ]
+              }
+            ],
+            tips: [
+              'استخدم الألوان بذكاء عند إضافة درجة جديدة لتسهيل التمييز البصري لها في الجداول وباقي أجزاء النظام.'
+            ]
+          }}
+        >
+          <div className="relative bg-white/5 backdrop-blur-sm rounded-[1.9rem] p-4 md:p-6 flex flex-row items-center justify-between gap-4 overflow-x-auto lg:overflow-x-visible w-full">
             {!can('view-rank-overview') ? (
               <div className="flex-1 text-center py-4">
                 <h2 className="text-xl font-bold text-white">عفواً، ليس لديك صلاحية لعرض الرتب</h2>
@@ -440,7 +466,7 @@ export default function RankOverview() {
               </>
             )}
           </div>
-        </div>
+        </PageGradientHeader>
 
         {/* Edit Category Dialog */}
         <Dialog open={openEditCategoryDialog} onOpenChange={setOpenEditCategoryDialog}>

@@ -20,6 +20,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { UserPlus, Download, User, Filter, ShieldAlert, FileText, X, Loader2, FilterX, Printer, Trash2, Plus, Upload } from 'lucide-react';
+import { type PageInfoData } from '@/components/PageInfoButton';
 import { toast } from 'sonner';
 import { useMemo } from 'react';
 import { type SharedData } from '@/types';
@@ -726,6 +727,52 @@ export default function PersonnelManagement() {
                 <PageGradientHeader
                     title="إدارة الأفراد"
                     description="عرض وتعديل وحذف بيانات الأفراد"
+                    pageInfo={{
+                        title: 'إدارة الأفراد',
+                        description: 'هذه الصفحة هي المحور الرئيسي لإدارة جميع بيانات الأفراد في الوحدة. يمكنك من هنا عرض كامل قوة الأفراد، البحث والتصفية، وإجراء العمليات المختلفة على أي فرد.',
+                        sections: [
+                            {
+                                title: 'البحث والتصفية',
+                                icon: '🔍',
+                                items: [
+                                    'يمكن البحث بالاسم أو رقم الشرطة أو الدرجة أو المحافظة.',
+                                    'انقر على زر الفلتر لتفعيل خيارات تصفية متقدمة (الدرجة، الجهة، المحافظة).',
+                                    'تظهر الإحصائيات تلقائيًا أسفل الفلاتر وتُحدَّث عند تغيير أي فلتر.',
+                                ]
+                            },
+                            {
+                                title: 'العمليات على الأفراد',
+                                icon: '⚙️',
+                                items: [
+                                    'انقر على اسم الفرد للانتقال مباشرة إلى ملفه الشخصي.',
+                                    'زر العين (🔵) لعرض تفاصيل الفرد.',
+                                    'زر القلم (🟡) لتعديل بيانات الفرد.',
+                                    'زر المهملات (🔴) لحذف الفرد (يتطلب صلاحية خاصة).',
+                                ]
+                            },
+                            {
+                                title: 'الإحصائيات والحالات',
+                                icon: '📊',
+                                items: [
+                                    'تعرض شارات ملونة أسفل الفلاتر حالات الأفراد (مأموريات، انتدابات، إجازات...).',
+                                    'انقر على أي شارة حالة للتصفية وعرض الأفراد بتلك الحالة فقط.',
+                                    'يمكن الضغط على حالة الفرد في الجدول للانتقال مباشرة للدفتر المرتبط.',
+                                ]
+                            },
+                            {
+                                title: 'التصدير والطباعة',
+                                icon: '📄',
+                                items: [
+                                    'زر "طباعة" يفتح نافذة معاينة قبل الطباعة مع الفلاتر المطبقة.',
+                                    'يمكن تصدير البيانات من خلال أزرار DataTable (Excel/PDF/CSV).',
+                                ]
+                            },
+                        ],
+                        tips: [
+                            'اضغط Backspace من خارج حقول الإدخال للرجوع للصفحة السابقة أو إلغاء فلتر الحالة.',
+                            'عدد الأفراد يُحدَّث تلقائيًا بعد كل إضافة أو حذف.',
+                        ]
+                    }}
                 >
                     <div className="flex w-full items-center justify-between gap-6 text-right">
                         <div className="flex-1 text-right space-y-2">

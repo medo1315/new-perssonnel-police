@@ -271,7 +271,28 @@ export default function AlimonyReport({ ledger }: Props) {
         <DashboardLayout>
             <Head title="تقرير نفقة الأفراد" />
             <div className="space-y-6 p-2 md:p-6" dir="rtl">
-                <PageGradientHeader title="تقرير نفقة الأفراد" description="عرض جميع الأفراد المسجل لهم نفقات شرعية مع تفاصيل كل نفقة.">
+                <PageGradientHeader 
+                    title="تقرير نفقة الأفراد" 
+                    description="عرض جميع الأفراد المسجل لهم نفقات شرعية مع تفاصيل كل نفقة."
+                    pageInfo={{
+                        title: "تقرير النفقة الشرعية",
+                        description: "تعرض هذه الصفحة تقريراً شاملاً بكافة النفقات الشرعية المسجلة للأفراد.",
+                        sections: [
+                            {
+                                title: "الهدف من التقرير",
+                                content: "متابعة المبالغ المستقطعة من الأفراد لصالح النفقات الشرعية وتواريخ استحقاقها."
+                            },
+                            {
+                                title: "كيفية الاستخدام",
+                                content: "يمكنك عرض النفقات الخاصة بكل فرد. يتم تجميع النفقات آلياً بناءً على السجلات المدخلة في دفاتر النفقات."
+                            }
+                        ],
+                        tips: [
+                            "يمكنك طباعة التقرير بالضغط على زر 'طباعة التقرير'.",
+                            "البيانات المعروضة هنا تعتمد على القيود المسجلة في دفتر النفقات الشرعية، تأكد من تحديث الدفتر أولاً."
+                        ]
+                    }}
+                >
                     <div className="flex w-full items-center justify-between gap-6">
                         <div className="flex-1 text-right space-y-2">
                             <h1 className="text-3xl text-white">تقرير نفقة الأفراد</h1>
