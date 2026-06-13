@@ -8,8 +8,55 @@ import { Badge } from '@/components/ui/badge';
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
+import { type PageInfoData } from '@/components/PageInfoButton';
 import { PenaltiesManagement } from './components/PenaltiesManagement';
 import { Department } from '@/types';
+
+const penaltiesPageInfo: PageInfoData = {
+    title: 'نظام إدارة الجزاءات',
+    description: 'تتيح هذه الصفحة لمسؤولي النظام إمكانية تسجيل ومتابعة كافة الجزاءات الموقعة على الأفراد، سواء كانت جزاءات صغرى أو كبرى، مع إمكانية البحث المتقدم والطباعة والتصدير.',
+    sections: [
+        {
+            title: 'التبويب والفرز',
+            icon: '📋',
+            items: [
+                'جزاءات صغرى: لمتابعة المخالفات الاعتيادية وتوقيعات الجزاء المباشرة مثل الخصومات.',
+                'جزاءات كبرى: لمتابعة المخالفات الجسيمة والتأديبية مع إمكانية استعراض تفاصيل المخالفة كاملة.'
+            ]
+        },
+        {
+            title: 'إدارة القيود والجزاءات',
+            icon: '⚙️',
+            items: [
+                'إضافة جزاء: بالضغط على "إضافة قيد جديد" لتسجيل جزاء لفرد محدد وتحديد نوعه ومقداره.',
+                'تعديل وحذف: خيارات تعديل البيانات المدخلة أو حذف القيود الفردية بشكل نهائي.',
+                'الحذف الجماعي: تحديد قيود متعددة من الجدول ثم الضغط على "حذف المحدد" لإزالتها دفعة واحدة.'
+            ]
+        },
+        {
+            title: 'البحث والمعاينة التفصيلية',
+            icon: '🔍',
+            items: [
+                'يمكن البحث فورياً داخل الجدول بالاسم، الرقم العسكري، أو تفاصيل الجزاء.',
+                'اضغط على اسم الفرد للانتقال المباشر لملف بياناته الشخصي.',
+                'أيقونة الملف الأصفر (📄) تفتح نافذة لعرض الملاحظات المكتوبة بالكامل.',
+                'أيقونة الإنذار (⚠️) في الجزاءات الكبرى تفتح نافذة مخصصة لعرض تفاصيل ووصف المخالفة.'
+            ]
+        },
+        {
+            title: 'الطباعة والتصدير',
+            icon: '🖨️',
+            items: [
+                'زر "إكسيل": لتنزيل القائمة المعروضة حالياً وتصديرها بصيغة Excel.',
+                'زر "طباعة": لفتح نافذة المعاينة والطباعة المنسقة مع مراعاة إعدادات ورق الـ Landscape والشعارات المعتمدة.'
+            ]
+        }
+    ],
+    tips: [
+        'تأكد من اختيار التبويب الصحيح (صغرى أو كبرى) قبل البدء في إضافة أو تعديل أي قيد.',
+        'عملية الحذف الجماعي تتطلب صلاحيات خاصة ولا يمكن التراجع عنها بعد تأكيد الإجراء.'
+    ]
+};
 
 export default function Penalties({ print_settings }: { print_settings?: Department }) {
     const { can } = usePermissions();
@@ -79,6 +126,7 @@ export default function Penalties({ print_settings }: { print_settings?: Departm
                 <PageGradientHeader
                     title="الجزاءات"
                     description="متابعة الجزاءات الصغرى والكبرى الموقعة على الأفراد"
+                    pageInfo={penaltiesPageInfo}
                 >
                     <div className="flex w-full items-center justify-between gap-6 text-right">
                         <div className="flex-1 text-right space-y-3">

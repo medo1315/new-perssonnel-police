@@ -227,9 +227,7 @@ class RestController extends Controller
     {
         $validated = $this->validateStoreRest($request);
 
-        // Validate personnel work status (must be "في العمل" on the requested start date)
-        $statusError = \App\Helpers\PersonnelHelper::validateMultipleWorkStatus($validated['personnel_ids'], $validated['from_date']);
-        if ($statusError) return $statusError;
+        // Work status validation bypassed for rests as requested
 
         $conflicts = $this->getOverlapMessages($validated['personnel_ids'], $validated['from_date'], $validated['to_date']);
 
@@ -282,9 +280,7 @@ class RestController extends Controller
     {
         $validated = $this->validateUpdateRest($request);
 
-        // Validate personnel work status (must be "في العمل" on the requested date, ignoring current record)
-        $statusError = \App\Helpers\PersonnelHelper::validateWorkStatus($validated['personnel_id'], $validated['from_date'], null, $rest->id);
-        if ($statusError) return $statusError;
+        // Work status validation bypassed for rests as requested
 
         $conflicts = $this->getOverlapMessages([$validated['personnel_id']], $validated['from_date'], $validated['to_date'], $rest->id);
 
@@ -468,15 +464,16 @@ class RestController extends Controller
     {
         $query = Rest::with(['personnel:id,name,rank_id', 'personnel.rank:id,title'])
             ->whereIn('personnel_id', $personnelIds)
-            ->whereDate('from_date', '<=', $toDate)
-            ->whereDate('to_date', '>=', $fromDate);
+            ->where('from_date', '<=', $toDate)
+            ->where('to_date', '>=', $fromDate);
 
         if ($ignoreId) {
             $query->where('id', '!=', $ignoreId);
         }
 
-        return $query
-            ->get()
+        $matchedRecords = $query->get();
+
+        return $matchedRecords
             ->unique('personnel_id')
             ->map(function (Rest $rest) {
                 $personName = trim(implode(' / ', array_filter([

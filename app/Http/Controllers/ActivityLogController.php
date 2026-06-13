@@ -18,6 +18,14 @@ class ActivityLogController extends Controller
 
     private array $ledgerNameCache = [];
 
+    private array $departmentNameCache = [];
+
+    private array $subDepartmentNameCache = [];
+
+    private array $rankNameCache = [];
+
+    private array $rankCategoryNameCache = [];
+
     /**
      * Translate event description to Arabic
      */
@@ -46,6 +54,7 @@ class ActivityLogController extends Controller
             'record' => 'السجلات',
             'attachment' => 'المرفقات',
             'ledger' => 'الدفاتر',
+            'rest' => 'الراحات',
         ];
 
         return $translations[$logName] ?? $logName;
@@ -126,6 +135,7 @@ class ActivityLogController extends Controller
             'LedgerEntryValue' => 'قيمة إدخال',
             'LedgerField' => 'حقل دفتر',
             'PersonRecord' => 'سجل شخص',
+            'Rest' => 'راحة',
         ];
 
         return $translations[$modelName] ?? $modelName;
@@ -199,6 +209,62 @@ class ActivityLogController extends Controller
         return $this->ledgerNameCache[$ledgerId];
     }
 
+    private function resolveDepartmentName($deptId): ?string
+    {
+        $deptId = $this->normalizeIntId($deptId);
+        if ($deptId === null) {
+            return null;
+        }
+
+        if (!array_key_exists($deptId, $this->departmentNameCache)) {
+            $this->departmentNameCache[$deptId] = \App\Models\Department::whereKey($deptId)->value('name');
+        }
+
+        return $this->departmentNameCache[$deptId];
+    }
+
+    private function resolveSubDepartmentName($subDeptId): ?string
+    {
+        $subDeptId = $this->normalizeIntId($subDeptId);
+        if ($subDeptId === null) {
+            return null;
+        }
+
+        if (!array_key_exists($subDeptId, $this->subDepartmentNameCache)) {
+            $this->subDepartmentNameCache[$subDeptId] = \App\Models\SubDepartment::whereKey($subDeptId)->value('name');
+        }
+
+        return $this->subDepartmentNameCache[$subDeptId];
+    }
+
+    private function resolveRankName($rankId): ?string
+    {
+        $rankId = $this->normalizeIntId($rankId);
+        if ($rankId === null) {
+            return null;
+        }
+
+        if (!array_key_exists($rankId, $this->rankNameCache)) {
+            $this->rankNameCache[$rankId] = \App\Models\Rank::whereKey($rankId)->value('title');
+        }
+
+        return $this->rankNameCache[$rankId];
+    }
+
+    private function resolveRankCategoryName($rankCatId): ?string
+    {
+        $rankCatId = $this->normalizeIntId($rankCatId);
+        if ($rankCatId === null) {
+            return null;
+        }
+
+        if (!array_key_exists($rankCatId, $this->rankCategoryNameCache)) {
+            $this->rankCategoryNameCache[$rankCatId] = \App\Models\RankCategory::whereKey($rankCatId)->value('title');
+        }
+
+        return $this->rankCategoryNameCache[$rankCatId];
+    }
+
     private function formatLedgerTarget(?string $personName, ?string $ledgerName, $entryId = null): ?string
     {
         if ($personName && $ledgerName) {
@@ -220,80 +286,110 @@ class ActivityLogController extends Controller
         return null;
     }
 
-    private function resolveLedgerEntryTarget(Activity $activity): string
+    private array $resolvedSubjectContexts = [];
+
+    private function getSubjectContext(string $subjectType, $subjectId): array
     {
-        $ledgerEntry = $activity->subject;
-        if ($ledgerEntry instanceof LedgerEntry) {
-            $ledgerEntry->loadMissing(['person:id,name', 'ledger:id,name']);
+        $key = "{$subjectType}:{$subjectId}";
+        if (array_key_exists($key, $this->resolvedSubjectContexts)) {
+            return $this->resolvedSubjectContexts[$key];
+        }
 
-            $target = $this->formatLedgerTarget(
-                $ledgerEntry->person?->name,
-                $ledgerEntry->ledger?->name ?: $this->resolveLedgerName($ledgerEntry->ledger_id),
-                $ledgerEntry->id
-            );
+        $context = ['person_id' => null, 'ledger_id' => null];
 
-            if ($target) {
-                return $target;
+        // 1. Try to find the live subject if it still exists
+        try {
+            $subject = $subjectType::find($subjectId);
+            if ($subject) {
+                if ($subject instanceof LedgerEntry) {
+                    $context['person_id'] = $subject->person_id;
+                    $context['ledger_id'] = $subject->ledger_id;
+                } elseif ($subject instanceof LedgerEntryValue) {
+                    $context['person_id'] = $subject->entry?->person_id;
+                    $context['ledger_id'] = $subject->entry?->ledger_id;
+                }
+                $this->resolvedSubjectContexts[$key] = $context;
+                return $context;
+            }
+        } catch (\Exception $e) {
+            // Ignore
+        }
+
+        // 2. Scan activity log entries for this subject to extract context fields
+        $activities = Activity::where('subject_type', $subjectType)
+            ->where('subject_id', $subjectId)
+            ->get();
+
+        foreach ($activities as $act) {
+            $props = $act->properties->toArray();
+            
+            $personId = $this->getActivityProperty($props, ['person_id', 'personnel_id', 'personId', 'personnelId']);
+            $ledgerId = $this->getActivityProperty($props, ['ledger_id', 'ledgerId']);
+
+            if ($personId) {
+                $context['person_id'] = $personId;
+            }
+            if ($ledgerId) {
+                $context['ledger_id'] = $ledgerId;
+            }
+
+            if ($context['person_id'] && $context['ledger_id']) {
+                break;
             }
         }
 
-        $props = $activity->properties->toArray();
-        $personId = $this->getActivityProperty($props, ['person_id', 'personnel_id', 'personId', 'personnelId']);
-        $ledgerId = $this->getActivityProperty($props, ['ledger_id', 'ledgerId']);
+        // 3. Special case for LedgerEntryValue: resolve parent LedgerEntry context recursively
+        if ($subjectType === 'App\Models\LedgerEntryValue' || class_basename($subjectType) === 'LedgerEntryValue') {
+            $entryId = null;
+            foreach ($activities as $act) {
+                $props = $act->properties->toArray();
+                $entryId = $this->getActivityProperty($props, ['entry_id', 'entryId']);
+                if ($entryId) {
+                    break;
+                }
+            }
+
+            if ($entryId) {
+                $entryContext = $this->getSubjectContext('App\Models\LedgerEntry', $entryId);
+                if ($entryContext['person_id']) {
+                    $context['person_id'] = $entryContext['person_id'];
+                }
+                if ($entryContext['ledger_id']) {
+                    $context['ledger_id'] = $entryContext['ledger_id'];
+                }
+            }
+        }
+
+        $this->resolvedSubjectContexts[$key] = $context;
+        return $context;
+    }
+
+    private function resolveLedgerEntryTarget(Activity $activity): string
+    {
+        $context = $this->getSubjectContext($activity->subject_type, $activity->subject_id);
+
+        $personName = $context['person_id'] ? $this->resolvePersonName($context['person_id']) : null;
+        $ledgerName = $context['ledger_id'] ? $this->resolveLedgerName($context['ledger_id']) : null;
 
         return $this->formatLedgerTarget(
-            $this->resolvePersonName($personId),
-            $this->resolveLedgerName($ledgerId),
+            $personName,
+            $ledgerName,
             $activity->subject_id
         ) ?: "إدخال في دفتر #{$activity->subject_id}";
     }
 
     private function resolveLedgerEntryValueTarget(Activity $activity): string
     {
-        $entryValue = $activity->subject;
-        if ($entryValue instanceof LedgerEntryValue) {
-            $entryValue->loadMissing(['entry.person:id,name', 'entry.ledger:id,name']);
+        $context = $this->getSubjectContext($activity->subject_type, $activity->subject_id);
 
-            if ($entryValue->entry) {
-                $target = $this->formatLedgerTarget(
-                    $entryValue->entry->person?->name,
-                    $entryValue->entry->ledger?->name ?: $this->resolveLedgerName($entryValue->entry->ledger_id),
-                    $entryValue->entry_id
-                );
+        $personName = $context['person_id'] ? $this->resolvePersonName($context['person_id']) : null;
+        $ledgerName = $context['ledger_id'] ? $this->resolveLedgerName($context['ledger_id']) : null;
 
-                if ($target) {
-                    return $target;
-                }
-            }
-        }
-
-        $props = $activity->properties->toArray();
-        $entryId = $this->normalizeIntId($this->getActivityProperty($props, ['entry_id', 'entryId']));
-
-        if ($entryId) {
-            $ledgerEntry = LedgerEntry::with(['person:id,name', 'ledger:id,name'])->find($entryId);
-            if ($ledgerEntry) {
-                $target = $this->formatLedgerTarget(
-                    $ledgerEntry->person?->name,
-                    $ledgerEntry->ledger?->name ?: $this->resolveLedgerName($ledgerEntry->ledger_id),
-                    $ledgerEntry->id
-                );
-
-                if ($target) {
-                    return $target;
-                }
-            }
-        }
-
-        $personId = $this->getActivityProperty($props, ['person_id', 'personnel_id', 'personId', 'personnelId']);
-        $ledgerId = $this->getActivityProperty($props, ['ledger_id', 'ledgerId']);
-        $target = $this->formatLedgerTarget(
-            $this->resolvePersonName($personId),
-            $this->resolveLedgerName($ledgerId),
-            $entryId
-        );
-
-        return $target ?: "قيمة إدخال دفتر #{$activity->subject_id}";
+        return $this->formatLedgerTarget(
+            $personName,
+            $ledgerName,
+            $activity->subject_id
+        ) ?: "قيمة إدخال دفتر #{$activity->subject_id}";
     }
 
     /**
@@ -480,6 +576,112 @@ class ActivityLogController extends Controller
                         }
 
                         return "فرد #{$activity->subject_id}";
+                    }
+
+                    if ($type === 'Rest') {
+                        $rest = $activity->subject;
+                        if ($rest) {
+                            $rest->loadMissing('personnel:id,name');
+                            if ($rest->personnel) {
+                                return "راحة للفرد: {$rest->personnel->name}";
+                            }
+                        }
+                        
+                        // Fallback using properties
+                        $props = $activity->properties->toArray();
+                        $personId = $this->getActivityProperty($props, ['personnel_id', 'person_id', 'personId', 'personnelId']);
+                        if ($personId) {
+                            $personName = $this->resolvePersonName($personId);
+                            if ($personName) {
+                                return "راحة للفرد: {$personName}";
+                            }
+                        }
+
+                        return "راحة #{$activity->subject_id}";
+                    }
+
+                    if ($type === 'SubDepartment') {
+                        $subDept = $activity->subject;
+                        if ($subDept) {
+                            return "جهة فرعية: {$subDept->name}";
+                        }
+                        
+                        // Fallback using properties
+                        $props = $activity->properties->toArray();
+                        $name = ($props['old']['name'] ?? null) ?: ($props['attributes']['name'] ?? null);
+                        if ($name) {
+                            return "جهة فرعية: {$name}";
+                        }
+
+                        $resolvedName = $this->resolveSubDepartmentName($activity->subject_id);
+                        if ($resolvedName) {
+                            return "جهة فرعية: {$resolvedName}";
+                        }
+
+                        return "جهة فرعية #{$activity->subject_id}";
+                    }
+
+                    if ($type === 'Department') {
+                        $dept = $activity->subject;
+                        if ($dept) {
+                            return "جهة: {$dept->name}";
+                        }
+                        
+                        // Fallback using properties
+                        $props = $activity->properties->toArray();
+                        $name = ($props['old']['name'] ?? null) ?: ($props['attributes']['name'] ?? null);
+                        if ($name) {
+                            return "جهة: {$name}";
+                        }
+
+                        $resolvedName = $this->resolveDepartmentName($activity->subject_id);
+                        if ($resolvedName) {
+                            return "جهة: {$resolvedName}";
+                        }
+
+                        return "جهة #{$activity->subject_id}";
+                    }
+
+                    if ($type === 'Rank') {
+                        $rank = $activity->subject;
+                        if ($rank) {
+                            return "درجة: {$rank->title}";
+                        }
+                        
+                        // Fallback using properties
+                        $props = $activity->properties->toArray();
+                        $title = ($props['old']['title'] ?? null) ?: ($props['attributes']['title'] ?? null);
+                        if ($title) {
+                            return "درجة: {$title}";
+                        }
+
+                        $resolvedTitle = $this->resolveRankName($activity->subject_id);
+                        if ($resolvedTitle) {
+                            return "درجة: {$resolvedTitle}";
+                        }
+
+                        return "درجة #{$activity->subject_id}";
+                    }
+
+                    if ($type === 'RankCategory') {
+                        $rankCat = $activity->subject;
+                        if ($rankCat) {
+                            return "فئة رتب: {$rankCat->title}";
+                        }
+                        
+                        // Fallback using properties
+                        $props = $activity->properties->toArray();
+                        $title = ($props['old']['title'] ?? null) ?: ($props['attributes']['title'] ?? null);
+                        if ($title) {
+                            return "فئة رتب: {$title}";
+                        }
+
+                        $resolvedTitle = $this->resolveRankCategoryName($activity->subject_id);
+                        if ($resolvedTitle) {
+                            return "فئة رتب: {$resolvedTitle}";
+                        }
+
+                        return "فئة رتب #{$activity->subject_id}";
                     }
 
                     if ($type === 'User') {

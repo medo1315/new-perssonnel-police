@@ -271,9 +271,9 @@ class PersonnelHelper
         // 1. Check Rests (راحة)
         $rest = DB::table('rests')
             ->where('personnel_id', $personnelId)
-            ->whereDate('from_date', '<=', $date)
+            ->where('from_date', '<=', $date)
             ->where(function ($q) use ($date) {
-                $q->whereNull('to_date')->orWhereDate('to_date', '>=', $date);
+                $q->whereNull('to_date')->orWhere('to_date', '>=', $date);
             })
             ->first();
 
@@ -287,7 +287,7 @@ class PersonnelHelper
         // 2. Check Absences (غياب)
         $absence = DB::table('absences')
             ->where('personnel_id', $personnelId)
-            ->whereDate('date', $date)
+            ->where('date', $date)
             ->first();
 
         if ($absence) {

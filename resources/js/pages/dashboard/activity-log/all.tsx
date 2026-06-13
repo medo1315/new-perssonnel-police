@@ -265,6 +265,8 @@ export default function ActivityLogPage() {
     'members_json': 'الأفراد المشاركين',
     'team_id': 'معرف الفريق',
     'mission_id': 'معرف المأمورية',
+    'from_date': 'من تاريخ',
+    'to_date': 'إلى تاريخ',
   };
 
   const LEDGER_TRANSLATIONS: Record<string, string> = {
@@ -372,6 +374,7 @@ export default function ActivityLogPage() {
     'mission_member': 'عضو مأمورية',
     'ledger_definition': 'تعريف دفتر',
     'ledger_entry': 'قيد في دفتر',
+    'rest': 'الراحات',
     ...LEDGER_TRANSLATIONS
   };
 

@@ -19,7 +19,7 @@ import { toast } from 'sonner';
 import axios from 'axios';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn, toArabicNumerals, formatDateArabic, formatDateForInput, formatDateTimeArabic } from '@/lib/utils';
-import { ArrowLeft, ArrowRight, FileDown, Table as TableIcon, CheckCircle2, History, ShieldAlert, TrendingUp, Pencil, Trash2, Archive, RotateCw, Calendar, CalendarRange, ListFilter, Loader2, Printer } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileDown, Table as TableIcon, CheckCircle2, History, ShieldAlert, TrendingUp, Pencil, Trash2, Archive, RotateCw, Calendar, CalendarRange, ListFilter, Loader2, Printer, BookOpen } from 'lucide-react';
 import CreatableSelect from 'react-select/creatable';
 import { MyDatePicker } from '@/components/ui/myComponent/MyDatePicker';
 import type { LedgerDefinition, LedgerEntry, LedgerField } from '../../../types';
@@ -29,6 +29,7 @@ import { router, usePage, Head } from '@inertiajs/react';
 import { generateTableColumns, generateCsvString, exportCsvFile } from '@/utils/ledgerFieldRenderers';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PageGradientHeader } from '@/components/PageGradientHeader';
+import { getLedgerPageInfo } from '@/utils/ledgerPageInfo';
 import { route } from 'ziggy-js';
 
 interface LedgerDetailProps {
@@ -1358,19 +1359,29 @@ export default function LedgerDetail({ ledgerId }: LedgerDetailProps) {
     <DashboardLayout>
       <Head title={ledger.name} />
       <div className="space-y-6" dir="rtl">
-
+        <PageGradientHeader
+          title={personFilterName ? `${ledger.name} - ${personFilterRank ? personFilterRank + ' / ' : ''}${personFilterName}` : ledger.name}
+          description={ledger.description || ''}
+          pageInfo={getLedgerPageInfo(ledger.id, ledger.name)}
+        >
+          <div className="flex w-full items-center justify-between gap-6">
+            <div className="flex-1 text-right space-y-2">
+              <h1 className="text-3xl text-white font-black">
+                {personFilterName ? `${ledger.name} - ${personFilterRank ? personFilterRank + ' / ' : ''}${personFilterName}` : ledger.name}
+              </h1>
+              <p className="text-blue-100 dark:text-blue-200">
+                {ledger.description || `دفتر لتسجيل ومتابعة القيود الخاصة بـ ${ledger.name}`}
+              </p>
+            </div>
+            <div className="flex items-center justify-center w-20 h-20 rounded-3xl bg-white/15 backdrop-blur-sm">
+              <BookOpen className="w-10 h-10 text-white" />
+            </div>
+          </div>
+        </PageGradientHeader>
 
         <Card className="border-0 shadow-lg bg-white dark:bg-slate-900/80 rounded-3xl overflow-hidden">
           {true && (
             <CardHeader className="space-y-4 text-right border-b border-slate-100 dark:border-slate-800 bg-gradient-to-l from-slate-50 to-white dark:from-slate-900 dark:to-slate-900">
-              <div className="space-y-1">
-                <CardTitle className="text-2xl text-slate-800 dark:text-slate-100">
-                  {personFilterName ? `${ledger.name} - ${personFilterRank ? personFilterRank + ' / ' : ''}${personFilterName}` : ledger.name}
-                </CardTitle>
-                <CardDescription className="leading-relaxed">
-                  {ledger.description}
-                </CardDescription>
-              </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline" className="px-3 py-1">

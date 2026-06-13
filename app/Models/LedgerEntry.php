@@ -90,9 +90,9 @@ class LedgerEntry extends Model
 
     public function tapActivity(Activity $activity, string $eventName)
     {
+        $properties = $activity->properties->toArray();
+
         if ($eventName === 'deleted') {
-            $properties = $activity->properties->toArray();
-            
             $ledgerValues = $this->getFormattedValues();
             
             // Merge into 'old' attributes so it shows in the log view
@@ -101,9 +101,13 @@ class LedgerEntry extends Model
             } else {
                  $properties['attributes'] = array_merge($properties['attributes'] ?? [], $ledgerValues);
             }
-            
-            $activity->properties = collect($properties);
         }
+
+        // Always attach context fields at root for fast and reliable context resolution in log views
+        $properties['ledger_id'] = $this->ledger_id;
+        $properties['person_id'] = $this->person_id;
+        
+        $activity->properties = collect($properties);
     }
 
     public function ledger()
