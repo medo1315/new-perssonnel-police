@@ -493,7 +493,7 @@ function getSpecializedShortcutGroups(): SpecializedShortcutGroup[] {
                     label: 'ملخص التقييم',
                     description: 'عرض وإدارة درجات التقارير السرية السنوية.',
                     icon: BookOpen,
-                    href: route('ledgers.view', { id: 'evaluation-summary' }),
+                    href: route('dashboard.evaluation-summary'),
                     permission: 'view-ledgers',
                 },
             ],
