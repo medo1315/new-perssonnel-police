@@ -44,7 +44,7 @@ class Rest extends Model
     public function scopeActiveOn(Builder $query, string $date): Builder
     {
         return $query
-            ->whereDate('from_date', '<=', $date)
-            ->whereDate('to_date', '>=', $date);
+            ->where('from_date', '<=', $date)
+            ->where('to_date', '>=', $date);
     }
 }

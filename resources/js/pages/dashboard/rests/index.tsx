@@ -28,7 +28,7 @@ import { Badge } from '@/components/ui/badge';
 import { formatDateArabic, toArabicNumerals } from '@/lib/utils';
 import { RestFormDialog } from './RestFormDialog';
 import { useBulkSelection } from '@/hooks/useBulkSelection';
-import { Building2, CalendarRange, Clock, Database, Filter, Plus, RotateCcw, ShieldAlert, Trash2, X, ClipboardList, ExternalLink } from 'lucide-react';
+import { Building2, CalendarRange, Clock, Database, Filter, Plus, RotateCcw, ShieldAlert, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface DefaultDepartmentOption {
@@ -66,8 +66,8 @@ interface Props {
         current: number;
         history: number;
     };
-    currentRests: RestRecord[];
-    restHistory: RestRecord[];
+    currentRests?: RestRecord[];
+    restHistory?: RestRecord[];
 }
 
 type HistoryStatusFilter = 'all' | 'active' | 'ended';
@@ -82,27 +82,15 @@ const isHistoryStatusFilter = (value: string | null): value is HistoryStatusFilt
     return value === 'all' || value === 'active' || value === 'ended';
 };
 
-const matchesDateRange = (record: RestRecord, fromDate: string, toDate: string) => {
-    if (fromDate && record.to_date < fromDate) {
-        return false;
-    }
-
-    if (toDate && record.from_date > toDate) {
-        return false;
-    }
-
-    return true;
-};
-
 export default function RestsIndex({
     defaultDepartment,
     defaultSubDepartments,
     counts,
-    currentRests,
-    restHistory,
 }: Props) {
     const { can } = usePermissions();
     const canBulkDelete = can('delete-rests');
+    const tableRef = useRef<any>(null);
+
     const [activeTab, setActiveTab] = useState(() => {
         const params = new URLSearchParams(window.location.search);
         return params.get('tab') || 'current';
@@ -143,16 +131,34 @@ export default function RestsIndex({
     const [isDeleting, setIsDeleting] = useState(false);
     const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
     const [isBulkDeleting, setIsBulkDeleting] = useState(false);
-    const restHistoryRef = useRef<RestRecord[]>(restHistory);
-    const currentRestsRef = useRef<RestRecord[]>(currentRests);
+
     const bulkSelection = useBulkSelection<RestRecord>({
         resetDeps: [activeTab, search, subDepartmentFilter, fromDateFilter, toDateFilter, historyStatusFilter],
     });
 
+    const ajaxOptions = useMemo(() => ({
+        url: route('api.rests.datatable'),
+        data: (d: any) => {
+            d.tab = activeTab;
+            if (search.trim()) d.search = { value: search, regex: false };
+            if (subDepartmentFilter) d.sub_department_id = subDepartmentFilter;
+            if (fromDateFilter) d.from_date = fromDateFilter;
+            if (toDateFilter) d.to_date = toDateFilter;
+            if (activeTab === 'history' && historyStatusFilter !== 'all') {
+                d.history_status = historyStatusFilter;
+            }
+            return d;
+        },
+    }), [activeTab, search, subDepartmentFilter, fromDateFilter, toDateFilter, historyStatusFilter]);
+
     useEffect(() => {
-        restHistoryRef.current = restHistory;
-        currentRestsRef.current = currentRests;
-    }, [restHistory, currentRests]);
+        if (tableRef.current) {
+            const api = tableRef.current.getApi();
+            if (api && typeof api.ajax?.reload === 'function') {
+                api.ajax.reload();
+            }
+        }
+    }, [activeTab, search, subDepartmentFilter, fromDateFilter, toDateFilter, historyStatusFilter]);
 
     useEffect(() => {
         const url = new URL(window.location.href);
@@ -207,6 +213,7 @@ export default function RestsIndex({
         window.addEventListener('popstate', handlePopState);
         return () => window.removeEventListener('popstate', handlePopState);
     }, []);
+
     useEffect(() => {
         const handleClick = (e: Event) => {
             const target = e.target as HTMLElement;
@@ -222,26 +229,29 @@ export default function RestsIndex({
 
             const editButton = target.closest('[data-action="edit-rest"]');
             if (editButton) {
-                const restId = Number(editButton.getAttribute('data-rest-id'));
-                const rest =
-                    currentRestsRef.current.find((record) => record.id === restId) ||
-                    restHistoryRef.current.find((record) => record.id === restId);
-
-                if (rest) {
-                    setEditingRest(rest);
-                    setIsFormOpen(true);
+                const rawJson = editButton.getAttribute('data-rest-json');
+                if (rawJson) {
+                    try {
+                        const rest = JSON.parse(decodeURIComponent(rawJson));
+                        setEditingRest(rest);
+                        setIsFormOpen(true);
+                    } catch (err) {
+                        console.error('Failed to parse rest data:', err);
+                    }
                 }
                 return;
             }
 
             const deleteButton = target.closest('[data-action="delete-rest"]');
             if (deleteButton) {
-                const restId = Number(deleteButton.getAttribute('data-rest-id'));
-                const rest =
-                    currentRestsRef.current.find((record) => record.id === restId) ||
-                    restHistoryRef.current.find((record) => record.id === restId);
-                if (rest) {
-                    setDeleteTarget(rest);
+                const rawJson = deleteButton.getAttribute('data-rest-json');
+                if (rawJson) {
+                    try {
+                        const rest = JSON.parse(decodeURIComponent(rawJson));
+                        setDeleteTarget(rest);
+                    } catch (err) {
+                        console.error('Failed to parse rest data:', err);
+                    }
                 }
             }
         };
@@ -251,22 +261,13 @@ export default function RestsIndex({
     }, []);
 
     const handleRefresh = () => {
-        router.get(
-            route('rests.index'),
-            {
-                tab: activeTab,
-                ...(search.trim() ? { search } : {}),
-                ...(subDepartmentFilter ? { sub_department_id: subDepartmentFilter } : {}),
-                ...(fromDateFilter ? { from_date: fromDateFilter } : {}),
-                ...(toDateFilter ? { to_date: toDateFilter } : {}),
-                ...(historyStatusFilter !== 'all' ? { history_status: historyStatusFilter } : {}),
-            },
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
-        );
+        if (tableRef.current) {
+            const api = tableRef.current.getApi();
+            if (api && typeof api.ajax?.reload === 'function') {
+                api.ajax.reload(null, false);
+            }
+        }
+        router.reload({ only: ['counts'] });
     };
 
     const handleDelete = async () => {
@@ -315,44 +316,6 @@ export default function RestsIndex({
     const selectedSubDepartmentName = useMemo(() => {
         return defaultSubDepartments.find((subDepartment) => String(subDepartment.id) === subDepartmentFilter)?.name || '';
     }, [defaultSubDepartments, subDepartmentFilter]);
-
-    const getFamilyIds = useMemo(() => {
-        if (!subDepartmentFilter) return null;
-        const filterId = Number(subDepartmentFilter);
-        const ids = [filterId];
-
-        const findChildren = (parentId: number) => {
-            defaultSubDepartments.forEach(sd => {
-                if (sd.parent_id === parentId) {
-                    ids.push(sd.id);
-                    findChildren(sd.id);
-                }
-            });
-        };
-
-        findChildren(filterId);
-        return ids;
-    }, [subDepartmentFilter, defaultSubDepartments]);
-
-    const filteredCurrentRests = useMemo(() => {
-        return currentRests.filter((record) => {
-            const matchesSubDepartment = !subDepartmentFilter ||
-                (record.sub_department_id && getFamilyIds?.includes(Number(record.sub_department_id)));
-            return matchesSubDepartment && matchesDateRange(record, fromDateFilter, toDateFilter);
-        });
-    }, [currentRests, fromDateFilter, subDepartmentFilter, toDateFilter, getFamilyIds]);
-
-    const filteredHistory = useMemo(() => {
-        return restHistory.filter((record) => {
-            const matchesSubDepartment = !subDepartmentFilter ||
-                (record.sub_department_id && getFamilyIds?.includes(Number(record.sub_department_id)));
-            const matchesStatus = historyStatusFilter === 'all'
-                || (historyStatusFilter === 'active' && record.is_active)
-                || (historyStatusFilter === 'ended' && !record.is_active);
-
-            return matchesSubDepartment && matchesStatus && matchesDateRange(record, fromDateFilter, toDateFilter);
-        });
-    }, [fromDateFilter, historyStatusFilter, restHistory, subDepartmentFilter, toDateFilter, getFamilyIds]);
 
     const hasActiveFilters = Boolean(
         search.trim()
@@ -449,16 +412,19 @@ export default function RestsIndex({
             className: 'text-center min-w-[120px]',
             orderable: false,
             searchable: false,
-            render: (_data: any, _type: any, row: RestRecord) => `
-                <div class="flex items-center justify-center gap-2">
-                    ${can('edit-rests') ? `<button data-action="edit-rest" data-rest-id="${row.id}" class="p-2 rounded-xl bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white border border-amber-200 transition-all shadow-sm" title="تعديل">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"/></svg>
-                    </button>` : ''}
-                    ${can('delete-rests') ? `<button data-action="delete-rest" data-rest-id="${row.id}" class="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 transition-all shadow-sm" title="حذف">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
-                    </button>` : ''}
-                </div>
-            `,
+            render: (_data: any, _type: any, row: RestRecord) => {
+                const rawJson = encodeURIComponent(JSON.stringify(row));
+                return `
+                    <div class="flex items-center justify-center gap-2">
+                        ${can('edit-rests') ? `<button data-action="edit-rest" data-rest-json="${rawJson}" class="p-2 rounded-xl bg-amber-50 text-amber-600 hover:bg-amber-600 hover:text-white border border-amber-200 transition-all shadow-sm" title="تعديل">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z"/></svg>
+                        </button>` : ''}
+                        ${can('delete-rests') ? `<button data-action="delete-rest" data-rest-json="${rawJson}" class="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-600 hover:text-white border border-red-200 transition-all shadow-sm" title="حذف">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                        </button>` : ''}
+                    </div>
+                `;
+            },
         }] : [];
 
         return {
@@ -471,8 +437,6 @@ export default function RestsIndex({
         current: canBulkDelete ? [bulkSelection.selectionColumn, ...tableColumns.current] : tableColumns.current,
         history: canBulkDelete ? [bulkSelection.selectionColumn, ...tableColumns.history] : tableColumns.history,
     }), [bulkSelection.selectionColumn, canBulkDelete, tableColumns]);
-
-    const currentBulkRows = activeTab === 'current' ? filteredCurrentRests : filteredHistory;
 
     if (!can('view-rests')) {
         return (
@@ -583,8 +547,8 @@ export default function RestsIndex({
                                 <div className="flex flex-wrap items-center justify-start gap-2">
                                     <Badge variant="outline" className="rounded-full border-blue-200 bg-blue-50 px-3 py-1 text-blue-700">
                                         {activeTab === 'current'
-                                            ? `${toArabicNumerals(filteredCurrentRests.length)} راحة حالية`
-                                            : `${toArabicNumerals(filteredHistory.length)} سجل مطابق`}
+                                            ? `${toArabicNumerals(counts.current)} راحة حالية`
+                                            : `${toArabicNumerals(counts.history)} سجل`}
                                     </Badge>
                                     {defaultDepartment && (
                                         <Badge variant="outline" className="rounded-full border-slate-200 bg-white px-3 py-1 text-slate-700 dark:bg-slate-900">
@@ -595,8 +559,6 @@ export default function RestsIndex({
                                 </div>
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
-
-
                                 {can('add-rests') && (
                                     <Button
                                         onClick={() => {
@@ -612,7 +574,6 @@ export default function RestsIndex({
                                 )}
                             </div>
                         </div>
-
                     </CardHeader>
 
                     <CardContent className="space-y-6 p-6">
@@ -637,7 +598,6 @@ export default function RestsIndex({
                             <div className="mt-6 mb-6 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center lg:min-w-[440px] lg:justify-start">
                                 <Button
                                     type="button"
-                                    // variant={isFiltersOpen ? 'default' : 'outline'}
                                     onClick={() => setIsFiltersOpen((prev) => !prev)}
                                     className="h-12 rounded-2xl px-4 bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
                                 >
@@ -668,7 +628,6 @@ export default function RestsIndex({
                             {isFiltersOpen && (
                                 <div className="rounded-3xl border border-slate-200 bg-slate-50/80 p-4 shadow-sm dark:border-slate-700 dark:bg-slate-800/40 mb-6">
                                     <div className="mb-4 flex flex-col gap-3 text-right lg:flex-row lg:items-right lg:justify-between">
-
                                         <div className="flex flex-wrap items-center justify-end gap-2">
                                             {selectedSubDepartmentName && (
                                                 <Badge variant="outline" className="rounded-full border-blue-200 bg-white px-3 py-1 text-blue-700 dark:bg-slate-900">
@@ -760,7 +719,7 @@ export default function RestsIndex({
                                     </div>
                                     <div className="flex flex-wrap items-center justify-end gap-2">
                                         <Badge className="bg-blue-50 text-blue-700 border-blue-200">
-                                            {toArabicNumerals(filteredCurrentRests.length)} فرد
+                                            {toArabicNumerals(counts.current)} فرد
                                         </Badge>
                                         {search && (
                                             <Badge variant="outline" className="border-slate-200 bg-white text-slate-700 dark:bg-slate-900">
@@ -771,11 +730,15 @@ export default function RestsIndex({
                                 </div>
 
                                 <CustomDataTable
-                                    data={filteredCurrentRests}
+                                    ref={tableRef}
+                                    key="current"
+                                    ajax={ajaxOptions}
                                     columns={tableColumnsWithSelection.current}
                                     search={search}
                                     onDraw={bulkSelection.syncSelectionControls}
                                     options={{
+                                        processing: true,
+                                        serverSide: true,
                                         disableScrollY: true,
                                         dom: 't<"mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"lip>',
                                         pageLength: 25,
@@ -792,7 +755,7 @@ export default function RestsIndex({
                                     </div>
                                     <div className="flex flex-wrap items-center justify-end gap-2">
                                         <Badge variant="secondary" className="bg-slate-100 text-slate-700 border-slate-200">
-                                            {toArabicNumerals(filteredHistory.length)} سجل
+                                            {toArabicNumerals(counts.history)} سجل
                                         </Badge>
                                         {historyStatusFilter !== 'all' && (
                                             <Badge variant="outline" className="border-slate-200 bg-white text-slate-700 dark:bg-slate-900">
@@ -803,11 +766,15 @@ export default function RestsIndex({
                                 </div>
 
                                 <CustomDataTable
-                                    data={filteredHistory}
+                                    ref={tableRef}
+                                    key="history"
+                                    ajax={ajaxOptions}
                                     columns={tableColumnsWithSelection.history}
                                     search={search}
                                     onDraw={bulkSelection.syncSelectionControls}
                                     options={{
+                                        processing: true,
+                                        serverSide: true,
                                         disableScrollY: true,
                                         dom: 't<"mt-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between"lip>',
                                         pageLength: 25,
@@ -817,12 +784,16 @@ export default function RestsIndex({
                                 />
                             </TabsContent>
                         </Tabs>
+
                         {canBulkDelete && (
                             <BulkActionsBar
                                 selectedCount={bulkSelection.selectedCount}
                                 onClear={bulkSelection.clearSelection}
-                                onSelectAll={() => bulkSelection.selectIds(currentBulkRows.map((record) => record.id))}
-                                selectAllLabel="تحديد كل نتائج الفلترة"
+                                onSelectAll={() => {
+                                    const currentRows = tableRef.current?.getApi()?.rows().data().toArray() || [];
+                                    bulkSelection.selectIds(currentRows.map((record: any) => record.id));
+                                }}
+                                selectAllLabel="تحديد كل نتائج الصفحة الحالية"
                                 actions={[
                                     {
                                         key: 'delete',

@@ -18,91 +18,137 @@ class RestController extends Controller
     public function datatable(Request $request)
     {
         $today = now()->toDateString();
-        $query = Rest::with([
+        $query = Rest::query()
+            ->select('rests.*')
+            ->join('personnel', 'rests.personnel_id', '=', 'personnel.id');
+
+        $defaultDepartmentId = Department::where('default', true)->value('id');
+        if ($defaultDepartmentId && !$request->has('department_id')) {
+            $query->where('rests.department_id', $defaultDepartmentId);
+        } elseif ($request->has('department_id') && !empty($request->input('department_id'))) {
+            $deptId = (int) $request->input('department_id');
+            $subDeptIds = \App\Models\SubDepartment::getRecursiveIds($deptId);
+            $query->whereIn('personnel.sub_department_id', $subDeptIds);
+        }
+
+        if ($request->has('personnel_id') && !empty($request->input('personnel_id'))) {
+            $query->where('rests.personnel_id', $request->input('personnel_id'));
+        }
+
+        // Active tab / active_only / history_status filter
+        $tab = $request->input('tab');
+        $historyStatus = $request->input('history_status');
+        $activeOnly = $request->input('active_only');
+
+        if ($activeOnly === 'true' || $tab === 'current' || $historyStatus === 'active') {
+            $query->where('rests.from_date', '<=', $today)
+                  ->where('rests.to_date', '>=', $today);
+        } elseif ($historyStatus === 'ended') {
+            $query->where('rests.to_date', '<', $today);
+        }
+
+        // Date range filtering
+        if ($request->filled('from_date')) {
+            $query->where('rests.to_date', '>=', $request->input('from_date'));
+        }
+
+        if ($request->filled('to_date')) {
+            $query->where('rests.from_date', '<=', $request->input('to_date'));
+        }
+
+        if ($request->has('sub_department_id') && !empty($request->input('sub_department_id'))) {
+            $subDeptId = (int) $request->input('sub_department_id');
+            $subDeptIds = \App\Models\SubDepartment::getRecursiveIds($subDeptId);
+            $query->whereIn('personnel.sub_department_id', $subDeptIds);
+        }
+
+        if ($request->has('rank_id') && !empty($request->input('rank_id'))) {
+            $rankId = (int) $request->input('rank_id');
+            $query->where('personnel.rank_id', $rankId);
+        }
+
+        if ($request->has('governorate_id') && !empty($request->input('governorate_id'))) {
+            $govId = (int) $request->input('governorate_id');
+            $query->where('personnel.governorate_id', $govId);
+        }
+
+        $totalRecords = (clone $query)->count('rests.id');
+
+        // Search & Dynamic Joins
+        $searchValue = $request->input('search.value') ?? $request->input('search');
+        if (is_array($searchValue)) {
+            $searchValue = $searchValue['value'] ?? null;
+        }
+
+        $orderColumnIndex = $request->input('order.0.column');
+        $orderColumnName = $orderColumnIndex !== null ? $request->input("columns.{$orderColumnIndex}.data") : null;
+
+        $hasSearch = $searchValue && trim($searchValue) !== '';
+        $needsRanks = $hasSearch || $orderColumnName === 'rank';
+        $needsSubDept = $hasSearch || $orderColumnName === 'sub_department_name';
+
+        if ($needsRanks) {
+            $query->leftJoin('ranks', 'personnel.rank_id', '=', 'ranks.id');
+        }
+        if ($needsSubDept) {
+            $query->leftJoin('sub_departments', 'personnel.sub_department_id', '=', 'sub_departments.id');
+        }
+
+        if ($hasSearch) {
+            $search = trim($searchValue);
+            $pattern = ArabicHelper::getRegexPattern($search);
+            $query->where(function ($q) use ($search, $pattern) {
+                ArabicHelper::wrapSearchQuery($q, 'personnel.name', $search);
+                $q->orWhere('personnel.police_number', 'like', "%{$search}%")
+                  ->orWhereRaw('personnel.name REGEXP ?', [$pattern])
+                  ->orWhere('ranks.title', 'like', "%{$search}%")
+                  ->orWhere('sub_departments.name', 'like', "%{$search}%");
+            });
+            $filteredRecords = (clone $query)->count('rests.id');
+        } else {
+            $filteredRecords = $totalRecords;
+        }
+
+        // Order
+        $orderDir = strtolower($request->input('order.0.dir', 'desc')) === 'asc' ? 'asc' : 'desc';
+
+        if ($orderColumnIndex !== null) {
+            if ($orderColumnName === 'from_date') {
+                $query->orderBy('rests.from_date', $orderDir)->orderBy('rests.id', $orderDir);
+            } elseif ($orderColumnName === 'to_date') {
+                $query->orderBy('rests.to_date', $orderDir)->orderBy('rests.id', $orderDir);
+            } elseif ($orderColumnName === 'police_number') {
+                $query->orderBy('personnel.police_number', $orderDir);
+            } elseif ($orderColumnName === 'personnel_name' || $orderColumnName === 'fullName') {
+                $query->orderBy('personnel.name', $orderDir);
+            } elseif ($orderColumnName === 'rank') {
+                $query->orderBy('ranks.id', $orderDir);
+            } elseif ($orderColumnName === 'sub_department_name') {
+                $query->orderBy('sub_departments.name', $orderDir);
+            } else {
+                $query->orderBy('rests.from_date', $orderDir)->orderBy('rests.id', $orderDir);
+            }
+        } else {
+            $query->orderByDesc('rests.from_date')->orderByDesc('rests.id');
+        }
+
+        // Pagination
+        $start = (int) $request->input('start', 0);
+        $length = (int) $request->input('length', 25);
+        if ($length <= 0) {
+            $length = 25;
+        }
+
+        $query->with([
             'department:id,name',
             'personnel:id,name,police_number,rank_id,sub_department_id',
             'personnel.rank:id,title',
             'personnel.subDepartment:id,name',
         ]);
 
-        if ($request->has('personnel_id')) {
-            $query->where('personnel_id', $request->input('personnel_id'));
-        }
-
-        if ($request->input('active_only') === 'true') {
-            $query->activeOn($today);
-        }
-
-        if ($request->has('department_id') && !empty($request->input('department_id'))) {
-            $deptId = (int) $request->input('department_id');
-            $subDeptIds = \App\Models\SubDepartment::getRecursiveIds($deptId);
-            $query->whereHas('personnel', function($q) use ($subDeptIds) {
-                $q->whereIn('sub_department_id', $subDeptIds);
-            });
-        }
-
-        if ($request->has('sub_department_id') && !empty($request->input('sub_department_id'))) {
-            $subDeptId = (int) $request->input('sub_department_id');
-            $query->whereHas('personnel', function($q) use ($subDeptId) {
-                $q->where('sub_department_id', $subDeptId);
-            });
-        }
-
-        if ($request->has('rank_id') && !empty($request->input('rank_id'))) {
-            $rankId = (int) $request->input('rank_id');
-            $query->whereHas('personnel', function($q) use ($rankId) {
-                $q->where('rank_id', $rankId);
-            });
-        }
-
-        if ($request->has('governorate_id') && !empty($request->input('governorate_id'))) {
-            $govId = (int) $request->input('governorate_id');
-            $query->whereHas('personnel', function($q) use ($govId) {
-                $q->where('governorate_id', $govId);
-            });
-        }
-
-        $totalRecords = (clone $query)->count();
-
-        // Search
-        $searchValue = $request->input('search.value');
-        if ($searchValue) {
-            $query->whereHas('personnel', function ($q) use ($searchValue) {
-                $q->where('name', 'like', "%{$searchValue}%")
-                  ->orWhere('police_number', 'like', "%{$searchValue}%");
-            });
-        }
-
-        $filteredRecords = (clone $query)->count();
-
-        // Order
-        $orderColumnIndex = $request->input('order.0.column');
-        $orderDir = $request->input('order.0.dir', 'desc');
-        if ($orderColumnIndex !== null) {
-            $columns = ['id', 'personnel_id', 'from_date', 'to_date'];
-            $orderColumn = $columns[$orderColumnIndex] ?? 'from_date';
-            $query->orderBy($orderColumn, $orderDir);
-        } else {
-            $query->orderByDesc('from_date')->orderByDesc('id');
-        }
-
-        // Pagination
-        $start = $request->input('start', 0);
-        $length = $request->input('length', 10);
         $data = $query->skip($start)->take($length)->get();
 
-        $transformed = $data->map(fn (Rest $rest) => [
-            'id' => $rest->id,
-            'personnel_id' => $rest->personnel_id,
-            'fullName' => $rest->personnel?->name ?? 'غير محدد',
-            'rank' => $rest->personnel?->rank?->title ?? 'غير محدد',
-            'police_number' => $rest->personnel?->police_number,
-            'workUnit' => $rest->personnel?->subDepartment?->name ?? $rest->department?->name ?? 'غير محدد',
-            'from_date' => $rest->from_date,
-            'to_date' => $rest->to_date,
-            'duration' => \Carbon\Carbon::parse($rest->from_date)->diffInDays(\Carbon\Carbon::parse($rest->to_date)) + 1,
-            'created_at' => $rest->created_at?->format('Y-m-d H:i:s'),
-        ]);
+        $transformed = $data->map(fn (Rest $rest) => $this->transformRest($rest, $today));
 
         return response()->json([
             'draw' => intval($request->input('draw')),
@@ -111,6 +157,7 @@ class RestController extends Controller
             'data' => $transformed,
         ]);
     }
+
     public function index()
     {
         $today = now()->toDateString();
@@ -124,27 +171,14 @@ class RestController extends Controller
 
         $defaultDepartmentId = $defaultDepartment?->id;
 
-        $baseQuery = Rest::with([
-            'department:id,name',
-            'personnel:id,name,police_number,rank_id,sub_department_id',
-            'personnel.rank:id,title',
-            'personnel.subDepartment:id,name',
-        ]);
+        $baseQuery = Rest::query();
 
         if ($defaultDepartmentId) {
             $baseQuery->where('department_id', $defaultDepartmentId);
         }
 
-        $currentRests = (clone $baseQuery)
-            ->activeOn($today)
-            ->orderBy('to_date')
-            ->orderBy('from_date')
-            ->get();
-
-        $restHistory = (clone $baseQuery)
-            ->orderByDesc('from_date')
-            ->orderByDesc('id')
-            ->get();
+        $currentCount = (clone $baseQuery)->activeOn($today)->count();
+        $historyCount = (clone $baseQuery)->count();
 
         return Inertia::render('dashboard/rests/index', [
             'defaultDepartment' => $defaultDepartment
@@ -163,11 +197,9 @@ class RestController extends Controller
                     ->values()
                 : [],
             'counts' => [
-                'current' => $currentRests->count(),
-                'history' => $restHistory->count(),
+                'current' => $currentCount,
+                'history' => $historyCount,
             ],
-            'currentRests' => $currentRests->map(fn (Rest $rest) => $this->transformRest($rest, $today))->values(),
-            'restHistory' => $restHistory->map(fn (Rest $rest) => $this->transformRest($rest, $today))->values(),
         ]);
     }
 
@@ -356,10 +388,14 @@ class RestController extends Controller
 
         $rests = $query->get();
 
-        if ($rests->count() !== $ids->count()) {
+        $foundIds = $rests->pluck('id')->all();
+        $unmatchedIds = $ids->diff($foundIds)->values()->all();
+
+        if ($unmatchedIds !== []) {
             return response()->json([
                 'success' => false,
                 'message' => 'بعض سجلات الراحة المحددة غير موجودة أو لا تتبع الجهة الحالية',
+                'unmatched_ids' => $unmatchedIds,
             ], 404);
         }
 
@@ -502,10 +538,12 @@ class RestController extends Controller
             'department_id' => $rest->department_id,
             'sub_department_id' => $rest->personnel?->sub_department_id,
             'personnel_name' => $rest->personnel?->name ?? 'غير محدد',
+            'fullName' => $rest->personnel?->name ?? 'غير محدد',
             'rank' => $rest->personnel?->rank?->title ?? 'غير محدد',
             'police_number' => $rest->personnel?->police_number,
             'department_name' => $rest->department?->name ?? 'غير محدد',
             'sub_department_name' => $rest->personnel?->subDepartment?->name ?? null,
+            'workUnit' => $rest->personnel?->subDepartment?->name ?? $rest->department?->name ?? 'غير محدد',
             'from_date' => $fromDate,
             'to_date' => $toDate,
             'duration' => $duration,
